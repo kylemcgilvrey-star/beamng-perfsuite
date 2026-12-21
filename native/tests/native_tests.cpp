@@ -1,9 +1,9 @@
 // Tests for the parts shared by both add-ons. Builds anywhere: no Windows headers.
 #include <cstdio>
 #include "../common/camera_packet.hpp"
-#include "../common/game_window.hpp"
 #include "../common/json_lite.hpp"
 #include "../common/warp_limits.hpp"
+#include "../common/window_choice.hpp"
 
 static int failed = 0, passed = 0;
 #define CHECK(x) do { if (x) ++passed; else { ++failed; std::printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)

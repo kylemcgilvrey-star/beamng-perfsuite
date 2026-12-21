@@ -1,8 +1,13 @@
 // BeamNG opens small extra windows with a swap chain of their own (its floating tool windows). Only the game's window counts.
 #pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 
 #include <atomic>
+
+#include "window_choice.hpp"
 
 namespace pfs {
 
@@ -10,9 +15,6 @@ inline long long window_area(HWND w) {
     RECT r = {};
     return w && GetClientRect(w, &r) ? static_cast<long long>(r.right) * r.bottom : 0;
 }
-
-// Which of two windows is the game's: the one known so far, unless it is gone or the other one is larger.
-inline bool takes_over(bool known_alive, long long known_area, long long area) { return !known_alive || area > known_area; }
 
 inline bool is_game_window(void* handle) {
     static std::atomic<HWND> known{nullptr};
