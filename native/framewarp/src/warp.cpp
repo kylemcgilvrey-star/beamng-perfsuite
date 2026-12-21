@@ -324,6 +324,7 @@ struct View {
     bool sampled = false;  // the requested time was covered by input history
     float travel_phase = 0.0f;  // paired or steady travel, separate from the turn horizon
     bool fg_mouse = false;      // this view can be refined from mouse reports alone
+    int64_t reached = 0;        // the camera time it shows, which can be short of the time asked for
 };
 
 // The direction of a view turned `yaw` right and `dpitch` up from the rendered camera (in its frame: x right, y up,
@@ -1522,6 +1523,7 @@ bool camera_view_at(CamParams& c, int64_t aim, int64_t now, bool mouse, bool mov
     if (smooth_pan) *smooth_pan = m.sampled || m.steady;
     v.valid = true;
     v.sampled = m.sampled;
+    v.reached = m.reached ? m.reached : aim;
     v.yaw = m.yaw;
     v.pitch = m.pitch;
     // If translation didn't fit the observed turn, adding its residual back
@@ -1724,7 +1726,7 @@ float edge_angle(float tangent, float fraction) {
 }
 
 float edge_budget(const CamParams& c, bool fg) {
-    if (c.direct) return c.depth ? 0.018f : 0.0025f;
+    if (c.direct) return !c.depth ? 0.0025f : g_settings.scale_lead ? std::max(0.018f, pfs::generated_edge(g_settings.latency_reduction)) : 0.018f;
     // Generated pictures: the latency setting decides how much edge a warp may uncover (common/warp_limits.hpp).
     if (fg && g_settings.scale_lead) return std::min(pfs::generated_edge(g_settings.latency_reduction), c.depth && c.base.ok ? 1.0f : 0.012f);
     return fg && c.depth && c.base.ok ? 0.04f : 0.025f;
@@ -1898,7 +1900,7 @@ View fg_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, int6
     View v;
     if (!camera_view_at(c, aim, now, false, target.move, v, true, nullptr, x, y)) return {};
     v.sampled = false;  // re-evaluate at submission rather than fixing this while recording
-    return with_lead(c, aim - c.base.t, v, limit_game_view(c, v, true));
+    return with_lead(c, v.reached - c.base.t, v, limit_game_view(c, v, true));
 }
 
 View game_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, int64_t y) {
@@ -1920,7 +1922,7 @@ View game_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, in
         View v;
         if (!camera_view_at(c, aim, now, mouse, target.move, v, true, nullptr, x, y)) return {};
         v.sampled = false;
-        return with_lead(c, aim - c.base.t, v, limit_game_view(c, lead ? v : limit_frame_turn(c, v, target.reach), false));
+        return with_lead(c, v.reached - c.base.t, v, limit_game_view(c, lead ? v : limit_frame_turn(c, v, target.reach), false));
     }
     g_turn_source.store(1, std::memory_order_relaxed);
     // The counts at the aim, when the history (written every millisecond) covers it; else the live ones.

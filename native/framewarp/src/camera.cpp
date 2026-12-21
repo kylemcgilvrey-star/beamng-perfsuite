@@ -752,7 +752,7 @@ bool motion_at(int64_t qpc, const Pose& base, bool continue_turn, Motion& out, M
     // Past the newest frame's camera (the game has not got there yet): its last rate, for a frame at most.
     const Rel& last = r[n - 1];
     set(last);
-    out.known = s[n - 1].t;
+    out.known = out.reached = s[n - 1].t;
     out.sampled = qpc == out.known;
     if (n >= 2 && !cut(n - 1)) {
         const Rel& prev = r[n - 2];
@@ -805,6 +805,7 @@ bool motion_at(int64_t qpc, const Pose& base, bool continue_turn, Motion& out, M
                 out.predicted_pitch = (last.pitch - prev.pitch) * k;
                 out.yaw += out.predicted_yaw;
                 out.pitch += out.predicted_pitch;
+                out.reached += ahead;
             }
         }
     }

@@ -264,6 +264,8 @@ namespace PerfSuite.Setup
                     if (!gone.Contains(rel, StringComparer.OrdinalIgnoreCase) && !rel.Is("dxgi.dll") && !Path.GetFileName(rel).Is(Game.Latewarp) && !rel.Is("ReShade.ini") && File.Exists(G.In(rel)))
                         M.Set("file", rel, Util.Sha(G.In(rel)));
                 foreach (var f in gone) Retire("file", f, "an older version's file");
+                // The new Frame Warp goes on using this file and uninstall deletes it, so the old one is kept.
+                if (File.Exists(G.In("BNGFrameWarp.ini"))) File.Copy(G.In("BNGFrameWarp.ini"), Kept(NewBackup("file", "BNGFrameWarp.ini")), true);
                 foreach (var f in new[] { "framewarp_bridge.zip", "framewarpbridge.zip", "frame_warp_bridge.zip" })
                     foreach (var dir in new[] { @"mods\", @"mods\repo\" }) Retire("user", dir + f, "an older version's mod");
                 foreach (var f in new[] { @"mods\perfsuite.zip", @"mods\repo\perfsuite.zip" })

@@ -253,7 +253,7 @@ void apply_settings() {
     Settings& s = g_settings;
     const bool changed = wanted != r.enabled || s.fg_support != r.with_fg || s.mouse_turns != r.mouse || s.latency_reduction != r.reduction ||
                          s.edge_blur != r.edge || s.clean_warp != r.clean;
-    s.enabled = wanted = r.enabled;
+    wanted = r.enabled;
     s.fg_support = r.with_fg;
     s.mouse_turns = r.mouse;
     s.latency_reduction = r.reduction;

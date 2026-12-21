@@ -85,6 +85,7 @@ Test-That ((Get-Content "$b\nvngx_latewarp.dll" -Raw) -eq 'old nvngx_latewarp.dl
 Test-That ((Get-Content "$b\ReShade.ini" -Raw) -match 'KeyOverlay=115,1,0,0') 'a chosen ReShade key stays'
 $w = (Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json).warp
 Test-That ($w.reduction -eq 0.5 -and $w.edgeBlur -eq 1 -and $w.clean -eq 1) 'old settings carried over'
+Test-That ([bool](Get-ChildItem "$b\PerfSuiteBackup" -Recurse -Filter BNGFrameWarp.ini | Select-String 'LatencyReduction=0' -Quiet)) 'a copy of the old Frame Warp settings is kept'
 Invoke-Setup uninstall $at
 Test-That ((Get-Content "$b\dxgi.dll" -Raw) -eq 'another mod') 'the other mod''s dxgi.dll is back'
 Test-That ((Get-Content "$b\dinput8.dll" -Raw) -eq 'old dinput8.dll') 'dinput8.dll is back'

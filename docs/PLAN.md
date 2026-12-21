@@ -26,6 +26,9 @@ All files are in `<user folder>/settings/perfsuite/`.
 1. **Frame gen made no frames because HDR output was on.** Measured on Dec 21, 2026 with every add-on installed, frame gen at 6x and the game in front: HDR (scRGB) on made 0 generated frames; HDR off, without a restart, made 780 in 4 seconds (39 rendered, 234 shown); HDR on again made 0. The menu detects HDR with frame gen asked for, says so, and offers one button to turn HDR off.
 2. **Warp from the game's camera, not the mouse.** BeamNG eases mouse input into the camera, so raw counts overshoot. The Lua mod sends the committed camera; the warp uses that for mouse, keyboard and controller alike. Raw mouse turns stay as an option, off by default.
 3. **Frame gen and Frame Warp.** A generated picture has a camera between two real frames. Each one is moved the same share of the way towards the newest camera, with a tight limit on how much screen edge may be uncovered. The latency slider sets both.
+   - What the camera turns around is sent too (free camera, in the car, or around the car at a distance). Guessing it from depth dragged the near ground sideways.
+   - The HUD is kept still. With frame gen off, the add-on spots the game's own picture from before the UI is drawn and the finished one after it. With frame gen on it uses Streamline's HUD-less tag.
+   - Frame Warp pauses for about two seconds whenever frame gen is switched, because frame gen rebuilds its swap chain then. See STATUS.md for the GPU hang that led to this.
 4. **Latency numbers.** PC latency comes from the NVIDIA driver (simulation start to GPU done). The add-on also measures how many milliseconds of camera time each picture was really moved, after limits. `with Frame Warp = PC latency - that lead`. It applies to camera motion only, and the menu says so.
 5. **Keys.** F3 opens the menu and F4 toggles Frame Warp, only without Ctrl, Shift or Alt. F6 was the first choice, but Zip's mod uses F6, Shift+F6 and Ctrl+F6. BeamNG uses F1, F2, F5, F7, F8 and F11; ReShade is on Shift+F3 here.
 6. **LOD** uses only variables and level fields that were seen to change the picture in 0.41, and restores the game's values on exit.
@@ -45,4 +48,4 @@ All files are in `<user folder>/settings/perfsuite/`.
 - Lua: LuaJIT with stand-ins for the game's API.
 - Native: unit tests for the JSON reader, camera packet and warp limits; the fork's own frame generation checks.
 - Installer: a self-test that installs into a fake game folder, reinstalls, uninstalls and compares the result with the start.
-- In game: launch, read the logs and status files, and compare off with on.
+- In game: launch, read the logs and status files, and compare off with on. On-screen latency is measured by turning the camera at a fixed 60 degrees a second and finding, in screen captures, how far the picture trails the camera.

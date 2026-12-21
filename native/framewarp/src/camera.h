@@ -123,6 +123,7 @@ void turn_between(const Pose& from, const Pose& to, float& yaw, float& pitch);
 
 // The game's camera at some moment, relative to a frame's camera.
 struct Motion {
+    int64_t reached = 0;        // past the newest camera: the time the continued turn stands for (0: the time asked for)
     float yaw = 0.0f, pitch = 0.0f;  // radians: to the right, up
     float predicted_yaw = 0, predicted_pitch = 0;  // only the part beyond the newest camera
     float local_orbit = 0;           // radius fitted to this interval while the median warms up
