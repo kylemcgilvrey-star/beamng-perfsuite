@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Forms;
+using System.Windows;
 
 namespace PerfSuite.Setup
 {
@@ -11,20 +11,22 @@ namespace PerfSuite.Setup
         // Set by /test: the fake game folders in the automated tests may be used while the real game runs, and Steam is never asked.
         public static bool Testing;
 
-        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /check | /selftest
+        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /check | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
         static int Main(string[] args)
         {
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
-            Testing = Flag("/test") || Flag("/selftest");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/check", "/selftest" }.Any(a.Is))?.ToLowerInvariant();
-            if (action == null)
+            Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            if (action == null || action == "/pictures")
             {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new MainForm(Value("/game"), Value("/user")));
+                var app = new Application();
+                if (action == null) app.DispatcherUnhandledException += (o, e) => { e.Handled = true; MessageBox.Show(e.Exception.Message + "\n\nIf this keeps happening, download setup again.", "BeamNG Performance Suite Setup", MessageBoxButton.OK, MessageBoxImage.Error); };
+                var w = new MainWindow(Value("/game"), Value("/user"));
+                if (action == null) { app.Run(w); return 0; }
+                w.Pictures(Value("/pictures"));
                 return 0;
             }
             var ui = new FileUi(Value("/log"));
@@ -33,7 +35,7 @@ namespace PerfSuite.Setup
                 if (action == "/selftest") { SelfTest.Run(ui); return 0; }
                 var bin = Game.Normalize(Value("/game")) ?? (Value("/game") == null ? Game.Find() : null) ?? throw new Exception("BeamNG.drive wasn't found.");
                 var game = new Game(bin, Value("/user"));
-                if (action == "/check") { foreach (var c in Game.CheckAll(game)) ui.Log(c.State + "  " + c.Name + ": " + c.Text); return 0; }
+                if (action == "/check") { foreach (var c in Game.CheckAll(game)) ui.Log(c.State + "  " + c.Name + ": " + c.Text); foreach (var p in Part.All(game)) ui.Log(p.Need + "  " + p.Name + ": " + p.Versions + ". " + p.Note); return 0; }
                 using (var s = new Installer(game, ui))
                     switch (action)
                     {
@@ -56,7 +58,6 @@ namespace PerfSuite.Setup
         public void Step(int percent, string text) { if (percent == 100) Log(text); }
         public void Log(string text) { if (file != null) File.AppendAllText(file, text + Environment.NewLine); }
         public void ShowQr(bool[,] qr) { }
-        public bool AskSteam() => false;
     }
 
     static class SelfTest
@@ -110,6 +111,12 @@ namespace PerfSuite.Setup
                 Is(Same(Qr.Parse(half)), "QR, half blocks, light=" + light);
             }
             Is(!Qr.IsLine("Connecting to Steam3... Done, and more text"), "a normal line isn't a QR code");
+
+            // which card, which release
+            Is(Game.SeriesFrom("NVIDIA GeForce RTX 5070") == 50 && Game.SeriesFrom("NVIDIA GeForce RTX 4060 Laptop GPU") == 40 && Game.SeriesFrom("NVIDIA GeForce RTX 2080 Ti") == 20, "card series");
+            Is(Game.SeriesFrom("NVIDIA RTX 5000 Ada Generation") == 0 && Game.SeriesFrom("NVIDIA GeForce GTX 1660") == 0, "no series for other cards");
+            Is(Equals(SelfUpdate.Newer("{\"tag_name\": \"v1.2.0\"}", new Version(1, 1, 0)), new Version(1, 2, 0)) && SelfUpdate.Newer("{\"tag_name\":\"v1.1.0\"}", new Version(1, 1, 0)) == null && SelfUpdate.Newer("{}", new Version(1, 1, 0)) == null, "newer release");
+            Is(SelfUpdate.ShaFrom(new string('a', 64) + "  BeamNG-Performance-Suite-Setup.exe\r\n") == new string('A', 64) && SelfUpdate.ShaFrom("Not Found") == null, "checksum of a release");
 
             // signatures
             Is(Signature.Valid(Path.Combine(Environment.SystemDirectory, "wintrust.dll")) || Signature.Valid(typeof(object).Assembly.Location), "a signed Windows file is valid");

@@ -18,17 +18,17 @@ namespace PerfSuite.Setup
         void Step(int percent, string text);
         void Log(string text);
         void ShowQr(bool[,] qr);  // null hides it
-        bool AskSteam();          // false: skip the Steam download
     }
 
     // Everything setup does to a game folder. Each change goes through Place, Retire or SetGame, so it can be taken back.
     class Installer : IDisposable
     {
-        const string BackupRoot = "PerfSuiteBackup", Repo = "kylemcgilvrey-star/beamng-perfsuite";
-        const string ReShadeUrl = "https://reshade.me/downloads/ReShade_Setup_6.9.1_Addon.exe", ReShadeVersion = "6.9.1";
+        const string BackupRoot = "PerfSuiteBackup";
+        const string ReShadeUrl = "https://reshade.me/downloads/ReShade_Setup_6.9.1_Addon.exe";
+        public const string ReShadeVersion = "6.9.1";
         const string ReShadeSha = "BBC176D567B1C4F68B91F1362FB24F3F607104A494F431D99427C2D819551F5A";
         const string ReShadeDllSha = "DF86E94E6ED75C8CC19866A33064CA6467E6122F8BCDB595F8D234241540852B";
-        public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
+
 
         public readonly Game G;
         public readonly IUi Ui;
@@ -36,7 +36,7 @@ namespace PerfSuite.Setup
         readonly CancellationToken cancel;
         readonly string stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture);
         readonly string temp = Path.Combine(Path.GetTempPath(), "BeamNGPerfSuite-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-        static readonly HttpClient Http = MakeHttp();
+        public static readonly HttpClient Http = MakeHttp();
 
         static HttpClient MakeHttp()
         {
@@ -109,6 +109,7 @@ namespace PerfSuite.Setup
             if (dir) { CopyFolder(path, Kept(b)); Directory.Delete(path, true); }
             else { File.Copy(path, Kept(b), true); File.Delete(path); }
             M.Remove(root, rel);
+            if (dir) M.Items.RemoveAll(i => i[0] == root && i[1].StartsWith(rel + "\\", StringComparison.OrdinalIgnoreCase));
             if (restore && !dir) M.Items.Add(new[] { "backup", root, rel, b });
             M.Save();
             Ui.Log("Moved " + what + " to the backup folder (" + rel + ")");
@@ -141,15 +142,15 @@ namespace PerfSuite.Setup
         }
 
         // Deletes empty folders below and including this one.
-        public void Tidy(string rel)
+        public void Tidy(string dir)
         {
-            var dir = G.In(rel);
             if (!Directory.Exists(dir)) return;
-            foreach (var d in Directory.GetDirectories(dir)) Tidy(rel + "\\" + Path.GetFileName(d));
+            foreach (var d in Directory.GetDirectories(dir)) Tidy(d);
             if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
         }
 
-        void SetGame(params string[] pairs)
+        // True when something changed.
+        public bool SetGame(params string[] pairs)
         {
             var file = G.SettingsFile;
             var before = File.Exists(file) ? File.ReadAllText(file) : "{}";
@@ -162,10 +163,10 @@ namespace PerfSuite.Setup
                 M.Set("setting", pairs[i], first != null ? first[2] : old ?? "", pairs[i + 1]);
                 json = FlatJson.Set(json, pairs[i], pairs[i + 1]);
             }
-            if (json == before) { Ui.Log("BeamNG already uses DLSS and Borderless"); return; }
+            if (json == before) return false;
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             File.WriteAllText(file, json, Util.Utf8);
-            Ui.Log("Turned on DLSS and Borderless in BeamNG's settings");
+            return true;
         }
 
         // ---------------------------------------------------------------- downloads, always checked
@@ -193,29 +194,20 @@ namespace PerfSuite.Setup
             throw new Exception("Couldn't download from " + new Uri(url).Host + ": " + (last.InnerException ?? last).Message);
         }
 
-        // The newest release on GitHub when it is newer than this setup, else null.
-        public static Version NewerRelease()
-        {
-            try
-            {
-                var t = Http.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest");
-                if (!t.Wait(8000)) return null;
-                var m = Regex.Match(t.Result, "\"tag_name\"\\s*:\\s*\"v(\\d+\\.\\d+\\.\\d+)\"");
-                return m.Success && new Version(m.Groups[1].Value) > Util.AppVersion ? new Version(m.Groups[1].Value) : null;
-            }
-            catch (Exception) { return null; }
-        }
-
         // ---------------------------------------------------------------- install
 
         public void Install()
         {
+            if (Version.TryParse(G.Version(), out var there) && there > Util.AppVersion)
+                throw new Exception("Version " + there + " is installed, which is newer than this setup (" + Util.AppVersion + "). Get the newest setup instead.");
+            if (!Directory.Exists(G.User)) throw new Exception("Start BeamNG once and close it, so it makes its settings folder. Then run setup again.");
             Ui.Step(3, "Checking for older versions");
             StopHelpers();
             Migrate();
             foreach (var h in G.Clashes()) Retire("file", h, "a hook that clashes", restore: true);
             Ui.Step(12, "Setting up ReShade");
             ReShade();
+            VcRuntime.Install(this);
             Ui.Step(35, "Installing the add-ons and the F3 menu");
             foreach (var f in new[] { "BNGPerfSuite.addon64", "BNGFrameWarp.addon64", "BNGFrameWarp_input.exe", "BNGFrameWarp-LICENSE.txt", "BNGFrameWarp-THIRD_PARTY_NOTICES.md" })
                 Place(() => Util.Resource("payload/" + f), "file", f);
@@ -224,14 +216,14 @@ namespace PerfSuite.Setup
             Dlss5.Enable(this);
             M.Set("version", "suite", Util.AppVersion.ToString());
             M.Save();
-            // Before the Steam step, which can be skipped or fail.
-            SetGame("GraphicAntialias", "4", "GraphicAntialiasType", "\"dlss\"", "GraphicDisplayModes", "\"Borderless\"");
+            Ui.Log(SetGame("GraphicAntialias", "4", "GraphicAntialiasType", "\"dlss\"", "GraphicDisplayModes", "\"Borderless\"") ? "Turned on DLSS and Borderless in BeamNG's settings" : "BeamNG already uses DLSS and Borderless");
+            Dlss5.Settings(this);
             M.Save();
-            Ui.Step(45, "Getting NVIDIA's Frame Warp file");
-            var warp = GetLatewarp();
+            Ui.Step(75, "Looking for NVIDIA's Frame Warp file");
+            if (!G.HasLatewarp && !Program.Testing && LatewarpOnThisPc() is string found) UseLatewarp(found);
             SpreadLatewarp();
             M.Save();
-            Ui.Step(100, warp ? "Done. Start BeamNG and press F3" : "Done, without Frame Warp. Press Update to get its file from Steam later");
+            Ui.Step(100, G.HasLatewarp ? "Done. Start BeamNG and press F3" : "Done. Frame Warp still needs its file from Steam");
         }
 
         static void StopHelpers()
@@ -244,12 +236,13 @@ namespace PerfSuite.Setup
         // Older versions: their parts go to the backup folder, their settings are carried over. dxgi.dll and nvngx_latewarp.dll always stay.
         void Migrate()
         {
-            if (!M.Existed)
+            // Kept before anything moves, and only the first time: after that these files are this version's own.
+            if (!M.Existed) KeepSettings();
+            var old = G.In("FrameWarpInstaller.manifest.txt");
+            if (!M.Existed || File.Exists(old))
             {
-                var old = G.In("FrameWarpInstaller.manifest.txt");
                 var lines = File.Exists(old) ? File.ReadAllLines(old) : new string[0];
-                var gone = new[] { "FrameWarpHub.addon64", "FrameWarpHub.ini", "reflex2warp.addon64", "reflex2warp_input.exe", "BNGPerfSuite.addon64", "BNGFrameWarp.addon64",
-                    "BNGFrameWarp_input.exe", "BNGFrameWarp.control.ini", "get-framewarp-runtime.cmd", "latewarp-filelist.txt", "FrameWarpInstaller.manifest.txt" };
+                var gone = OldVersions.Files.Concat(OldVersions.SameNames).ToArray();
                 // Files the old installer replaced get their originals back when this one is uninstalled.
                 foreach (var rel in lines.Where(l => l.StartsWith("backup:")).Select(l => l.Substring(7)))
                 {
@@ -261,18 +254,22 @@ namespace PerfSuite.Setup
                     M.Items.Add(new[] { "backup", "file", rel, b });
                 }
                 foreach (var rel in lines.Where(l => l.StartsWith("file:")).Select(l => l.Substring(5)))
-                    if (!gone.Contains(rel, StringComparer.OrdinalIgnoreCase) && !rel.Is("dxgi.dll") && !Path.GetFileName(rel).Is(Game.Latewarp) && !rel.Is("ReShade.ini") && File.Exists(G.In(rel)))
+                    if (!gone.Contains(rel, StringComparer.OrdinalIgnoreCase) && !rel.Is("dxgi.dll") && !Path.GetFileName(rel).Is(Game.Latewarp) && !rel.Is("ReShade.ini") && M.Find("file", rel) == null && File.Exists(G.In(rel)))
                         M.Set("file", rel, Util.Sha(G.In(rel)));
-                foreach (var f in gone) Retire("file", f, "an older version's file");
+            }
+            // Always: an older version can also have been installed after this one.
+            foreach (var f in OldVersions.Files) Retire("file", f, "an older version's file");
+            foreach (var f in OldVersions.Bridges)
+                foreach (var dir in OldVersions.Folders) Retire("user", dir + f, "an older version's mod");
+            if (!M.Existed)
+            {
+                foreach (var f in OldVersions.SameNames) Retire("file", f, "an older version's file");
                 // The new Frame Warp goes on using this file and uninstall deletes it, so the old one is kept.
                 if (File.Exists(G.In("BNGFrameWarp.ini"))) File.Copy(G.In("BNGFrameWarp.ini"), Kept(NewBackup("file", "BNGFrameWarp.ini")), true);
-                foreach (var f in new[] { "framewarp_bridge.zip", "framewarpbridge.zip", "frame_warp_bridge.zip" })
-                    foreach (var dir in new[] { @"mods\", @"mods\repo\" }) Retire("user", dir + f, "an older version's mod");
                 foreach (var f in new[] { @"mods\perfsuite.zip", @"mods\repo\perfsuite.zip" })
                     if (ZipHolds(G.InUser(f), "lua/ge/extensions/perfsuite/")) Retire("user", f, "an older version's mod");
                 foreach (var f in new[] { "config.json", "lod_base.json", "native_request.json", "native_status.json" }) Retire("user", @"settings\perfsuite\" + f, "an older version's settings");
             }
-            KeepSettings();
         }
 
         static bool ZipHolds(string zip, string folder)
@@ -303,9 +300,7 @@ namespace PerfSuite.Setup
         {
             var dxgi = G.In("dxgi.dll");
             var have = Game.IsReShade(dxgi) ? FileVersionInfo.GetVersionInfo(dxgi) : null;
-            // Builds with add-on support carry no signature; a newer one of those is left alone.
-            var newer = have != null && new Version(have.FileMajorPart, have.FileMinorPart, have.FileBuildPart) > new Version(ReShadeVersion) && !Signed(dxgi);
-            if (newer || (have != null && Util.Sha(dxgi) == ReShadeDllSha)) Ui.Log("ReShade " + have.FileVersion + " with add-on support is already there");
+            if (have != null && ReShadeFine(dxgi)) Ui.Log("ReShade " + have.FileVersion + " with add-on support is already there");
             else
             {
                 var setup = Fetch(ReShadeUrl, ReShadeSha);
@@ -339,6 +334,13 @@ namespace PerfSuite.Setup
             M.Save();
         }
 
+        // The tested version, or a newer one with add-on support. Builds with that carry no signature.
+        public static bool ReShadeFine(string dxgi)
+        {
+            var v = FileVersionInfo.GetVersionInfo(dxgi);
+            return Util.Sha(dxgi) == ReShadeDllSha || (new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart) > new Version(ReShadeVersion) && !Signed(dxgi));
+        }
+
         static bool Signed(string file)
         {
             try { X509Certificate.CreateFromSignedFile(file); return true; } catch (Exception) { return false; }
@@ -356,26 +358,34 @@ namespace PerfSuite.Setup
 
         // ---------------------------------------------------------------- NVIDIA's Frame Warp file
 
-        bool GetLatewarp()
+        // Some other games on Steam come with it too.
+        static string LatewarpOnThisPc()
         {
-            if (G.HasLatewarp) { Ui.Log("NVIDIA's Frame Warp file is already there"); return true; }
-            var found = Game.SteamLibraries().Select(l => Path.Combine(l, @"steamapps\common\THE FINALS")).Where(Directory.Exists).Select(d => Util.FindFile(d, Game.Latewarp)).FirstOrDefault(f => f != null);
-            if (found == null || Program.Testing)
+            var clock = Stopwatch.StartNew();
+            foreach (var game in Game.SteamLibraries().Select(l => Path.Combine(l, @"steamapps\common")).Where(Directory.Exists).SelectMany(Directory.GetDirectories).OrderByDescending(d => d.EndsWith("THE FINALS")))
             {
-                if (Program.Testing || !Ui.AskSteam()) { Ui.Log("Skipped NVIDIA's Frame Warp file. Frame Warp stays off until it's there"); return false; }
-                found = Steam.Download(this, Path.Combine(temp, "steam"), cancel);
+                if (clock.Elapsed.TotalSeconds > 20) return null;
+                var f = game.EndsWith("BeamNG.drive") ? null : Util.FindFile(game, Game.Latewarp);
+                if (f != null && Signature.IsNvidia(f)) return f;
             }
-            if (Util.Sha(found) != Game.LatewarpSha)
-            {
-                // THE FINALS can update it. NVIDIA's signature is then what vouches for it.
-                if (!Signature.IsNvidia(found)) throw new Exception("The Frame Warp file isn't signed by NVIDIA, so it wasn't used.");
-                Ui.Log("This Frame Warp file is newer than the tested one. It's signed by NVIDIA, so it's used");
-            }
-            Place(() => File.OpenRead(found), "file", Game.Latewarp);
-            Ui.Log("Added NVIDIA's Frame Warp file");
-            return true;
+            return null;
         }
 
+        void UseLatewarp(string found)
+        {
+            // Games can update it. NVIDIA's signature is then what vouches for it.
+            if (Util.Sha(found) != Game.LatewarpSha && !Signature.IsNvidia(found)) throw new Exception("The Frame Warp file isn't signed by NVIDIA, so it wasn't used.");
+            Place(() => Util.Open(found), "file", Game.Latewarp);
+            Ui.Log("Added NVIDIA's Frame Warp file");
+        }
+
+        public void LatewarpFromSteam()
+        {
+            UseLatewarp(Steam.Download(this, Path.Combine(temp, "steam"), cancel));
+            SpreadLatewarp();
+            M.Save();
+            Ui.Step(100, "Frame Warp is ready");
+        }
         // DLSS looks for it next to whichever DLSS file the game loads, so a copy goes next to each of them.
         public void SpreadLatewarp()
         {
@@ -389,7 +399,9 @@ namespace PerfSuite.Setup
 
         public void AddDlss5(string zip)
         {
+            VcRuntime.Install(this);
             Dlss5.Install(this, zip);
+            Dlss5.Settings(this);
             SpreadLatewarp();
             M.Save();
             Ui.Step(100, "DLSS 5 added. Its options are under F3 in the game");
@@ -421,7 +433,8 @@ namespace PerfSuite.Setup
             File.Delete(G.In("BNGFrameWarp.ini"));
             if (ownReShade && !keep) foreach (var f in Directory.GetFiles(G.Bin64, "ReShade.log*").Concat(new[] { G.In("ReShadePreset.ini") })) File.Delete(f);
             if (Directory.Exists(G.InUser(@"settings\perfsuite"))) Directory.Delete(G.InUser(@"settings\perfsuite"), true);
-            foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(d);
+            foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(G.In(d));
+            Dlss5.Tidy(this);
             M.Delete();
             if (Directory.Exists(G.In(BackupRoot))) Ui.Log("Parts of older versions are still in " + G.In(BackupRoot) + ". You can delete that folder");
             Ui.Step(100, "Uninstalled. Your other mods and settings are as they were");

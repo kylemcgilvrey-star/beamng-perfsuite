@@ -1,0 +1,291 @@
+<Window x:Class="PerfSuite.Setup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:PerfSuite.Setup"
+        Title="BeamNG Performance Suite Setup" Width="980" Height="640" ResizeMode="CanMinimize" WindowStyle="None" WindowStartupLocation="CenterScreen"
+        Background="#0E1014" Foreground="#EAECF0" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44" CornerRadius="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <SolidColorBrush x:Key="Accent" Color="#76B900"/>
+    <SolidColorBrush x:Key="Muted" Color="#9BA3B0"/>
+    <SolidColorBrush x:Key="Line" Color="#282D36"/>
+    <SolidColorBrush x:Key="Raised" Color="#1A1E25"/>
+    <FontFamily x:Key="Display">Bahnschrift, Segoe UI</FontFamily>
+
+    <Style x:Key="Focus" TargetType="Control">
+      <Setter Property="Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="8" RadiusY="8" Stroke="#EAECF0" StrokeThickness="1.5"/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Plain" TargetType="Button">
+      <Setter Property="Foreground" Value="#EAECF0"/>
+      <Setter Property="Background" Value="#1F242C"/>
+      <Setter Property="BorderBrush" Value="#343A45"/>
+      <Setter Property="Padding" Value="18,0"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2A303A"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.8"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6B7380"/><Setter TargetName="b" Property="Background" Value="#171A20"/><Setter TargetName="b" Property="BorderBrush" Value="#232830"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Main" TargetType="Button" BasedOn="{StaticResource Plain}">
+      <Setter Property="Foreground" Value="#0B0D10"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Height" Value="48"/>
+      <Setter Property="Padding" Value="30,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="#76B900" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#8CD014"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#659E00"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6B7380"/><Setter TargetName="b" Property="Background" Value="#1F242C"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="Foreground" Value="#9BA3B0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" Padding="0,6"><TextBlock x:Name="t" Text="{TemplateBinding Content}"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EAECF0"/><Setter TargetName="t" Property="TextDecorations" Value="Underline"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#565D69"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Caption" TargetType="Button">
+      <Setter Property="Width" Value="46"/><Setter Property="Height" Value="34"/>
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Foreground" Value="#9BA3B0"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="Transparent"><TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe MDL2 Assets" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2A303A"/><Setter Property="Foreground" Value="White"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="H1" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="30"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Sub" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,6,0,0"/><Setter Property="LineHeight" Value="21"/>
+    </Style>
+    <Style x:Key="Number" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="22"/><Setter Property="Foreground" Value="{StaticResource Accent}"/><Setter Property="Width" Value="34"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#3A414D" CornerRadius="4" Margin="2,0"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <!-- the rev counter -->
+    <Border Background="#12151A" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <Grid Margin="28,26,28,24">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock FontFamily="{StaticResource Display}" FontSize="21" Text="BeamNG"/>
+          <TextBlock FontFamily="{StaticResource Display}" FontSize="21" Foreground="{StaticResource Accent}" Text="Performance Suite"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" VerticalAlignment="Center">
+          <Grid Height="256">
+            <s:Gauge x:Name="gauge" Height="270" VerticalAlignment="Top" Color="#76B900"/>
+            <TextBlock x:Name="gaugeText" FontFamily="{StaticResource Display}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+          </Grid>
+          <TextBlock x:Name="gaugeNote" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MinHeight="36" Margin="0,4,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Row="2">
+          <TextBlock x:Name="folder" Foreground="{StaticResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+          <DockPanel>
+            <TextBlock x:Name="version" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="change" Style="{StaticResource Link}" Content="Change folder" Click="PickFolder"/>
+              <Button x:Name="details" Style="{StaticResource Link}" Content="Show details" Margin="18,0,0,0" Click="ToggleDetails"/>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" Margin="40,52,40,30">
+
+      <!-- what is there -->
+      <Grid x:Name="home">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="homeTitle" Style="{StaticResource H1}"/>
+          <TextBlock x:Name="homeText" Style="{StaticResource Sub}"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,12" Focusable="False"><StackPanel x:Name="rows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="go" Style="{StaticResource Main}" Content="Install" Click="Go"/>
+          <Button x:Name="play" Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Start BeamNG" Click="Play"/>
+          <Button x:Name="remove" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Uninstall" Click="AskRemove"/>
+          <Button x:Name="ray" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,20,0" Content="Add ray tracing" Click="ToggleRay"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- working -->
+      <Grid x:Name="busy" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="busyTitle" Style="{StaticResource H1}"/>
+          <TextBlock x:Name="busyText" Style="{StaticResource Sub}"/>
+        </StackPanel>
+        <ScrollViewer x:Name="doneScroll" Grid.Row="1" Margin="0,18" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="doneList"/></ScrollViewer>
+        <Button x:Name="cancel" Grid.Row="2" Style="{StaticResource Plain}" HorizontalAlignment="Left" Content="Cancel" Click="CancelWork"/>
+      </Grid>
+
+      <!-- Zip's mod -->
+      <Grid x:Name="dlss" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Add DLSS 5 and frame generation"/>
+          <TextBlock x:Name="dlssText" Style="{StaticResource Sub}"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,24,0,0">
+          <DockPanel Margin="0,0,0,18"><TextBlock Style="{StaticResource Number}" Text="1"/><StackPanel>
+            <TextBlock FontWeight="SemiBold" Text="Open the mod's page and sign in"/>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="Nexus Mods only gives downloads to members. An account is free."/>
+          </StackPanel></DockPanel>
+          <DockPanel Margin="0,0,0,18"><TextBlock Style="{StaticResource Number}" Text="2"/><StackPanel>
+            <TextBlock x:Name="dlssFile" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="Press Manual download under it. It's about 350 MB. Don't unpack it."/>
+          </StackPanel></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Number}" Text="3"/><StackPanel>
+            <TextBlock FontWeight="SemiBold" Text="Leave this window open"/>
+            <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="Setup sees the finished download and adds it by itself."/>
+          </StackPanel></DockPanel>
+          <Border Background="{StaticResource Raised}" CornerRadius="6" Padding="14,11" Margin="0,22,0,0"><TextBlock x:Name="dlssWatch" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></Border>
+        </StackPanel>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button Style="{StaticResource Main}" Content="Open Nexus Mods" Click="OpenNexus"/>
+          <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Pick the zip myself" Click="PickZip"/>
+          <Button x:Name="dlssSkip" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Skip for now" Click="SkipStep"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- NVIDIA's file -->
+      <Grid x:Name="steam" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Get Frame Warp's file from Steam"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Frame Warp makes the camera answer sooner. It needs one NVIDIA file of about 1 MB that comes with THE FINALS, a free game. Only that file is downloaded, not the game."/>
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,22,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,24,0">
+            <DockPanel Margin="0,0,0,18"><TextBlock Style="{StaticResource Number}" Text="1"/><StackPanel>
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Add THE FINALS to your library"/>
+              <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="You don't need to install it."/>
+              <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Foreground="{StaticResource Accent}" Content="Open it on Steam" Click="OpenFinals"/>
+            </StackPanel></DockPanel>
+            <DockPanel><TextBlock Style="{StaticResource Number}" Text="2"/><StackPanel>
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Scan the code with the Steam app"/>
+              <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="On your phone: Steam Guard, then the QR scanner. Your password is never asked for."/>
+            </StackPanel></DockPanel>
+            <TextBlock x:Name="steamText" Margin="34,20,0,0" TextWrapping="Wrap" Foreground="#F2B400"/>
+          </StackPanel>
+          <Border Grid.Column="1" Width="236" Height="236" CornerRadius="10" VerticalAlignment="Top" Background="{StaticResource Raised}">
+            <Grid>
+              <TextBlock x:Name="qrHint" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="24" Text="The code appears here"/>
+              <Border x:Name="qrBox" CornerRadius="10" Background="White" Padding="16" Visibility="Collapsed"><Image x:Name="qr" RenderOptions.BitmapScalingMode="NearestNeighbor"/></Border>
+            </Grid>
+          </Border>
+        </Grid>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="steamGo" Style="{StaticResource Main}" Content="Show the QR code" Click="StartSteam"/>
+          <Button x:Name="steamSkip" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Skip for now" Click="SkipStep"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- ready -->
+      <Grid x:Name="done" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Ready to drive"/>
+          <TextBlock x:Name="doneText" Style="{StaticResource Sub}"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,30,0,0">
+          <DockPanel Margin="0,0,0,22">
+            <Border Width="68" Height="60" CornerRadius="9" Background="#232830" BorderBrush="#454D5A" BorderThickness="1,1,1,5" Margin="0,0,20,0"><TextBlock Text="F3" FontFamily="{StaticResource Display}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="16" Text="Opens the menu"/><TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="DLSS 5, frame generation, Reflex, Frame Warp, detail and stats. Works in the main menu too."/></StackPanel>
+          </DockPanel>
+          <DockPanel Margin="0,0,0,22">
+            <Border Width="68" Height="60" CornerRadius="9" Background="#232830" BorderBrush="#454D5A" BorderThickness="1,1,1,5" Margin="0,0,20,0"><TextBlock Text="F4" FontFamily="{StaticResource Display}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="16" Text="Switches Frame Warp"/><TextBlock Style="{StaticResource Sub}" Margin="0,2,0,0" Text="Swing the camera and press it, to feel the difference."/></StackPanel>
+          </DockPanel>
+          <Border x:Name="skipped" Background="{StaticResource Raised}" CornerRadius="6" Padding="14,11" Visibility="Collapsed"><TextBlock x:Name="skippedText" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></Border>
+        </StackPanel>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button Style="{StaticResource Main}" Content="Start BeamNG" Click="Play"/>
+          <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Back to overview" Click="BackHome"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- a question, or something that went wrong -->
+      <Grid x:Name="ask" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="askTitle" Style="{StaticResource H1}"/>
+          <TextBlock x:Name="askText" Style="{StaticResource Sub}" FontSize="15" LineHeight="23" Margin="0,14,0,0"/>
+        </StackPanel>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="askYes" Style="{StaticResource Main}" Click="AskYes"/>
+          <Button x:Name="askNo" Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Click="BackHome"/>
+        </DockPanel>
+      </Grid>
+
+      <Border x:Name="logPage" Visibility="Collapsed" Background="#0E1014">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" Text="Details" Margin="0,0,0,16"/>
+          <TextBox x:Name="log" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
+                   Background="#12151A" Foreground="#B7BECA" BorderBrush="{StaticResource Line}" Padding="14" SelectionBrush="{StaticResource Accent}"/>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <Button Style="{StaticResource Caption}" Content="&#xE921;" ToolTip="Minimize" AutomationProperties.Name="Minimize" Click="MinimizeWindow"/>
+      <Button Style="{StaticResource Caption}" Content="&#xE8BB;" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseWindow"/>
+    </StackPanel>
+  </Grid>
+</Window>

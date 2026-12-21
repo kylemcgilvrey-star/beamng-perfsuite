@@ -25,6 +25,19 @@ function Get-Tree($g) { Get-ChildItem $g -Recurse -File | ForEach-Object { "$($_
 
 New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
+$pictures = Join-Path (Get-Location) 'pictures'
+Invoke-Setup pictures @("`"$pictures`"")
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 10) 'every page of the window can be drawn'
+function New-Dlss5($name, $mod, $version, [string[]]$more) {
+    $z = "$root\$name"
+    foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
+        'BeamNGNative\streamline\sl.dlss_g.dll', 'BeamNGNative\streamline\sl.reflex.dll', 'BeamNGNative\streamline\nvngx_dlss.dll', 'BeamNGNative\streamline\nvngx_dlssg.dll') { Set-File "$z\Game_files\Bin64\$f" "$name $f" }
+    foreach ($f in $more) { Set-File "$z\Game_files\Bin64\$f" "$name $f" }
+    Set-File "$z\README_EN.txt" 'x'
+    Set-File "$z\User_files\mods\unpacked\$mod\lua\ge\extensions\beamngNativeController.lua" $name
+    Set-File "$z\User_files\mods\unpacked\$mod\mod_info\ZIPNATIVEDLSS\info.json" "{`"version_string`": `"$version`"}"
+    Compress-Archive "$z\*" "$root\$name.zip"
+}
 
 # ---- a clean game: everything in, everything out
 $g = New-Game clean; $b = "$g\Bin64"; $u = "$g\user\current"
@@ -67,6 +80,56 @@ Invoke-Setup uninstall $at
 $after = Get-Tree $g
 $diff = Compare-Object $before $after
 Test-That (-not $diff) "uninstall puts a clean game back: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+
+# ---- Zip's download as it is on Nexus Mods: an unpacked mod, one download per card series
+New-Dlss5 'rtx40' 'ZipNativDLSS_1.0_rtx4000' '1.0' @('winmm.dll', 'RTX40MFG-UI.ini', 'RTXMFG-Universal.json')
+New-Dlss5 'rtx50' 'ZipNativDLSS_1.0_rtx5000' '1.0' @()
+New-Dlss5 'rtx50new' 'ZipNativDLSS_1.1_rtx5000' '1.1' @('BeamNGNative\new.dll')
+$g = New-Game zip; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
+$s = Get-Content "$u\settings\settings.json" -Raw
+Set-File "$u\settings\settings.json" ($s -replace '"fpsLimit":45', "`"fpsLimit`":45,`n  `"GraphicHDREnabled`":true")
+$before = Get-Tree $g
+Invoke-Setup install $at
+Test-That ((Get-Content "$u\settings\settings.json" -Raw) -match '"GraphicHDREnabled":true') 'HDR stays on without DLSS 5'
+Invoke-Setup dlss5 (@("`"$root\rtx40.zip`"") + $at)
+Test-That ((Test-Path "$b\winmm.dll") -and (Test-Path "$u\mods\unpacked\ZipNativDLSS_1.0_rtx4000\mod_info\ZIPNATIVEDLSS\info.json")) 'the unpacked mod is installed'
+$s = Get-Content "$u\settings\settings.json" -Raw | ConvertFrom-Json
+Test-That ($s.GraphicHDREnabled -eq $false -and $s.BeamNGNativeNR -eq $true -and $s.BeamNGNativeFG -eq 4) 'HDR off, DLSS 5 and frame generation on'
+Set-File "$u\settings\settings.json" ((Get-Content "$u\settings\settings.json" -Raw) -replace '"BeamNGNativeFG":4', '"BeamNGNativeFG":2')
+Invoke-Setup dlss5 (@("`"$root\rtx50.zip`"") + $at)
+Test-That (-not (Test-Path "$b\winmm.dll") -and -not (Test-Path "$b\RTXMFG-Universal.json") -and -not (Test-Path "$u\mods\unpacked\ZipNativDLSS_1.0_rtx4000")) 'the other card''s files are gone'
+Test-That ((Get-Content "$b\version.dll" -Raw) -eq 'rtx50 version.dll') 'this card''s files are there'
+Test-That ((Get-Content "$u\settings\settings.json" -Raw) -match '"BeamNGNativeFG":2') 'a chosen frame generation setting stays'
+Invoke-Setup dlss5 (@("`"$root\rtx50new.zip`"") + $at)
+Test-That ((Test-Path "$b\BeamNGNative\new.dll") -and -not (Test-Path "$u\mods\unpacked\ZipNativDLSS_1.0_rtx5000") -and (Test-Path "$u\mods\unpacked\ZipNativDLSS_1.1_rtx5000")) 'a newer DLSS 5 replaces the older one'
+Invoke-Setup check $at
+Test-That ($text -match 'Ready  DLSS 5 and frame generation: 1\.1') 'the check shows the DLSS 5 version'
+Set-File "$u\settings\settings.json" ((Get-Content "$u\settings\settings.json" -Raw) -replace '"BeamNGNativeFG":2', '"BeamNGNativeFG":4')
+
+# ---- updates: an older suite, a newer one, a damaged one, and an old version installed afterwards
+$manifest = "$b\BNGPerfSuite.manifest.txt"
+(Get-Content $manifest) -replace '^version\|suite\|.*', 'version|suite|1.0.0' | Set-Content $manifest
+Set-File "$b\BNGPerfSuite.addon64" 'version 1.0.0'
+Invoke-Setup check $at
+Test-That ($text -match 'Update  F3 menu, Reflex and Frame Warp: 1\.0\.0') 'an older suite is seen'
+Invoke-Setup install $at
+Test-That ((Get-Item "$b\BNGPerfSuite.addon64").Length -gt 1000) 'an older suite is updated'
+Remove-Item "$u\mods\beamng_perfsuite.zip"
+Invoke-Setup check $at
+Test-That ($text -match 'Update  F3 menu.*missing or changed') 'a missing file is seen'
+Set-File "$b\FrameWarpHub.addon64" 'old'; Set-File "$b\FrameWarpInstaller.manifest.txt" "# x`r`nfile:FrameWarpHub.addon64`r`n"; Set-File "$u\mods\framewarp_bridge.zip" 'old'
+Invoke-Setup install $at
+Test-That (-not (Test-Path "$b\FrameWarpHub.addon64") -and -not (Test-Path "$b\FrameWarpInstaller.manifest.txt") -and -not (Test-Path "$u\mods\framewarp_bridge.zip") -and (Test-Path "$u\mods\beamng_perfsuite.zip")) 'an old version installed later is removed'
+Invoke-Setup check $at
+Test-That ($text -match 'Ready  F3 menu') 'all well after that'
+(Get-Content $manifest) -replace '^version\|suite\|.*', 'version|suite|99.0.0' | Set-Content $manifest
+Invoke-Setup install $at 1
+Test-That ($text -match 'newer than this setup') 'an older setup leaves a newer suite alone'
+Invoke-Setup uninstall $at
+Remove-Item "$b\PerfSuiteBackup" -Recurse -ErrorAction Ignore  # copies of the old versions
+$diff = Compare-Object $before (Get-Tree $g)
+Test-That (-not $diff) "uninstall puts everything back: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+Test-That (-not (Test-Path "$u\mods\unpacked\ZipNativDLSS_1.1_rtx5000")) 'no empty mod folder stays'
 
 # ---- older versions, another hook, and ReShade already there
 $g = New-Game old; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")

@@ -39,8 +39,8 @@ namespace PerfSuite.Setup
             var file = Directory.Exists(target) ? Util.FindFile(target, Game.Latewarp) : null;
             if (file != null) return file;
             if (output.Has("not available from this account") || output.Has("No subscription"))
-                throw new Exception("THE FINALS isn't in this Steam account's library. It's free: add it on its Steam page (no need to install it), then press Update.");
-            throw new Exception("Steam didn't send the file. Everything else is installed; press Update to try again.");
+                throw new Exception("THE FINALS isn't in this Steam account's library. It's free: add it on its Steam page (no need to install it), then try again.");
+            throw new Exception("Steam didn't send the file. Everything else is installed. Try again.");
         }
 
         static string Run(Installer s, string exe, string args, string dir, CancellationToken cancel, out bool shown)
@@ -62,7 +62,7 @@ namespace PerfSuite.Setup
                     if (m == null) return;
                     seen = true;
                     s.Ui.ShowQr(m);
-                    s.Ui.Step(65, "Scan the code with the Steam app on your phone");
+                    s.Ui.Step(65, "Waiting for you to scan the code");
                 }
                 DataReceivedEventHandler read = (o, e) =>
                 {

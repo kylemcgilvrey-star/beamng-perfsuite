@@ -51,9 +51,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 ## Not tested
 
 - The Steam sign-in by QR code (needs the owner's phone).
-- Installing Zip's real download with "Add DLSS 5": his zip wasn't on the PC, so a stand-in with the same layout was used.
+- Zip's real download, about 350 MB. Version 1.0.0 would have refused it, because it now holds an unpacked mod. 1.1.0 is tested with
+  a stand-in made after the file list on Nexus Mods.
+- RTX 20, 30 and 40 cards, a PC without Microsoft's C++ runtime, and Windows 10.
 - A BeamMP server. The switch-off is covered by the automatic tests only.
-- A controller. The warp uses the game's camera, so it doesn't know which device turned it.
 - Which DLSS 5 style is which was worked out by comparing pictures: 0 Default, 1 Natural, 2 Cinematic. NVIDIA's labels aren't in the files.
 ## To judge by eye
 

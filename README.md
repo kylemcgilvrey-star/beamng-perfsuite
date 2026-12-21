@@ -1,18 +1,40 @@
 # BeamNG Performance Suite
 
-One Windows installer and an in-game **F3** menu for BeamNG.drive (0.41, Direct3D 12): DLSS 5 and multi frame generation
-(through Zip's mod), Reflex, Frame Warp, level of detail and a stats overlay. Single-player only: it switches itself off on
-BeamMP servers.
+DLSS 5, up to 6x frame generation, Reflex, Frame Warp, level of detail and a stats overlay for BeamNG.drive, all in one
+in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Single-player only: it switches itself off on BeamMP servers.
+
+### [Download the installer](https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases/latest/download/BeamNG-Performance-Suite-Setup.exe)
+
+![The installer](docs/setup.png)
 
 ## Install
 
-1. Close BeamNG.
-2. Get `BeamNG-Performance-Suite-Setup.exe` from [Releases](https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases), run it and press **Install**.
-3. For DLSS 5 and frame generation (RTX 50): download [Zip's DLSS 5 mod](https://www.nexusmods.com/beamngdrive/mods/472) yourself, then press **Add DLSS 5** and pick the zip.
-4. Start BeamNG and press **F3**. **F4** switches Frame Warp on and off. Both can be changed in Options > Controls.
+1. Close BeamNG. If it's new on this PC, start it once first.
+2. Run the installer and press **Install**. It finds the game, checks what is there, updates anything old and adds what's missing.
+3. **DLSS 5:** the installer opens [Zip's mod](https://www.nexusmods.com/beamngdrive/mods/472?tab=files) and names the download for your card. Sign in to Nexus Mods (free) and
+   press Manual download. The installer sees the finished download and adds it.
+4. **Frame Warp:** add [THE FINALS](https://store.steampowered.com/app/2073850/) (free) to your Steam library, then scan the QR code with the Steam app on your phone. Only one 1 MB file
+   is downloaded, not the game.
+5. Start BeamNG and press **F3**. **F4** switches Frame Warp on and off.
 
-**Uninstall** in the same program puts back every file and game setting it replaced.
+You can skip 3 and 4 and do them later. **Uninstall** in the same program puts back every file and game setting it replaced.
 
+**"Windows protected your PC"?** The installer isn't signed yet, so Chrome and Windows warn about it. Only go on if you got it
+from this page: in Chrome pick Keep, in Windows pick More info, then Run anyway. `SHA256.txt` next to it has its checksum.
+
+## Which cards
+
+| Card | What works |
+| --- | --- |
+| RTX 50 | Everything. Tested on an RTX 5070 |
+| RTX 20, 30, 40 | The menu, overlay, Reflex and level of detail should work, but haven't been tested. Zip's DLSS 5 and frame generation are experimental there and optional |
+| Other cards | Not supported |
+
+## Updates
+
+The installer looks for a newer version of itself each time it starts and can replace itself. It also shows the version of
+every part, updates ReShade, the menu and the add-ons, removes older versions (FrameWarp for BeamNG, Reflex2Warp) and keeps your
+settings. When Zip releases a new version, download it and open the installer: it sees it.
 ## What is in here
 
 | Folder | Part |
@@ -27,4 +49,4 @@ GitHub Actions builds and tests every part on every push. See `docs/PLAN.md` (de
 `docs/SIGNING.md` (code signing).
 
 Nothing from NVIDIA or Zip is included. The installer gets NVIDIA's `nvngx_latewarp.dll` from the user's own Steam library,
-ReShade from reshade.me, and checks every download by SHA-256.
+ReShade from reshade.me and the C++ runtime from Microsoft, and checks every download by SHA-256 or NVIDIA's signature.

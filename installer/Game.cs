@@ -122,7 +122,14 @@ namespace PerfSuite.Setup
             catch (Exception) { }
         }
 
-        public static bool Rtx50 { get { ReadGpu(); return Regex.IsMatch(Gpu ?? "", @"RTX\s*50\d\d", RegexOptions.IgnoreCase); } }
+        // 20, 30, 40 or 50 for a GeForce RTX card, else 0. Zip has one download for each.
+        public static int Series { get { ReadGpu(); return SeriesFrom(Gpu); } }
+        public static int SeriesFrom(string gpu) { var m = Regex.Match(gpu ?? "", @"GeForce RTX\s*([2-5]0)\d\d", RegexOptions.IgnoreCase); return m.Success ? int.Parse(m.Groups[1].Value) : 0; }
+
+        // DLSS 5 came with this driver.
+        static readonly Version Dlss5Driver = new Version(616, 64);
+
+        public string GameVersion() { var v = FileVersionInfo.GetVersionInfo(In(Exe)); return v.FileMajorPart + "." + v.FileMinorPart; }
 
         public string Renderer()
         {
@@ -164,33 +171,31 @@ namespace PerfSuite.Setup
             return found;
         }
 
+        // The PC and the game. What setup itself puts in place is in Part.
         public static List<Check> CheckAll(Game g)
         {
             var c = new List<Check>();
             var v = Environment.OSVersion.Version;
             c.Add(Environment.Is64BitOperatingSystem && v.Major >= 10 ? new Check("Windows", State.Ok, (v.Build >= 22000 ? "Windows 11" : "Windows 10") + ", 64-bit") : new Check("Windows", State.Fail, "64-bit Windows 10 or 11 is needed"));
             ReadGpu();
-            var driver = Driver != null ? ", driver " + Driver : "";
             if (Gpu == null) c.Add(new Check("Graphics card", State.Fail, "No NVIDIA card found. An RTX card is needed"));
-            else if (!Gpu.Has("RTX")) c.Add(new Check("Graphics card", State.Fail, Gpu + ". An RTX card is needed"));
-            else c.Add(new Check("Graphics card", Rtx50 ? State.Ok : State.Info, Gpu + driver + (Rtx50 ? "" : ". DLSS 5 and multi frame generation need an RTX 50 card")));
-            if (g == null) { c.Add(new Check("BeamNG.drive", State.Fail, "Not found. Click Change folder and pick the game's folder")); return c; }
-            c.Add(new Check("BeamNG.drive", State.Ok, Path.GetDirectoryName(g.Bin64)));
-            c.Add(g.Writable() ? new Check("Game folder", State.Ok, "Can be changed") : new Check("Game folder", State.Fail, "Windows doesn't allow changes. Restart setup as administrator"));
+            else if (!Gpu.Has("RTX")) c.Add(new Check("Graphics card", State.Fail, Gpu + " can't run this. An RTX card is needed"));
+            else if (System.Version.TryParse(Driver, out var d) && d < Dlss5Driver) c.Add(new Check("Graphics driver", State.Warn, "Driver " + Driver + " is older than DLSS 5. Update it to " + Dlss5Driver + " or newer"));
+            else c.Add(new Check("Graphics card", State.Ok, Gpu.Replace("NVIDIA ", "") + (Driver != null ? ", driver " + Driver : "")));
+            if (g == null) { c.Add(new Check("BeamNG.drive", State.Fail, "BeamNG.drive wasn't found. Pick its folder")); return c; }
+            var version = g.GameVersion();
+            c.Add(System.Version.TryParse(version, out var game) && game > new Version(0, 1) && game < new Version(0, 41)
+                ? new Check("BeamNG.drive", State.Warn, "BeamNG " + version + " is older than this was made for. Update it to 0.41 on Steam") : new Check("BeamNG.drive", State.Ok, "Version " + version));
+            if (!Directory.Exists(g.User)) c.Add(new Check("First start", State.Fail, "Start BeamNG once and close it, then check again. It has to make its settings folder"));
+            if (!g.Writable()) c.Add(new Check("Game folder", State.Fail, "Windows doesn't allow changes to the game folder"));
+            if (Running && !Program.Testing) c.Add(new Check("Game open", State.Fail, "BeamNG is running. Close it, then check again"));
             var r = g.Renderer();
-            c.Add(r == null ? new Check("Renderer", State.Info, "Not known until the game has run once. Direct3D 12 is needed")
-                : r == "D3D12" ? new Check("Renderer", State.Ok, "Direct3D 12") : new Check("Renderer", State.Warn, r + ". Pick Direct3D 12 in the BeamNG launcher"));
-            c.Add(Dlss5.Present(g) ? new Check("DLSS 5", State.Ok, "Zip's DLSS 5 mod is installed")
-                : Dlss5.DisabledLoader(g) != null ? new Check("DLSS 5", State.Info, "Installed but switched off. Install turns it back on")
-                : new Check("DLSS 5", State.Info, Rtx50 ? "Not installed. Use Add DLSS 5 with Zip's download" : "Needs an RTX 50 card. The game's own DLSS works"));
-            if (g.Setting("GraphicHDREnabled") == "true" && Dlss5.Present(g)) c.Add(new Check("HDR", State.Warn, "On in BeamNG, so frame generation makes no frames. Turn it off with F3 in the game"));
-            c.Add(g.HasLatewarp ? new Check("Frame Warp file", State.Ok, "NVIDIA's " + Latewarp + " is in place") : new Check("Frame Warp file", State.Info, "Setup gets it from Steam with a QR sign-in"));
+            if (r != null && r != "D3D12") c.Add(new Check("Renderer", State.Warn, "BeamNG runs on " + r + ". Pick Direct3D 12 in its launcher"));
+            if (g.Setting("GraphicHDREnabled") == "true" && Dlss5.Present(g)) c.Add(new Check("HDR", State.Warn, "HDR is on in BeamNG, so frame generation makes no frames. Setup turns it off"));
             var clash = g.Clashes();
-            c.Add(clash.Count == 0 ? new Check("Other hooks", State.Ok, "Nothing that clashes") : new Check("Other hooks", State.Warn, string.Join(", ", clash) + ". Moved to a backup when you install"));
-            c.Add(g.Installed ? new Check("Performance Suite", State.Ok, "Installed" + (g.Version() is string iv ? ", version " + iv : "")) : new Check("Performance Suite", State.Info, "Not installed"));
+            if (clash.Count > 0) c.Add(new Check("Other mods", State.Warn, string.Join(", ", clash) + " would clash. Setup moves " + (clash.Count == 1 ? "it" : "them") + " to a backup"));
             return c;
         }
-
         public string Version() { var i = new Manifest(Bin64).Find("version", "suite"); return i != null && i.Length > 2 ? i[2] : null; }
     }
 }
