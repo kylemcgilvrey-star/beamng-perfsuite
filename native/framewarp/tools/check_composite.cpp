@@ -16,6 +16,7 @@ void logf(Log, const char* fmt, ...) {
     va_end(args);
     std::puts("");
 }
+namespace hud { void request_trace() {} }  // hud_capture.cpp needs ReShade's events
 }  // namespace r2w
 
 #define REQUIRE(x) do { if (!(x)) { std::fprintf(stderr, "Composite test failed at line %d: %s\n", __LINE__, #x); return 1; } } while (0)
