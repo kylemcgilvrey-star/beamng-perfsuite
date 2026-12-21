@@ -3,6 +3,7 @@
 #include <ws2tcpip.h>
 
 #include "suite_link.h"
+#include "hooks.h"
 #include "hud_capture.h"
 #include "settings.h"
 #include "warp.h"
@@ -218,8 +219,30 @@ void apply_camera_kind() {
     s.near_exclude = 0;           // nothing near the camera is a held weapon
 }
 
+// Frame generation being switched on rebuilds its swap chain and features on other threads and queues. Work of ours in
+// between could hang the GPU (seen twice on an RTX 5070), so Frame Warp stays off until it has settled.
+bool switching() {
+    static bool was = false;
+    static int64_t since = 0;
+    const int64_t now = qpc_now();
+    const bool on = hooks::g_info.fg_qpc.load() && ms_since(hooks::g_info.fg_qpc.load()) < 1000.0;
+    bool asked;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        asked = g_packet.hold && g_packet_qpc && ms_since(g_packet_qpc) < 500.0;
+    }
+    if (on != was || asked) since = now;
+    was = on;
+    return since && ms_since(since) < 2000.0;
+}
+
 void apply_settings() {
     apply_camera_kind();
+    static bool wanted = true, held = false;
+    const bool hold = switching();
+    if (hold != held) logf(Log::info, hold ? "paused while frame generation is switched" : "resumed, frame generation has settled");
+    held = hold;
+    struct Apply { ~Apply() { g_settings.enabled = wanted && !held; } } apply;
     Request r;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -228,9 +251,9 @@ void apply_settings() {
         r = g_request;
     }
     Settings& s = g_settings;
-    const bool changed = s.enabled != r.enabled || s.fg_support != r.with_fg || s.mouse_turns != r.mouse || s.latency_reduction != r.reduction ||
+    const bool changed = wanted != r.enabled || s.fg_support != r.with_fg || s.mouse_turns != r.mouse || s.latency_reduction != r.reduction ||
                          s.edge_blur != r.edge || s.clean_warp != r.clean;
-    s.enabled = r.enabled;
+    s.enabled = wanted = r.enabled;
     s.fg_support = r.with_fg;
     s.mouse_turns = r.mouse;
     s.latency_reduction = r.reduction;

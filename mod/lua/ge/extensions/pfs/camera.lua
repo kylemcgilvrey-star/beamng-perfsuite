@@ -17,9 +17,19 @@ local function connect(p)
   M.error = not ok and tostring(err) or nil
 end
 
-function M.packet(n, pos, r, u, f, fov, near, kind, pivot)
-  return string.format('PFS1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g %d %.5g',
-    n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov, near, kind, pivot)
+function M.packet(n, pos, r, u, f, fov, near, kind, pivot, hold)
+  return string.format('PFS1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g %d %.5g %d',
+    n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov, near, kind, pivot, hold and 1 or 0)
+end
+
+-- Frame Warp pauses while frame generation is being switched (see suite_link.cpp).
+local lastFg, holdUntil = nil, 0
+function M.hold()
+  local c, now = extensions.pfs_core, os.clock()
+  local fg = tostring(c.zip('fg')) .. ' ' .. tostring(c.zip('fgMode')) .. ' ' .. tostring(c.hdrOn()) .. ' ' .. tostring(c.dlssPicked())
+  if lastFg and fg ~= lastFg then holdUntil = now + 2 end
+  lastFg = fg
+  return now < holdUntil
 end
 
 -- What the camera turns around: 0 itself, anywhere (free camera); 1 itself, on or in the car; 2 the car, at a distance.
@@ -44,7 +54,8 @@ function M.onPreRender()
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
   if not (pos and r and u and f) then return end
   frame = frame + 1
-  if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), 0.1, M.kind(pos, f))) then M.sent = M.sent + 1 end
+  local kind, pivot = M.kind(pos, f)
+  if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), 0.1, kind, pivot, M.hold())) then M.sent = M.sent + 1 end
 end
 
 return M

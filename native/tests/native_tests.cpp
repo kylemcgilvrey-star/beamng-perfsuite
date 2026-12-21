@@ -10,17 +10,17 @@ static int failed = 0, passed = 0;
 int main() {
     using namespace pfs;
     CameraPacket p;
-    CHECK(parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5", p));
+    CHECK(parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5 0", p));
     CHECK(p.n == 7 && p.pos[1] == -2 && p.fwd[1] == 1 && p.up[2] == 1 && p.fov > 1.13f && p.near_plane == 0.1f);
     CHECK(!parse_camera("PFS2 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1", p));       // another version
     CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1", p));           // cut off
-    CHECK(!parse_camera("PFS1 7 1.5 -2 3 2 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5", p));       // not a unit vector
-    CHECK(!parse_camera("PFS1 7 1.5 -2 3 0 1 0 0 0 1 0 1 0 1.1344 0.1 2 6.5", p));       // right along forward
-    CHECK(!parse_camera("PFS1 7 nan -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5", p));
-    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 4 0.1 2 6.5", p));            // impossible field of view
-    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 3 0", p));    // unknown kind of camera
-    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 0", p));    // turns around nothing
-    CHECK(parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 0 0", p) && p.kind == 0);
+    CHECK(!parse_camera("PFS1 7 1.5 -2 3 2 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5 0", p));       // not a unit vector
+    CHECK(!parse_camera("PFS1 7 1.5 -2 3 0 1 0 0 0 1 0 1 0 1.1344 0.1 2 6.5 0", p));       // right along forward
+    CHECK(!parse_camera("PFS1 7 nan -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 6.5 0", p));
+    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 4 0.1 2 6.5 0", p));            // impossible field of view
+    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 3 0 0", p));    // unknown kind of camera
+    CHECK(!parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 2 0 0", p));    // turns around nothing
+    CHECK(parse_camera("PFS1 7 1.5 -2 3 1 0 0 0 0 1 0 1 0 1.1344 0.1 0 0 0", p) && p.kind == 0);
 
     CHECK(generated_edge(0) < generated_edge(0.5f) && generated_edge(0.5f) < generated_edge(1));
     CHECK(generated_edge(5) == generated_edge(1));
