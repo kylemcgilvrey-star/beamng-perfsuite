@@ -16,6 +16,8 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "../../common/game_window.hpp"
+
 extern "C" __declspec(dllexport) const char* NAME = "BeamNG Frame Warp";
 extern "C" __declspec(dllexport) const char* DESCRIPTION =
     "Frame Warp for BeamNG.drive, part of BeamNG Performance Suite. Based on Reflex2Warp by JeanueOW (MIT).";
@@ -68,7 +70,7 @@ void start() {
 // ----------------------------------------------------------------------------------------------------
 
 void on_init_swapchain(reshade::api::swapchain* swapchain, bool) {
-    if (!swapchain || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
+    if (!swapchain || !pfs::is_game_window(swapchain->get_hwnd()) || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
     start();
     g_device = swapchain->get_device();
     link::start();
@@ -78,7 +80,7 @@ void on_init_swapchain(reshade::api::swapchain* swapchain, bool) {
 }
 
 void on_destroy_swapchain(reshade::api::swapchain* swapchain, bool) {
-    if (!swapchain || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
+    if (!swapchain || !pfs::is_game_window(swapchain->get_hwnd()) || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
     ue4::suspend();
     hud::on_destroy_swapchain(swapchain);
     g_warp.on_destroy_swapchain(swapchain);
@@ -103,7 +105,7 @@ bool game_in_foreground() {
 
 void on_present(reshade::api::command_queue* queue, reshade::api::swapchain* swapchain, const reshade::api::rect*, const reshade::api::rect*,
                 uint32_t, const reshade::api::rect*) {
-    if (!swapchain || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
+    if (!swapchain || !pfs::is_game_window(swapchain->get_hwnd()) || swapchain->get_device()->get_api() != reshade::api::device_api::d3d12) return;
     const PresentGuard guard;
     if (!guard.entered) return;
     start();

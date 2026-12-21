@@ -14,6 +14,7 @@
 #include <string>
 #include <thread>
 
+#include "../common/game_window.hpp"
 #include "../common/json_lite.hpp"
 #include "../common/user_folder.hpp"
 
@@ -348,14 +349,14 @@ void on_destroy_device(device* dev) {
 }
 
 void on_init_swapchain(swapchain* sc, bool) {
-    if (sc->get_device() != g_device) return;
+    if (sc->get_device() != g_device || !pfs::is_game_window(sc->get_hwnd())) return;
     const resource_desc d = g_device->get_resource_desc(sc->get_back_buffer(0));
     g_width = d.texture.width;
     g_height = d.texture.height;
 }
 
 void on_present(command_queue* queue, swapchain* sc, const rect*, const rect*, uint32_t, const rect*) {
-    if (!g_device || sc->get_device() != g_device) return;
+    if (!g_device || sc->get_device() != g_device || !pfs::is_game_window(sc->get_hwnd())) return;
     g_timer.present(reinterpret_cast<ID3D12CommandQueue*>(queue->get_native()));
     if (!g_reflex_on || streamline()) return;
     marker(SIMULATION_END);
@@ -365,7 +366,7 @@ void on_present(command_queue* queue, swapchain* sc, const rect*, const rect*, u
 }
 
 void on_finish_present(command_queue*, swapchain* sc) {
-    if (!g_device || sc->get_device() != g_device) return;
+    if (!g_device || sc->get_device() != g_device || !pfs::is_game_window(sc->get_hwnd())) return;
     ++g_presents;
     g_timer.presented();
     static double since = 0;

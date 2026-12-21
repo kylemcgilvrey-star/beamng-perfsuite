@@ -1,6 +1,7 @@
 // Tests for the parts shared by both add-ons. Builds anywhere: no Windows headers.
 #include <cstdio>
 #include "../common/camera_packet.hpp"
+#include "../common/game_window.hpp"
 #include "../common/json_lite.hpp"
 #include "../common/warp_limits.hpp"
 
@@ -36,6 +37,9 @@ int main() {
     }
     CHECK(kept_share(0.1f, 0, 0.05f, 0) == 0.5f && kept_share(0, 0, 0, 0) == 1 && kept_share(0.1f, 0, 0.2f, 0) == 1);
     CHECK(uncovered(0, 1) == 0 && std::fabs(uncovered(-0.02f, 1) - 0.02f) < 1e-6f);
+
+    CHECK(takes_over(false, 0, 100) && takes_over(true, 100, 200));     // the first window, or a larger one
+    CHECK(!takes_over(true, 3686400, 136528) && !takes_over(true, 100, 100));  // a tool window
 
     json_lite::Value v;
     CHECK(json_lite::parse("{\"a\":true,\"b\":0.5,\"c\":\"x\\\"y\",\"d\":{\"e\":[1,2]}}", v));

@@ -41,6 +41,7 @@ struct Target {
 Target g_targets[kTargets];
 std::atomic<uint32_t> g_bb_w{0}, g_bb_h{0}, g_bb_format{0};
 std::atomic<bool> g_active{false};
+std::atomic<swapchain*> g_watched{nullptr};
 
 // What matters about a graphics pipeline: blending of render target 0 and depth testing.
 enum : uint8_t {
@@ -643,10 +644,12 @@ void on_init_swapchain(swapchain* sc) {
         g_bb_h = d.texture.height;
         g_bb_format = uint32_t(d.texture.format);
     }
+    g_watched = sc;
     g_active = n > 0;
 }
 
-void on_destroy_swapchain(swapchain*) {
+void on_destroy_swapchain(swapchain* sc) {
+    if (sc != g_watched) return;  // an older one, closed after its successor was made
     g_active = false;
     for (int i = 0; i < kTargets; ++i) reset_target(g_targets[i], 0);
 }
