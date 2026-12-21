@@ -149,6 +149,7 @@ struct MotionOptions {
     // A target on one continuous timeline (UE4 own presentation) can come before a direct frame's camera:
     // between the previous camera of the same shot and this one, never further back.
     bool before_picture = false;
+    bool far_ahead = false;      // a direct camera may be continued for 32 ms instead of 16
     bool grouped = false;  // adjacent tokened cameras may straddle a slow FG group
 };
 bool motion_at(int64_t qpc, const Pose& base, bool continue_turn, Motion& out, MotionOptions options = {});

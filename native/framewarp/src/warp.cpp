@@ -1509,6 +1509,7 @@ bool camera_view_at(CamParams& c, int64_t aim, int64_t now, bool mouse, bool mov
     camera::MotionOptions options;
     options.in_game = in_game;
     options.grouped = c.grouped;
+    options.far_ahead = c.direct && in_game && g_settings.scale_lead;
     options.before_picture = before_picture;
     options.orbit = c.direct || c.grouped ? c.orbit : 0.0f;
     options.fit_local = c.direct && c.depth && c.orbit == 0 && g_settings.pivot_mode == 0;
@@ -1909,11 +1910,13 @@ View game_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, in
     // evaluation arrives while its command list is waiting for the GPU.
     if (target.follow && c.base.ok && (c.direct || !mouse)) {
         if (c.direct && now - c.base.t > qpc_freq() / 10) return {};
-        // At most 16 ms past the newest camera, reached at half the latency setting; nothing at 0.
-        const float reach = g_settings.scale_lead ? std::clamp(2.0f * g_settings.latency_reduction, 0.0f, 1.0f) : 1.0f;
+        // Up to 32 ms past the game's camera by the latency setting (and never further than the last frame turned, see
+        // motion_at). The picture reaches the screen later still, so this may be a little after `now`.
+        const bool scaled = g_settings.scale_lead;
+        const double reach = scaled ? 0.032 * double(std::clamp(g_settings.latency_reduction, 0.0f, 1.0f)) : 0.016;
         if (c.direct && reach <= 0) return View{0, 0, {}, true, false};
-        const int64_t lead = c.direct ? int64_t(double(qpc_freq()) * 0.016 * double(reach)) : 0;
-        const int64_t aim = lead ? std::min(now, c.base.t + lead) : horizon_aim(target, c.base.t, now);
+        const int64_t lead = c.direct ? int64_t(double(qpc_freq()) * reach) : 0;
+        const int64_t aim = !lead ? horizon_aim(target, c.base.t, now) : scaled ? c.base.t + lead : std::min(now, c.base.t + lead);
         View v;
         if (!camera_view_at(c, aim, now, mouse, target.move, v, true, nullptr, x, y)) return {};
         v.sampled = false;

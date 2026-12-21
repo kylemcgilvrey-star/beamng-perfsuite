@@ -169,14 +169,16 @@ void stop() {
 
 bool game_camera(camera::FrameCam& c, float aspect) {
     pfs::CameraPacket p;
+    int64_t set = 0;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (!g_packet_qpc || ms_since(g_packet_qpc) > 200.0) return false;
+        if (!g_packet_qpc || ms_since(g_packet_qpc) > 90.0) return false;
         p = g_packet;
+        set = g_packet_qpc;
     }
     c = {};
     c.valid = c.ngx = c.ue4 = true;  // paired with this DLSS evaluation, like a UE4 view
-    c.qpc = qpc_now();
+    c.qpc = set;  // when the game set this camera, well before DLSS gets to it: what the warp has to catch up on
     for (int i = 0; i < 3; ++i) {
         c.pos[i] = p.pos[i];
         c.right[i] = p.right[i];

@@ -758,7 +758,7 @@ bool motion_at(int64_t qpc, const Pose& base, bool continue_turn, Motion& out, M
         const Rel& prev = r[n - 2];
         const int64_t span = s[n - 1].t - s[n - 2].t;
         const int64_t freq = qpc_freq();
-        int64_t budget = base.ngx ? freq * 16 / 1000 : freq / 20;
+        int64_t budget = base.ngx ? freq * (options.far_ahead ? 32 : 16) / 1000 : freq / 20;
         if (base.ngx && !in_game && continue_turn && s[n - 1].t == bt && span > 0 && span <= freq / 10) {
             // At low frame rates 16 ms leaves most of a held pan motionless.
             // Continue only a consistent angular velocity, never across a cut.
