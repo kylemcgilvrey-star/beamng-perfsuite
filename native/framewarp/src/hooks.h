@@ -107,6 +107,8 @@ bool frame_ref(uint32_t index, int64_t& acc_x, int64_t& acc_y, int64_t& qpc);
 // The index of the frame being presented (its PRESENT_START marker, the same number as its Streamline
 // frame token). Frame generation can distribute presents across several worker threads.
 bool present_frame(uint32_t& index, bool frame_generation);
+// The game frame this thread last tagged resources for (slSetTagForFrame), if that was just now.
+bool thread_frame(uint32_t& index);
 
 // Where nvngx_dlss.dll was loaded from (the folder nvngx_latewarp.dll has to go to), or empty.
 const wchar_t* dlss_folder();

@@ -194,6 +194,10 @@ public:
     bool capture_hudless(ID3D12GraphicsCommandList* list, ID3D12Resource* source_texture, uint32_t state, HudSource source,
                          const uint32_t* extent = nullptr);
     bool capture_hud_draw(ID3D12GraphicsCommandList* list, ID3D12Resource* texture, uint32_t state);
+    // BeamNG: the scene without the UI, then the same frame's picture with it (see hud_capture.cpp). `tagged` is set when
+    // the scene was kept for frame generation; then the finished picture has to follow.
+    bool capture_game_scene(ID3D12GraphicsCommandList* list, ID3D12Resource* scene, uint32_t state, bool has_index, uint32_t index, int64_t& tagged);
+    bool capture_game_ui(ID3D12GraphicsCommandList* list, ID3D12Resource* finished, uint32_t state, uint32_t index, int64_t tagged);
     void invalidate_capture(HudSource source);
 
     uint64_t present_count() const;

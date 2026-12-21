@@ -5955,6 +5955,36 @@ bool Warp::capture_hud_draw(ID3D12GraphicsCommandList* list, ID3D12Resource* tex
     return snapshot_fg_tag(g_tags_draw, t, draw.tagged);
 }
 
+bool Warp::capture_game_scene(ID3D12GraphicsCommandList* list, ID3D12Resource* scene, uint32_t state, bool has_index, uint32_t index, int64_t& tagged) {
+    tagged = 0;
+    if (!list || !scene || !g_settings.enabled || !g_settings.hud_enable) return false;
+    if (!has_index || !saving_fg_tags()) return capture_hudless(list, scene, state, HudSource::pattern_final);
+    SlTag t;
+    t.type = 2;
+    t.list = list;
+    t.resource = scene;
+    t.state = state;
+    t.has_index = true;
+    t.index = index;
+    t_hud_draw = {};
+    const bool ok = snapshot_fg_tag(g_tags_hudless, t);
+    tagged = t_hud_draw.tagged;
+    t_hud_draw = {};
+    return ok;
+}
+
+bool Warp::capture_game_ui(ID3D12GraphicsCommandList* list, ID3D12Resource* finished, uint32_t state, uint32_t index, int64_t tagged) {
+    if (!list || !finished || !tagged || ms_since(tagged) > 100.0 || !g_settings.enabled || !g_settings.hud_enable) return false;
+    SlTag t;
+    t.type = 2;
+    t.list = list;
+    t.resource = finished;
+    t.state = state;
+    t.has_index = true;
+    t.index = index;
+    return snapshot_fg_tag(g_tags_draw, t, tagged);
+}
+
 void Warp::on_sl_tag(const SlTag& t) {
     if (!t.resource || !g_settings.enabled) return;
     if (t.type == 2) {  // HUD-less colour

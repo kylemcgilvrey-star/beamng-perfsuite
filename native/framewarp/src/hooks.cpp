@@ -1013,6 +1013,9 @@ void handle_tags(const void* viewport, const void* tags, uint32_t count, void* c
     }
 }
 
+thread_local uint32_t t_frame = 0;
+thread_local int64_t t_frame_time = 0;
+
 int hk_set_tag(const void* viewport, const void* tags, uint32_t count, void* cmd) {
     handle_tags(viewport, tags, count, cmd, false, 0, true);
     return g_set_tag_orig(viewport, tags, count, cmd);
@@ -1020,7 +1023,11 @@ int hk_set_tag(const void* viewport, const void* tags, uint32_t count, void* cmd
 int hk_set_tag_for_frame(const void* frame, const void* viewport, const void* tags, uint32_t count, void* cmd) {
     uint32_t index = 0;
     const bool has_index = token_index(frame, index);
-    if (has_index) g_info.sl_frame_tokens = true;
+    if (has_index) {
+        g_info.sl_frame_tokens = true;
+        t_frame = index;
+        t_frame_time = qpc_now();
+    }
     handle_tags(viewport, tags, count, cmd, has_index, index, false);
     return g_set_tag_frame_orig(frame, viewport, tags, count, cmd);
 }
@@ -1539,6 +1546,11 @@ bool present_frame(uint32_t& index, bool frame_generation) {
     if (!f) return false;
     index = uint32_t(f);
     return true;
+}
+
+bool thread_frame(uint32_t& index) {
+    index = t_frame;
+    return t_frame_time && ms_since(t_frame_time) < 100.0;
 }
 
 void on_sl_constants(const void* values, const void* frame, const void* viewport) { handle_constants(values, frame, viewport); }

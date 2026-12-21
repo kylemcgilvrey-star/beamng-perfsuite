@@ -1,4 +1,5 @@
 #include "hud_capture.h"
+#include "hooks.h"
 #include "settings.h"
 #include "warp.h"
 
@@ -77,6 +78,22 @@ struct ListState {
     bool trace_dispatches = false;  // this list changed a screen-sized texture: its dispatches are traced
 };
 thread_local ListState t_list;
+
+// BeamNG: a compute shader writes the finished scene into a texture of the back buffer's size and format, one draw puts
+// that scene and the UI together in a second texture (`g_compose`), and that one is copied to the swap chain. All of it
+// is recorded on one thread. The scene is copied just before the second texture is drawn: the picture without the UI.
+struct GameUi {
+    uint64_t scene = 0;         // the last finished scene and its state
+    uint32_t scene_state = 0;
+    bool taken = false;
+    uint64_t drawn = 0;         // changed from render target to copy source
+    uint64_t swap_target = 0;   // left the present state
+    int64_t tagged = 0;         // the scene kept for frame generation and its frame
+    uint32_t index = 0;
+};
+thread_local GameUi t_ui;
+std::atomic<uint64_t> g_compose{0};
+std::atomic<uint64_t> g_game_scenes{0};
 
 bool tracing(uint64_t frame) {
     const uint64_t from = g_trace_from.load(std::memory_order_relaxed);
@@ -406,6 +423,45 @@ bool on_dispatch(command_list* cmd, uint32_t x, uint32_t y, uint32_t z) {
     return false;
 }
 
+void game_ui_barrier(command_list* cmd, uint64_t res, uint32_t before, uint32_t after, uint64_t frame, bool trace) {
+    constexpr uint32_t srv = uint32_t(resource_usage::shader_resource), uav = uint32_t(resource_usage::unordered_access),
+                       rt = uint32_t(resource_usage::render_target);
+    GameUi& u = t_ui;
+    if (before & kSpecialUsage) {
+        u.swap_target = res;
+        return;
+    }
+    const bool readable = !(after & (kSpecialUsage | uav | rt)) && (after & srv);
+    if (before == uav && readable) {
+        const resource_desc d = cmd->get_device()->get_resource_desc(resource{res});
+        if (screen_sized(d) && d.texture.samples == 1 && d.texture.levels == 1 &&
+            format_to_typeless(d.texture.format) == format_to_typeless(format(g_bb_format.load()))) {
+            u.scene = res;
+            u.taken = false;
+        }
+    }
+    if (res == u.scene) u.scene_state = readable ? after : 0;
+    u.drawn = before == rt && after == uint32_t(resource_usage::copy_source) ? res : u.drawn == res ? 0 : u.drawn;
+    if (after != rt || res != g_compose.load(std::memory_order_relaxed) || !u.scene || u.scene == res || u.taken || !u.scene_state) return;
+    u.taken = true;
+    u.tagged = 0;
+    const bool has_index = hooks::thread_frame(u.index);
+    if (!g_warp.capture_game_scene(reinterpret_cast<ID3D12GraphicsCommandList*>(cmd->get_native()), reinterpret_cast<ID3D12Resource*>(u.scene),
+                                   u.scene_state, has_index, u.index, u.tagged)) return;
+    ++g_game_scenes;
+    if (trace) trace_line(frame, "copied the scene before the game adds its UI (frame token %d)", has_index ? int(u.index) : -1);
+}
+
+void game_ui_copy(command_list* cmd, uint64_t src, uint64_t dst) {
+    GameUi& u = t_ui;
+    if (!src || src != u.drawn || dst != u.swap_target) return;
+    if (g_compose.exchange(src) != src) logf(Log::info, "HUD: the game puts its scene and UI together in texture %llx", static_cast<unsigned long long>(src));
+    if (u.tagged)
+        g_warp.capture_game_ui(reinterpret_cast<ID3D12GraphicsCommandList*>(cmd->get_native()), reinterpret_cast<ID3D12Resource*>(src),
+                               D3D12_RESOURCE_STATE_COPY_SOURCE, u.index, u.tagged);
+    u = {};
+}
+
 void on_barrier(command_list* cmd, uint32_t count, const resource* resources, const resource_usage* old_states, const resource_usage* new_states) {
     if (!watching() || !resources || !old_states || !new_states) return;
     const uint64_t frame = g_warp.present_count();
@@ -444,6 +500,7 @@ void on_barrier(command_list* cmd, uint32_t count, const resource* resources, co
                 t_hud_draw.copy(nullptr, 0);
             }
         }
+        game_ui_barrier(cmd, res, before, after, frame, trace);
         const int ti = find_target(res);
         if (ti < 0) continue;
         Target& t = g_targets[ti];
@@ -528,6 +585,7 @@ void on_copy_to(command_list* cmd, uint64_t src, uint64_t dst, bool full_copy = 
         describe(b, sizeof(b), cmd->get_device(), dst);
         trace_line(frame, "copy %s -> %s", a, b);
     }
+    if (full_copy && patterns_on()) game_ui_copy(cmd, src, dst);
     const int ti = find_target(dst);
     if (ti < 0) return;
     Target& t = g_targets[ti];
@@ -565,6 +623,8 @@ bool on_copy_texture_region(command_list* cmd, resource src, uint32_t src_sub, c
 
 void on_destroy_resource(device*, resource res) {
     if (!res.handle) return;
+    uint64_t compose = res.handle;
+    g_compose.compare_exchange_strong(compose, 0);
     for (int i = kFinalBase; i < kTargets; ++i)
         if (g_targets[i].res.load() == res.handle) reset_target(g_targets[i], 0);
 }
