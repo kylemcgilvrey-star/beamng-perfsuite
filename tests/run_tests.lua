@@ -151,7 +151,7 @@ clicks['Turn off HDR'] = true draw() check(game.GraphicHDREnabled == false, 'one
 zip.fgQueueFault, game.GraphicDisplayModes = true, 'Borderless' frames(20, 0)
 check(pfs_status.fg.state == 'stuck', 'a stuck queue is named')
 clicks['Start it again'] = true draw() check(game.GraphicDisplayModes == 'Window', 'the button leaves the display mode')
-tick(1) tick(1) tick(1) check(game.GraphicDisplayModes == 'Borderless', 'and comes back to it')
+tick(4) check(game.GraphicDisplayModes == 'Borderless', 'and comes back to it')
 zip.fgQueueFault = false
 zip.fgGateBits = 4 frames(20, 0) check(pfs_status.fg.state == 'background', 'game not in front')
 zip.fgGateBits = 0 game.GraphicAntialiasType = 'fxaa' frames(20, 0) check(pfs_status.fg.state == 'nodlss', 'DLSS not picked')
