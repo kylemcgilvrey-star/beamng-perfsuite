@@ -27,10 +27,9 @@ New-Item -ItemType Directory -Force out | Out-Null
 Copy-Item build/Release/BNGPerfSuite.addon64, build/framewarp/Release/BNGFrameWarp.addon64, build/framewarp/Release/BNGFrameWarp_input.exe out/
 Copy-Item native/framewarp/LICENSE out/BNGFrameWarp-LICENSE.txt
 Copy-Item native/framewarp/THIRD_PARTY_NOTICES.md out/BNGFrameWarp-THIRD_PARTY_NOTICES.md
-& ./build/Release/native_tests.exe
 $PSNativeCommandUseErrorActionPreference = $false
 $bad = @()
-foreach ($t in Get-ChildItem build -Recurse -Filter 'check_*.exe') {
+foreach ($t in Get-ChildItem build -Recurse -Include 'check_*.exe', 'native_tests.exe') {
     "== $($t.Name)"
     Push-Location native/framewarp
     $text = & $t.FullName 2>&1 | Select-Object -Last 25

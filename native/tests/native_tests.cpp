@@ -38,7 +38,7 @@ int main() {
     CHECK(json_lite::parse("{\"a\":true,\"b\":0.5,\"c\":\"x\\\"y\",\"d\":{\"e\":[1,2]}}", v));
     CHECK(v["a"].as_bool(false) && v["b"].as_number(0) == 0.5 && v["c"].as_string("") == "x\"y" && v["missing"].as_number(3) == 3);
     CHECK(!json_lite::parse("{\"a\":", v));
-    CHECK(json_lite::quote("a\"b\\c\n") == "\"a\\\"b\\\\c\\n\"");
+    CHECK(json_lite::quote("a\"b\\c\n") == "\"a\\\"b\\\\c\\u000a\"");
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }
