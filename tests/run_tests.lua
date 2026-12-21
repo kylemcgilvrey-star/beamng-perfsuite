@@ -202,6 +202,13 @@ pfs_main.onExit() check(near(vars['$pref::TS::detailAdjust'], 2), 'leaving puts 
 check(bal.color == 0 and bal.var == 0 and bal.width == 0 and bal.window == 0, 'ImGui pushes and pops match')
 check(#errors == 0, 'no errors logged: ' .. tostring(errors[1]))
 
+-- The main menu unloads every extension whose name isn't on the game's "manual" list.
+local loaded, manual = {}, {}
+local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true end, setExtensionUnloadMode = function(n, mode) manual[n] = mode end }, { __index = _G })
+setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
+local count = 0
+for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
+check(count == 8, 'all eight parts are loaded')
 -- the key files
 local function read(p) local f = assert(io.open(MOD .. p)) local s = f:read('*a') f:close() return json.decode(s) end
 local actions, map = read('/lua/ge/extensions/core/input/actions/pfs.json'), read('/settings/inputmaps/keyboard_pfs.json')

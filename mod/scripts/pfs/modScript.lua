@@ -3,7 +3,7 @@ for _, name in ipairs({ 'core', 'status', 'lod', 'camera', 'overlay', 'diagnosti
   local path = 'pfs/' .. name
   local ok, err = pcall(function()
     load(path)
-    setExtensionUnloadMode(path, 'manual')
+    setExtensionUnloadMode('pfs_' .. name, 'manual')  -- its name, not its path: the main menu unloads every other extension
   end)
   if not ok then log('E', 'PerfSuite', 'Could not load ' .. path .. ': ' .. tostring(err)) end
 end
