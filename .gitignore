@@ -1,0 +1,7 @@
+/build*/
+/out/
+/native/deps/
+/native/framewarp/deps/
+/installer/payload/
+bin/
+obj/

@@ -1,0 +1,110 @@
+-- BeamNG Performance Suite: reads what the add-ons and Zip's mod report, and sends the add-ons their settings.
+local M = {}
+local function C() return extensions.pfs_core end
+
+local SUITE, WARP = '/settings/perfsuite/suite_status.json', '/settings/perfsuite/framewarp_status.json'
+local SUITE_REQ, WARP_REQ = '/settings/perfsuite/suite_request.json', '/settings/perfsuite/framewarp_request.json'
+local ZIP = '/settings/beamngNative/status.json'
+
+M.suite, M.warp, M.zip = nil, nil, nil   -- nil unless the part is running right now
+M.fg = { requested = 0, state = 'off' }  -- see updateFrameGen
+M.multiplayer = false
+
+local feeds = {
+  suite = { file = SUITE, stamp = nil, age = 99, limit = 3 },
+  warp = { file = WARP, stamp = nil, age = 99, limit = 3 },
+  zip = { file = ZIP, stamp = nil, age = 99, limit = 5 },
+}
+local readIn, writeIn, calibrate = 0, 0, 0
+local lastGenerated, lastPresents, stalled = nil, nil, 0
+
+local function bit(value, b) return math.floor((tonumber(value) or 0) / b) % 2 == 1 end
+
+-- requested: the multiplier asked for (0 off). state: off, working, hdr, nodlss, background, loading, waiting, failing.
+function M.updateFrameGen(dt)
+  local c, z, fg = C(), M.zip, M.fg
+  fg.requested = tonumber(c.zip('fg')) or 0
+  if fg.requested < 2 then
+    fg.state, fg.multiplier, stalled = 'off', nil, 0
+    lastGenerated, lastPresents = z and z.generated, z and z.presents
+    return
+  end
+  if not z then fg.state = 'waiting' return end
+  local made = lastGenerated and (tonumber(z.generated) or 0) - lastGenerated or 0
+  local real = lastPresents and (tonumber(z.presents) or 0) - lastPresents or 0
+  lastGenerated, lastPresents = tonumber(z.generated) or 0, tonumber(z.presents) or 0
+  if made > 0 then
+    stalled, fg.state = 0, 'working'
+    if real > 0 then fg.multiplier = 1 + made / real end
+    return
+  end
+  if real <= 0 and made == 0 and fg.state == 'working' and stalled < 1.5 then stalled = stalled + dt return end
+  stalled = stalled + dt
+  fg.multiplier = nil
+  if c.hdrOn() then fg.state = 'hdr'
+  elseif not c.dlssPicked() then fg.state = 'nodlss'
+  elseif z.focused == false or bit(z.fgGateBits, 4) then fg.state = 'background'
+  elseif (tonumber(z.fgGateBits) or 0) ~= 0 then fg.state = 'loading'
+  else fg.state = stalled > 4 and 'failing' or 'waiting' end
+end
+
+function M.read(dt)
+  for name, f in pairs(feeds) do
+    local t = C().readJson(f.file)
+    local stamp = t and (t.tick or t.presents or t.frame)
+    f.age = f.age + dt
+    if t and stamp ~= f.stamp then
+      -- The first read may be a file left by the last session: wait until it changes.
+      if f.stamp ~= nil then f.age = 0 end
+      f.stamp = stamp
+    end
+    M[name] = t and f.age < f.limit and t or nil
+  end
+  M.multiplayer = C().multiplayer()
+  M.updateFrameGen(dt)
+end
+
+function M.write()
+  local w, mp = C().get('warp'), M.multiplayer
+  C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode') })
+  C().writeJson(WARP_REQ, {
+    enabled = w.enabled and not mp, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
+    withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate,
+  })
+end
+
+function M.requestWrite() writeIn = 0.05 end
+function M.startCalibration() calibrate = calibrate + 1; M.requestWrite() end
+
+-- PC latency with and without what Frame Warp takes back. Nil without a reading.
+function M.latency()
+  local l = M.suite and tonumber(M.suite.pcLatencyMs)
+  if not l or l <= 0 then return nil end
+  local lead = M.warp and M.warp.warping and tonumber(M.warp.leadMs) or 0
+  return l, math.max(0, math.min(lead, l)), l - math.max(0, math.min(lead, l))
+end
+
+local wasMp = false
+function M.tick(dt)
+  readIn = readIn - dt
+  if readIn <= 0 then
+    M.read(0.5 - readIn)
+    readIn = 0.5
+    if M.multiplayer ~= wasMp then
+      wasMp = M.multiplayer
+      M.requestWrite()
+      C().log('I', wasMp and 'Multiplayer server: the suite is off' or 'Single-player: the suite is on')
+      extensions.pfs_lod.apply()
+    end
+  end
+  if writeIn then
+    writeIn = writeIn - dt
+    if writeIn <= 0 then writeIn = nil; M.write() end
+  end
+end
+
+function M.onExtensionLoaded()
+  C().onChange('status', function(section) if section == 'warp' or section == 'reflex' then M.requestWrite() end end)
+end
+
+return M

@@ -1,0 +1,17 @@
+{
+  "pfs_menu": {
+    "cat": "general", "order": 910, "ctx": "elua", "actionMap": "Global", "isBasic": true,
+    "onDown": "if pfs_main then pfs_main.toggleMenu('key') end",
+    "title": "Performance Suite: menu", "desc": "Open or close the Performance Suite menu"
+  },
+  "pfs_warp": {
+    "cat": "general", "order": 911, "ctx": "elua", "actionMap": "Global",
+    "onDown": "if pfs_main then pfs_main.toggleWarp() end",
+    "title": "Performance Suite: Frame Warp on/off", "desc": "Switch Frame Warp on or off"
+  },
+  "pfs_overlay": {
+    "cat": "general", "order": 912, "ctx": "elua", "actionMap": "Global",
+    "onDown": "if pfs_main then pfs_main.toggleOverlay() end",
+    "title": "Performance Suite: stats overlay", "desc": "Show or hide the stats overlay"
+  }
+}

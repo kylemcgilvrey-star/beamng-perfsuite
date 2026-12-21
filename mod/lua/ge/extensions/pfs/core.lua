@@ -1,0 +1,188 @@
+-- BeamNG Performance Suite: settings, the game's own settings, and small helpers.
+local M = {}
+
+M.VERSION = '@VERSION@'
+M.DIR = '/settings/perfsuite/'
+M.FILE = M.DIR .. 'suite.json'
+
+-- default, then either { min, max } or a list of allowed values
+local SCHEMA = {
+  menu = {
+    tab = { 'dlss', { 'dlss', 'warp', 'lod', 'overlay', 'help' } },
+    opacity = { 0.94, min = 0.5, max = 1 },
+    scale = { 1, min = 0.75, max = 1.75 },
+    keyFallback = { true },
+    greeted = { false },
+  },
+  reflex = {
+    mode = { 'on', { 'off', 'on', 'boost' } },
+  },
+  warp = {
+    enabled = { true },
+    reduction = { 0.5, min = 0, max = 1 },
+    edgeBlur = { 1.5, min = 0, max = 2 },
+    clean = { 2, min = 0, max = 2 },
+    withFrameGen = { true },
+    followCamera = { true }, -- mouse turns follow the game's camera instead of raw mouse counts
+  },
+  lod = {
+    enabled = { true },
+    preset = { 'Game', { 'Performance', 'Game', 'Quality', 'Ultra', 'Custom' } },
+    mesh = { 1, min = 0.25, max = 4 },
+    terrain = { 1, min = 0.5, max = 4 },
+    grassDistance = { 1, min = 0.25, max = 3 },
+    drawDistance = { 1, min = 0.25, max = 2 },
+  },
+  overlay = {
+    enabled = { true },
+    corner = { 'topright', { 'topleft', 'topright', 'bottomleft', 'bottomright' } },
+    rendered = { true }, shown = { true }, frametime = { true }, latency = { true },
+    gpu = { true }, vram = { true }, cpu = { true }, graph = { true },
+  },
+}
+M.SCHEMA = SCHEMA
+
+M.LOD_PRESETS = {
+  Performance = { mesh = 0.6, terrain = 0.75, grassDistance = 0.7, drawDistance = 0.8 },
+  Game = { mesh = 1, terrain = 1, grassDistance = 1, drawDistance = 1 },
+  Quality = { mesh = 1.5, terrain = 1.5, grassDistance = 1.3, drawDistance = 1 },
+  Ultra = { mesh = 2.5, terrain = 2, grassDistance = 1.75, drawDistance = 1.25 },
+}
+
+function M.log(level, msg) log(level, 'PerfSuite', tostring(msg)) end
+
+-- ImGui treats text as a printf format.
+function M.esc(s) return (tostring(s):gsub('%%', '%%%%')) end
+
+-- ---------------------------------------------------------------- files
+
+function M.readJson(path)
+  if not FS:fileExists(path) then return nil end
+  local ok, t = pcall(jsonReadFile, path)
+  if ok and type(t) == 'table' then return t end
+end
+
+function M.writeJson(path, data)
+  if not FS:directoryExists(M.DIR) then FS:directoryCreate(M.DIR, true) end
+  return (pcall(jsonWriteFile, path, data, true))
+end
+
+-- ---------------------------------------------------------------- settings
+
+local function clean(spec, v)
+  local def = spec[1]
+  if type(v) ~= type(def) then return def end
+  if type(def) == 'number' then
+    if v ~= v then return def end
+    return math.max(spec.min, math.min(spec.max, v))
+  end
+  if type(def) == 'string' then
+    for _, c in ipairs(spec[2]) do if c == v then return v end end
+    return def
+  end
+  return v
+end
+
+M.data = nil
+local listeners, saveIn = {}, nil
+
+function M.load()
+  local raw = M.readJson(M.FILE) or {}
+  M.data = {}
+  for section, keys in pairs(SCHEMA) do
+    M.data[section] = {}
+    for key, spec in pairs(keys) do
+      M.data[section][key] = clean(spec, type(raw[section]) == 'table' and raw[section][key] or nil)
+      if type(spec[1]) == 'boolean' and type(raw[section]) == 'table' and raw[section][key] == false then M.data[section][key] = false end
+    end
+  end
+end
+
+function M.save()
+  saveIn = nil
+  if M.data then M.writeJson(M.FILE, M.data) end
+end
+
+function M.get(section, key)
+  if not M.data then M.load() end
+  if key then return M.data[section][key] end
+  return M.data[section]
+end
+
+local function notify(section, key)
+  for _, f in pairs(listeners) do pcall(f, section, key) end
+end
+
+function M.set(section, key, value)
+  if not M.data then M.load() end
+  value = clean(SCHEMA[section][key], value)
+  if M.data[section][key] == value then return end
+  M.data[section][key] = value
+  saveIn = 0.5
+  notify(section, key)
+end
+
+-- One listener per name, so a Lua reload never leaves two.
+function M.onChange(name, f) listeners[name] = f end
+
+function M.applyLodPreset(name)
+  local p = M.LOD_PRESETS[name]
+  if not p then return end
+  for k, v in pairs(p) do M.data.lod[k] = v end
+  M.data.lod.preset = name
+  saveIn = 0.5
+  notify('lod')
+end
+
+function M.tick(dt)
+  if saveIn then
+    saveIn = saveIn - dt
+    if saveIn <= 0 then M.save() end
+  end
+end
+
+-- ---------------------------------------------------------------- the game's settings and variables
+
+function M.game(key)
+  local ok, v = pcall(settings.getValue, key)
+  if ok then return v end
+end
+
+-- What the game's own Options menu calls: saves, applies, and tells every mod.
+function M.setGame(key, value) return (pcall(settings.setState, { [key] = value })) end
+
+function M.var(name)
+  local ok, v = pcall(VariableRegistry.get, name)
+  if ok then return tonumber(v) end
+end
+
+function M.setVar(name, value) return (pcall(VariableRegistry.set, name, value)) end
+
+M.ZIP = {
+  nr = 'BeamNGNativeNR', strength = 'BeamNGNativeNRStrength', scale = 'BeamNGNativeNRScale', style = 'BeamNGNativeNRStyle',
+  model = 'BeamNGNativeNRModel', library = 'BeamNGNativeNRLibrary', fg = 'BeamNGNativeFG', fgMode = 'BeamNGNativeFGMode',
+  fgReflex = 'BeamNGNativeFGReflex', fgTarget = 'BeamNGNativeFGTarget', fgWheel = 'BeamNGNativeFGWheelStability',
+}
+function M.zip(role) return M.game(M.ZIP[role]) end
+function M.setZip(role, value) return M.setGame(M.ZIP[role], value) end
+function M.hasZip() return rawget(_G, 'beamngNativeController') ~= nil and M.zip('fg') ~= nil end
+
+function M.dlssPicked() return M.game('GraphicAntialiasType') == 'dlss' or tonumber(M.game('GraphicAntialias')) == 4 end
+function M.hdrOn() return M.game('GraphicHDREnabled') == true end
+
+-- True on a BeamMP server. Read with rawget: indexing `extensions` would load an extension.
+function M.multiplayer()
+  local mp = rawget(_G, 'MPCoreNetwork')
+  if not mp then return false end
+  for _, f in ipairs({ 'isMPSession', 'isGoingMPSession' }) do
+    if type(mp[f]) == 'function' then
+      local ok, v = pcall(mp[f])
+      if ok and v then return true end
+    end
+  end
+  return false
+end
+
+function M.onExtensionLoaded() M.load() end
+
+return M

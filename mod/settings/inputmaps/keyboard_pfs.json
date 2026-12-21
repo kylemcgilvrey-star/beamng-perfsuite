@@ -1,0 +1,6 @@
+{
+  "bindings": [
+    { "control": "f3", "action": "pfs_menu" },
+    { "control": "f4", "action": "pfs_warp" }
+  ]
+}

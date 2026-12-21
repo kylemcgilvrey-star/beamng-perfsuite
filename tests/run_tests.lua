@@ -1,0 +1,187 @@
+-- Tests for the game mod, in plain LuaJIT with stand-ins for the BeamNG API. Usage: luajit tests/run_tests.lua mod
+local MOD = arg[1] or 'mod'
+package.path = (arg[0]:match('^(.*)[/\\]') or '.') .. '/?.lua;' .. package.path
+local json = require('json')
+local failed, passed = 0, 0
+local function check(ok, what) if ok then passed = passed + 1 else failed = failed + 1; print('FAIL: ' .. what) end end
+local function near(a, b) return type(a) == 'number' and math.abs(a - b) < 1e-3 end
+
+-- ---------------------------------------------------------------- the game
+local errors, files, vars, game, clicks, slides, checks_, sent, messages = {}, {}, {}, {}, {}, {}, {}, {}, {}
+function log(l, _, m) if l == 'E' then errors[#errors + 1] = m end end
+beamng_versionb = '0.41'
+local function copy(t) if type(t) ~= 'table' then return t end local r = {} for k, v in pairs(t) do r[k] = copy(v) end return r end
+FS = { fileExists = function(_, p) return files[p] ~= nil end, directoryExists = function() return true end }
+function jsonReadFile(p) return copy(files[p]) end
+function jsonWriteFile(p, t) files[p] = json.decode(json.encode(t)) end
+jsonEncode = json.encode
+guihooks = { trigger = function() end, message = function(m) messages[#messages + 1] = m end }
+VariableRegistry = { get = function(n) return vars[n] and tostring(vars[n]) end, set = function(n, v) vars[n] = tonumber(v) end }
+settings = { getValue = function(k) return game[k] end, setState = function(t) for k, v in pairs(t) do game[k] = v end end }
+local objects = {
+  grass1 = { class = 'GroundCover', radius = 200, dissolveRadius = 100 }, grass2 = { class = 'GroundCover', radius = 50 },
+  theLevelInfo = { class = 'LevelInfo', visibleDistance = 4000 },
+}
+for _, o in pairs(objects) do
+  o.getField = function(s, f) return s[f] and tostring(s[f]) or '' end
+  o.setField = function(s, f, _, v) s[f] = tonumber(v) end
+  o.postApply = function() end
+end
+scenetree = {
+  findClassObjects = function(c) local r = {} for n, o in pairs(objects) do if o.class == c then r[#r + 1] = n end end return r end,
+  findObject = function(n) return objects[n] end,
+}
+local function v3(x, y, z) return { x = x, y = y, z = z } end
+core_camera = { getPosition = function() return v3(1, 2, 3) end, getRight = function() return v3(1, 0, 0) end, getUp = function() return v3(0, 0, 1) end,
+  getForward = function() return v3(0, 1, 0) end, getFovRad = function() return 1.1344 end }
+package.loaded.socket = { udp = function() return { settimeout = function() end, close = function() end,
+  setpeername = function(_, h, p) sent.host, sent.port = h, p return 1 end, send = function(_, s) sent[#sent + 1] = s return #s end } end }
+
+-- ImGui: counts pushes and pops, and can press a button, move a slider or tick a box by its label.
+local bal = { color = 0, var = 0, width = 0, window = 0 }
+local seenText = {}
+local im = setmetatable({
+  ImVec2 = function(x, y) return { x = x, y = y } end, ImVec4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end,
+  FloatPtr = function(v) return { [0] = v } end, BoolPtr = function(v) return { [0] = v } end, ArrayFloat = function() return {} end,
+  GetIO = function() return { DisplaySize = { x = 2560, y = 1440 }, KeyShift = im_shift } end, GetContentRegionAvail = function() return { x = 500, y = 500 } end,
+  GetWindowWidth = function() return 560 end, GetTextLineHeightWithSpacing = function() return 18 end, Key_F3 = 1,
+  IsKeyPressed = function() return im_f3 == true end, IsMouseDown = function() return im_mouse == true end, IsItemHovered = function() return true end,
+  Begin = function() bal.window = bal.window + 1 return true end, End = function() bal.window = bal.window - 1 end,
+  PushStyleColor2 = function(i) assert(i, 'colour') bal.color = bal.color + 1 end, PopStyleColor = function(n) bal.color = bal.color - n end,
+  PushStyleVar1 = function() bal.var = bal.var + 1 end, PushStyleVar2 = function() bal.var = bal.var + 1 end, PopStyleVar = function(n) bal.var = bal.var - n end,
+  PushItemWidth = function() bal.width = bal.width + 1 end, PopItemWidth = function() bal.width = bal.width - 1 end,
+  Button = function(l) l = l:match('^(.-)##') or l local c = clicks[l] clicks[l] = nil return c == true end,
+  Checkbox = function(l, p) l = l:match('^(.-)##') if checks_[l] ~= nil then p[0] = checks_[l] checks_[l] = nil return true end return false end,
+  SliderFloat = function(l, p) l = l:match('##(.*)$') if slides[l] then p[0] = slides[l] slides[l] = nil return true end return false end,
+  TextWrapped = function(s) assert(not s:find('%%[^%%]') or s:find('%%%%'), 'unescaped % in ' .. s) seenText[#seenText + 1] = s end,
+  SetClipboardText = function(s) im_clip = s end,
+}, { __index = function(_, k)
+  if k:find('^Col_') or k:find('^StyleVar_') or k:find('^WindowFlags_') or k:find('^Cond_') then return 1 end
+  return function() end
+end })
+ui_imgui = im
+
+extensions = {}
+local ORDER = { 'core', 'status', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }
+local function boot()
+  for _, n in ipairs(ORDER) do
+    local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
+    extensions['pfs_' .. n] = e
+    _G['pfs_' .. n] = e
+    if e.onExtensionLoaded then e.onExtensionLoaded() end
+  end
+end
+local function run(seconds) for _ = 1, seconds * 20 do pfs_main.onUpdate(0.05, 0.05, 0.05) end end
+local function said(p) for _, s in ipairs(seenText) do if s:find(p, 1, true) then return true end end return false end
+local function draw() seenText = {} pfs_main.onUpdate(0.05, 0.05, 0.05) end
+
+vars['$pref::TS::detailAdjust'], vars['$pref::Terrain::lodScale'], vars['$fps::cpuTime'] = 4, 0.5, 9
+game = { GraphicAntialiasType = 'dlss', GraphicUpscalingQuality = 1, GraphicUpscalingSharpness = 0.5, GraphicHDREnabled = false, BeamNGNativeFG = 0,
+  BeamNGNativeNR = true, BeamNGNativeNRStrength = 1, BeamNGNativeNRStyle = 0, BeamNGNativeNRScale = 0.75, BeamNGNativeFGMode = 0 }
+beamngNativeController = {}
+files['/settings/perfsuite/suite.json'] = { warp = { reduction = 7, enabled = false, edgeBlur = 'x' }, menu = { tab = 'nonsense' }, junk = 1 }
+boot()
+
+-- settings
+check(pfs_core.get('warp', 'reduction') == 1, 'numbers are clamped')
+check(pfs_core.get('warp', 'enabled') == false, 'a saved false stays false')
+check(pfs_core.get('warp', 'edgeBlur') == 1.5, 'a wrong type falls back')
+check(pfs_core.get('menu', 'tab') == 'dlss', 'an unknown choice falls back')
+pfs_core.set('warp', 'reduction', 0.5) pfs_core.set('warp', 'enabled', true) run(1)
+check(files['/settings/perfsuite/suite.json'].warp.reduction == 0.5, 'settings are saved')
+check(files['/settings/perfsuite/framewarp_request.json'].enabled == true, 'Frame Warp gets its settings')
+check(files['/settings/perfsuite/framewarp_request.json'].mouseTurns == false, 'the mouse follows the game camera by default')
+check(files['/settings/perfsuite/suite_request.json'].reflex == 'on', 'the add-on gets the Reflex mode')
+
+-- status: files left over from an earlier session don't count
+files['/settings/perfsuite/suite_status.json'] = { tick = 5, version = '1', api = 'd3d12', gpu = { name = 'RTX 5070', driver = '621.47', series = 50 }, pcLatencyMs = 27, gpuUsage = 98,
+  vramUsedMB = 6144, vramTotalMB = 12288, presentedFps = 200, reflexOwner = 'streamline' }
+files['/settings/perfsuite/framewarp_status.json'] = { tick = 5, version = '1', port = 5555, warping = true, leadMs = 9, latewarp = true, state = 'warping 100%' }
+run(1)
+check(pfs_status.suite == nil and pfs_status.warp == nil, 'an old status file is ignored')
+local function tick(n) for _ = 1, n or 1 do for _, f in ipairs({ 'suite', 'framewarp' }) do local t = files['/settings/perfsuite/' .. f .. '_status.json'] t.tick = t.tick + 1 end run(0.55) end end
+tick(2)
+check(pfs_status.suite and pfs_status.warp, 'a changing status file is live')
+local raw, lead, after = pfs_status.latency()
+check(raw == 27 and lead == 9 and after == 18, 'latency with Frame Warp')
+files['/settings/perfsuite/framewarp_status.json'].warping = false tick(1)
+raw, lead, after = pfs_status.latency()
+check(lead == 0 and after == 27, 'no gain while it is not warping')
+files['/settings/perfsuite/framewarp_status.json'].warping = true tick(1)
+
+-- camera
+pfs_camera.onPreRender()
+check(sent.host == '127.0.0.1' and sent.port == 5555 and #sent == 1, 'the camera goes to the port Frame Warp opened')
+check(sent[1] == 'PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1.13440001 0.1' or sent[1]:find('^PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1%.1344'), 'camera packet: ' .. tostring(sent[1]))
+
+-- frame generation
+local zip = { presents = 0, generated = 0, fgGateBits = 0, focused = true, outputFps = 234 }
+files['/settings/beamngNative/status.json'] = zip
+local function frames(real, made) for _ = 1, 12 do zip.presents = zip.presents + real zip.generated = zip.generated + made tick(1) end end
+game.BeamNGNativeFG = 6 frames(20, 100)
+check(pfs_status.fg.state == 'working' and near(pfs_status.fg.multiplier, 6), 'frame gen working at 6x')
+check(pfs_overlay.shownFps() == 234, 'shown fps counts generated frames')
+frames(20, 0) check(pfs_status.fg.state == 'failing', 'no frames and no known reason: ' .. pfs_status.fg.state)
+game.GraphicHDREnabled = true frames(20, 0) check(pfs_status.fg.state == 'hdr', 'HDR is named as the reason')
+pfs_main.toggleMenu('test') draw()
+check(pfs_menu.isOpen() and said('HDR is on'), 'the menu explains it')
+clicks['Turn off HDR'] = true draw() check(game.GraphicHDREnabled == false, 'one click turns HDR off')
+zip.fgGateBits = 4 frames(20, 0) check(pfs_status.fg.state == 'background', 'game not in front')
+zip.fgGateBits = 0 game.GraphicAntialiasType = 'fxaa' frames(20, 0) check(pfs_status.fg.state == 'nodlss', 'DLSS not picked')
+game.GraphicAntialiasType = 'dlss'
+
+-- DLSS tab
+clicks['4x'] = true draw() check(game.BeamNGNativeFG == 4, '4x')
+clicks['Natural'] = true draw() check(game.BeamNGNativeNRStyle == 1, 'style')
+slides.nrs = 0.42 draw() check(near(game.BeamNGNativeNRStrength, 0.4), 'intensity in steps')
+checks_['DLSS 5 neural rendering'] = false draw() check(game.BeamNGNativeNR == false, 'DLSS 5 off')
+clicks['Quality'] = true draw() check(near(game.GraphicUpscalingQuality, 0.667), 'DLSS quality')
+im_mouse = true slides.dlssres = 71 draw() check(near(game.GraphicUpscalingQuality, 0.667), 'resolution waits while dragging')
+im_mouse = false draw() check(near(game.GraphicUpscalingQuality, 0.71), 'and applies when let go')
+
+-- LOD
+pfs_core.applyLodPreset('Ultra')
+check(near(vars['$pref::TS::detailAdjust'], 10) and near(vars['$pref::Terrain::lodScale'], 0.25), 'Ultra changes the variables')
+check(near(objects.grass1.radius, 350) and near(objects.grass1.dissolveRadius, 175) and near(objects.theLevelInfo.visibleDistance, 5000), 'and the map')
+pfs_core.applyLodPreset('Ultra') check(near(vars['$pref::TS::detailAdjust'], 10) and near(objects.grass1.radius, 350), 'applying twice changes nothing')
+vars['$pref::TS::detailAdjust'] = 2 run(3) check(near(vars['$pref::TS::detailAdjust'], 5), 'follows a change of the game\'s own setting')
+pfs_core.set('lod', 'enabled', false)
+check(near(vars['$pref::TS::detailAdjust'], 2) and near(vars['$pref::Terrain::lodScale'], 0.5) and near(objects.grass1.radius, 200), 'off puts everything back')
+pfs_core.set('lod', 'enabled', true)
+
+-- multiplayer
+MPCoreNetwork = { isMPSession = function() return true end } tick(3)
+check(files['/settings/perfsuite/framewarp_request.json'].enabled == false and files['/settings/perfsuite/suite_request.json'].reflex == 'off', 'off on a BeamMP server')
+check(near(vars['$pref::TS::detailAdjust'], 2), 'LOD back to the game\'s on a server')
+local n = #sent pfs_camera.onPreRender() check(#sent == n, 'no camera on a server')
+MPCoreNetwork = { isMPSession = function() return false end } tick(3)
+check(files['/settings/perfsuite/framewarp_request.json'].enabled == true and near(vars['$pref::TS::detailAdjust'], 5), 'back on in single-player')
+
+-- keys and menu
+pfs_menu.setOpen(false) run(1)
+im_f3 = true pfs_main.onUpdate(0.05, 0.05, 0.05) pfs_main.toggleMenu('key') im_f3 = false
+check(pfs_menu.isOpen(), 'one press seen twice opens it once')
+run(1) im_shift, im_f3 = true, true draw() check(pfs_menu.isOpen(), 'Shift+F3 is left to ReShade') im_shift, im_f3 = false, false
+pfs_main.toggleWarp() check(pfs_core.get('warp', 'enabled') == false and messages[#messages] == 'Frame Warp off', 'F4')
+pfs_main.toggleWarp()
+for _, t in ipairs(pfs_menu.TABS) do pfs_core.set('menu', 'tab', t[1]) draw() check(#seenText > 0 or t[1] == 'lod', 'tab ' .. t[1]) end
+for _, st in ipairs({ 'suite', 'framewarp' }) do files['/settings/perfsuite/' .. st .. '_status.json'] = nil end
+beamngNativeController = nil run(5)
+for _, t in ipairs(pfs_menu.TABS) do pfs_core.set('menu', 'tab', t[1]) draw() end
+check(pfs_status.suite == nil and said('add-on isn\'t running'), 'missing parts are named')
+local report = pfs_diagnostics.run()
+check(files['/settings/perfsuite/diagnostics.json'] and report.suite and im_clip, 'diagnostics are saved and copied')
+pfs_main.onExit() check(near(vars['$pref::TS::detailAdjust'], 2), 'leaving puts LOD back')
+check(bal.color == 0 and bal.var == 0 and bal.width == 0 and bal.window == 0, 'ImGui pushes and pops match')
+check(#errors == 0, 'no errors logged: ' .. tostring(errors[1]))
+
+-- the key files
+local function read(p) local f = assert(io.open(MOD .. p)) local s = f:read('*a') f:close() return json.decode(s) end
+local actions, map = read('/lua/ge/extensions/core/input/actions/pfs.json'), read('/settings/inputmaps/keyboard_pfs.json')
+local taken = { f1 = 1, f2 = 1, f5 = 1, f6 = 1, f7 = 1, f8 = 1, f11 = 1 }
+for _, b in ipairs(map.bindings) do
+  check(actions[b.action] and actions[b.action].actionMap == 'Global', b.action .. ' is a Global action')
+  check(not taken[b.control], b.control .. ' is free')
+end
+print(passed .. ' passed, ' .. failed .. ' failed')
+os.exit(failed == 0 and 0 or 1)
