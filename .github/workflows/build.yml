@@ -1,0 +1,80 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mod:
+    name: Game mod (Lua tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/build_mod.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mod, path: out/, if-no-files-found: error }
+  native:
+    name: Add-ons (MSVC, native tests)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/build_native.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: native, path: out/, if-no-files-found: error }
+  installer:
+    name: Installer (self-test)
+    needs: [mod, native]
+    runs-on: windows-latest
+    env:
+      SIGN_PFX: ${{ secrets.SIGN_PFX }}
+      SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: installer/payload, merge-multiple: true }
+      - name: Sign the parts (Azure Trusted Signing)
+        if: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}/installer/payload
+          files-folder-filter: exe,addon64
+      - run: ./tools/build_installer.ps1
+        shell: pwsh
+      - name: Sign the installer (Azure Trusted Signing)
+        if: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}/out
+          files-folder-filter: exe
+      - run: ./tools/test_installer.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: out/, if-no-files-found: error }
+  release:
+    needs: installer
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - run: bash tools/release.sh
