@@ -52,7 +52,7 @@ namespace PerfSuite.Setup
             {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+                StandardOutputEncoding = Qr.Bytes, StandardErrorEncoding = Qr.Bytes,
             };
             using (var p = new Process { StartInfo = info })
             {
@@ -67,7 +67,7 @@ namespace PerfSuite.Setup
                 DataReceivedEventHandler read = (o, e) =>
                 {
                     if (e.Data == null) return;
-                    var line = Regex.Replace(e.Data, "\u001B\\[[0-9;]*[A-Za-z]", "");
+                    var line = Regex.Replace(Qr.Decode(e.Data), "\u001B\\[[0-9;]*[A-Za-z]", "");
                     lock (qr)
                     {
                         output.AppendLine(line);
@@ -113,6 +113,15 @@ namespace PerfSuite.Setup
     // Reads the QR code DepotDownloader prints: two characters per square, or half blocks with two squares per character.
     static class Qr
     {
+        // The helper prints in whatever character set Windows gives it: mostly the old DOS one, where a block is one byte, or UTF-8, where
+        // it is three. Read as plain bytes, both can be told apart. A set without blocks turns them into question marks.
+        public static readonly Encoding Bytes = Encoding.GetEncoding(28591);
+        public static string Decode(string raw)
+        {
+            var s = raw.Replace("\u00E2\u0096\u0088", "\u2588").Replace("\u00E2\u0096\u0080", "\u2580").Replace("\u00E2\u0096\u0084", "\u2584").Replace('\u00DB', '\u2588').Replace('\u00DF', '\u2580').Replace('\u00DC', '\u2584');
+            return s.Trim().Length > 0 && s.All(c => c == ' ' || c == '?') ? s.Replace('?', '\u2588') : s;
+        }
+
         public static bool IsLine(string line)
         {
             var t = line.TrimEnd();

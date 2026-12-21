@@ -1,0 +1,16 @@
+A new installer, made for sharing. For BeamNG.drive 0.41 and NVIDIA RTX cards, single-player.
+
+**Install or update:** close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button. Then press **F3** in the game.
+
+- New window that shows every part, its version, and what will be updated
+- Finds older versions (FrameWarp for BeamNG, Reflex2Warp, earlier suites), updates them and keeps your settings
+- Updates itself when a newer version is out
+- DLSS 5: works with Zip's current downloads, names the right one for your card and adds it as soon as it has downloaded. Version 1.0.0 refused these downloads
+- The Steam QR code now shows in the window
+- Adds Microsoft's C++ runtime when it's missing, and turns off BeamNG's HDR, which stops frame generation
+
+**Good to know**
+
+- The installer isn't signed yet, so Chrome and Windows warn about it: in Chrome pick Keep, in Windows More info, then Run anyway. Compare it with `SHA256.txt` if in doubt.
+- Tested on an RTX 5070. On RTX 20, 30 and 40 cards nothing has been tested, and Zip's DLSS 5 is experimental there.
+- [Step by step](https://github.com/kylemcgilvrey-star/beamng-perfsuite#install)

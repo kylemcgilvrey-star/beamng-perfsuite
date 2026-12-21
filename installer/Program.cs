@@ -105,6 +105,11 @@ namespace PerfSuite.Setup
                 var full = new List<string>();
                 for (int y = -pad; y < 25 + pad; y++) full.Add(string.Concat(Enumerable.Range(-pad, 25 + 2 * pad).Select(x => Ink(y, x) ? "\u2588\u2588" : "  ")));
                 Is(Same(Qr.Parse(full)), "QR, two characters per square, light=" + light);
+                foreach (var set in new[] { System.Text.Encoding.UTF8, System.Text.Encoding.GetEncoding(437), System.Text.Encoding.GetEncoding(850), System.Text.Encoding.ASCII })
+                {
+                    var read = full.Select(l => Qr.Decode(Qr.Bytes.GetString(set.GetBytes(l)))).ToList();
+                    Is(Same(Qr.Parse(read)) && Qr.IsLine(read[pad]), "QR printed in " + set.WebName + ", light=" + light);
+                }
                 var half = new List<string>();
                 for (int y = -pad; y < 25 + pad; y += 2)
                     half.Add(string.Concat(Enumerable.Range(-pad, 25 + 2 * pad).Select(x => { bool t = Ink(y, x), b = y + 1 < 25 + pad && Ink(y + 1, x); return t && b ? "\u2588" : t ? "\u2580" : b ? "\u2584" : " "; })));
