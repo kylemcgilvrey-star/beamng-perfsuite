@@ -10,9 +10,9 @@ set(NVAPI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/nvapi" CACHE PATH "NVIDIA/nvapi 
 set(PFS_VERSION "dev" CACHE STRING "Version shown in the menu")
 
 add_library(BNGPerfSuite SHARED suite/main.cpp)
-target_include_directories(BNGPerfSuite PRIVATE framewarp/third_party/reshade/include framewarp/third_party/imgui "${NVAPI_DIR}")
+target_include_directories(BNGPerfSuite SYSTEM PRIVATE framewarp/third_party/reshade/include framewarp/third_party/imgui "${NVAPI_DIR}")
 target_compile_definitions(BNGPerfSuite PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN PFS_VERSION="${PFS_VERSION}")
-target_compile_options(BNGPerfSuite PRIVATE /W4 /WX /permissive- /utf-8 /external:W0 /external:I "${NVAPI_DIR}" /external:I "${CMAKE_CURRENT_SOURCE_DIR}/framewarp/third_party")
+target_compile_options(BNGPerfSuite PRIVATE /W4 /WX /permissive- /utf-8 /external:W0)
 target_link_libraries(BNGPerfSuite PRIVATE "${NVAPI_DIR}/amd64/nvapi64.lib" dxgi shell32 ole32)
 set_target_properties(BNGPerfSuite PROPERTIES PREFIX "" SUFFIX ".addon64")
 
