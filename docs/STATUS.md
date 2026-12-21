@@ -25,7 +25,19 @@ Time from the game's camera being somewhere to the screen showing it, while turn
 
 It shortens looking around. Steering and the car's own movement aren't sooner on screen.
 
+### Checked in the game
+
+- F3 opens the menu in the main menu, on a map, and after going back to the main menu. F4 switches Frame Warp. Both with real key presses.
+- 6x: 195 to 250 fps shown from 32 to 45 rendered.
+- The HUD didn't move by a pixel in 160 captures while the picture was warped, with frame gen on and off.
+- Turning the chase camera with the mouse at 6x: a soft strip of about 20 pixels at the leading edge, the car and HUD clean.
+- Every DLSS 5 control changed 23 to 43 % of the picture live and went back exactly.
+- Install over the older versions, update, uninstall and a fresh install, on the real game folder. Uninstall removed only the
+  suite's own files and put ReShade.ini back byte for byte.
+
 ## Found on the way
+
+- **BeamNG's floating tool windows** have their own picture chain, which used to stop the HUD separation. They are ignored now.
 
 - **BeamNG screenshots stop frame gen.** Each one leaves a frame in the queue of Zip's mod; the sixth in a session stops frame
   generation. The menu shows this and has a button that starts it again. Zip's files are left alone.
@@ -43,3 +55,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - A BeamMP server. The switch-off is covered by the automatic tests only.
 - A controller. The warp uses the game's camera, so it doesn't know which device turned it.
 - Which DLSS 5 style is which was worked out by comparing pictures: 0 Default, 1 Natural, 2 Cinematic. NVIDIA's labels aren't in the files.
+## To judge by eye
+
+Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase camera.
+
+1. **Mouse:** hold the right mouse button and swing the camera left and right for ten seconds. Look at the left and right 2 cm of
+   the screen. Good: a thin soft strip on fast swings. Bad: long streaks, or the car leaving a trail.
+2. **Controller:** the same with the right stick. It should look like the mouse.
+3. **Feel:** keep swinging and press F4 a few times. With Frame Warp on, the view should stick closer to your hand.
+4. **HUD:** watch the speedometer while swinging. It must not sway.
+
+If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.

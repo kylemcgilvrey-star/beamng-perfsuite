@@ -108,7 +108,7 @@ local FG_TEXT = {
   nodlss = { WARN, 'No frames are being made: DLSS has to be picked first.' },
   stuck = { WARN, 'Stopped. Zip\'s mod does this after six BeamNG screenshots in one session. The button starts it again; the screen flickers for a moment.' },
   background = { MUTED, 'Paused while the game isn\'t in front.' },
-  loading = { MUTED, 'Waiting for the 3D view. It starts once you\'re in a map.' },
+  loading = { MUTED, 'Waiting. It starts once you\'re on a map with no game menu open.' },
   waiting = { MUTED, 'Starting...' },
   failing = { BAD, 'No frames are being made and I can\'t tell why. Run diagnostics on the Help tab.' },
 }
