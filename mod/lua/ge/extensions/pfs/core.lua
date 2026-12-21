@@ -29,9 +29,8 @@ local SCHEMA = {
     enabled = { true },
     preset = { 'Game', { 'Performance', 'Game', 'Quality', 'Ultra', 'Custom' } },
     mesh = { 1, min = 0.25, max = 4 },
-    terrain = { 1, min = 0.5, max = 4 },
     grassDistance = { 1, min = 0.25, max = 3 },
-    drawDistance = { 1, min = 0.25, max = 2 },
+    drawDistance = { 1, min = 0.05, max = 2 },
   },
   overlay = {
     enabled = { true },
@@ -43,10 +42,10 @@ local SCHEMA = {
 M.SCHEMA = SCHEMA
 
 M.LOD_PRESETS = {
-  Performance = { mesh = 0.6, terrain = 0.75, grassDistance = 0.7, drawDistance = 0.8 },
-  Game = { mesh = 1, terrain = 1, grassDistance = 1, drawDistance = 1 },
-  Quality = { mesh = 1.5, terrain = 1.5, grassDistance = 1.3, drawDistance = 1 },
-  Ultra = { mesh = 2.5, terrain = 2, grassDistance = 1.75, drawDistance = 1.25 },
+  Performance = { mesh = 0.6, grassDistance = 0.7, drawDistance = 0.8 },
+  Game = { mesh = 1, grassDistance = 1, drawDistance = 1 },
+  Quality = { mesh = 1.5, grassDistance = 1.3, drawDistance = 1 },
+  Ultra = { mesh = 2.5, grassDistance = 1.75, drawDistance = 1.25 },
 }
 
 function M.log(level, msg) log(level, 'PerfSuite', tostring(msg)) end

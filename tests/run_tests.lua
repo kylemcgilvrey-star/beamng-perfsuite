@@ -75,7 +75,7 @@ local function run(seconds) for _ = 1, seconds * 20 do pfs_main.onUpdate(0.05, 0
 local function said(p) for _, s in ipairs(seenText) do if s:find(p, 1, true) then return true end end return false end
 local function draw() seenText = {} pfs_main.onUpdate(0.05, 0.05, 0.05) end
 
-vars['$pref::TS::detailAdjust'], vars['$pref::Terrain::lodScale'], vars['$fps::cpuTime'] = 4, 0.5, 9
+vars['$pref::TS::detailAdjust'], vars['$fps::cpuTime'] = 4, 9
 game = { GraphicAntialiasType = 'dlss', GraphicUpscalingQuality = 1, GraphicUpscalingSharpness = 0.5, GraphicHDREnabled = false, BeamNGNativeFG = 0,
   BeamNGNativeNR = true, BeamNGNativeNRStrength = 1, BeamNGNativeNRStyle = 0, BeamNGNativeNRScale = 0.75, BeamNGNativeFGMode = 0 }
 beamngNativeController = {}
@@ -148,6 +148,11 @@ game.GraphicHDREnabled = true frames(20, 0) check(pfs_status.fg.state == 'hdr', 
 pfs_main.toggleMenu('test') draw()
 check(pfs_menu.isOpen() and said('HDR is on'), 'the menu explains it')
 clicks['Turn off HDR'] = true draw() check(game.GraphicHDREnabled == false, 'one click turns HDR off')
+zip.fgQueueFault, game.GraphicDisplayModes = true, 'Borderless' frames(20, 0)
+check(pfs_status.fg.state == 'stuck', 'a stuck queue is named')
+clicks['Start it again'] = true draw() check(game.GraphicDisplayModes == 'Window', 'the button leaves the display mode')
+tick(1) tick(1) tick(1) check(game.GraphicDisplayModes == 'Borderless', 'and comes back to it')
+zip.fgQueueFault = false
 zip.fgGateBits = 4 frames(20, 0) check(pfs_status.fg.state == 'background', 'game not in front')
 zip.fgGateBits = 0 game.GraphicAntialiasType = 'fxaa' frames(20, 0) check(pfs_status.fg.state == 'nodlss', 'DLSS not picked')
 game.GraphicAntialiasType = 'dlss'
@@ -163,12 +168,12 @@ im_mouse = false draw() check(near(game.GraphicUpscalingQuality, 0.71), 'and app
 
 -- LOD
 pfs_core.applyLodPreset('Ultra')
-check(near(vars['$pref::TS::detailAdjust'], 10) and near(vars['$pref::Terrain::lodScale'], 0.25), 'Ultra changes the variables')
+check(near(vars['$pref::TS::detailAdjust'], 10), 'Ultra changes the variables')
 check(near(objects.grass1.radius, 350) and near(objects.grass1.dissolveRadius, 175) and near(objects.theLevelInfo.visibleDistance, 5000), 'and the map')
 pfs_core.applyLodPreset('Ultra') check(near(vars['$pref::TS::detailAdjust'], 10) and near(objects.grass1.radius, 350), 'applying twice changes nothing')
 vars['$pref::TS::detailAdjust'] = 2 run(3) check(near(vars['$pref::TS::detailAdjust'], 5), 'follows a change of the game\'s own setting')
 pfs_core.set('lod', 'enabled', false)
-check(near(vars['$pref::TS::detailAdjust'], 2) and near(vars['$pref::Terrain::lodScale'], 0.5) and near(objects.grass1.radius, 200), 'off puts everything back')
+check(near(vars['$pref::TS::detailAdjust'], 2) and near(objects.grass1.radius, 200), 'off puts everything back')
 pfs_core.set('lod', 'enabled', true)
 
 -- multiplayer

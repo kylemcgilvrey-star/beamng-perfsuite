@@ -3,12 +3,10 @@
 local M = {}
 local function C() return extensions.pfs_core end
 
--- 'inverse': the game's variable means "less detail" when it is larger.
+-- Only what was seen to change the picture in 0.41. $pref::Terrain::lodScale no longer does, even 27 times larger.
 M.knobs = {
   { id = 'mesh', var = '$pref::TS::detailAdjust', label = 'Object detail',
     hint = 'How far away buildings, trees, props and vehicles keep their detailed models.' },
-  { id = 'terrain', var = '$pref::Terrain::lodScale', inverse = true, label = 'Terrain detail',
-    hint = 'How far away the ground keeps its fine shape.' },
   { id = 'grassDistance', class = 'GroundCover', fields = { 'radius', 'dissolveRadius', 'shapeCullRadius' }, label = 'Grass distance',
     hint = 'How far away grass and small plants are drawn.' },
   { id = 'drawDistance', class = 'LevelInfo', fields = { 'visibleDistance' }, label = 'Draw distance',
@@ -31,7 +29,7 @@ local function applyVar(knob, factor)
   if not v then v = { base = cur }; varBase[knob.var] = v
   elseif v.applied and not same(cur, v.applied) then v.base, v.applied = cur, nil
   elseif not v.applied then v.base = cur end
-  local target = knob.inverse and v.base / factor or v.base * factor
+  local target = v.base * factor
   if same(factor, 1) then
     if v.applied then C().setVar(knob.var, v.base) end
     v.applied = nil

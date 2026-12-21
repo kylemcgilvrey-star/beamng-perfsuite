@@ -20,7 +20,9 @@ local lastGenerated, lastPresents, stalled = nil, nil, 0
 
 local function bit(value, b) return math.floor((tonumber(value) or 0) / b) % 2 == 1 end
 
--- requested: the multiplier asked for (0 off). state: off, working, hdr, nodlss, background, loading, waiting, failing.
+-- requested: the multiplier asked for (0 off). state: off, working, hdr, nodlss, stuck, background, loading, waiting, failing.
+-- stuck: every BeamNG screenshot leaves a frame in the queue of Zip's mod, and the sixth makes it stop until the picture
+-- chain is rebuilt.
 function M.updateFrameGen(dt)
   local c, z, fg = C(), M.zip, M.fg
   fg.requested = tonumber(c.zip('fg')) or 0
@@ -43,6 +45,7 @@ function M.updateFrameGen(dt)
   fg.multiplier = nil
   if c.hdrOn() then fg.state = 'hdr'
   elseif not c.dlssPicked() then fg.state = 'nodlss'
+  elseif z.fgQueueFault == true then fg.state = 'stuck'
   elseif z.focused == false or bit(z.fgGateBits, 4) then fg.state = 'background'
   elseif (tonumber(z.fgGateBits) or 0) ~= 0 then fg.state = 'loading'
   else fg.state = stalled > 4 and 'failing' or 'waiting' end
@@ -86,8 +89,27 @@ function M.latency()
   return l, math.max(0, math.min(lead, l)), l - math.max(0, math.min(lead, l))
 end
 
+-- Rebuilds the picture chain by leaving the display mode for two seconds, which clears a stuck queue.
+local modeBack, modeIn = nil, 0
+function M.unstick()
+  if modeBack then return end
+  modeBack, modeIn = C().game('GraphicDisplayModes') or 'Borderless', 2
+  C().setGame('GraphicDisplayModes', modeBack == 'Window' and 'Borderless' or 'Window')
+  if core_settings_graphic then core_settings_graphic.applyGraphicsState() end
+end
+local function restoreMode(dt)
+  if not modeBack then return end
+  modeIn = modeIn - dt
+  if modeIn > 0 then return end
+  local mode = modeBack
+  modeBack = nil
+  C().setGame('GraphicDisplayModes', mode)
+  if core_settings_graphic then core_settings_graphic.applyGraphicsState() end
+end
+
 local wasMp = false
 function M.tick(dt)
+  restoreMode(dt)
   readIn = readIn - dt
   if readIn <= 0 then
     M.read(0.5 - readIn)

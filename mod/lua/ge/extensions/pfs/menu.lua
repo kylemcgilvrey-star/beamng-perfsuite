@@ -106,6 +106,7 @@ local QUALITY = { { 1, 'DLAA' }, { 0.667, 'Quality' }, { 0.58, 'Balanced' }, { 0
 local FG_TEXT = {
   hdr = { WARN, 'No frames are being made because HDR is on. NVIDIA\'s frame generation can\'t use the HDR format BeamNG uses.' },
   nodlss = { WARN, 'No frames are being made: DLSS has to be picked first.' },
+  stuck = { WARN, 'Stopped. Zip\'s mod does this after six BeamNG screenshots in one session. The button starts it again; the screen flickers for a moment.' },
   background = { MUTED, 'Paused while the game isn\'t in front.' },
   loading = { MUTED, 'Waiting for the 3D view. It starts once you\'re in a map.' },
   waiting = { MUTED, 'Starting...' },
@@ -126,6 +127,7 @@ local function frameGen()
       local t = FG_TEXT[s.fg.state] or FG_TEXT.waiting
       text(t[2], t[1])
       if s.fg.state == 'hdr' and im.Button('Turn off HDR##hdr') then c.setGame('GraphicHDREnabled', false) end
+      if s.fg.state == 'stuck' and im.Button('Start it again##stuck') then s.unstick() end
       if s.fg.state == 'nodlss' and im.Button('Turn on DLSS##aa') then c.setGame('GraphicAntialiasType', 'dlss') end
     end
     local m = choice('fgmode', { { 0, 'Fixed', 'Always the multiplier above' }, { 1, 'Dynamic', 'Changes the multiplier to hold a target frame rate' },
@@ -200,12 +202,12 @@ local function tabWarp()
   if raw then
     text(string.format('PC latency: %.1f ms', raw))
     if lead > 0 then text(string.format('Turning the camera with Frame Warp: about %.1f ms (%.1f ms less)', after, lead), GOOD) end
-    muted('From NVIDIA\'s driver: from the game reading your input to the frame being finished. Frame Warp shortens it for looking around, not for steering.')
-  else muted('No reading yet. It shows once Reflex is running.') end
+    muted('From the game starting a frame to the graphics card finishing it. Frame Warp shortens it for looking around, not for steering.')
+  else muted('No reading yet.') end
 
   heading('Reflex')
   if s.suite and s.suite.reflexOwner == 'streamline' then
-    muted('Zip\'s DLSS 5 mod runs Reflex while it\'s installed, so the suite leaves it alone. Set it under Frame generation on the DLSS tab.')
+    muted('Zip\'s DLSS 5 mod runs Reflex while it\'s installed, so the suite leaves it alone. It works while frame generation is on: set it under Frame generation on the DLSS tab.')
   elseif s.suite and s.suite.reflexAvailable then
     local m = choice('reflex', { { 'off', 'Off' }, { 'on', 'On' }, { 'boost', 'On + Boost' } }, c.get('reflex', 'mode'))
     if m then c.set('reflex', 'mode', m) end

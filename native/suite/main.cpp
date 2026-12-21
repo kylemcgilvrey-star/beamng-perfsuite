@@ -171,11 +171,70 @@ void set_sleep_mode(Reflex mode) {
     info("Reflex " + std::string(mode == Reflex::off ? "off" : mode == Reflex::on ? "on" : "on + boost") + ", result " + std::to_string(int(s)));
 }
 
+// Without Reflex markers the driver has no new reports (Zip's mod only sends them while frame generation runs). Then the
+// same span is timed here: from the end of the last present to the GPU finishing the frame.
+struct FrameTimer {
+    static constexpr UINT64 kFrames = 16;
+    ID3D12Fence* fence = nullptr;
+    HANDLE done = nullptr;
+    std::thread waiter;
+    std::atomic<bool> run{false}, on{false};
+    std::atomic<double> started[kFrames]{}, ms{-1};
+    std::atomic<UINT64> sent{0};
+    double start = 0;  // present thread
+
+    void open(ID3D12Device* dev) {
+        if (FAILED(dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)))) { fence = nullptr; return; }
+        done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        sent = 0;
+        run = true;
+        waiter = std::thread([this] {
+            UINT64 seen = 0;
+            while (run) {
+                WaitForSingleObject(done, 100);
+                const double now = now_ms();
+                const UINT64 n = fence->GetCompletedValue();
+                if (n == seen || n > sent) continue;
+                seen = n;
+                const double took = now - started[n % kFrames];
+                if (took > 0 && took < 500) ms = ms < 0 ? took : ms + (took - ms) / 16;
+            }
+        });
+    }
+    void close() {
+        run = false;
+        if (done) SetEvent(done);
+        if (waiter.joinable()) waiter.join();
+        if (fence) fence->Release();
+        if (done) CloseHandle(done);
+        fence = nullptr;
+        done = nullptr;
+    }
+    void present(ID3D12CommandQueue* queue) {
+        if (!fence || !on || start <= 0) return;
+        const UINT64 n = sent + 1;
+        started[n % kFrames] = start;
+        sent = n;
+        if (SUCCEEDED(queue->Signal(fence, n))) fence->SetEventOnCompletion(n, done);
+    }
+    void presented() { start = now_ms(); }
+    void enable(bool v) { if (on.exchange(v) != v) ms = -1; }
+} g_timer;
+
 void read_latency() {
     static NV_LATENCY_RESULT_PARAMS r;
+    static NvU64 newest = 0;
+    static int idle = 0;
     std::memset(&r, 0, sizeof(r));
     r.version = NV_LATENCY_RESULT_PARAMS_VER;
-    if (NvAPI_D3D_GetLatency(g_d3d, &r) != NVAPI_OK) { g_latency = -1; return; }
+    const bool ok = g_nvapi && NvAPI_D3D_GetLatency(g_d3d, &r) == NVAPI_OK;
+    NvU64 last = 0;
+    if (ok) for (const auto& f : r.frameReport) last = std::max<NvU64>(last, f.simStartTime);
+    idle = last && last != newest ? 0 : std::min(idle + 1, 3);
+    newest = last;
+    g_timer.enable(idle >= 3);
+    if (idle >= 3) { g_latency = g_timer.ms.load(); return; }
+    if (!ok || idle) return;
     double sum = 0;
     int n = 0;
     for (const auto& f : r.frameReport)
@@ -269,6 +328,7 @@ void on_init_device(device* dev) {
         g_d3d = native;
         g_gpu = g;
     }
+    g_timer.open(native);
     g_dirty = true;
     info(g.name + ", driver " + g.driver);
 }
@@ -280,6 +340,7 @@ void on_destroy_device(device* dev) {
     }
     if (dev != g_device) return;
     if (g_reflex_on) set_sleep_mode(Reflex::off);
+    g_timer.close();
     std::lock_guard<std::mutex> lock(g_mutex);
     g_device = nullptr;
     g_d3d->Release();
@@ -293,8 +354,9 @@ void on_init_swapchain(swapchain* sc, bool) {
     g_height = d.texture.height;
 }
 
-void on_present(command_queue*, swapchain* sc, const rect*, const rect*, uint32_t, const rect*) {
+void on_present(command_queue* queue, swapchain* sc, const rect*, const rect*, uint32_t, const rect*) {
     if (!g_device || sc->get_device() != g_device) return;
+    g_timer.present(reinterpret_cast<ID3D12CommandQueue*>(queue->get_native()));
     if (!g_reflex_on || streamline()) return;
     marker(SIMULATION_END);
     marker(RENDERSUBMIT_START);
@@ -305,6 +367,7 @@ void on_present(command_queue*, swapchain* sc, const rect*, const rect*, uint32_
 void on_finish_present(command_queue*, swapchain* sc) {
     if (!g_device || sc->get_device() != g_device) return;
     ++g_presents;
+    g_timer.presented();
     static double since = 0;
     static int frames = 0;
     const double now = now_ms();
@@ -313,7 +376,7 @@ void on_finish_present(command_queue*, swapchain* sc) {
         if (since > 0) g_fps = frames * 1000.0 / (now - since);
         since = now;
         frames = 0;
-        if (g_nvapi) read_latency();
+        read_latency();
     }
     if (!g_nvapi) return;
     if (streamline()) {  // its Reflex takes over: no more markers or sleeping from us
@@ -343,6 +406,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         reshade::register_event<reshade::addon_event::finish_present>(on_finish_present);
         info("version " PFS_VERSION);
     } else if (reason == DLL_PROCESS_DETACH) {
+        if (g_timer.waiter.joinable()) g_timer.waiter.detach();
         if (g_worker.joinable()) g_worker.detach();  // only when the process is ending
         reshade::unregister_addon(module);
     }
