@@ -15,7 +15,7 @@ local feeds = {
   warp = { file = WARP, stamp = nil, age = 99, limit = 3 },
   zip = { file = ZIP, stamp = nil, age = 99, limit = 5 },
 }
-local readIn, writeIn, calibrate = 0, 0, 0
+local readIn, writeIn, calibrate, trace = 0, 0, 0, 0
 local lastGenerated, lastPresents, stalled = nil, nil, 0
 
 local function bit(value, b) return math.floor((tonumber(value) or 0) / b) % 2 == 1 end
@@ -69,11 +69,13 @@ function M.write()
   C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode') })
   C().writeJson(WARP_REQ, {
     enabled = w.enabled and not mp, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
-    withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate,
+    withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate, trace = trace,
   })
 end
 
 function M.requestWrite() writeIn = 0.05 end
+-- Frame Warp writes the drawing steps of two frames to ReShade.log (to find where the game draws its UI).
+function M.startTrace() trace = trace + 1; M.requestWrite() end
 function M.startCalibration() calibrate = calibrate + 1; M.requestWrite() end
 
 -- PC latency with and without what Frame Warp takes back. Nil without a reading.

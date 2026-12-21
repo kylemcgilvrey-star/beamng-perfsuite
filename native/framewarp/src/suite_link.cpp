@@ -3,6 +3,7 @@
 #include <ws2tcpip.h>
 
 #include "suite_link.h"
+#include "hud_capture.h"
 #include "settings.h"
 #include "warp.h"
 #include "../../common/camera_packet.hpp"
@@ -36,7 +37,7 @@ struct Request {
     bool enabled = true, with_fg = true, mouse = false;
     float reduction = 0.5f, edge = 1.5f;
     int clean = 2;
-    double calibrate = 0;
+    double calibrate = 0, trace = 0;
 };
 Request g_request;
 bool g_pending = false;
@@ -58,6 +59,7 @@ void read_request(const std::wstring& folder) {
     r.edge = float(std::clamp(v["edgeBlur"].as_number(1.5), 0.0, 2.0));
     r.clean = int(std::clamp(v["clean"].as_number(2), 0.0, 2.0));
     r.calibrate = v["calibrate"].as_number(0);
+    r.trace = v["trace"].as_number(0);
     std::lock_guard<std::mutex> lock(g_mutex);
     g_request = r;
     g_pending = true;
@@ -194,7 +196,28 @@ bool game_camera(camera::FrameCam& c, float aspect) {
     return true;
 }
 
+// What the camera turns around. Upstream has to guess it from the picture; BeamNG knows. A camera on or outside a car
+// moves with the car, so warping for its movement would drag the car along as scenery: only a free camera does that.
+void apply_camera_kind() {
+    pfs::CameraPacket p;
+    bool fresh;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        p = g_packet;
+        fresh = g_packet_qpc && ms_since(g_packet_qpc) < 1000.0;
+    }
+    Settings& s = g_settings;
+    const bool outside = fresh && p.kind == 2;
+    s.pivot_mode = outside ? 2 : 1;
+    if (outside) s.pivot_distance = p.pivot;
+    s.warp_movement = fresh && p.kind == 0;
+    s.warp_movement_third_person = false;
+    s.protect_character = false;  // finds a character by its depth; a car warps correctly around its own pivot
+    s.near_exclude = 0;           // nothing near the camera is a held weapon
+}
+
 void apply_settings() {
+    apply_camera_kind();
     Request r;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -214,6 +237,9 @@ void apply_settings() {
     static double calibrate = -1;
     if (calibrate >= 0 && r.calibrate != calibrate) g_warp.toggle_calibration();
     calibrate = r.calibrate;
+    static double trace = -1;
+    if (trace >= 0 && r.trace != trace) hud::request_trace();
+    trace = r.trace;
     if (!changed) return;
     save_settings();
     logf(Log::info, "settings from the F3 menu: %s, latency reduction %.0f%%, edge blur %.1f, clean warp %d, generated pictures %s, raw mouse %s",

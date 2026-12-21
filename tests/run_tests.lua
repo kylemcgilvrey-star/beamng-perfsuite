@@ -112,7 +112,24 @@ files['/settings/perfsuite/framewarp_status.json'].warping = true tick(1)
 -- camera
 pfs_camera.onPreRender()
 check(sent.host == '127.0.0.1' and sent.port == 5555 and #sent == 1, 'the camera goes to the port Frame Warp opened')
-check(sent[1] == 'PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1.13440001 0.1' or sent[1]:find('^PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1%.1344'), 'camera packet: ' .. tostring(sent[1]))
+check(sent[1] == 'PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1.13440001 0.1 0 0' or sent[1]:find('^PFS1 1 1 2 3 1 0 0 0 0 1 0 1 0 1%.1344'), 'camera packet: ' .. tostring(sent[1]))
+do
+  local oldCommands, oldPlayer, oldBe, inside = commands, getPlayerVehicle, be, 0
+  local here, ahead = { x = 0, y = 0, z = 0 }, { x = 0, y = 1, z = 0 }
+  local free, centre = true, { 0, 6.5, 0 }
+  commands = { isFreeCamera = function() return free end }
+  getPlayerVehicle = function() return { getID = function() return 7 end } end
+  be = { getObjectOOBBCenterXYZ = function(_, id) assert(id == 7) return centre[1], centre[2], centre[3] end }
+  core_camera.isCameraInside = function() return inside end
+  local function is(k, p, what) local a, b = pfs_camera.kind(here, ahead) check(a == k and near(b, p), 'camera kind: ' .. what .. ' ' .. a .. ' ' .. b) end
+  is(0, 0, 'free')
+  free = false is(2, 6.5, 'outside, turning around the car')
+  inside = 1 is(1, 0, 'driver')
+  inside = 0 centre = { 0, 0.4, 0 } is(1, 0, 'on the bonnet')
+  centre = { 0, -5, 0 } is(1, 0, 'looking away from the car')
+  centre = {} is(1, 0, 'no position')
+  commands, getPlayerVehicle, be, core_camera.isCameraInside = oldCommands, oldPlayer, oldBe, nil
+end
 
 -- frame generation
 local zip = { presents = 0, generated = 0, fgGateBits = 0, focused = true, outputFps = 234 }

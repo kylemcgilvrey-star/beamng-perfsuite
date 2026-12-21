@@ -17,9 +17,22 @@ local function connect(p)
   M.error = not ok and tostring(err) or nil
 end
 
-function M.packet(n, pos, r, u, f, fov, near)
-  return string.format('PFS1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g',
-    n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov, near)
+function M.packet(n, pos, r, u, f, fov, near, kind, pivot)
+  return string.format('PFS1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g %d %.5g',
+    n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov, near, kind, pivot)
+end
+
+-- What the camera turns around: 0 itself, anywhere (free camera); 1 itself, on or in the car; 2 the car, at a distance.
+function M.kind(pos, f)
+  if not commands or commands.isFreeCamera() then return 0, 0 end
+  local veh = getPlayerVehicle and getPlayerVehicle(0)
+  if not veh then return 0, 0 end
+  local ok, x, y, z = pcall(function() return be:getObjectOOBBCenterXYZ(veh:getID()) end)
+  if not ok or not z then return 1, 0 end
+  if core_camera.isCameraInside and core_camera.isCameraInside(0, pos) == 1 then return 1, 0 end
+  local ahead = (x - pos.x) * f.x + (y - pos.y) * f.y + (z - pos.z) * f.z
+  if ahead < 1 then return 1, 0 end
+  return 2, math.min(ahead, 5000)
 end
 
 function M.onPreRender()
@@ -31,7 +44,7 @@ function M.onPreRender()
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
   if not (pos and r and u and f) then return end
   frame = frame + 1
-  if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), 0.1)) then M.sent = M.sent + 1 end
+  if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), 0.1, M.kind(pos, f))) then M.sent = M.sent + 1 end
 end
 
 return M
