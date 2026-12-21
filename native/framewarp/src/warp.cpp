@@ -1725,8 +1725,8 @@ float edge_angle(float tangent, float fraction) {
 float edge_budget(const CamParams& c, bool fg) {
     if (c.direct) return c.depth ? 0.018f : 0.0025f;
     // Generated pictures: the latency setting decides how much edge a warp may uncover (common/warp_limits.hpp).
-    if (fg) return std::min(pfs::generated_edge(g_settings.latency_reduction), c.depth && c.base.ok ? 1.0f : 0.012f);
-    return 0.025f;
+    if (fg && g_settings.scale_lead) return std::min(pfs::generated_edge(g_settings.latency_reduction), c.depth && c.base.ok ? 1.0f : 0.012f);
+    return fg && c.depth && c.base.ok ? 0.04f : 0.025f;
 }
 
 // Interpolated pictures and unindexed DLSS cameras have uncertain scene timing. Limit the
@@ -1891,7 +1891,7 @@ View with_lead(const CamParams& c, int64_t lead, const View& wanted, const View&
 View fg_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, int64_t y) {
     if (fg_uses_mouse(now, target, x, y)) return fg_mouse_view(now, c, target, x, y);
     // Every picture of a group moves by the same share of the way to the newest camera.
-    const int64_t aim = pfs::aim_at(c.base.t, now - std::max<int64_t>(target.earlier, 0), g_settings.latency_reduction);
+    const int64_t aim = pfs::aim_at(c.base.t, now - std::max<int64_t>(target.earlier, 0), g_settings.scale_lead ? g_settings.latency_reduction : 1.0f);
     if (!c.base.ok || !c.base.t || c.missing_subject_depth || !(c.max_angle > 0)) return {};
     if (aim <= c.base.t) return View{0, 0, {}, true, false};
     View v;
@@ -1910,7 +1910,7 @@ View game_view(int64_t now, CamParams c, const GameTarget& target, int64_t x, in
     if (target.follow && c.base.ok && (c.direct || !mouse)) {
         if (c.direct && now - c.base.t > qpc_freq() / 10) return {};
         // At most 16 ms past the newest camera, reached at half the latency setting; nothing at 0.
-        const float reach = std::clamp(2.0f * g_settings.latency_reduction, 0.0f, 1.0f);
+        const float reach = g_settings.scale_lead ? std::clamp(2.0f * g_settings.latency_reduction, 0.0f, 1.0f) : 1.0f;
         if (c.direct && reach <= 0) return View{0, 0, {}, true, false};
         const int64_t lead = c.direct ? int64_t(double(qpc_freq()) * 0.016 * double(reach)) : 0;
         const int64_t aim = lead ? std::min(now, c.base.t + lead) : horizon_aim(target, c.base.t, now);

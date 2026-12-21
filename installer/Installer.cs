@@ -268,6 +268,7 @@ namespace PerfSuite.Setup
                     foreach (var dir in new[] { @"mods\", @"mods\repo\" }) Retire("user", dir + f, "an older version's mod");
                 foreach (var f in new[] { @"mods\perfsuite.zip", @"mods\repo\perfsuite.zip" })
                     if (ZipHolds(G.InUser(f), "lua/ge/extensions/perfsuite/")) Retire("user", f, "an older version's mod");
+                foreach (var f in new[] { "config.json", "lod_base.json", "native_request.json", "native_status.json" }) Retire("user", @"settings\perfsuite\" + f, "an older version's settings");
             }
             KeepSettings();
         }

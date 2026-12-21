@@ -32,9 +32,9 @@ $bad = @()
 foreach ($t in Get-ChildItem build -Recurse -Include 'check_*.exe', 'native_tests.exe') {
     "== $($t.Name)"
     Push-Location native/framewarp
-    $text = & $t.FullName 2>&1 | Select-Object -Last 25
+    $text = & $t.FullName 2>&1
     $text
-    if ($LASTEXITCODE) { $bad += "$($t.Name) exited ${LASTEXITCODE}: " + (($text | Select-Object -Last 6) -join "%0A") }
+    if ($LASTEXITCODE) { $bad += "$($t.Name) exited ${LASTEXITCODE}: " + (($text | Where-Object { "$_" -match "fail" }) -join "%0A") }
     Pop-Location
 }
 if ($bad) { "::error::" + ($bad -join "%0A"); exit 1 }

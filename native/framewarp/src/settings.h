@@ -4,6 +4,13 @@
 
 namespace r2w {
 
+// The upstream tests (tools/check_composite.cpp) run with upstream's defaults; the add-on uses BeamNG's.
+#ifdef R2W_UPSTREAM_DEFAULTS
+constexpr bool kUpstream = true;
+#else
+constexpr bool kUpstream = false;
+#endif
+
 struct Settings {
     bool enabled = true;
     int toggle_key = 0;        // none: the Lua mod owns the key (F4), so it can be changed in BeamNG's controls
@@ -11,12 +18,13 @@ struct Settings {
     int trace_key = 0;         // write one frame's drawing steps to ReShade.log (HUD diagnostics); BeamNG Frame Warp: off by default (was F10)
 
     // How warped frames are shown.
-    int present_mode = 0;      // 1: own presentation in an overlay; 0: in the game's frames
+    bool scale_lead = !kUpstream;    // the latency setting scales every warp and its edges (false: upstream's behaviour, for its tests; not saved)
+    int present_mode = kUpstream ? 1 : 0;      // 1: own presentation in an overlay; 0: in the game's frames
     int present_fps_cap = 0;   // 0: display refresh; positive: manual submissions per second, even above refresh
     // Own presentation: 0 = the camera moves smoothly between the game's frames with the game's own delay (small
     // warps); 1 = aimed at the newest mouse position (Reflex 2 style lowest latency, larger warps at low frame rates).
     // BeamNG Frame Warp default 0.5: half of the game's display delay is taken back (0 only smooths, no lower latency).
-    float latency_reduction = 0.5f;
+    float latency_reduction = kUpstream ? 0.0f : 0.5f;
     bool out_of_band_queue = true;  // tell NVIDIA's driver the presenter's queue runs outside the game's frames
     // Own presentation: create the presenter's queue after NVIDIA's low-latency queue hint (a driver call made for
     // DLSS Frame Generation's queues), so that its short frames get through while the game keeps the GPU busy.
@@ -30,7 +38,7 @@ struct Settings {
     // BeamNG Frame Warp: add raw mouse counts to the warp (Reflex 2 style). BeamNG's cameras ease the mouse in,
     // so the raw counts run ahead of the camera and the warp overshoots, smearing the screen edges. Off (BeamNG
     // default): the mouse turns are followed through the game's own camera, the way a gamepad already is.
-    bool mouse_turns = false;
+    bool mouse_turns = kUpstream;
     // BeamNG Frame Warp: settings defaults version (1: Dec 21, 2026 defaults applied once over older files).
     int bng_defaults = 2;  // a file without this key gets the defaults once (load_settings)
     bool ue4_camera = true; // UE4 view uniforms only when there is no native camera
@@ -86,8 +94,8 @@ struct Settings {
     // Artefacts.
     // Fix the camera at recording time for small turns with little parallax.
     // 0 off, 1 only when history covers the target, 2 also allow live or predicted views.
-    int clean_warp = 2;           // BeamNG Frame Warp: prefer the clean warp for small turns
-    float edge_blur = 1.5f;      // mirror and soften uncovered screen edges (0 off, up to 2); BeamNG default 1.5
+    int clean_warp = kUpstream ? 1 : 2;           // BeamNG Frame Warp: prefer the clean warp for small turns
+    float edge_blur = kUpstream ? 1.0f : 1.5f;      // mirror and soften uncovered screen edges (0 off, up to 2); BeamNG default 1.5
     float near_exclude = 0.75f;  // first-person cameras: nearer than this (game units, usually metres) is not warped (0 off)
 
     // Debugging.
