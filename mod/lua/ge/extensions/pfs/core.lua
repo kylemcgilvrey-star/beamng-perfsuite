@@ -14,6 +14,9 @@ local SCHEMA = {
     keyFallback = { true },
     greeted = { false },
   },
+  dlss = {
+    model = { 1, min = 1, max = 4 }, -- the upscaler's model while DLSS 5 is off, BeamRT's numbers: 1 DLSS 4.5, 2 M, 3 L, 4 DLSS 4
+  },
   reflex = {
     mode = { 'on', { 'off', 'on', 'boost' } },
   },

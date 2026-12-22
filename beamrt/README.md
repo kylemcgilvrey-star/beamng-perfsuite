@@ -2,7 +2,7 @@
 
 Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
-**Status: 0.2.0.** Version 0.1.0 runs in the game on the PC it was made for. The changes since then are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
+**Status: 0.2.1.** Version 0.1.0 runs in the game on the PC it was made for. The changes since then are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
 **Single player only.** It switches itself off in a BeamMP session and is untested with BeamMP. It sends nothing over the network.
 
@@ -38,7 +38,7 @@ Frame generation: use FrameWarp, with DLSS Frame Generation off, unless your bas
 
 ## Use
 
-- **F3**: the menu of the Performance Suite 1.2.0 or newer has all of BeamRT's settings on its Ray tracing tab, and the DLSS model on its DLSS tab.
+- **F3**: the menu of the Performance Suite 1.2.1 or newer has all of BeamRT's settings on its Ray tracing tab, and the DLSS model on its DLSS tab.
 - **Insert**: BeamRT's own window with the same settings, also without the suite. Changes apply from the next frame and are saved.
 - **Shift+F6**: safe mode, ray tracing off or on at once. **Zip's DLSS 5 mod also uses Shift+F6**, so both react. To move BeamRT's key, use Ray tracing, Advanced in the F3 menu, or edit `safeKey` (a [virtual-key code](https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes), F6 is 117) and `safeShift` in `Bin64\BeamRT\settings.json`.
 - Debug views are on the Preset page.
@@ -54,9 +54,12 @@ Frame generation: use FrameWarp, with DLSS Frame Generation off, unless your bas
 
 Over 10 GB of video memory for 3 seconds, GI goes down one step and the log says so. Reflections are never reduced.
 
-## DLSS 4.5 with DLSS 5
+## DLSS 5 or DLSS 4.5
 
-DLSS 4.5 is a newer model inside the DLSS upscaler; DLSS 5 is a separate pass on the upscaled picture. BeamRT asks for the DLSS 4.5 model when the upscaler starts, so both run together. On RTX 20 and 30 cards these models cost clearly more.
+One switch on the DLSS tab of the F3 menu:
+
+- **DLSS 5 (visuals):** neural rendering is on. It works on an upscaled picture, and the DLSS 4 model (K) does that upscaling.
+- **DLSS 4.5 (performance):** DLSS 5 is off and the upscaler uses NVIDIA's DLSS 4.5 model.
 
 - The model is chosen when DLSS starts. The F3 menu starts it again after a change by moving the render resolution by 1% and back; the picture blinks.
 - `nvngx_dlss.dll` must be 310.5 or newer. BeamRT neither brings nor replaces it: it comes with the DLSS 5 mod.

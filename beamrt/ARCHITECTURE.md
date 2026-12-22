@@ -6,7 +6,7 @@
 |---|---|---|
 | `dxgi.dll` | ReShade 6.9.1, add-on build | Loads through it. No DLL slot taken |
 | `version.dll`, `BeamNGNative.dll`, `nvngx.dll_BeamNGBridge.dll` | Zip's DLSS 5 mod | Left alone |
-| `nvngx_dlss.dll`, `nvngx_dlssnr.dll`, `BeamNGNative\streamline\sl.*`, `nvngx_dlssg.dll` | Upscaler, neural pass, frame generation | Files left alone. The upscaler is asked for the DLSS 4.5 model when it is created |
+| `nvngx_dlss.dll`, `nvngx_dlssnr.dll`, `BeamNGNative\streamline\sl.*`, `nvngx_dlssg.dll` | Upscaler, neural pass, frame generation | Files left alone. The upscaler is asked for the model picked in the F3 menu when it is created |
 | `BNGFrameWarp.addon64`, `BNGPerfSuite.addon64` | FrameWarp and the suite | Stay after BeamRT |
 
 This session could not reach that PC. Setup and the add-on detect everything again, with versions, and write it to the log.

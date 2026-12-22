@@ -77,6 +77,18 @@ function M.modelState()
   if not r.dlss.running or not C().dlssPicked() then return 'waiting' end
   return nudge.model == want and nudge.tries >= MODEL_TRIES and nudge.wait <= 0 and 'restart' or 'starting'
 end
+-- Either DLSS 5 or DLSS 4.5, never both. DLSS 5 works on an upscaled picture, so the lighter DLSS 4 model upscales for it.
+function M.dlssMode() return C().hasZip() and C().zip('nr') == true and '5' or '4.5' end
+function M.setDlssMode(mode)
+  if C().hasZip() then C().setZip('nr', mode == '5') end
+  M.keepModel()
+end
+-- Also follows when DLSS 5 is switched in its own mod.
+function M.keepModel()
+  if M.get('rt', 'dlssModel') == nil then return end
+  M.set('rt', 'dlssModel', M.dlssMode() == '5' and 4 or C().get('dlss', 'model'))
+end
+
 local function tickModel(dt)
   if nudge.back then
     nudge.left = nudge.left - dt
@@ -113,6 +125,7 @@ function M.tick(dt)
       end
     elseif b.age > 10 then b.pending, b.seq, b.sendIn = {}, nil, nil end   -- the add-on is gone
   end
+  M.keepModel()
   tickModel(dt)
 end
 

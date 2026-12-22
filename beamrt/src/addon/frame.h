@@ -13,7 +13,7 @@ struct Settings {   // BeamRT\settings.json
     std::string preset = "Quality";
     int overlay_key = 0x2D;                 // Insert
     int safe_key = 0x75; bool safe_shift = true;   // Shift+F6
-    int dlss_model = 1;                     // ngx::DlssModel, 1: DLSS 4.5
+    int dlss_model = 0;                     // ngx::DlssModel; the F3 menu keeps it to either DLSS 5 or DLSS 4.5
     bool show_noisy = false;                // without Ray Reconstruction, show the undenoised light instead of the game's picture
 };
 

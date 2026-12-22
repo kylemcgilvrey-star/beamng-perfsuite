@@ -48,9 +48,9 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
-## New in 1.2.0, tested automatically only
+## New in 1.2.1, tested automatically only
 
-- Ray tracing tab with every setting of BeamRT, and the DLSS 4.5 model on the DLSS tab (both need BeamRT 0.2.0).
+- Ray tracing tab with every setting of BeamRT, and a switch between DLSS 5 and DLSS 4.5 on the DLSS tab (both need BeamRT 0.2.0).
 - Frame Warp's advanced settings, under the button at the end of its tab.
 
 ## Not tested

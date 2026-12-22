@@ -137,7 +137,7 @@ void pages() {
         const ngx::Upscaler u = ngx::upscaler();
         if (u.asked != set.dlss_model) ImGui::TextColored(kWarn, "Waits until DLSS starts again: change the DLSS mode once, or use the F3 menu, which does it for you");
         if (u.old && set.dlss_model && set.dlss_model != 4) ImGui::TextColored(kBad, "nvngx_dlss.dll %s is older than 310.5, the first one with DLSS 4.5", u.version.c_str());
-        note("DLSS 4.5 upscales, then DLSS 5 works on the result: both run together. BeamRT doesn't replace any of these files; DLSS 5's own settings are in its menu and in the F3 menu. A model chosen in the NVIDIA app wins over this one.");
+        note("The F3 menu's switch between DLSS 5 and DLSS 4.5 sets this, so change it there: with DLSS 5 on it is DLSS 4 (K). BeamRT doesn't replace any of these files; DLSS 5's own settings are in its menu and in the F3 menu. A model chosen in the NVIDIA app wins over this one.");
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("FrameWarp")) {

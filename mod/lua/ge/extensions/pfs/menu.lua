@@ -178,29 +178,39 @@ local function remote(which, list)
   end
 end
 
-local MODELS = { { 1, 'DLSS 4.5', 'NVIDIA\'s recommended DLSS 4.5 model: M, and L for Ultra Performance' }, { 2, 'M', 'DLSS 4.5, always model M' },
-  { 3, 'L', 'DLSS 4.5, always model L: the heaviest' }, { 4, 'DLSS 4', 'Model K: lighter than DLSS 4.5' }, { 0, 'Auto', 'Leaves the choice to NVIDIA: K, or M for Performance and L for Ultra Performance' } }
+local MODELS = { { 1, 'Recommended', 'M, and L for Ultra Performance' }, { 2, 'M', 'Always model M' }, { 3, 'L', 'Always model L: the heaviest' },
+  { 4, 'DLSS 4', 'The older model K: lighter still, softer in motion' } }
 local MODEL_TEXT = {
   active = { GOOD, 'Working.' }, starting = { MUTED, 'DLSS is starting again with this model. The picture blinks once or twice.' },
   waiting = { MUTED, 'Starts with the next DLSS picture.' }, restart = { WARN, 'DLSS didn\'t take this model yet. Restart the game.' },
 }
-local function upscalerModel()
-  local r = extensions.pfs_remote
-  if not r.ready('rt') or r.get('rt', 'dlssModel') == nil then
-    muted('DLSS 4.5 can be picked here once BeamRT 0.2.0 or newer is running.')
-    return
-  end
-  local m = choice('dlssmodel', MODELS, tonumber(r.get('rt', 'dlssModel')), 'Upscaler model')
-  if m then r.set('rt', 'dlssModel', m) end
-  local st, d = r.modelState(), S().rt.dlss or {}
+local function modelState()
+  local st, d = extensions.pfs_remote.modelState(), S().rt and S().rt.dlss or {}
   if st == 'old' then text('The nvngx_dlss.dll in use is ' .. tostring(d.version) .. '. DLSS 4.5 needs 310.5 or newer: update the DLSS 5 mod.', BAD)
   elseif MODEL_TEXT[st] then text(MODEL_TEXT[st][2] .. (st == 'active' and d.version and d.version ~= '' and ' nvngx_dlss.dll ' .. d.version or ''), MODEL_TEXT[st][1]) end
-  if S().rt.dlss and C().hasZip() and C().zip('nr') == true then muted('DLSS 5 works on the upscaled picture, so both run together.') end
+end
+
+local function dlssMode()
+  local c, r = C(), extensions.pfs_remote
+  heading('DLSS 5 or DLSS 4.5')
+  local p = choice('dlssmode', { { '5', 'DLSS 5 (visuals)', 'Neural rendering changes light and materials. Costs the most' },
+    { '4.5', 'DLSS 4.5 (performance)', 'Upscaling only, with NVIDIA\'s newest upscaler model. DLSS 5 is off' } }, r.dlssMode())
+  if p == '5' and not c.hasZip() then say('DLSS 5 needs Zip\'s DLSS 5 mod. Use "Add DLSS 5" in the installer.')
+  elseif p then r.setDlssMode(p) end
+end
+
+local function upscalerModel()
+  local c, r = C(), extensions.pfs_remote
+  if r.get('rt', 'dlssModel') == nil then muted('The DLSS 4.5 model needs BeamRT 0.2.0 or newer, and it isn\'t running. DLSS uses its own choice.') return end
+  local m = choice('dlssmodel', MODELS, c.get('dlss', 'model'), 'DLSS 4.5 model')
+  if m then c.set('dlss', 'model', m); r.keepModel() end
+  modelState()
 end
 
 local function tabDlss()
   local c = C()
-  heading('DLSS')
+  dlssMode()
+  heading('Upscaling')
   if not c.dlssPicked() then
     text('DLSS isn\'t picked in the game.', WARN)
     if im.Button('Turn on DLSS##dlss') then c.setGame('GraphicAntialiasType', 'dlss') end
@@ -219,18 +229,15 @@ local function tabDlss()
     end
     local s = slider('dlsssharp', 'Sharpness', tonumber(c.game('GraphicUpscalingSharpness')) or 0, 0, 1, '%.2f')
     if s then c.setGame('GraphicUpscalingSharpness', step(s, 0.05)) end
-    upscalerModel()
+    if extensions.pfs_remote.dlssMode() == '4.5' then upscalerModel() end
   end
 
-  heading('DLSS 5')
   if not c.hasZip() then
     muted('DLSS 5 and frame generation come from Zip\'s DLSS 5 mod, which isn\'t installed. Use "Add DLSS 5" in the installer.')
     return
   end
-  local nr = c.zip('nr') == true
-  local on = check('nr', 'DLSS 5 neural rendering', nr)
-  if on ~= nil then c.setZip('nr', on) end
-  if nr then
+  if extensions.pfs_remote.dlssMode() == '5' then
+    heading('DLSS 5')
     local v = slider('nrs', 'Intensity', tonumber(c.zip('strength')) or 1, 0, 1, '%.2f', 'How strongly DLSS 5 changes light and materials')
     if v then c.setZip('strength', step(v, 0.05)) end
     local st = choice('nrstyle', { { 0, 'Default', 'Closest to the game\'s own look' }, { 1, 'Natural', 'The strongest change: brighter light and shadows' },

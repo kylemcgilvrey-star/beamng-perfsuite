@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- DLSS 5 or DLSS 4.5, never both: one switch in the F3 menu of the Performance Suite 1.2.1. With DLSS 5 on, the lighter DLSS 4 model upscales for it.
+- `dlssModel` starts at 0 (automatic) until the menu sets it.
+
 ## 0.2.0
 
 DLSS 4.5 together with DLSS 5, and everything in the F3 menu.

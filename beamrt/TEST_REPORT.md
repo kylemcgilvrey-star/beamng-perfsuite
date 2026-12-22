@@ -1,6 +1,6 @@
-# Test report, BeamRT 0.2.0
+# Test report, BeamRT 0.2.1
 
-**In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. Neither it nor 0.2.0 (DLSS 4.5 model, F3 menu) has been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
+**In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. Neither it nor 0.2.x (DLSS 4.5 model, F3 menu) has been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
 
 | Light under a car, in the test scene | 0.1.0 | 0.1.1 |
 |---|---|---|
@@ -17,7 +17,7 @@ This was built in a cloud session without BeamNG, without an NVIDIA card and wit
 | Maths, conventions, presets, packets | Linux, and MSVC on Windows | 259 checks on Linux, 248 on Windows (without the mod's recorded packets) |
 | Ray tracing self-test, real DXR 1.1 code | Microsoft's software renderer WARP on Windows, Debug and RelWithDebInfo | 31 of 31 |
 | Same | Mesa's software Vulkan on Linux | 31 of 31 |
-| Whole chain: NGX hook, frame logic, ray tracing, hand-over to the upscaler | WARP, both builds; Linux | 27 of 27 |
+| Whole chain: NGX hook, frame logic, ray tracing, hand-over to the upscaler | WARP, both builds; Linux | 28 of 28 |
 | Game mod against stand-ins for BeamNG's functions | Linux | 20 of 20 |
 | Setup script: install, update, uninstall in made-up game folders | Linux, Windows PowerShell 5.1 | 28 of 28 |
 | `BeamRT-Setup.exe` itself, with a real ReShade download, the Apps entry and `Uninstall-BeamRT.cmd` | Windows | Passed |
@@ -35,7 +35,7 @@ Two bugs came out of this and are fixed: cache cells could mix surfaces that don
 
 ## What was not tested
 
-- **0.1.1 and 0.2.0 in BeamNG**, and what the extra rays cost in frame rate.
+- **0.1.1 and 0.2.x in BeamNG**, and what the extra rays cost in frame rate.
 - **NVIDIA's Ray Reconstruction, by these tests.** The parameters follow NVIDIA's guide and are checked by the stand-in, which only copies the noisy picture. The denoised quality can only be judged in the game.
 - **An RTX card, by these tests.** Frame times and video memory were not recorded. Software renderers say nothing about the speed of a 5070.
 - **HDR output, map changes, long sessions, other resolutions.**
