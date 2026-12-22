@@ -1,7 +1,10 @@
 // The ray tracing. DXR 1.1 ray queries: every ray below walks an acceleration structure on the RT cores.
 #include "common.hlsli"
 
-struct Hit { bool ok; float t; float3 radiance, normal, albedo; };
+struct Hit { bool ok, car; float t; float3 radiance, normal, albedo; };
+
+// Whether the current ray starts on scenery. On a car, the discs of one panel stick out past its edge and would shade the next.
+static bool FromScenery = false;
 
 // A disc of the cache. The first stretch of a ray belongs to the exact screen mesh, or a surface would shadow itself.
 bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
@@ -12,7 +15,26 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
     float dn = dot(d, n);
     t = dot(g.pos - o, n) / (abs(dn) > 1e-5 ? dn : 1e-5);
     float3 e = o + d * t - g.pos;
-    return t > max(tmin, 2 * r) && t < tmax && dot(e, e) < r * r;
+    // Seen from the road, a car's panel close by is another surface: that keeps the contact under bumpers and sills.
+    // The scenery's own discs are too coarse for that.
+    float skip = FromScenery && slot >= BRT_WORLD_SLOTS && abs(t * dn) > 0.35 * r ? 0 : 2 * r;
+    return t > max(tmin, skip) && t < tmax && dot(e, e) < r * r;
+}
+
+// The underside of a car is hardly ever seen. Without it, rays from the road went into the body and found the lit roof
+// from inside. A plate at the height of the sills stands in for it: 13% of the height, or 18 cm for a normal car.
+bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
+    t = tmax; car = 0;
+    for (uint i = 0; i < BRT_VEHICLES; ++i) {
+        float3 h = F.veh_half[i].xyz;
+        if (F.veh_half[i].w == 0) continue;
+        float dz = veh_dir_in(i, d).z, oz = to_vehicle(i, o).z, plate = clamp(0.26 * h.z, 0.12, 0.5) - h.z;
+        if (dz <= 1e-4 || oz >= plate) continue;
+        float at = (plate - oz) / dz;
+        float2 p = abs(to_vehicle(i, o + d * at).xy);
+        if (at < t && p.x < 0.9 * h.x && p.y < 0.92 * h.y) { t = at; car = i + 1; }
+    }
+    return car != 0;
 }
 
 #define WALK(q) while (q.Proceed()) if (q.CandidateType() == CANDIDATE_PROCEDURAL_PRIMITIVE) { float t; \
@@ -21,6 +43,8 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
 RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
 
 bool visible(float3 o, float3 d, float tmax) {
+    float under; uint car;
+    if (underbody(o, d, tmax, under, car)) return false;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, 0xff, make_ray(o, d, tmax));
     WALK(q)
@@ -32,23 +56,33 @@ Hit closest(float3 o, float3 d, float tmax) {
     RayQuery<RAY_FLAG_NONE> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, 0xff, make_ray(o, d, tmax));
     WALK(q)
-    if (q.CommittedStatus() == COMMITTED_NOTHING) { h.t = SKY_DISTANCE; return h; }
+    float under; uint car; bool inside = false;
+    bool plate = underbody(o, d, tmax, under, car), any_ = q.CommittedStatus() != COMMITTED_NOTHING;
+    // Something really seen near the plate, a low bumper or the underside itself, is better than the plate.
+    if (plate && (!any_ || q.CommittedRayT() > under + 0.3)) {
+        h.ok = h.car = true; h.t = under; h.normal = -veh_z(car - 1); h.albedo = 0.08; h.radiance = 0;   // its light comes with the next bounce
+        return h;
+    }
+    if (!any_) { h.t = SKY_DISTANCE; return h; }
     h.ok = true; h.t = q.CommittedRayT();
     if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) {   // on screen: the picture itself has the light
-        SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE);
+        SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(uint, BRT_T_MASK);
         uint2 p = min(uint2(saturate(to_screen(o + d * h.t).xy) * F.size.xy), F.size.xy - 1);
         h.radiance = t_BRT_T_HDR.Load(int3(p, 0)).rgb;
         h.normal = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz;
         h.albedo = t_BRT_T_DIFFUSE.Load(int3(p, 0)).rgb;
+        uint m = t_BRT_T_MASK.Load(int3(p, 0)); inside = m > 0 && m < 254;
     } else {
         UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
         uint slot = q.CommittedInstanceID() + q.CommittedPrimitiveIndex();
         Lit l = b_BRT_B_LIGHT[slot];
         h.radiance = unpack_rgbr(l.rgb_radius).rgb; h.albedo = unpack_rgb8(l.albedo); h.normal = unpack_oct(b_BRT_B_GEOM[slot].normal);
-        if (slot >= BRT_WORLD_SLOTS) h.normal = veh_dir_out((slot - BRT_WORLD_SLOTS) / BRT_VEHICLE_SLOTS, h.normal);
+        inside = slot >= BRT_WORLD_SLOTS;
+        if (inside) h.normal = veh_dir_out((slot - BRT_WORLD_SLOTS) / BRT_VEHICLE_SLOTS, h.normal);
     }
-    // Only the lit side was ever seen. From behind it is taken to be half as bright.
-    if (dot(h.normal, d) > 0) { h.normal = -h.normal; h.radiance *= 0.5; }
+    h.car = inside;
+    // Only the lit side was ever seen. From behind, scenery is taken to be half as bright; the inside of a car is dark.
+    if (dot(h.normal, d) > 0) { h.normal = -h.normal; h.radiance *= inside ? 0.05 : 0.5; if (inside) h.albedo = min(h.albedo, 0.1); }
     return h;
 }
 
@@ -73,6 +107,7 @@ void shadows(uint2 p : SV_DispatchThreadID) {
     u_BRT_T_SHADOW[p] = float2(1, 0);
     Surface s = surface(p);
     if (s.sky) return;
+    FromScenery = s.mask == 0;
     uint seed = seed_of(p, 1);
     float total = 0, reach = 0; float3 dir = 0; bool sun = false;
     if (flag(BRT_F_SUN) && F.sun_color.w > 0 && s.dist < F.ranges.w) {
@@ -117,6 +152,7 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
     Surface s = surface(p);
     u_BRT_T_REFLECT[cell] = float4(0, 0, 0, -1);
     if (s.sky || (s.rough > F.strength.z && !s.coat)) return;   // -1: the combine pass takes the diffuse light instead
+    FromScenery = s.mask == 0;
     uint seed = seed_of(p, 3);
     float3 o = lift(s), got = 0; float dist = 0;
     // Coated paint has two layers. Either both are traced, or one is picked by how much it reflects.
@@ -136,16 +172,8 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
     u_BRT_T_REFLECT[cell] = float4(got, dist);
 }
 
-[numthreads(8, 8, 1)]
-void diffuse(uint2 cell : SV_DispatchThreadID) {
-    uint scale = F.trace.y;
-    if (any(cell * scale >= F.size.xy)) return;
-    UAV2(float4, BRT_T_GI);
-    uint2 p = pick_pixel(cell, scale, 4);
-    Surface s = surface(p);
-    if (s.sky) { u_BRT_T_GI[cell] = 0; return; }
-    uint seed = seed_of(p, 5);
-    float3 o = lift(s), n = s.normal, light = 0, carry = 1; float first = SKY_DISTANCE;
+float3 gi_path(float3 o, float3 n, inout uint seed, out float first) {
+    float3 light = 0, carry = 1; first = SKY_DISTANCE;
     for (uint b = 0; b < F.trace.z; ++b) {
         float3 d = cosine_dir(n, rnd2(seed));
         Hit h = closest(o, d, b == 0 ? F.ranges.y : F.ranges.z);
@@ -159,9 +187,37 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
             if (rnd(seed) > q) break;
             carry /= q;
         }
-        o = o + d * h.t + h.normal * (0.01 + 0.002 * h.t); n = h.normal;
+        o = o + d * h.t + h.normal * (0.01 + 0.002 * h.t); n = h.normal; FromScenery = !h.car;
         // The light from further bounces replaces the ambient light the game had put there.
         light -= min(carry * game_ambient(n), light * 0.8) * (b + 1 < F.trace.z ? 1 : 0);
     }
-    u_BRT_T_GI[cell] = float4(min(max(light, 0), 1000), first);
+    return min(max(light, 0), 1000);
+}
+
+// More rays where light comes in through gaps: under and around cars, in shade, indoors, at night. The choice must not
+// depend on what the rays find, or the average would lean to one side.
+uint gi_rays(Surface s) {
+    float open = luminance(s.lit) / max(luminance(s.diffuse * game_ambient(s.normal)), 1e-5);
+    float dark = 1 - smoothstep(1.2, 2.5, open);
+    for (uint i = 0; i < BRT_VEHICLES; ++i) {
+        if (F.veh_half[i].w == 0) continue;
+        float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
+        if (q.x < 0.6 && q.y < 0.6 && q.z < 0.3 && to_vehicle(i, s.rel).z < 0.1 * h.z) dark = 1;
+    }
+    dark *= 1 - smoothstep(60, 120, s.dist);
+    return max(uint(round(lerp(float(F.rays.x), float(F.rays.y), dark))), 1);
+}
+
+[numthreads(8, 8, 1)]
+void diffuse(uint2 cell : SV_DispatchThreadID) {
+    uint scale = F.trace.y;
+    if (any(cell * scale >= F.size.xy)) return;
+    UAV2(float4, BRT_T_GI);
+    uint2 p = pick_pixel(cell, scale, 4);
+    Surface s = surface(p);
+    if (s.sky) { u_BRT_T_GI[cell] = 0; return; }
+    uint seed = seed_of(p, 5), rays = gi_rays(s);
+    float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
+    for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, seed, t); first = min(first, t); }
+    u_BRT_T_GI[cell] = float4(sum / rays, first);
 }

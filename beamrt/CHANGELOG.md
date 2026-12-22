@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+Better light under cars and in dark places.
+
+- More GI rays: Quality traces every pixel instead of one in four, and 4 rays per pixel under and around cars, in shade, indoors and at night. Two sliders on the GI page.
+- Cars have an underside. Before, rays from the road went into the body and came back with the light of the roof, so it was brighter under a car than next to it.
+- Contact under bumpers and sills is kept within the last 18 cm.
+- Fixed remembered surfaces that hung in the wrong place and left dark patches on open ground.
+- Finer screen mesh in Cinematic and Quality.
+- Your own settings stay; only the GI sampling of older settings is brought up to date.
+
 ## 0.1.0
 
 First version. DirectX 12 only.

@@ -32,6 +32,13 @@ void Frame::start(const std::wstring& bin64) {
     }
     // active.json holds the preset with the user's changes, the files in presets\ stay as they were installed.
     if (!pfs::read_file(folder_ + L"active.json", text) || !preset_.load(text)) load_preset(settings_.preset);
+    else if (preset_.version < Preset::kVersion) {
+        Preset fresh;
+        if (pfs::read_file(folder_ + L"presets\\" + wide(preset_.name) + L".json", text)) fresh.load(text);
+        preset_.update_from(fresh);
+        set_preset(preset_);
+        info("settings from an older version: GI now uses %d ray(s) per traced pixel, %d in dark places", preset_.gi_rays, preset_.gi_dark_rays);
+    }
     if (pfs::read_file(folder_ + L"calibration.json", text) && json_lite::parse(text, v)) {
         sx_ = v["mvX"].as_number(1) < 0 ? -1.f : 1.f;
         sy_ = v["mvY"].as_number(1) < 0 ? -1.f : 1.f;

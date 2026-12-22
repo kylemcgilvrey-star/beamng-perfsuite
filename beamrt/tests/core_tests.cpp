@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
             CHECK(got[i].load(t.str()) && got[i].name == names[i] && got[i].max_roughness > 0);
             CHECK(got[i].reflections && got[i].gi && got[i].sun_shadows && got[i].rr);  // no preset hides an off switch
         }
-        CHECK(got[0].gi_scale < got[1].gi_scale && got[3].gi_bounces == 1 && got[1].reflection_scale == 1 && got[1].gi_scale == 2 && got[1].gi_bounces == 2);
+        CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 1 && got[1].reflection_scale == 1 && got[1].gi_scale == 1 && got[1].gi_dark_rays == 4 && got[1].gi_bounces == 2);
     }
     {   // VRAM: GI gives way after three seconds over budget, and comes back slowly.
         Governor g;
@@ -163,6 +163,18 @@ int main(int argc, char** argv) {
                 CHECK(got[4].vehicles == 0);
             }
         }
+    }
+    {   // Settings saved by 0.1.0 have no version: the user's own values stay, the sampling is brought up to date.
+        Preset old, fresh;
+        CHECK(old.load("{\"name\":\"Quality\",\"giScale\":2,\"meshStep\":4,\"giStrength\":1.3,\"wetness\":0.4}") && old.version == 1);
+        fresh.gi_dark_rays = 6;
+        old.update_from(fresh);
+        CHECK(old.gi_scale == 1 && old.gi_dark_rays == 6 && old.mesh_step == 3 && old.gi_strength == 1.3f && old.wetness == 0.4f);
+        Preset now;
+        CHECK(now.load(old.json()) && now.version == Preset::kVersion);
+        now.gi_scale = 4;
+        now.update_from(fresh);
+        CHECK(now.gi_scale == 4);
     }
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

@@ -35,6 +35,7 @@ struct FrameConstants {
     BRT_F4 sun;             // direction to the sun, cosine of the angular radius
     BRT_F4 sun_color;       // relative brightness, w: 1 when the direction has been confirmed
     BRT_U4 trace;           // reflection scale, GI scale, GI bounces, mesh step
+    BRT_U4 rays;            // GI rays per traced pixel in the open, and where it is dark or closed in; unused x 2
     BRT_F4 ranges;          // reflection, GI, second bounce, sun shadow (metres)
     BRT_F4 strength;        // reflection, GI, max roughness, cache range
     BRT_F4 material;        // paint roughness, world roughness, wetness, 1 when a normal or candidate buffer is bound

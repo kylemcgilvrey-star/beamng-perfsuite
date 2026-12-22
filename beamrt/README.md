@@ -2,14 +2,14 @@
 
 Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
-**Status: 0.1.0, not yet tried in the game.** The ray tracing, the NGX hook and the setup are tested automatically, see [TEST_REPORT.md](TEST_REPORT.md). How it looks and how fast it is in BeamNG is unknown until you run it.
+**Status: 0.1.1.** Version 0.1.0 runs in the game on the PC it was made for. The changes in 0.1.1 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
 **Single player only.** It switches itself off in a BeamMP session and is untested with BeamMP. It sends nothing over the network.
 
 ## What it is, and what it can't be
 
 - Real rays: DXR 1.1 on the RT cores, with acceleration structures rebuilt every frame.
-- BeamNG doesn't hand its meshes to other programs. BeamRT traces an exact mesh of what is on screen, plus a memory of surfaces it saw earlier. A wall behind you shows up in your paint once you have looked at it. **Something never seen can't be reflected**; the sky takes its place. The underside of cars is mostly unknown.
+- BeamNG doesn't hand its meshes to other programs. BeamRT traces an exact mesh of what is on screen, plus a memory of surfaces it saw earlier. A wall behind you shows up in your paint once you have looked at it. **Something never seen can't be reflected**; the sky takes its place. The underside of cars is mostly unknown; a dark plate at sill height stands in for it.
 - It is **not** full path tracing of the engine's scene, and not a screen-space effect either. There is no screen-space fallback.
 - Materials are estimated: paint counts as clear-coated, the world as fairly rough. If you can identify the game's albedo and roughness buffers, assign them under Buffers in the overlay.
 
@@ -44,10 +44,12 @@ Frame generation: use FrameWarp, with DLSS Frame Generation off, unless your bas
 
 | Preset | Reflections | GI | Shadows |
 |---|---|---|---|
-| Cinematic | every pixel, coat and base | every pixel, 2 bounces | sun 150 m, all lamps |
-| Quality (default) | every pixel | half resolution, 2 bounces | sun 80 m, all lamps |
-| Balanced | half | half, second bounce 5 m | sun 80 m, lamps on your car |
-| Performance | half | quarter, 1 bounce | sun 50 m |
+| Cinematic | every pixel, coat and base | every pixel, 2 rays, 8 in the dark, 2 bounces | sun 150 m, all lamps |
+| Quality (default) | every pixel | every pixel, 1 ray, 4 in the dark, 2 bounces | sun 80 m, all lamps |
+| Balanced | half | half, 4 rays in the dark, second bounce 5 m | sun 80 m, lamps on your car |
+| Performance | half | quarter, 2 rays in the dark, 1 bounce | sun 50 m |
+
+"The dark" means under and around cars, in shade, indoors and at night. If it is still grainy there, raise "Rays in dark and closed places" on the GI page; if the frame rate drops too far, lower it.
 
 Over 10 GB of video memory for 3 seconds, GI goes down one step and the log says so. Reflections are never reduced.
 

@@ -35,17 +35,18 @@ void insert(uint2 block : SV_DispatchThreadID) {
     uint h = hash3(int3(floor(at / cell)), salt * 8 + side), key = hash3(int3(floor(at / cell)), salt * 8 + side + 977) | 1;
 
     UBUF(uint, BRT_B_KEYS); UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
-    uint slot = ~0u, oldest = 0, age = 0; bool fresh = false;
+    uint slot = ~0u, oldest = 0, age = 0, old_key = 0; bool fresh = false;
     for (uint i = 0; i < 6 && slot == ~0u; ++i) {
         uint k = base + (h + i) % count, was;
         InterlockedCompareExchange(b_BRT_B_KEYS[k], 0, key, was);
         if (was == 0 || was == key) { slot = k; fresh = was == 0; }
-        else { uint a = F.size.z + 1 - b_BRT_B_LIGHT[k].stamp; if (a > age) { age = a; oldest = k; } }
+        else { uint a = F.size.z + 1 - b_BRT_B_LIGHT[k].stamp; if (a > age) { age = a; oldest = k; old_key = was; } }
     }
     if (slot == ~0u) {
         if (age < 120) return;
         slot = oldest; fresh = true;
-        uint was; InterlockedExchange(b_BRT_B_KEYS[slot], key, was);
+        uint was; InterlockedCompareExchange(b_BRT_B_KEYS[slot], old_key, key, was);
+        if (was != old_key) return;   // another pixel took it this frame: with its key and our surface, a disc would hang in the air
     }
     // The first pixel this frame writes the disc; the others leave it alone.
     uint before;
@@ -56,6 +57,7 @@ void insert(uint2 block : SV_DispatchThreadID) {
     float radius = cell * 0.75, blend = fresh ? 1 : mask ? 0.5 : 0.15;
     if (!fresh) {
         Geom g = b_BRT_B_GEOM[slot];
+        if (distance(g.pos, at) > 2 * cell) { g.pos = at; g.normal = pack_oct(nn); blend = 1; }   // never blend two places
         at = lerp(g.pos, at, blend);
         nn = normalize(lerp(unpack_oct(g.normal), nn, blend) + 1e-5);
         rgb = lerp(unpack_rgbr(b_BRT_B_LIGHT[slot].rgb_radius).rgb, rgb, blend);

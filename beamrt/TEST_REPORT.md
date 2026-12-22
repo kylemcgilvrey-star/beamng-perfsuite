@@ -1,15 +1,23 @@
-# Test report, BeamRT 0.1.0
+# Test report, BeamRT 0.1.1
 
-**No in-game screenshots or measurements exist.** This was built in a cloud session without BeamNG, without an NVIDIA card and without access to your PC. Everything below ran against a small Direct3D 12 test scene and a stand-in for NVIDIA's NGX. The seven acceptance tests at the end need your PC.
+**In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint and has not been in the game yet.
+
+| Light under a car, in the test scene | 0.1.0 | 0.1.1 |
+|---|---|---|
+| Compared with the open road (about 0.1 is right) | 1.37 | 0.11 |
+| Grain with the new 4 rays, 1 ray being 1.0 | | 0.52 |
+| Darkest false patch on open road | 6.6% | 0.8% |
+
+This was built in a cloud session without BeamNG, without an NVIDIA card and without access to your PC. Everything below ran against a small Direct3D 12 test scene and a stand-in for NVIDIA's NGX. The seven acceptance tests at the end need your PC.
 
 ## What was tested, and passed
 
 | Test | Where | Result |
 |---|---|---|
-| Maths, conventions, presets, packets | Linux, and MSVC on Windows | 255 checks on Linux, 244 on Windows (without the mod's recorded packets) |
-| Ray tracing self-test, real DXR 1.1 code | Microsoft's software renderer WARP on Windows, Debug and RelWithDebInfo | 26 of 26 |
-| Same | Mesa's software Vulkan on Linux | 26 of 26 |
-| Whole chain: NGX hook, frame logic, ray tracing, hand-over to the upscaler | WARP, both builds; Linux | 19 of 19 |
+| Maths, conventions, presets, packets | Linux, and MSVC on Windows | 259 checks on Linux, 248 on Windows (without the mod's recorded packets) |
+| Ray tracing self-test, real DXR 1.1 code | Microsoft's software renderer WARP on Windows, Debug and RelWithDebInfo | 30 of 30 |
+| Same | Mesa's software Vulkan on Linux | 30 of 30 |
+| Whole chain: NGX hook, frame logic, ray tracing, hand-over to the upscaler | WARP, both builds; Linux | 20 of 20 |
 | Game mod against stand-ins for BeamNG's functions | Linux | 20 of 20 |
 | Setup script: install, update, uninstall in made-up game folders | Linux, Windows PowerShell 5.1 | 28 of 28 |
 | `BeamRT-Setup.exe` itself, with a real ReShade download, the Apps entry and `Uninstall-BeamRT.cmd` | Windows | Passed |
@@ -27,10 +35,9 @@ Two bugs came out of this and are fixed: cache cells could mix surfaces that don
 
 ## What was not tested
 
-- **BeamNG itself.** Whether its buffers arrive as expected, whether the mod's calls for sun, cars and lamps work in 0.41, and how the picture looks. A game function that is missing is logged and left out.
-- **NVIDIA's Ray Reconstruction.** The parameters follow NVIDIA's guide and are checked by the stand-in, which only copies the noisy picture. The denoised quality is unknown.
-- **An RTX card.** Frame times and video memory are unknown. Software renderers say nothing about the speed of a 5070.
-- **Next to the real DLSS 5 mod, FrameWarp and ReShade in one process.**
+- **0.1.1 in BeamNG**, and what the extra rays cost in frame rate.
+- **NVIDIA's Ray Reconstruction, by these tests.** The parameters follow NVIDIA's guide and are checked by the stand-in, which only copies the noisy picture. The denoised quality can only be judged in the game.
+- **An RTX card, by these tests.** Frame times and video memory were not recorded. Software renderers say nothing about the speed of a 5070.
 - **HDR output, map changes, long sessions, other resolutions.**
 
 ## Your acceptance tests

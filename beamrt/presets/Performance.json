@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "name": "Performance",
   "enabled": true,
   "rayReconstruction": true,
@@ -11,6 +12,8 @@
   "gi": true,
   "giScale": 4,
   "giBounces": 1,
+  "giRays": 1,
+  "giDarkRays": 2,
   "giRange": 200,
   "secondBounceRange": 200,
   "giStrength": 1,

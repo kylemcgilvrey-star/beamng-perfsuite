@@ -8,6 +8,8 @@
 namespace brt {
 
 struct Preset {
+    static constexpr int kVersion = 2;   // 2: GI rays per pixel. Older saved settings take the sampling from their preset file
+    int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
     // Reflections. Scale: 1 traces every pixel, 2 every second in both directions, 4 every fourth.
@@ -17,7 +19,8 @@ struct Preset {
     bool both_lobes = false;       // trace clear coat and base paint separately instead of picking one per pixel
     // Global illumination
     bool gi = true;
-    int gi_scale = 2, gi_bounces = 2;
+    int gi_scale = 1, gi_bounces = 2;
+    int gi_rays = 1, gi_dark_rays = 4;   // per traced pixel: in the open, and where it is dark or closed in
     float gi_range = 200, second_bounce_range = 200, gi_strength = 1;
     // Shadows
     bool sun_shadows = true, local_shadows = true;
@@ -26,7 +29,7 @@ struct Preset {
     // Materials, used where the game's own buffers haven't been identified
     float paint_roughness = 0.08f, world_roughness = 0.65f, wetness = 0;
     // Acceleration structures
-    int mesh_step = 4;             // pixels between the vertices of the screen mesh
+    int mesh_step = 3;             // pixels between the vertices of the screen mesh
     int cache_refresh = 1;         // frames between world cache rebuilds
     float cache_range = 400;
     float vram_budget_mb = 10240;
@@ -37,6 +40,7 @@ struct Preset {
         f("reflectionRange", &Preset::reflection_range, 10, 2000); f("reflectionStrength", &Preset::reflection_strength, 0, 2);
         f("maxRoughness", &Preset::max_roughness, 0.05f, 1); f("bothLobes", &Preset::both_lobes, 0, 1);
         f("gi", &Preset::gi, 0, 1); f("giScale", &Preset::gi_scale, 1, 8); f("giBounces", &Preset::gi_bounces, 1, 4);
+        f("giRays", &Preset::gi_rays, 1, 8); f("giDarkRays", &Preset::gi_dark_rays, 1, 16);
         f("giRange", &Preset::gi_range, 5, 1000); f("secondBounceRange", &Preset::second_bounce_range, 1, 1000); f("giStrength", &Preset::gi_strength, 0, 2);
         f("sunShadows", &Preset::sun_shadows, 0, 1); f("localShadows", &Preset::local_shadows, 0, 1); f("shadowScope", &Preset::shadow_scope, 0, 2);
         f("sunShadowRange", &Preset::sun_shadow_range, 5, 400); f("sunAngle", &Preset::sun_angle_deg, 0, 3);
@@ -46,7 +50,7 @@ struct Preset {
     }
 
     std::string json() const {
-        std::string s = "{\n  \"name\": " + json_lite::quote(name);
+        std::string s = "{\n  \"version\": " + std::to_string(kVersion) + ",\n  \"name\": " + json_lite::quote(name);
         fields([&](const char* key, auto member, float, float) {
             using T = std::decay_t<decltype(this->*member)>;
             s += std::string(",\n  \"") + key + "\": ";
@@ -60,6 +64,7 @@ struct Preset {
         json_lite::Value v;
         if (!json_lite::parse(text, v) || v.type != json_lite::Value::Type::object) return false;
         name = v["name"].as_string(name);
+        version = int(v["version"].as_number(1));
         fields([&](const char* key, auto member, float lo, float hi) {
             using T = std::decay_t<decltype(this->*member)>;
             T& at = this->*member;
@@ -70,6 +75,13 @@ struct Preset {
             }
         });
         return true;
+    }
+
+    // Settings saved by an older version: the user's choices stay, only how densely GI is sampled comes from the new preset.
+    void update_from(const Preset& fresh) {
+        if (version >= kVersion) return;
+        gi_scale = fresh.gi_scale; gi_rays = fresh.gi_rays; gi_dark_rays = fresh.gi_dark_rays; mesh_step = fresh.mesh_step;
+        version = kVersion;
     }
 };
 

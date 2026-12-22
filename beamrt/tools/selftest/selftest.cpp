@@ -1,6 +1,7 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..5]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..6]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
+#include <sstream>
 
 int main(int argc, char** argv) {
     std::string out = ".";
@@ -112,6 +113,16 @@ int main(int argc, char** argv) {
         float worst = 0; bool finite = true;
         for (int y = 0; y < 40; ++y) for (int x = 0; x < result.w; ++x) for (int k = 0; k < 3; ++k) if (game.at(x, y)[3] > 0.5f) worst = std::max(worst, std::fabs(result.at(x, y)[k] - game.at(x, y)[k]));
         for (float v : result.px) finite = finite && std::isfinite(v) && v < 1e6f;
+        // Blocks of 8 x 8 pixels on plain open road, against the middle of their row. Anything that floats above it shows here.
+        float patch = 0;
+        for (int y = 170; y + 8 <= result.h; y += 8) {
+            std::vector<float> row;
+            for (int x = 0; x + 8 <= result.w; x += 8) row.push_back(mean(result, (float(x) + 0.5f) / float(result.w), (float(y) + 0.5f) / float(result.h), (float(x) + 8.5f) / float(result.w), (float(y) + 8.5f) / float(result.h)).y);
+            std::vector<float> sorted = row;
+            std::sort(sorted.begin(), sorted.end());
+            for (float v : row) patch = std::max(patch, 1 - v / sorted[sorted.size() / 2]);
+        }
+        check(patch < 0.03f, "no dark patches on open road: darkest block below the others", patch, 0.03);
         check(worst < 0.02f, "the sky stays as it was", worst, 0.02);
         check(finite, "no NaN and no infinity anywhere");
     }
@@ -149,7 +160,7 @@ int main(int argc, char** argv) {
     if (part(5)) for (const int i : {0, 1, 2, 3}) {
         Preset q;
         const char* names[] = {"Cinematic", "Quality", "Balanced", "Performance"};
-        q.both_lobes = i == 0; q.reflection_scale = i < 2 ? 1 : 2; q.gi_scale = i == 0 ? 1 : i == 3 ? 4 : 2; q.gi_bounces = i == 3 ? 1 : 2; q.mesh_step = i == 0 ? 3 : 4; q.shadow_scope = i == 3 ? 0 : 2;
+        q.both_lobes = i == 0; q.reflection_scale = i < 2 ? 1 : 2; q.gi_scale = i < 2 ? 1 : i == 3 ? 4 : 2; q.gi_rays = i == 0 ? 2 : 1; q.gi_dark_rays = i == 0 ? 8 : i == 3 ? 2 : 4; q.gi_bounces = i == 3 ? 1 : 2; q.mesh_step = i == 0 ? 2 : i == 1 ? 3 : 4; q.shadow_scope = i == 3 ? 0 : 2;
         for (int k = 0; k < 4; ++k) step(r, q);
         const Image im = average(g, r, q, BRT_T_OUTPUT, 24);
         const f4 a = near_point(game, g.cam, {-2.5f, 5, 0}, 0.01f), b = near_point(im, g.cam, {-2.5f, 5, 0}, 0.01f);
@@ -183,6 +194,57 @@ int main(int argc, char** argv) {
         g.next();
         check(called && got, "the denoiser sits between tracing and compositing");
         check(got && mean(im, 0.4f, 0.8f, 0.6f, 0.95f).y > 0.05f, "and its result reaches the picture", got ? mean(im, 0.4f, 0.8f, 0.6f, 0.95f).y : 0, 0.05);
+    }
+
+    // --- 7. Under a car: the body stands 25 cm above the road, and its underside is never seen.
+    if (part(6)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        g.boxes = {{{0, 5, 0.8f, 0.25f}, {1, 2.2f, 0.55f, 1}, {0.7f, 0.7f, 0.7f, 0}, {}}};
+        Preset q;
+        const std::ifstream file("presets/Quality.json");
+        if (file) { std::stringstream t; t << file.rdbuf(); q.load(t.str()); }
+        // Once along the car from above, so roof and side are remembered, then down to the road beside it.
+        for (int i = 0; i < 10; ++i) { g.look(-0.5f, {3, 0.3f * float(i), 2.4f}, -0.4f); if (!i) g.prev = g.cam; step(n, q); }
+        g.look(-1.25f, {3.6f, 4, 0.55f}, -0.12f);
+        for (int i = 0; i < 6; ++i) step(n, q);
+        const auto spot = [&](const Image& i, float3 at) { float u, v; where(g.cam, at, u, v); return i.at(int(u * float(i.w)), int(v * float(i.h)))[1]; };
+        const float3 under{0.5f, 5, 0}, open_{2.6f, 5, 0};
+        Preset one = q;
+        one.gi_scale = 1;
+        const Image gi = average(g, n, one, BRT_T_GI, 24);
+        save(gi, out + "/8_under_car_gi.bmp");
+        float a = 0, b = 0;
+        for (int i = -2; i <= 2; ++i) { a += spot(gi, under + float3{0, 0.2f * float(i), 0}) / 5; b += spot(gi, open_ + float3{0, 0.2f * float(i), 0}) / 5; }
+        // By hand: 0.5 m from the edge under a slab 0.25 m up, about a tenth of the sky is left, plus a little from the road.
+        check(a < 0.2f * b, "it is dark under a car whose underside was never seen: light compared with the open road", a / b, 0.2);
+        // Grain in the light handed to the denoiser: the spread of one pixel over time against its mean, under the car.
+        const auto grain = [&](Preset pp) {
+            pp.gi_scale = 1;   // ray against ray: the traced light itself, before anything else is added
+            double spread = 0, level = 0;
+            std::vector<Image> frames;
+            for (int i = 0; i < 14; ++i) frames.push_back(average(g, n, pp, BRT_T_GI, 1));
+            for (int i = -6; i <= 6; ++i) for (int k = 0; k < 2; ++k) {
+                const float3 at = under + float3{0.2f + 0.2f * float(k), 0.12f * float(i), 0};
+                double m = 0, v = 0;
+                for (const Image& f : frames) m += spot(f, at) / 14.0;
+                for (const Image& f : frames) v += (spot(f, at) - m) * (spot(f, at) - m) / 13.0;
+                spread += v / 26; level += m / 26;   // variances are pooled: rare bright hits would fool a mean of deviations
+            }
+            return std::sqrt(spread) / level;
+        };
+        Preset few = q;
+        few.gi_dark_rays = 1;
+        const double with1 = grain(few), with4 = grain(q);
+        check(with4 < 0.65 * with1, "Quality's extra rays make the light under the car less grainy: share of the grain left", with4 / with1, 0.65);
+        const Image seen = average(g, n, q, BRT_T_OUTPUT, 12, 10);   // shadows alone
+        // The body's long side faces the sun or not as a whole: no panel of the car may shade parts of it.
+        float lo = 1, hi = 0;
+        for (int i = -8; i <= 8; ++i) for (int k = 0; k < 6; ++k) { const float x = spot(seen, {1, 5 + 0.2f * float(i), 0.4f + 0.17f * float(k)}); lo = std::min(lo, x); hi = std::max(hi, x); }
+        check(hi - lo < 0.1f, "the car's own panels leave no marks on its side", hi - lo, 0.1);
+        save(average(g, n, q, BRT_T_OUTPUT, 12), out + "/9_under_car.bmp");
+        n.release();
+        g.day();
     }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);

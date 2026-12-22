@@ -203,6 +203,7 @@ struct Game {
         for (const Box& b : boxes) if (b.half_size.w > 0) {
             Vehicle& x = packet.vehicle[packet.vehicles++];
             x.id = 10 + packet.vehicles; x.centre = {b.centre.x, b.centre.y, b.centre.z}; x.half = {b.half_size.x, b.half_size.y, b.half_size.z};
+            x.centre.z -= b.centre.w * 0.5f; x.half.z += b.centre.w * 0.5f;   // centre.w: how far the wheels reach below the body
         }
         for (auto* r : {colour, depth, motion}) barrier(r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, kSrv);
     }

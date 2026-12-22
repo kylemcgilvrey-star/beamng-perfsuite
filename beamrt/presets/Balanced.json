@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "name": "Balanced",
   "enabled": true,
   "rayReconstruction": true,
@@ -11,6 +12,8 @@
   "gi": true,
   "giScale": 2,
   "giBounces": 2,
+  "giRays": 1,
+  "giDarkRays": 4,
   "giRange": 200,
   "secondBounceRange": 5,
   "giStrength": 1,

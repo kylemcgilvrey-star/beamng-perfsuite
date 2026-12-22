@@ -93,6 +93,8 @@ void pages() {
     if (ImGui::BeginTabItem("GI")) {
         changed |= ImGui::Checkbox("Ray traced global illumination", &p.gi);
         changed |= scale("Resolution##g", p.gi_scale, 4);
+        changed |= ImGui::SliderInt("Rays per traced pixel, in the open", &p.gi_rays, 1, 8);
+        changed |= ImGui::SliderInt("Rays in dark and closed places", &p.gi_dark_rays, 1, 16);
         changed |= ImGui::SliderInt("Bounces", &p.gi_bounces, 1, 4);
         changed |= ImGui::SliderFloat("Range (m)##g", &p.gi_range, 10, 500, "%.0f");
         changed |= ImGui::SliderFloat("Range after the first bounce (m)", &p.second_bounce_range, 5, 500, "%.0f");

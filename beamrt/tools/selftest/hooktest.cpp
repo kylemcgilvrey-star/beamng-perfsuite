@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
     CreateDirectoryW((dir + L"BeamRT").c_str(), nullptr);
     for (const wchar_t* f : {L"active.json", L"settings.json", L"starting.flag", L"calibration.json"}) DeleteFileW((dir + L"BeamRT\\" + f).c_str());
     pfs::write_file(dir + L"BeamRT\\calibration.json", "{\"mvX\":1,\"mvY\":1,\"cameraLag\":0,\"sun\":0}");   // the sun is known, the rest is wrong on purpose
+    pfs::write_file(dir + L"BeamRT\\active.json", "{\"name\":\"Quality\",\"giScale\":2,\"giStrength\":0.9}");   // as 0.1.0 left it
     Log::get().open(dir + L"beamrt.log");
     open_device(warp);
 
@@ -48,6 +49,7 @@ int main(int argc, char** argv) {
 
     Frame& f = Frame::get();
     f.start(dir);
+    check(f.preset().gi_scale == 1 && f.preset().gi_dark_rays == 4 && f.preset().gi_strength == 0.9f, "settings of an older version keep the user's values and get the new sampling");
     f.set_queue(queue);
     ngx::set_handler(&Frame::on_upscale);
     check(ngx::poll(), "NGX is hooked");
