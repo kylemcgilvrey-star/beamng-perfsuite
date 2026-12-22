@@ -27,7 +27,9 @@ if ($d) { $bad += "left behind or lost: $(($d | ForEach-Object { $_.InputObject 
 # Again, and away with the file in Bin64
 $p = Start-Process out\BeamRT-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$bin`"" -PassThru -Wait
 if ($p.ExitCode) { $bad += "the second setup ended with $($p.ExitCode)" }
-'' | cmd /c call "$bin\Uninstall-BeamRT.cmd"
+$said = '' | cmd /c call "$bin\Uninstall-BeamRT.cmd" 2>&1 | Out-String
+$said
+if ($said -match 'cannot be found') { $bad += 'Uninstall-BeamRT.cmd trips over its own removal' }
 $d = Compare-Object @($before) @(& $files)
 if ($d) { $bad += "Uninstall-BeamRT.cmd left behind or lost: $(($d | ForEach-Object { $_.InputObject + $_.SideIndicator }) -join ', ')" }
 # A folder without the game
@@ -36,3 +38,4 @@ if (-not $p.ExitCode) { $bad += 'a folder without the game was accepted' }
 Remove-Item $root -Recurse -Force
 if ($bad) { "::error::" + ($bad -join '%0A'); exit 1 }
 'setup exe: installed, removed, nothing left'
+exit 0
