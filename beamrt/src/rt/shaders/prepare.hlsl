@@ -1,0 +1,97 @@
+// Turns whatever the game has into the guide buffers the rest needs. Everything is written at render resolution.
+#include "common.hlsli"
+
+float inv_distance(int2 p) {
+    GAME(float, BRT_D_DEPTH);
+    p = clamp(p, 0, int2(F.size.xy) - 1);
+    return max(F.depth_map.x * g_BRT_D_DEPTH.Load(int3(p + F.bases.zw, 0)) + F.depth_map.y, 1e-7);
+}
+float3 position(int2 p, float inv) { return view_ray(pixel_uv(p)) / inv; }
+
+// The normal from depth. On each axis the neighbour on the same surface is used: 1/distance is linear across a plane.
+float3 depth_normal(int2 p, float c, float3 at) {
+    float l = inv_distance(p - int2(1, 0)), r = inv_distance(p + int2(1, 0)), u = inv_distance(p - int2(0, 1)), d = inv_distance(p + int2(0, 1));
+    float3 dx = abs(l - c) < abs(r - c) ? at - position(p - int2(1, 0), l) : position(p + int2(1, 0), r) - at;
+    float3 dy = abs(u - c) < abs(d - c) ? at - position(p - int2(0, 1), u) : position(p + int2(0, 1), d) - at;
+    float3 n = normalize(cross(dy, dx));
+    return dot(n, at) > 0 ? -n : n;
+}
+
+float3 decode_normal(float4 t, uint code) {
+    float3 v = code == 1 || code == 3 || code == 7 ? t.xyz * 2 - 1 : t.xyz;
+    if (code == 5 || code == 6) v = unoct(t.xy * 2 - 1);
+    if (code == 3 || code == 4 || code == 6) v = F.cam_right.xyz * v.x + F.cam_fwd.xyz * v.y + F.cam_up.xyz * v.z;   // Torque's view space: y forward, z up
+    if (code == 7) v = F.cam_right.xyz * v.x + F.cam_up.xyz * v.y - F.cam_fwd.xyz * v.z;
+    return v / max(length(v), 1e-4);
+}
+
+[numthreads(8, 8, 1)]
+void main(uint2 p : SV_DispatchThreadID) {
+    if (any(p >= F.size.xy)) return;
+    GAME(float4, BRT_D_COLOR);
+    GAME(float2, BRT_D_MOTION);
+    UAV2(float4, BRT_T_HDR); UAV2(float, BRT_T_LINEAR); UAV2(float4, BRT_T_NORMAL); UAV2(float4, BRT_T_DIFFUSE);
+    UAV2(float4, BRT_T_SPECULAR); UAV2(uint, BRT_T_MASK); UAV2(float2, BRT_T_MV);
+
+    float inv = inv_distance(p);
+    float3 c = to_linear(g_BRT_D_COLOR.Load(int3(p + F.bases.xy, 0)).rgb);
+    uint2 mp = min(uint2((p + 0.5) / float2(F.size.xy) * float2(F.mv_info.zw)), F.mv_info.zw - 1) + F.mv_info.xy;
+    float2 mv = g_BRT_D_MOTION.Load(int3(mp, 0)) * F.jitter.zw;
+    u_BRT_T_MV[p] = mv;
+
+    if (inv * F.depth_map.z <= 1) {   // sky. The defaults are the ones the integration guide recommends.
+        u_BRT_T_HDR[p] = float4(c, 1); u_BRT_T_LINEAR[p] = SKY_DISTANCE; u_BRT_T_NORMAL[p] = float4(-F.cam_fwd.xyz, 1);
+        u_BRT_T_DIFFUSE[p] = float4(0.5, 0.5, 0.5, 0); u_BRT_T_SPECULAR[p] = 0; u_BRT_T_MASK[p] = 255;
+        return;
+    }
+    float3 rel = position(p, inv);
+    float3 gn = depth_normal(p, inv, rel), n = gn, v = -normalize(rel);
+    if (F.buffers.x) {
+        GAME(float4, BRT_D_GNORMAL);
+        float3 t = decode_normal(g_BRT_D_GNORMAL.Load(int3(p + F.bases.zw, 0)), F.buffers.x);
+        if (dot(t, gn) > 0.2) n = t;   // glass and decals can leave something else in there
+    }
+
+    // Which car, or something else that moves on its own?
+    uint mask = 0; float height = 1;
+    for (uint i = 0; i < F.counts.x; ++i) {
+        if (F.veh_half[i].w == 0) continue;
+        float3 l = to_vehicle(i, rel);
+        if (all(abs(l) <= F.veh_half[i].xyz + 0.12)) { mask = i + 1; height = l.z / max(F.veh_half[i].z, 0.1); break; }
+    }
+    if (!mask) {
+        float3 q = to_prev_screen(rel);
+        float2 expect = (q.xy - pixel_uv(p)) * F.size.xy;
+        if (length(expect - mv) > 1.5 + 0.1 * length(expect)) mask = 254;
+    }
+
+    // Materials. Without the game's own buffers these are estimates, and the overlay says so.
+    float3 mean = game_ambient(float3(0, 0, 1));
+    float3 albedo = min(c / (1.5 * luminance(c) + 0.25 * luminance(mean) + 1e-4), 0.8);
+    if (F.buffers.y) { GAME(float4, BRT_D_GALBEDO); albedo = saturate(g_BRT_D_GALBEDO.Load(int3(p + F.bases.zw, 0)).rgb); }
+    float rough = F.material.y, metal = 0;
+    bool car = mask >= 1 && mask <= BRT_VEHICLES, coat = car && height > -0.45;   // below that: tyres and sills
+    if (F.buffers.z || F.buffers.w) {
+        GAME(float4, BRT_D_GMATERIAL);
+        float4 m = g_BRT_D_GMATERIAL.Load(int3(p + F.bases.zw, 0));
+        if (F.buffers.z) { rough = saturate(m[F.buffers.z - 1]); coat = coat && rough < 0.6; }
+        if (F.buffers.w) metal = saturate(m[F.buffers.w - 1]);
+    }
+    if (!car && gn.z > 0.85) rough = lerp(rough, min(rough, 0.08), F.material.z);
+    float3 f0 = lerp(0.04, albedo, metal);
+    float nov = abs(dot(n, v));
+    // Clear coat is a second, much smoother layer over the paint. Ray Reconstruction takes one roughness per pixel,
+    // and the sharp layer is the one it must not blur.
+    float3 spec = EnvBRDFApprox2(f0, rough * rough, nov);
+    if (coat) {
+        float3 top = EnvBRDFApprox2(0.04, F.material.x * F.material.x, nov);
+        spec = top + spec * (1 - top.g);
+        rough = F.material.x;
+    }
+    u_BRT_T_HDR[p] = float4(c, 0);
+    u_BRT_T_LINEAR[p] = 1 / inv;
+    u_BRT_T_NORMAL[p] = float4(n, max(rough, 0.02));
+    u_BRT_T_DIFFUSE[p] = float4(albedo * (1 - metal), coat ? 1 : 0);
+    u_BRT_T_SPECULAR[p] = float4(spec, metal);
+    u_BRT_T_MASK[p] = mask;
+}

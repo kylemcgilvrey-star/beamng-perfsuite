@@ -1,0 +1,13 @@
+prepare main
+mesh vertices
+mesh indices
+cache insert
+cache maintain
+sky collect
+sky average
+trace shadows
+trace reflections
+trace diffuse
+combine main
+composite main
+probe main

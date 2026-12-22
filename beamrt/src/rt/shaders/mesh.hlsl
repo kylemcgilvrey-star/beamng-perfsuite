@@ -1,0 +1,40 @@
+// The visible scene as triangles, rebuilt every frame: one vertex every few pixels. Cars bend here without any delay,
+// because this is this frame's depth buffer. Edges between a near and a far surface are cut open.
+#include "common.hlsli"
+
+static const float FAR = 5000;
+uint2 grid() { return F.size.xy / F.trace.w; }
+float inv_at(int2 g) { SRV2(float, BRT_T_LINEAR); return 1 / t_BRT_T_LINEAR.Load(int3(clamp(g, 0, int2(grid())) * F.trace.w, 0)); }
+
+// 1/distance is linear on a flat surface, so on one surface the step across an edge resembles a neighbouring step.
+bool joined(int2 a, int2 b) {
+    float ia = inv_at(a), ib = inv_at(b), step = abs(ia - ib);
+    float before = abs(inv_at(a - (b - a)) - ia), after = abs(inv_at(b + (b - a)) - ib);
+    return step <= 3 * min(before, after) + 0.03 * min(ia, ib);
+}
+
+[numthreads(8, 8, 1)]
+void vertices(uint2 g : SV_DispatchThreadID) {
+    uint2 n = grid() + 1;
+    if (any(g >= n)) return;
+    SRV2(float, BRT_T_LINEAR); UBUF(float3, BRT_B_VERTEX);
+    uint2 p = min(g * F.trace.w, F.size.xy - 1);
+    float w = t_BRT_T_LINEAR.Load(int3(p, 0));
+    // No triangle uses a sky vertex. Left at its distance it would stretch the bounds of the whole structure.
+    b_BRT_B_VERTEX[g.y * n.x + g.x] = w < FAR ? view_ray(pixel_uv(p)) * w : 0;
+}
+
+[numthreads(8, 8, 1)]
+void indices(uint2 g : SV_DispatchThreadID) {
+    uint2 n = grid();
+    if (any(g >= n)) return;
+    UBUF(uint, BRT_B_INDEX);
+    uint a = g.y * (n.x + 1) + g.x, b = a + 1, c = a + n.x + 1, d = c + 1, at = (g.y * n.x + g.x) * 6;
+    const float far = 1 / FAR;
+    float ia = inv_at(g), ib = inv_at(g + int2(1, 0)), ic = inv_at(g + int2(0, 1)), id = inv_at(g + 1);
+    bool diagonal = joined(g + int2(1, 0), g + int2(0, 1));
+    bool one = diagonal && min(ia, min(ib, ic)) > far && joined(g, g + int2(1, 0)) && joined(g, g + int2(0, 1));
+    bool two = diagonal && min(id, min(ib, ic)) > far && joined(g + int2(0, 1), g + 1) && joined(g + int2(1, 0), g + 1);
+    b_BRT_B_INDEX[at + 0] = a; b_BRT_B_INDEX[at + 1] = one ? c : a; b_BRT_B_INDEX[at + 2] = one ? b : a;
+    b_BRT_B_INDEX[at + 3] = two ? b : a; b_BRT_B_INDEX[at + 4] = two ? c : a; b_BRT_B_INDEX[at + 5] = two ? d : a;
+}

@@ -1,0 +1,167 @@
+// The ray tracing. DXR 1.1 ray queries: every ray below walks an acceleration structure on the RT cores.
+#include "common.hlsli"
+
+struct Hit { bool ok; float t; float3 radiance, normal, albedo; };
+
+// A disc of the cache. The first stretch of a ray belongs to the exact screen mesh, or a surface would shadow itself.
+bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
+    UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
+    Geom g = b_BRT_B_GEOM[slot];
+    float r = unpack_rgbr(b_BRT_B_LIGHT[slot].rgb_radius).w;
+    float3 n = unpack_oct(g.normal);
+    float dn = dot(d, n);
+    t = dot(g.pos - o, n) / (abs(dn) > 1e-5 ? dn : 1e-5);
+    float3 e = o + d * t - g.pos;
+    return t > max(tmin, 2 * r) && t < tmax && dot(e, e) < r * r;
+}
+
+#define WALK(q) while (q.Proceed()) if (q.CandidateType() == CANDIDATE_PROCEDURAL_PRIMITIVE) { float t; \
+    if (disc(q.CandidateInstanceID() + q.CandidatePrimitiveIndex(), q.CandidateObjectRayOrigin(), q.CandidateObjectRayDirection(), q.RayTMin(), q.CommittedRayT(), t)) q.CommitProceduralPrimitiveHit(t); }
+
+RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
+
+bool visible(float3 o, float3 d, float tmax) {
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, 0xff, make_ray(o, d, tmax));
+    WALK(q)
+    return q.CommittedStatus() == COMMITTED_NOTHING;
+}
+
+Hit closest(float3 o, float3 d, float tmax) {
+    Hit h = (Hit)0;
+    RayQuery<RAY_FLAG_NONE> q;
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, 0xff, make_ray(o, d, tmax));
+    WALK(q)
+    if (q.CommittedStatus() == COMMITTED_NOTHING) { h.t = SKY_DISTANCE; return h; }
+    h.ok = true; h.t = q.CommittedRayT();
+    if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) {   // on screen: the picture itself has the light
+        SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE);
+        uint2 p = min(uint2(saturate(to_screen(o + d * h.t).xy) * F.size.xy), F.size.xy - 1);
+        h.radiance = t_BRT_T_HDR.Load(int3(p, 0)).rgb;
+        h.normal = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz;
+        h.albedo = t_BRT_T_DIFFUSE.Load(int3(p, 0)).rgb;
+    } else {
+        UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
+        uint slot = q.CommittedInstanceID() + q.CommittedPrimitiveIndex();
+        Lit l = b_BRT_B_LIGHT[slot];
+        h.radiance = unpack_rgbr(l.rgb_radius).rgb; h.albedo = unpack_rgb8(l.albedo); h.normal = unpack_oct(b_BRT_B_GEOM[slot].normal);
+        if (slot >= BRT_WORLD_SLOTS) h.normal = veh_dir_out((slot - BRT_WORLD_SLOTS) / BRT_VEHICLE_SLOTS, h.normal);
+    }
+    // Only the lit side was ever seen. From behind it is taken to be half as bright.
+    if (dot(h.normal, d) > 0) { h.normal = -h.normal; h.radiance *= 0.5; }
+    return h;
+}
+
+struct Surface { bool sky; float3 rel, normal, view; float dist, rough; float3 diffuse, spec; bool coat; uint mask; float3 lit; };
+Surface surface(uint2 p) {
+    SRV2(float4, BRT_T_HDR); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(float4, BRT_T_SPECULAR); SRV2(uint, BRT_T_MASK);
+    Surface s;
+    float w = t_BRT_T_LINEAR.Load(int3(p, 0));
+    float4 n = t_BRT_T_NORMAL.Load(int3(p, 0)), d = t_BRT_T_DIFFUSE.Load(int3(p, 0)), c = t_BRT_T_HDR.Load(int3(p, 0));
+    s.sky = c.a > 0.5; s.lit = c.rgb; s.rel = view_ray(pixel_uv(p)) * w; s.dist = length(s.rel); s.view = -s.rel / max(s.dist, 1e-4);
+    s.normal = n.xyz; s.rough = n.w; s.diffuse = d.rgb; s.coat = d.a > 0.5; s.spec = t_BRT_T_SPECULAR.Load(int3(p, 0)).rgb; s.mask = t_BRT_T_MASK.Load(int3(p, 0));
+    return s;
+}
+// The screen mesh is coarser than the pixels, so rays start about one of its cells above the surface.
+float3 lift(Surface s) { return s.rel + s.normal * (0.004 + s.dist * F.cam_up.w * F.trace.w / F.size.y * 1.5) + s.view * 0.002; }
+
+// ---- shadows: one ray per pixel towards the sun or one of the lamps, picked by how much light each is likely to give
+[numthreads(8, 8, 1)]
+void shadows(uint2 p : SV_DispatchThreadID) {
+    if (any(p >= F.size.xy)) return;
+    UAV2(float2, BRT_T_SHADOW);
+    u_BRT_T_SHADOW[p] = float2(1, 0);
+    Surface s = surface(p);
+    if (s.sky) return;
+    uint seed = seed_of(p, 1);
+    float total = 0, reach = 0; float3 dir = 0; bool sun = false;
+    if (flag(BRT_F_SUN) && F.sun_color.w > 0 && s.dist < F.ranges.w) {
+        float w = luminance(F.sun_color.rgb) * saturate(dot(s.normal, F.sun.xyz));
+        if (w > 0) { total = w; sun = true; dir = cone_dir(F.sun.xyz, F.sun.w, rnd2(seed)); reach = 500; }
+    }
+    bool local = flag(BRT_F_LOCAL) && (F.counts.z == 2 || (F.counts.z == 1 && s.mask == 1));
+    for (uint i = 0; local && i < F.counts.y; ++i) {
+        float3 l = F.light_pos[i].xyz - F.cam_pos.xyz - s.rel;
+        float d2 = max(dot(l, l), 0.01), d = sqrt(d2);
+        if (d > F.light_pos[i].w) continue;
+        l /= d;
+        float cone = F.light_dir[i].w <= -1 ? 1 : smoothstep(F.light_dir[i].w, lerp(F.light_dir[i].w, 1, 0.3), dot(-l, F.light_dir[i].xyz));
+        float fade = saturate(1 - d2 / (F.light_pos[i].w * F.light_pos[i].w));
+        float w = luminance(F.light_col[i].rgb) * saturate(dot(s.normal, l)) * cone * fade * fade / d2;
+        float pick = rnd(seed); float2 r = rnd2(seed);
+        if (w <= 0) continue;
+        total += w;
+        if (pick * total < w) { sun = false; float size = 0.08; dir = cone_dir(l, d / sqrt(d2 + size * size), r); reach = max(d - 0.15, 0.02); }   // a lamp 16 cm wide gives the penumbra
+    }
+    if (total <= 0) return;
+    float v = dot(dir, s.normal) > 0 && !visible(lift(s), dir, reach) ? 0 : 1;
+    if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
+    u_BRT_T_SHADOW[p] = float2(v, 1);
+}
+
+// Which pixel of a reduced-rate cell is traced this frame. The combine pass repeats this.
+uint2 pick_pixel(uint2 cell, uint scale, uint salt) {
+    if (scale == 1) return cell;
+    uint s = seed_of(cell, salt);
+    return min(cell * scale + uint2(rnd2(s) * scale), F.size.xy - 1);
+}
+
+float3 radiance_or_sky(Hit h, float3 d) { return h.ok ? h.radiance : sky(d); }
+
+[numthreads(8, 8, 1)]
+void reflections(uint2 cell : SV_DispatchThreadID) {
+    uint scale = F.trace.x;
+    if (any(cell * scale >= F.size.xy)) return;
+    UAV2(float4, BRT_T_REFLECT);
+    uint2 p = pick_pixel(cell, scale, 2);
+    Surface s = surface(p);
+    u_BRT_T_REFLECT[cell] = float4(0, 0, 0, -1);
+    if (s.sky || (s.rough > F.strength.z && !s.coat)) return;   // -1: the combine pass takes the diffuse light instead
+    uint seed = seed_of(p, 3);
+    float3 o = lift(s), got = 0; float dist = 0;
+    // Coated paint has two layers. Either both are traced, or one is picked by how much it reflects.
+    float base_rough = s.coat ? 0.4 : s.rough, top = s.coat ? saturate(EnvBRDFApprox2(0.04, s.rough * s.rough, dot(s.normal, s.view)).g / max(s.spec.g, 1e-4)) : 1;
+    bool both = s.coat && flag(BRT_F_BOTH_LOBES);
+    bool first_is_top = both || rnd(seed) < top;
+    for (uint i = 0; i < (both ? 2u : 1u); ++i) {
+        bool is_top = i == 0 && first_is_top;
+        float rough = is_top ? s.rough : base_rough, weight = both ? (is_top ? top : 1 - top) : 1;
+        float3 h = ggx_half(s.normal, s.view, rough * rough, rnd2(seed)), d = reflect(-s.view, h);
+        if (dot(d, s.normal) <= 0.01) d = normalize(d - s.normal * (dot(d, s.normal) - 0.02));
+        // A wide lobe blurs far things away anyway, so its rays are shorter.
+        Hit r = closest(o, d, lerp(F.ranges.x, min(F.ranges.x, 60), saturate(rough / max(F.strength.z, 0.05))));
+        got += radiance_or_sky(r, d) * weight;
+        if (i == 0) dist = r.t;
+    }
+    u_BRT_T_REFLECT[cell] = float4(got, dist);
+}
+
+[numthreads(8, 8, 1)]
+void diffuse(uint2 cell : SV_DispatchThreadID) {
+    uint scale = F.trace.y;
+    if (any(cell * scale >= F.size.xy)) return;
+    UAV2(float4, BRT_T_GI);
+    uint2 p = pick_pixel(cell, scale, 4);
+    Surface s = surface(p);
+    if (s.sky) { u_BRT_T_GI[cell] = 0; return; }
+    uint seed = seed_of(p, 5);
+    float3 o = lift(s), n = s.normal, light = 0, carry = 1; float first = SKY_DISTANCE;
+    for (uint b = 0; b < F.trace.z; ++b) {
+        float3 d = cosine_dir(n, rnd2(seed));
+        Hit h = closest(o, d, b == 0 ? F.ranges.y : F.ranges.z);
+        // What a hit shows already holds the game's direct light there, so each bounce adds the light arriving at the last hit.
+        light += carry * radiance_or_sky(h, d);
+        if (b == 0) first = h.t;
+        if (!h.ok) break;
+        carry *= h.albedo;
+        if (b >= 1) {   // Russian roulette after the first bounce
+            float q = clamp(max(carry.r, max(carry.g, carry.b)), 0.05, 0.95);
+            if (rnd(seed) > q) break;
+            carry /= q;
+        }
+        o = o + d * h.t + h.normal * (0.01 + 0.002 * h.t); n = h.normal;
+        // The light from further bounces replaces the ambient light the game had put there.
+        light -= min(carry * game_ambient(n), light * 0.8) * (b + 1 < F.trace.z ? 1 : 0);
+    }
+    u_BRT_T_GI[cell] = float4(min(max(light, 0), 1000), first);
+}
