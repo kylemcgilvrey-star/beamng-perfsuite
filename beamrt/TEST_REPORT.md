@@ -15,8 +15,8 @@ This was built in a cloud session without BeamNG, without an NVIDIA card and wit
 | Test | Where | Result |
 |---|---|---|
 | Maths, conventions, presets, packets | Linux, and MSVC on Windows | 259 checks on Linux, 248 on Windows (without the mod's recorded packets) |
-| Ray tracing self-test, real DXR 1.1 code | Microsoft's software renderer WARP on Windows, Debug and RelWithDebInfo | 30 of 30 |
-| Same | Mesa's software Vulkan on Linux | 30 of 30 |
+| Ray tracing self-test, real DXR 1.1 code | Microsoft's software renderer WARP on Windows, Debug and RelWithDebInfo | 31 of 31 |
+| Same | Mesa's software Vulkan on Linux | 31 of 31 |
 | Whole chain: NGX hook, frame logic, ray tracing, hand-over to the upscaler | WARP, both builds; Linux | 20 of 20 |
 | Game mod against stand-ins for BeamNG's functions | Linux | 20 of 20 |
 | Setup script: install, update, uninstall in made-up game folders | Linux, Windows PowerShell 5.1 | 28 of 28 |
