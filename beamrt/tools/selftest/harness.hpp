@@ -1,0 +1,258 @@
+#pragma once
+// The small Direct3D 12 scene that stands in for the game, shared by the self-tests.
+#include "../../src/rt/d3d_calls.h"
+#include "../../src/rt/renderer.h"
+#include "scene_generated.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <dxgi1_4.h>
+#include <fstream>
+
+using namespace brt;
+
+static int failed = 0, passed = 0;
+static void check(bool ok, const char* what, double got = 0, double want = 0) {
+    std::printf("%s  %s  (%.4g, limit %.4g)\n", ok ? "ok  " : "FAIL", what, got, want);
+    std::fflush(stdout);
+    ok ? ++passed : ++failed;
+}
+static void die(const char* what, HRESULT h) { std::printf("FAIL %s: 0x%08lx\n", what, static_cast<unsigned long>(h)); std::exit(2); }
+#define HR(x) do { const HRESULT h_ = (x); if (FAILED(h_)) die(#x, h_); } while (0)
+
+static ID3D12Device* dev;
+static ID3D12CommandQueue* queue;
+static ID3D12CommandAllocator* alloc;
+static ID3D12GraphicsCommandList* list;
+static ID3D12Fence* fence;
+static UINT64 fence_at = 0;
+static HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+
+static void submit() {
+    HR(list->Close());
+    ID3D12CommandList* l[] = {list};
+    queue->ExecuteCommandLists(1, l);
+    HR(queue->Signal(fence, ++fence_at));
+    HR(fence->SetEventOnCompletion(fence_at, done));
+    WaitForSingleObject(done, INFINITE);
+    if (fence->GetCompletedValue() == UINT64_MAX) die("the device was removed", dev->GetDeviceRemovedReason());
+    HR(alloc->Reset());
+    HR(list->Reset(alloc, nullptr));
+}
+
+struct Image { int w = 0, h = 0; std::vector<float> px; const float* at(int x, int y) const { return &px[size_t(y * w + x) * 4]; } };
+
+static float half(uint16_t v) {
+    const int e = v >> 10 & 31, m = v & 1023;
+    const float f = e == 0 ? std::ldexp(float(m), -24) : e == 31 ? 1e9f : std::ldexp(float(m + 1024), e - 25);
+    return v & 0x8000 ? -f : f;
+}
+
+static ID3D12Resource* make(D3D12_HEAP_TYPE type, D3D12_RESOURCE_DESC d, D3D12_RESOURCE_STATES s) {
+    D3D12_HEAP_PROPERTIES hp{};
+    hp.Type = type;
+    ID3D12Resource* r = nullptr;
+    HR(dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &d, s, nullptr, IID_PPV_ARGS(&r)));
+    return r;
+}
+static D3D12_RESOURCE_DESC buffer_desc(UINT64 n) {
+    D3D12_RESOURCE_DESC d{};
+    d.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER; d.Width = n; d.Height = d.DepthOrArraySize = d.MipLevels = 1; d.SampleDesc.Count = 1; d.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    return d;
+}
+static ID3D12Resource* target(UINT w, UINT h, DXGI_FORMAT f) {
+    D3D12_RESOURCE_DESC d{};
+    d.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D; d.Width = w; d.Height = h; d.DepthOrArraySize = d.MipLevels = 1; d.Format = f; d.SampleDesc.Count = 1; d.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+    return make(D3D12_HEAP_TYPE_DEFAULT, d, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+}
+static void barrier(ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_STATES b) {
+    D3D12_RESOURCE_BARRIER x{};
+    x.Transition = {r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b};
+    list->ResourceBarrier(1, &x);
+}
+static constexpr auto kSrv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+
+static Image read(ID3D12Resource* r) {   // RGBA16F only, in kSrv
+    const auto d = desc_of(r);
+    const UINT pitch = (UINT(d.Width) * 8 + 255) & ~255u;
+    ID3D12Resource* back = make(D3D12_HEAP_TYPE_READBACK, buffer_desc(UINT64(pitch) * d.Height), D3D12_RESOURCE_STATE_COPY_DEST);
+    barrier(r, kSrv, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    D3D12_TEXTURE_COPY_LOCATION to{}, from{};
+    to.pResource = back; to.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT; to.PlacedFootprint.Footprint = {d.Format, UINT(d.Width), d.Height, 1, pitch};
+    from.pResource = r; from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+    barrier(r, D3D12_RESOURCE_STATE_COPY_SOURCE, kSrv);
+    submit();
+    uint8_t* map = nullptr;
+    HR(back->Map(0, nullptr, reinterpret_cast<void**>(&map)));
+    Image i;
+    i.w = int(d.Width); i.h = int(d.Height);
+    i.px.resize(size_t(i.w) * size_t(i.h) * 4);
+    for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w * 4; ++x) { uint16_t v; std::memcpy(&v, map + y * int(pitch) + x * 2, 2); i.px[size_t(y * i.w * 4 + x)] = half(v); }
+    back->Unmap(0, nullptr);
+    back->Release();
+    return i;
+}
+
+[[maybe_unused]] static void save(const Image& i, const std::string& path, float exposure = 1) {
+    std::ofstream o(path, std::ios::binary);
+    const uint32_t row = uint32_t(i.w * 3 + 3) & ~3u, size = 54 + row * uint32_t(i.h);
+    uint8_t h[54] = {'B', 'M'};
+    const uint32_t f[] = {size, 0, 54, 40, uint32_t(i.w), uint32_t(i.h), 1 | 24 << 16};
+    std::memcpy(h + 2, f, sizeof(f));
+    o.write(reinterpret_cast<char*>(h), 54);
+    std::vector<uint8_t> line(row);
+    for (int y = i.h - 1; y >= 0; --y) {
+        for (int x = 0; x < i.w; ++x) for (int c = 0; c < 3; ++c) {
+            const float v = i.at(x, y)[c] * exposure;
+            line[size_t(x * 3 + 2 - c)] = uint8_t(std::clamp(std::pow(std::max(v, 0.f) / (1 + std::max(v, 0.f) * 0.4f), 1 / 2.2f), 0.f, 1.f) * 255);
+        }
+        o.write(reinterpret_cast<char*>(line.data()), row);
+    }
+}
+
+// ---------------------------------------------------------------- the stand-in game
+
+struct Box { f4 centre, half_size, colour, moved; };
+struct SceneConstants { f4 size, jitter, pos, right, up, fwd, ppos, pright, pup, pfwd, sun, mode; Box box[8]; };
+
+struct Game {
+    static constexpr UINT W = 384, H = 216;
+    ID3D12Resource *colour, *depth, *motion, *cb;
+    uint8_t* cb_map;
+    ID3D12RootSignature* root;
+    ID3D12PipelineState* pso;
+    ID3D12DescriptorHeap* heap;
+    std::vector<Box> boxes;
+    Camera cam, prev;
+    ScenePacket packet;
+    float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
+    float sign = 1;
+    bool night = false;
+    int frame = 0;
+    float jx = 0, jy = 0;
+
+    Game() {
+        colour = target(W, H, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        depth = target(W, H, DXGI_FORMAT_R32_FLOAT);
+        motion = target(W, H, DXGI_FORMAT_R16G16_FLOAT);
+        cb = make(D3D12_HEAP_TYPE_UPLOAD, buffer_desc(1024), D3D12_RESOURCE_STATE_GENERIC_READ);
+        HR(cb->Map(0, nullptr, reinterpret_cast<void**>(&cb_map)));
+        D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 3, 0, 0, 0};
+        D3D12_ROOT_PARAMETER p[2]{};
+        p[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+        p[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        p[1].DescriptorTable = {1, &range};
+        const D3D12_ROOT_SIGNATURE_DESC rd{2, p, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
+        ID3DBlob *b = nullptr, *e = nullptr;
+        HR(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
+        HR(dev->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
+        b->Release();
+        D3D12_COMPUTE_PIPELINE_STATE_DESC cd{};
+        cd.pRootSignature = root;
+        cd.CS = {kScene, sizeof(kScene)};
+        HR(dev->CreateComputePipelineState(&cd, IID_PPV_ARGS(&pso)));
+        const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 3, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
+        HR(dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+        auto at = cpu_start(heap);
+        for (auto* r : {colour, depth, motion}) { dev->CreateUnorderedAccessView(r, nullptr, nullptr, at); at.ptr += dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); }
+        look(0, {0, -2, 1.6f});
+        prev = cam;
+        day();
+    }
+    void day() {
+        boxes = {{{0, 8, 0.8f, 0}, {1, 2.2f, 0.6f, 1}, {0.1f, 0.2f, 0.6f, 0}, {}},         // the car
+                 {{0, -14, 4, 0}, {12, 0.5f, 4, 0}, {0.8f, 0.05f, 0.03f, 0}, {}},          // a red wall behind the camera
+                 {{-5, 7, 2, 0}, {0.3f, 0.3f, 2, 0}, {0.5f, 0.5f, 0.5f, 0}, {}},           // a pillar
+                 {{7, 12, 1.5f, 0}, {0.2f, 6, 1.5f, 0}, {0.1f, 0.7f, 0.1f, 0}, {}}};       // a green wall
+    }
+    void look(float yaw, float3 pos, float pitch = 0) {
+        cam.pos = pos;
+        cam.fwd = {std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
+        cam.right = {std::cos(yaw), -std::sin(yaw), 0};
+        cam.up = cross(cam.right, cam.fwd);
+        cam.tan_x = 0.9f;
+        cam.tan_y = 0.9f * float(H) / float(W);
+    }
+    static float halton(int i, int b) { float f = 1, r = 0; for (; i; i /= b) { f /= float(b); r += f * float(i % b); } return r; }
+    void draw() {
+        ++frame;
+        jx = halton(frame % 32 + 1, 2) - 0.5f;
+        jy = halton(frame % 32 + 1, 3) - 0.5f;
+        SceneConstants c{};
+        const auto v = [](float3 a, float w = 0) { return f4{a.x, a.y, a.z, w}; };
+        c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, 0, 0};
+        c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
+        c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, 0};
+        std::copy(boxes.begin(), boxes.end(), c.box);
+        std::memcpy(cb_map, &c, sizeof(c));
+        list->SetDescriptorHeaps(1, &heap);
+        list->SetComputeRootSignature(root);
+        list->SetPipelineState(pso);
+        list->SetComputeRootConstantBufferView(0, cb->GetGPUVirtualAddress());
+        D3D12_GPU_DESCRIPTOR_HANDLE g;
+#if defined(_MSC_VER)
+        g = heap->GetGPUDescriptorHandleForHeapStart();
+#else
+        heap->GetGPUDescriptorHandleForHeapStart(&g);
+#endif
+        list->SetComputeRootDescriptorTable(1, g);
+        list->Dispatch((W + 7) / 8, (H + 7) / 8, 1);
+        packet.vehicles = 0;
+        for (const Box& b : boxes) if (b.half_size.w > 0) {
+            Vehicle& x = packet.vehicle[packet.vehicles++];
+            x.id = 10 + packet.vehicles; x.centre = {b.centre.x, b.centre.y, b.centre.z}; x.half = {b.half_size.x, b.half_size.y, b.half_size.z};
+        }
+        for (auto* r : {colour, depth, motion}) barrier(r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, kSrv);
+    }
+    void next() {
+        for (auto* r : {colour, depth, motion}) barrier(r, kSrv, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        prev = cam;
+        for (Box& b : boxes) b.moved = {};
+    }
+    FrameInputs inputs() const {
+        FrameInputs in;
+        in.color = colour; in.depth = depth; in.motion = motion; in.width = W; in.height = H;
+        in.jitter_x = jx; in.jitter_y = jy; in.mv_scale_x = in.mv_scale_y = sign;
+        in.depth_map = DepthMap::from(0.1f, 4000, true); in.sky_distance = 3900;
+        in.cam = cam; in.prev = prev; in.sun_dir = sun; in.sun_ok = !night; in.sun_color = {3, 3, 3}; in.scene = &packet;
+        return in;
+    }
+};
+
+// Averages `n` frames of a slot, which stands in for a perfect denoiser. The self-test has no NVIDIA files.
+[[maybe_unused]] static Image average(Game& g, Renderer& r, const Preset& p, int slot, int n, int view = 0) {
+    Image sum;
+    for (int i = 0; i < n; ++i) {
+        g.draw();
+        FrameInputs in = g.inputs();
+        in.debug_view = view;
+        std::string e;
+        if (!r.record(list, in, p, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+        const Image a = read(r.texture(slot));
+        g.next();
+        if (sum.px.empty()) sum = a; else for (size_t k = 0; k < a.px.size(); ++k) sum.px[k] += a.px[k];
+    }
+    for (float& v : sum.px) v /= float(n);
+    return sum;
+}
+[[maybe_unused]] static f4 mean(const Image& i, float x0, float y0, float x1, float y1) {
+    f4 s{}; float n = 0;
+    for (int y = int(y0 * float(i.h)); y < int(y1 * float(i.h)); ++y) for (int x = int(x0 * float(i.w)); x < int(x1 * float(i.w)); ++x) { const float* p = i.at(x, y); s.x += p[0]; s.y += p[1]; s.z += p[2]; s.w += p[3]; ++n; }
+    return {s.x / n, s.y / n, s.z / n, s.w / n};
+}
+static void where(const Camera& c, float3 p, float& u, float& v) { float w; if (!project(c, p, u, v, w)) u = v = -1; }
+[[maybe_unused]] static f4 near_point(const Image& i, const Camera& c, float3 p, float r = 0.02f) { float u, v; where(c, p, u, v); return mean(i, u - r, v - r, u + r, v + r); }
+
+static void open_device(bool warp) {
+    IDXGIFactory4* factory = nullptr;
+    IDXGIAdapter* adapter = nullptr;
+    if (warp) { HR(CreateDXGIFactory1(IID_PPV_ARGS(&factory))); HR(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter))); }
+    HR(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&dev)));
+    const D3D12_COMMAND_QUEUE_DESC qd{D3D12_COMMAND_LIST_TYPE_DIRECT, 0, D3D12_COMMAND_QUEUE_FLAG_NONE, 0};
+    HR(dev->CreateCommandQueue(&qd, IID_PPV_ARGS(&queue)));
+    HR(dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&alloc)));
+    HR(dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, alloc, nullptr, IID_PPV_ARGS(&list)));
+    HR(dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
+}

@@ -1,4 +1,7 @@
 /build*/
+/beamrt/build/
+/beamrt/out/
+/beamrt/deps/
 /out/
 /native/deps/
 /native/framewarp/deps/

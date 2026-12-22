@@ -37,7 +37,7 @@ struct FrameConstants {
     BRT_U4 trace;           // reflection scale, GI scale, GI bounces, mesh step
     BRT_F4 ranges;          // reflection, GI, second bounce, sun shadow (metres)
     BRT_F4 strength;        // reflection, GI, max roughness, cache range
-    BRT_F4 material;        // paint roughness, world roughness, wetness, unused
+    BRT_F4 material;        // paint roughness, world roughness, wetness, 1 when a normal or candidate buffer is bound
     BRT_U4 buffers;         // normal code, albedo present, roughness channel (0 none, 1 to 4), metallic channel
     BRT_U4 counts;          // vehicles, lights, shadow scope, debug view
     BRT_F4 veh_pos[BRT_VEHICLES], veh_x[BRT_VEHICLES], veh_y[BRT_VEHICLES], veh_half[BRT_VEHICLES];

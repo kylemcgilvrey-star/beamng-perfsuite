@@ -2,6 +2,7 @@
 // Finds <BeamNG user folder>\settings\perfsuite\ from inside the game, and small file helpers. Shared by both add-ons.
 #include <windows.h>
 #include <shlobj.h>
+#include <knownfolders.h>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -58,7 +59,7 @@ inline bool write_file(const std::wstring& path, const std::string& text) {
 }
 
 // The folder in which the Lua mod last wrote `request`; empty until it has. startup.ini can move the user folder.
-inline std::wstring find_folder(const wchar_t* request) {
+inline std::wstring find_folder(const wchar_t* request, const wchar_t* settings = L"settings\\perfsuite\\") {
     const std::wstring root = exe_folder() + L"..\\";
     std::vector<std::wstring> bases;
     wchar_t user[MAX_PATH] = {};
@@ -75,7 +76,7 @@ inline std::wstring find_folder(const wchar_t* request) {
     std::wstring best;
     uint64_t newest = 0;
     const auto consider = [&](const std::wstring& dir) {
-        const std::wstring folder = dir + L"settings\\perfsuite\\";
+        const std::wstring folder = dir + settings;
         const uint64_t t = write_time(folder + request);
         if (t > newest) { newest = t; best = folder; }
     };

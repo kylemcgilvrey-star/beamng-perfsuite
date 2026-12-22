@@ -1,0 +1,25 @@
+name: BeamRT
+on:
+  push:
+    paths: ['beamrt/**', 'native/common/**', '.github/workflows/beamrt.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beamrt-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: Add-on ${{ matrix.config }} (MSVC, self-test on WARP)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { config: [RelWithDebInfo, Debug] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./beamrt/tools/build.ps1 -Warp -Only ${{ matrix.config }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'native-${{ matrix.config }}', path: beamrt/out/ }

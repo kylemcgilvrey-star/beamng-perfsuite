@@ -443,7 +443,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     c.trace = {uint32_t(p.reflection_scale), gi_scale, uint32_t(p.gi_bounces), uint32_t(p.mesh_step)};
     c.ranges = {p.reflection_range, p.gi_range, p.second_bounce_range, p.sun_shadow_range};
     c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, gi_step >= 3 ? p.cache_range * 0.5f : p.cache_range};
-    c.material = {p.paint_roughness, p.world_roughness, p.wetness, 0};
+    c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
     c.buffers = {normals ? uint32_t(in.normal_code) : 0, in.albedo ? 1u : 0u, in.material ? uint32_t(in.roughness_channel) : 0, in.material ? uint32_t(in.metal_channel) : 0};
     const uint32_t clear = assign_vehicles(in, c);
     c.counts.y = uint32_t(in.scene ? in.scene->lights : 0);

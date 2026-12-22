@@ -38,7 +38,7 @@ void main(uint2 t : SV_DispatchThreadID) {
         if (view == 12) { uint m = t_BRT_T_MASK.Load(q); o = m == 255 ? float3(0.2, 0.3, 0.6) : m == 254 ? float3(1, 0, 1) : m ? float3(0.2, 1, 0.2) : 0.2; }
         if (view == 13) o = t_BRT_T_NOISY.Load(q).rgb;
         if (view == 14) o = t_BRT_T_REMOVED.Load(q).rgb;
-        if (view == 15 && F.buffers.x) { GAME(float4, BRT_D_GNORMAL); o = g_BRT_D_GNORMAL.Load(int3(p + F.bases.zw, 0)).rgb; }
+        if (view == 15 && F.material.w > 0) { GAME(float4, BRT_D_GNORMAL); o = g_BRT_D_GNORMAL.Load(int3(p + F.bases.zw, 0)).rgb; }
     }
     // Pixels that weren't changed keep their exact value instead of a rounded one.
     bool same = !view && all(abs(o - lin.rgb) <= 1e-4 * lin.rgb);
