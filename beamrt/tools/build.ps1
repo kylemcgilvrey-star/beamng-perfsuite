@@ -47,11 +47,11 @@ $t = & "build/$(if ($Only) { $Only } else { 'RelWithDebInfo' })/core_tests.exe" 
 $t | Select-Object -Last 3
 if ($LASTEXITCODE) { $bad += "core tests: " + (($t | Where-Object { "$_" -match 'FAIL' }) -join '%0A') }
 # The parts don't depend on each other. Two at a time, so they don't starve one another.
-$jobs = @(@{ n = 'hooktest'; e = 'beamrt_hooktest.exe'; a = "$flag" }) + (1..6 | ForEach-Object { @{ n = "selftest $_"; e = 'beamrt_selftest.exe'; a = "pictures $flag --part $_" } })
+$jobs = @(@{ n = 'hooktest'; e = 'beamrt_hooktest.exe'; a = "$flag" }) + (1..9 | ForEach-Object { @{ n = "selftest $_"; e = 'beamrt_selftest.exe'; a = "pictures $flag --part $_" } })
 if ($Tests) { $jobs = $jobs | Where-Object { $_.n -match $Tests } }
 New-Item -ItemType Directory -Force "$dir/pictures" | Out-Null
 New-Item -ItemType Directory -Force "$dir/presets" | Out-Null
-Copy-Item presets/*.json "$dir/presets"   # part 6 tests the Quality preset as shipped
+Copy-Item presets/*.json "$dir/presets"   # parts 6 to 9 test the Quality preset as shipped
 $results = $jobs | ForEach-Object -ThrottleLimit 2 -Parallel {
     $log = "$using:dir/$($_.n -replace ' ', '').txt"
     $at = Get-Date
