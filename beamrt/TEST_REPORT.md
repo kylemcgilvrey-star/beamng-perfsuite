@@ -1,4 +1,4 @@
-# Test report, BeamRT 0.2.1
+# Test report, BeamRT 0.2.2
 
 **In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. Neither it nor 0.2.x (DLSS 4.5 model, F3 menu) has been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
 
@@ -57,3 +57,7 @@ Send `beamrt.log` with anything that fails. Use the Quality preset and your usua
 Note RT ms, RR ms, base FPS and VRAM from the overlay for each preset.
 
 To repeat the self-test on your RTX card, run in `beamrt`: `.\tools\build.ps1`. The pictures land in `out\RelWithDebInfo\pictures`.
+
+## 0.2.2: mountain and tyres
+
+Self-test parts 7 to 9, on a software device, against the picture the stand-in game drew. Before the change: tyre 3.1 times the game's brightness, mountain in shade 1.73, sunlit 1.09. After: tyre 1.4 to 1.6 (about 1.5 is expected next to a sunlit road), mountain in shade 1.00, sunlit 1.01, darkest block 0.80. Patches that stay too dark, as reported from the game, did not show in the old version here, so that fix is a best guess. Speed on an RTX card has not been measured.

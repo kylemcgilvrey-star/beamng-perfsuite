@@ -88,6 +88,8 @@ void maintain(uint slot : SV_DispatchThreadID) {
         float3 rel = veh ? F.veh_pos[veh - 1].xyz - F.cam_pos.xyz + veh_dir_out(veh - 1, pos) : pos - F.cam_pos.xyz;
         bool gone = flag(BRT_F_RESET) || l.stamp == 0 || length(rel) > F.strength.w * 1.25;
         if (veh) gone = gone || (P.a >> (veh - 1) & 1) || F.size.z + 1 - l.stamp > 600;
+        // Pieces up to 6 m across, taken from far away, stick out of rough ground once the camera is near. Finer ones are there by then.
+        gone = gone || (!veh && r > 0.2 && length(rel) < 6 * (r / 0.1875));
         float3 q = to_screen(rel);
         // Looking straight through where the disc should be: a car drove off, or a panel moved.
         if (!gone && q.z > 0.3 && all(q.xy > 0.002) && all(q.xy < 0.998)) {

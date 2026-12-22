@@ -44,6 +44,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 ambient = diff * game_ambient(n), gi = game_ambient(n); float hit = SKY_DISTANCE;
     if (flag(BRT_F_GI)) {
         gi = t_BRT_T_GI.Load(int3(choose(p, F.trace.y, 4, w, n, nr.w, seed), 0)).rgb;
+        gi = lerp(game_ambient(n), gi, traced_share(w));
         // The game's flat ambient light goes, traced light comes. Out in the open the two cancel; under a car or in a
         // garage the traced one is darker or coloured. This is also the ambient occlusion, so there is no second one.
         float3 out_ = min(ambient * F.strength.y, 0.85 * budget);

@@ -361,6 +361,14 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
         c.veh_half[s] = v4(v.half, 1);
         veh_seen_[s] = frame_ + 1;
     }
+    int wheels = 0;
+    for (int i = 0; i < in.scene->wheels; ++i) {
+        const Wheel& w = in.scene->wheel[i];
+        if (place[w.vehicle] < 0) continue;
+        c.wheel_pos[wheels] = v4(w.pos, w.radius);
+        c.wheel_axis[wheels++] = v4(w.axis * (1 / w.half_width), float(place[w.vehicle]));
+    }
+    c.depth_map.w = float(wheels);
     return clear;
 }
 
@@ -491,6 +499,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     srv({BRT_T_SKY}); uav({BRT_B_GEOM, BRT_B_LIGHT, BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI});
     run(l, kTraceShadows, gx, gy);
     const auto part = [](uint32_t n, uint32_t s) { return ((n + s - 1) / s + 7) / 8; };
+    srv({BRT_T_SHADOW});
     if (p.reflections) run(l, kTraceReflections, part(in.width, c.trace.x), part(in.height, c.trace.x));
     if (p.gi) run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
     srv({BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI}); uav({BRT_T_NOISY, BRT_T_REMOVED, BRT_T_HITDIST});

@@ -23,7 +23,7 @@ local objects = {
 for _, o in pairs(objects) do o.getField = function(s, f) return s[f] or '' end o.getPosition = function(s) return s.pos end end
 scenetree = { findClassObjects = function(c) local r = {} for n, o in pairs(objects) do if o.class == c then r[#r + 1] = n end end return r end, findObject = function(n) return objects[n] end }
 local cars = {}
-local function car(id, x, y) return { id = id, x = x, y = y, getActive = function() return true end, getID = function() return id end, getDirectionVector = function() return v3(0, 0.98, 0.1) end, getDirectionVectorUp = function() return v3(0, -0.1, 0.98) end,
+local function car(id, x, y) return { id = id, x = x, y = y, getPosition = function() return v3(x, y + 0.5, 0.4) end, getActive = function() return true end, getID = function() return id end, getDirectionVector = function() return v3(0, 0.98, 0.1) end, getDirectionVectorUp = function() return v3(0, -0.1, 0.98) end,
   getInitialWidth = function() return 2 end, getInitialLength = function() return 4.6 end, getInitialHeight = function() return 1.5 end, queueLuaCommand = function(_, s) asked[#asked + 1] = { id, s } end } end
 cars[1] = car(11, 50, 0) cars[2] = car(12, 1, 8) cars[3] = car(13, 5000, 0)
 be = { getPlayerVehicleID = function() return 11 end, getObjectCount = function() return #cars end, getObject = function(_, i) return cars[i + 1] end,
@@ -46,15 +46,16 @@ check(head[2] == '0.15' and head[3] == '4000', 'clip planes come from the level'
 check(math.abs((tonumber(head[4]) or 0) - math.pi / 2) < 1e-3 and math.abs((tonumber(head[5]) or 0) - math.pi / 6) < 1e-3, 'the sun, in radians')
 check(head[6] == '0' and head[7] == '2', 'no flags, two cars in range')
 check(day:find(' 2 11 ', 1, true) ~= nil, "the player's car comes first although another is nearer")
-check(day:match(' 1 5 5 4 0 0 %-1 %-1 12 20 10 5 0$') ~= nil, 'one lit map lamp: not the dark one, not the far one: ' .. day:sub(-60))
+check(day:match(' 1 5 5 4 0 0 %-1 %-1 12 20 10 5 0 0$') ~= nil, 'one lit map lamp: not the dark one, not the far one: ' .. day:sub(-60))
 
 check(#asked > 0 and loadstring(asked[1][2]) ~= nil, 'cars are asked for their lamps with valid Lua')
 do
-  local got
-  electrics, objectId, obj = { values = { lowbeam = 1, highbeam = 0, brakelights = 1 } }, 11, { queueGameEngineLua = function(_, s) got = s end }
+  local got = {}
+  electrics, objectId, obj = { values = { lowbeam = 1, highbeam = 0, brakelights = 1 } }, 11, { queueGameEngineLua = function(_, s) got[#got + 1] = s end, getDirectionVector = function() return v3(0, 1, 0) end, getDirectionVectorUp = function() return v3(0, 0, 1) end, getNodePosition = function(_, n) return v3(n == 1 and 0.7 or 0.9, -1, 0) end }
+  wheels = { wheels = { [0] = { node1 = 1, node2 = 2, radius = 0.33 }, { node1 = 1, node2 = 2 } } }
   loadstring(asked[1][2])()
-  loadstring(got)()
-  electrics, objectId, obj = nil, nil, nil
+  for _, s in ipairs(got) do loadstring(s)() end
+  electrics, objectId, obj, wheels = nil, nil, nil, nil
 end
 run(0.05)
 local night = sent[#sent]
@@ -62,6 +63,10 @@ local n = 0
 for _ in night:gmatch(' 0%.82 80 ') do n = n + 1 end
 check(n == 2, 'two headlights')
 check(select(2, night:gsub(' 0 15 8 0%.3 0%.1 2', '')) == 2, 'two brake lights')
+do
+  local v, x, y, z, ax, ay, az, r, w = night:match(' 1 (%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+)$')
+  check(v == '0' and x == '0.8' and math.abs(y + 0.55) < 0.15 and math.abs(z + 0.4) < 0.15 and ax == '1' and r == '0.33' and tonumber(w) == 0.15, 'one wheel, from the centre of its car; the one without a radius is left out: ' .. night:sub(-50))
+end
 run(2)
 check(not sent[#sent]:find(' 0%.82 80 '), 'lamps go out when the car stops answering')
 
@@ -83,7 +88,7 @@ for i = 1, 12 do many[i] = car(100 + i, i * 3, 5) end
 cars = many
 files['/settings/beamrt/status.json'] = { tick = 4, port = 4001 }
 run(0.3)
-for i = 1, 12 do m.electrics(100 + i, 1, 1, 1) end
+for i = 1, 12 do m.electrics(100 + i, 1, 1, 1) local w = {} for k = 1, 6 do w[k] = { 0.8123, k * 1.2345, -0.4321, 0.2012, 0.0123, 0.0145, 0.4567, 0.2345 } end m.wheels(100 + i, w) end
 run(0.02)
 local full = sent[#sent]
 check(#full < 4000, 'the largest packet fits the add-on: ' .. #full)

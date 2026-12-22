@@ -146,6 +146,10 @@ int main(int argc, char** argv) {
             const bool r = parse_scene(cut.c_str(), t);
             CHECK(!r || t.lights == 1);  // cutting digits off the very last number is the only cut that still parses
         }
+        const std::string w = std::string(good) + " 1 0 0.8 -1.4 -0.3 1 0 0 0.33 0.12";
+        CHECK(parse_scene(w.c_str(), s) && s.wheels == 1 && s.wheel[0].pos.y == -1.4f && s.wheel[0].half_width == 0.12f);
+        CHECK(!parse_scene((std::string(good) + " 1 1 0.8 -1.4 -0.3 1 0 0 0.33 0.12").c_str(), s));   // a car that isn't there
+        CHECK(!parse_scene((std::string(good) + " 1 0 0.8 -1.4").c_str(), s) && !parse_scene((std::string(good) + " 99").c_str(), s));
         CHECK(!parse_scene("PFS1 1 2 3", s));
         std::string many = text;
         many.replace(many.find(" 1 42 "), 6, " 9 42 ");

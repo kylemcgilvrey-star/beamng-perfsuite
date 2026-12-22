@@ -4,7 +4,7 @@ struct Box { float4 centre, half_size, colour, moved; };   // half_size.w: 1 for
 cbuffer C : register(b0) {
     float4 size, jitter;                     // width, height, near, far; jitter x, y
     float4 pos, right, up, fwd, ppos, pright, pup, pfwd, sun;   // right.w, up.w: tangents
-    float4 mode;                             // x: box count, y: motion sign, z: 1 at night
+    float4 mode;                             // x: box count, y: motion sign, z: 1 at night, w: 1 with a mountain
     Box box[8];
 };
 RWTexture2D<float4> colour : register(u0);
@@ -12,6 +12,12 @@ RWTexture2D<float> depth : register(u1);
 RWTexture2D<float2> motion : register(u2);
 
 float3 sky(float3 d) { return mode.z > 0 ? float3(0.004, 0.005, 0.01) : lerp(float3(0.55, 0.6, 0.65), float3(0.15, 0.3, 0.7), saturate(d.z)); }
+
+// A rough mountainside from 60 m away up to 1.1 km, bumpy at several sizes like real terrain.
+float ground(float2 p) {
+    float k = saturate((p.y - 60) / 40);
+    return max(p.y - 60, 0) * 0.45 + k * (9 * sin(p.x * 0.045) * sin(p.y * 0.05 + 1) + 3 * abs(sin(p.x * 0.21 + p.y * 0.13)) + 1.5 * abs(sin(p.x * 0.63 - p.y * 0.71)) + 0.4 * sin(p.x * 2.1 + p.y * 1.7));
+}
 
 [numthreads(8, 8, 1)]
 void main(uint2 p : SV_DispatchThreadID) {
@@ -29,6 +35,16 @@ void main(uint2 p : SV_DispatchThreadID) {
             n = near == lo.x ? float3(-sign(d.x), 0, 0) : near == lo.y ? float3(0, -sign(d.y), 0) : float3(0, 0, -sign(d.z));
         }
     }
+    if (mode.w > 0) {
+        float a = 2, b = 2;
+        for (uint k = 0; k < 400 && b < 1500; ++k) { float3 q = pos.xyz + d * b; if (q.z < ground(q.xy)) break; a = b; b += max(0.15, 0.4 * (q.z - ground(q.xy))) + b * 0.001; }
+        float3 e = pos.xyz + d * b;
+        if (b < t && b < 1500 && e.y < 1100 && e.z < ground(e.xy)) {
+            for (uint j = 0; j < 14; ++j) { float m = 0.5 * (a + b); float3 q = pos.xyz + d * m; if (q.z < ground(q.xy)) b = m; else a = m; }
+            t = b; e = pos.xyz + d * t; moved = 0; alb = sin(e.x * 0.11) * sin(e.y * 0.09) > 0.2 ? float3(0.05, 0.07, 0.03) : float3(0.25, 0.22, 0.18);   // woods and rock
+            n = normalize(float3(ground(e.xy - float2(0.1, 0)) - ground(e.xy + float2(0.1, 0)), ground(e.xy - float2(0, 0.1)) - ground(e.xy + float2(0, 0.1)), 0.2));
+        }
+    }
     if (t > 1e8) {
         // The sky moves with the camera's rotation only.
         float w = dot(d, pfwd.xyz);
@@ -39,8 +55,10 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 at = pos.xyz + d * t, e = at - moved - ppos.xyz;
     float w = dot(e, pfwd.xyz);
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
+    float lit = 1;   // the mountain's own shadow, as the game would draw it
+    if (mode.w > 0 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
     float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z);
-    if (mode.z == 0) light += 3 * saturate(dot(n, sun.xyz));
+    if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
     float3 c = alb * light;
     if (mode.z > 0 && alb.r > 5) c = alb;   // a lamp
     colour[p] = float4(c, 1);

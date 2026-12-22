@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "name": "Performance",
   "enabled": true,
   "rayReconstruction": true,

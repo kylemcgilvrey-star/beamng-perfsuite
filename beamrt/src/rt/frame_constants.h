@@ -14,6 +14,7 @@ struct u4 { uint32_t x, y, z, w; };
 
 #define BRT_VEHICLES 8
 #define BRT_LIGHTS 16
+#define BRT_WHEELS 32
 #ifndef BRT_WORLD_SLOTS          // the self-test uses fewer on a software device
 #define BRT_WORLD_SLOTS 262144
 #endif
@@ -29,7 +30,7 @@ struct FrameConstants {
     BRT_U4 bases;           // colour base x, y, depth base x, y
     BRT_U4 mv_info;         // motion base x, y, motion width, height
     BRT_F4 jitter;          // jitter x, y in pixels, motion scale x, y (to pixels, previous - current, y down)
-    BRT_F4 depth_map;       // 1/distance = x * depth + y, sky distance, unused
+    BRT_F4 depth_map;       // 1/distance = x * depth + y, sky distance, number of wheels
     BRT_F4 cam_pos, cam_right, cam_up, cam_fwd;      // w of right and up: half field of view tangents
     BRT_F4 prev_pos, prev_right, prev_up, prev_fwd;
     BRT_F4 sun;             // direction to the sun, cosine of the angular radius
@@ -42,6 +43,8 @@ struct FrameConstants {
     BRT_U4 buffers;         // normal code, albedo present, roughness channel (0 none, 1 to 4), metallic channel
     BRT_U4 counts;          // vehicles, lights, shadow scope, debug view
     BRT_F4 veh_pos[BRT_VEHICLES], veh_x[BRT_VEHICLES], veh_y[BRT_VEHICLES], veh_half[BRT_VEHICLES];
+    BRT_F4 wheel_pos[BRT_WHEELS];    // centre in the vehicle's space, radius
+    BRT_F4 wheel_axis[BRT_WHEELS];   // axle divided by half the width, vehicle
     BRT_F4 light_pos[BRT_LIGHTS];   // w: range
     BRT_F4 light_dir[BRT_LIGHTS];   // w: cosine of the cone, -1 for a bulb
     BRT_F4 light_col[BRT_LIGHTS];   // w: kind

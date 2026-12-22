@@ -128,7 +128,8 @@ struct Game {
     ScenePacket packet;
     float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
     float sign = 1;
-    bool night = false;
+    bool night = false, mountain = false;
+    int wheels = 0;
     int frame = 0;
     float jx = 0, jy = 0;
 
@@ -184,7 +185,7 @@ struct Game {
         c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, 0, 0};
         c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
         c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
-        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, 0};
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : 0.f};
         std::copy(boxes.begin(), boxes.end(), c.box);
         std::memcpy(cb_map, &c, sizeof(c));
         list->SetDescriptorHeaps(1, &heap);
@@ -200,6 +201,7 @@ struct Game {
         list->SetComputeRootDescriptorTable(1, g);
         list->Dispatch((W + 7) / 8, (H + 7) / 8, 1);
         packet.vehicles = 0;
+        packet.wheels = wheels;
         for (const Box& b : boxes) if (b.half_size.w > 0) {
             Vehicle& x = packet.vehicle[packet.vehicles++];
             x.id = 10 + packet.vehicles; x.centre = {b.centre.x, b.centre.y, b.centre.z}; x.half = {b.half_size.x, b.half_size.y, b.half_size.z};

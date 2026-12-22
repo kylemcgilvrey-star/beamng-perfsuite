@@ -15,9 +15,13 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
     float dn = dot(d, n);
     t = dot(g.pos - o, n) / (abs(dn) > 1e-5 ? dn : 1e-5);
     float3 e = o + d * t - g.pos;
+    // A ray leaving rough ground passes the neighbouring discs from close by, mostly from behind where they stick out:
+    // they are pieces of the surface it started on. On hillsides these were taken for shadow casters.
+    float plane = abs(t * dn);
+    if (slot < BRT_WORLD_SLOTS && plane < (dn > 0 ? 2 : 0.5) * r) return false;
     // Seen from the road, a car's panel close by is another surface: that keeps the contact under bumpers and sills.
     // The scenery's own discs are too coarse for that.
-    float skip = FromScenery && slot >= BRT_WORLD_SLOTS && abs(t * dn) > 0.35 * r ? 0 : 2 * r;
+    float skip = FromScenery && slot >= BRT_WORLD_SLOTS && plane > 0.35 * r ? 0 : 2 * r;
     return t > max(tmin, skip) && t < tmax && dot(e, e) < r * r;
 }
 
@@ -196,9 +200,13 @@ float3 gi_path(float3 o, float3 n, inout uint seed, out float first) {
 
 // More rays where light comes in through gaps: under and around cars, in shade, indoors, at night. The choice must not
 // depend on what the rays find, or the average would lean to one side.
-uint gi_rays(Surface s) {
+uint gi_rays(Surface s, uint2 p) {
     float open = luminance(s.lit) / max(luminance(s.diffuse * game_ambient(s.normal)), 1e-5);
     float dark = 1 - smoothstep(1.2, 2.5, open);
+    // Black asphalt in the sun looks like something pale in shade. The sun's own ray, already traced, tells them apart.
+    SRV2(float2, BRT_T_SHADOW);
+    if (flag(BRT_F_SUN) && F.sun_color.w > 0 && dot(s.normal, F.sun.xyz) > 0.1 && s.dist < F.ranges.w * 0.8 && t_BRT_T_SHADOW.Load(int3(p, 0)).x > 0.5
+        && luminance(s.lit) > 0.35 * luminance(game_ambient(s.normal))) dark = 0;
     for (uint i = 0; i < BRT_VEHICLES; ++i) {
         if (F.veh_half[i].w == 0) continue;
         float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
@@ -215,8 +223,8 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
     UAV2(float4, BRT_T_GI);
     uint2 p = pick_pixel(cell, scale, 4);
     Surface s = surface(p);
-    if (s.sky) { u_BRT_T_GI[cell] = 0; return; }
-    uint seed = seed_of(p, 5), rays = gi_rays(s);
+    if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
+    uint seed = seed_of(p, 5), rays = gi_rays(s, p);
     float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
     for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, seed, t); first = min(first, t); }
     u_BRT_T_GI[cell] = float4(sum / rays, first);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+Tyres, mountains, and fewer wasted rays. Reported from the game; reproduced and measured in the self-test, not yet confirmed in the game.
+
+- Dark surfaces were given more light than they show. Black tyres came out three times too bright, woods turned teal and slopes in shade blue and 1.7 times too bright. What is taken out of the picture and what is put in now agree, per colour.
+- Tyres and rims no longer get the paint's clear coat. The game mod sends where the wheels are.
+- Large remembered pieces from far away are dropped once the camera is near, and rough ground no longer takes its own neighbouring pieces for shadow casters.
+- Hollows on sunlit hillsides are no longer darkened too much: sunlight isn't mistaken for a pale surface.
+- Fewer rays: dark road in the sun gets the open-air count instead of the one for dark places, and beyond 80 to 160 m (Quality) the game's own light stays. Quality rebuilds the world cache every second frame.
+
 ## 0.2.1
 
 - DLSS 5 or DLSS 4.5, never both: one switch in the F3 menu of the Performance Suite 1.2.1. With DLSS 5 on, the lighter DLSS 4 model upscales for it.

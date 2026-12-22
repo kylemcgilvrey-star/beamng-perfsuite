@@ -8,7 +8,7 @@
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 2;   // 2: GI rays per pixel. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 3;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
@@ -30,7 +30,7 @@ struct Preset {
     float paint_roughness = 0.08f, world_roughness = 0.65f, wetness = 0;
     // Acceleration structures
     int mesh_step = 3;             // pixels between the vertices of the screen mesh
-    int cache_refresh = 1;         // frames between world cache rebuilds
+    int cache_refresh = 2;         // frames between world cache rebuilds
     float cache_range = 400;
     float vram_budget_mb = 10240;
 
@@ -81,10 +81,11 @@ struct Preset {
         });
     }
 
-    // Settings saved by an older version: the user's choices stay, only how densely GI is sampled comes from the new preset.
+    // Settings saved by an older version: the user's choices stay, only what that version changed comes from the new preset.
     void update_from(const Preset& fresh) {
         if (version >= kVersion) return;
-        gi_scale = fresh.gi_scale; gi_rays = fresh.gi_rays; gi_dark_rays = fresh.gi_dark_rays; mesh_step = fresh.mesh_step;
+        if (version < 2) gi_scale = fresh.gi_scale, gi_rays = fresh.gi_rays, gi_dark_rays = fresh.gi_dark_rays, mesh_step = fresh.mesh_step;
+        cache_refresh = fresh.cache_refresh;
         version = kVersion;
     }
 };

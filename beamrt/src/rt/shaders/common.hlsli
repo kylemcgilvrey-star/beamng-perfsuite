@@ -117,6 +117,10 @@ float3 game_ambient(float3 n) {
     return mean * lerp(0.35, 1, 0.5 + 0.5 * n.z);
 }
 
+// How much of the indirect light is traced at a distance. Far off, a pixel covers metres and the screen mesh is too
+// coarse to tell a slope from its own bumps, so the game's light stays there, and no rays are spent on it.
+float traced_share(float dist) { return 1 - smoothstep(0.4, 0.8, dist / F.ranges.y); }
+
 // ---- the persistent cache of surfaces seen before
 struct Geom { float3 pos; uint normal; };
 struct Lit { uint2 rgb_radius; uint stamp; uint albedo; };   // stamp: frame last seen + 1, 0 when empty

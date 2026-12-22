@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..6]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..9]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -244,6 +244,66 @@ int main(int argc, char** argv) {
         check(hi - lo < 0.1f, "the car's own panels leave no marks on its side", hi - lo, 0.1);
         save(average(g, n, q, BRT_T_OUTPUT, 12), out + "/9_under_car.bmp");
         n.release();
+        g.day();
+    }
+    const auto quality = [] {
+        Preset q;
+        const std::ifstream file("presets/Quality.json");
+        if (file) { std::stringstream t; t << file.rdbuf(); q.load(t.str()); }
+        return q;
+    };
+    // --- 8. A mountainside, driven towards: with the sun on it, and in its own shade as the game has already drawn it.
+    // Neither may turn dark in places, near or far.
+    for (const bool sunny : {true, false}) if (part(sunny ? 7 : 9)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.boxes.clear(); g.mountain = true;
+        g.sun.y = std::fabs(g.sun.y) * (sunny ? -1.f : 1.f);
+        const Preset q = quality();
+        for (int i = 0; i < 30; ++i) { g.look(0.25f - 0.01f * float(i), {0, -250 + 10.f * float(i), 1.6f}, 0.2f); if (!i) g.prev = g.cam; step(n, q); }
+        const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 20);
+        const std::string tag = sunny ? "sunny" : "shade", what = sunny ? "a sunlit mountain" : "a mountain in shade";
+        save(before, out + "/A_" + tag + "_game.bmp"); save(after, out + "/B_" + tag + ".bmp");
+        { save(average(g, n, q, BRT_T_OUTPUT, 12, 10), out + "/C_" + tag + "_shadows.bmp"); save(average(g, n, q, BRT_T_GI, 12), out + "/C_" + tag + "_gi.bmp"); }
+        double sum = 0; int blocks = 0, dark = 0; float worst = 1;
+        for (int y = 0; y + 6 <= before.h * 2 / 3; y += 6) for (int x = 0; x + 6 <= before.w; x += 6) {
+            double a = 0, b = 0; bool sky = false;
+            for (int j = 0; j < 6; ++j) for (int i = 0; i < 6; ++i) { sky = sky || before.at(x + i, y + j)[3] > 0.5f; a += before.at(x + i, y + j)[1]; b += after.at(x + i, y + j)[1]; }
+            if (sky) continue;
+            const float ratio = float(b / a);
+            ++blocks; sum += ratio; dark += ratio < (sunny ? 0.8f : 0.65f); worst = std::min(worst, ratio);
+        }
+        check(blocks > 300 && std::fabs(sum / blocks - 1) < 0.12, (what + " keeps its brightness: ratio").c_str(), sum / std::max(blocks, 1), 1);
+        check(dark < 0.02 * blocks, ("no dark patches on " + what + ": share of blocks").c_str(), double(dark) / std::max(blocks, 1), 0.02);
+        std::printf("      darkest block: %.2f of the game's\n", worst);
+        n.release();
+        g.sun = noon; g.mountain = false; g.day();
+    }
+
+    // --- 9. Tyres: black rubber stays black, and doesn't shine like the paint above it.
+    if (part(8)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        g.boxes = {{{0, 5, 0.8f, 0.25f}, {1, 2.2f, 0.55f, 1}, {0.5f, 0.05f, 0.05f, 0}, {}},
+                   {{0.95f, 3.6f, 0.34f, 0}, {0.12f, 0.33f, 0.33f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}, {{0.95f, 6.4f, 0.34f, 0}, {0.12f, 0.33f, 0.33f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}};
+        for (int i = 0; i < 2; ++i) g.packet.wheel[i] = {0, {0.95f, i ? 1.4f : -1.4f, -0.335f}, {1, 0, 0}, 0.34f, 0.12f};
+        g.wheels = 2;
+        const Preset q = quality();
+        g.look(-1.25f, {4.2f, 3.6f, 0.9f}, -0.12f); g.prev = g.cam;
+        for (int i = 0; i < 6; ++i) step(n, q);
+        const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 32), spec = average(g, n, q, BRT_T_SPECULAR, 1);
+        save(before, out + "/D_tyres_game.bmp"); save(after, out + "/E_tyres.bmp");
+        const auto spot = [&](const Image& i, float3 at) { float u, v; where(g.cam, at, u, v); return mean(i, u - 0.01f, v - 0.015f, u + 0.01f, v + 0.015f).y; };
+        for (const float z : {0.2f, 0.34f, 0.55f}) {
+            const float a = spot(before, {1.07f, 3.6f, z}), b = spot(after, {1.07f, 3.6f, z});
+            // By hand: half of what a tyre faces is sunlit road, so it gets about 1.5 times the game's flat light. Not three times.
+            check(b > 0.5f * a && b < 1.7f * a, ("a tyre keeps its black, height " + std::to_string(z).substr(0, 4) + " m: ratio").c_str(), b / a, 1);
+        }
+        const float roof = spot(spec, {1, 4.6f, 1.1f}), rubber = spot(spec, {1.07f, 3.6f, 0.55f});
+        check(rubber < 0.75f * roof, "rubber has no clear coat: reflectivity against the paint", rubber / roof, 0.75);
+        n.release();
+        g.wheels = 0;
         g.day();
     }
     UINT64 hz = 0;

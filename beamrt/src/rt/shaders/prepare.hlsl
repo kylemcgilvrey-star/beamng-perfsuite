@@ -67,10 +67,23 @@ void main(uint2 p : SV_DispatchThreadID) {
 
     // Materials. Without the game's own buffers these are estimates, and the overlay says so.
     float3 mean = game_ambient(float3(0, 0, 1));
-    float3 albedo = min(c / (1.5 * luminance(c) + 0.25 * luminance(mean) + 1e-4), 0.8);
+    // Brighter than most things are in shade, and turned to the sun: then most of the light is the sun's, about three
+    // times the sky's. Taking it for the surface's own brightness would make every hollow on a hillside too dark.
+    float sunlit = flag(BRT_F_SUN) && F.sun_color.w > 0 ? saturate(dot(n, F.sun.xyz)) * smoothstep(0.25, 0.7, luminance(c) / max(luminance(mean), 1e-4)) : 0;
+    float3 albedo = min(c / max(1.5 * luminance(c) * (1 - sunlit) + 0.25 * luminance(mean), luminance(mean) * (1 + 3 * sunlit)), 0.8);
     if (F.buffers.y) { GAME(float4, BRT_D_GALBEDO); albedo = saturate(g_BRT_D_GALBEDO.Load(int3(p + F.bases.zw, 0)).rgb); }
     float rough = F.material.y, metal = 0;
-    bool car = mask >= 1 && mask <= BRT_VEHICLES, coat = car && height > -0.45;   // below that: tyres and sills
+    bool car = mask >= 1 && mask <= BRT_VEHICLES, coat = car && height > -0.45, wheel = false;   // below that: tyres and sills
+    if (car) {
+        float3 l = to_vehicle(mask - 1, rel);
+        for (uint i = 0; i < uint(F.depth_map.w) && !wheel; ++i) {
+            if (uint(F.wheel_axis[i].w) != mask - 1) continue;
+            float3 q = l - F.wheel_pos[i].xyz, a = F.wheel_axis[i].xyz;
+            float along = dot(q, a), away = length(q - a * dot(q, a) / dot(a, a)) / F.wheel_pos[i].w;
+            wheel = abs(along) < 1.25 && away < 1.05;
+            if (wheel) { coat = false; rough = away > 0.68 ? 0.9 : 0.45; }   // rubber, rim
+        }
+    }
     if (F.buffers.z || F.buffers.w) {
         GAME(float4, BRT_D_GMATERIAL);
         float4 m = g_BRT_D_GMATERIAL.Load(int3(p + F.bases.zw, 0));
@@ -87,6 +100,16 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 top = EnvBRDFApprox2(0.04, F.material.x * F.material.x, nov);
         spec = top + spec * (1 - top.g);
         rough = F.material.x;
+    }
+    // An estimate must not hold more light than the pixel shows: black rubber was given grey's share and came out three
+    // times too bright, woods in shade turned blue. With this, what is taken out and what is put in agree wherever nothing is in the way.
+    if (!F.buffers.y) {
+        float3 amb = game_ambient(n);
+        float3 dl = flag(BRT_F_GI) ? albedo * (1 - metal) * amb * F.strength.y : 0;
+        float3 sl = flag(BRT_F_REFLECT) && !coat ? spec * lerp(sky(reflect(-v, n)), amb, saturate(rough * 1.5)) * F.strength.x : 0;
+        float3 share = min(1, 0.85 * c / max(dl + sl, 1e-6));
+        albedo *= share;
+        if (!coat) spec *= share;
     }
     u_BRT_T_HDR[p] = float4(c, 0);
     u_BRT_T_LINEAR[p] = 1 / inv;

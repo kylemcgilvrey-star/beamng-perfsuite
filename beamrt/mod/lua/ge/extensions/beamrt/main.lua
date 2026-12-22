@@ -2,12 +2,12 @@
 -- The format is in src/core/scene_packet.hpp. It reads the game and changes nothing, no settings either.
 local M = {}
 local STATUS, REQUEST = '/settings/beamrt/status.json', '/settings/beamrt/request.json'
-local VEHICLES, LIGHTS = 8, 16
+local VEHICLES, LIGHTS, WHEELS = 8, 16, 32
 
 local udp, port, frame = nil, nil, 0
 local stamp, age, readIn, slowIn = nil, 99, 0, 0
 local failures = {}
-local sun, clip, mapLamps, lamps, sizes, note = nil, { near = 0.1, far = 0 }, {}, {}, {}, nil
+local sun, clip, mapLamps, lamps, sizes, wheels, note = nil, { near = 0.1, far = 0 }, {}, {}, {}, {}, nil
 M.sent, M.errors = 0, {}
 
 -- One part that fails is logged once and left out; the rest goes on.
@@ -126,8 +126,34 @@ end
 
 -- Asked from each nearby car four times a second; it answers through electrics() below.
 local ASK = [[local v = electrics and electrics.values or {}
-obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.electrics(%d,%g,%g,%g) end', objectId, tonumber(v.lowbeam) or 0, tonumber(v.highbeam) or 0, tonumber(v.brakelights or v.brake) or 0))]]
+obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.electrics(%d,%g,%g,%g) end', objectId, tonumber(v.lowbeam) or 0, tonumber(v.highbeam) or 0, tonumber(v.brakelights or v.brake) or 0))
+pcall(function()
+  local f, u = obj:getDirectionVector(), obj:getDirectionVectorUp()
+  local r = { x = f.y * u.z - f.z * u.y, y = f.z * u.x - f.x * u.z, z = f.x * u.y - f.y * u.x }
+  local function own(p) return p.x * r.x + p.y * r.y + p.z * r.z, p.x * f.x + p.y * f.y + p.z * f.z, p.x * u.x + p.y * u.y + p.z * u.z end
+  local t = {}
+  for _, w in pairs(wheels.wheels) do
+    if w.node1 and w.node2 and w.radius and not w.isBroken then
+      local ax, ay, az = own(obj:getNodePosition(w.node1))
+      local bx, by, bz = own(obj:getNodePosition(w.node2))
+      t[#t + 1] = string.format('{%g,%g,%g,%g,%g,%g,%g,%g}', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, bx - ax, by - ay, bz - az, w.radius, tonumber(w.tireWidth) or 0)
+    end
+  end
+  obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.wheels(%d,{%s}) end', objectId, table.concat(t, ',')))
+end)]]
 function M.electrics(id, low, high, brake) lamps[id] = { low = low, high = high, brake = brake, at = os.clock() } end
+-- Wheels, in the car's axes from its reference node: the add-on treats rubber as rubber, not as shiny paint.
+function M.wheels(id, list)
+  local out = {}
+  for _, w in ipairs(list) do
+    local l = finite(unpack(w)) and math.sqrt(w[4] ^ 2 + w[5] ^ 2 + w[6] ^ 2) or 0
+    if l > 0.01 and w[7] > 0.05 and w[7] < 3 then
+      local width = w[8] > 0.05 and w[8] < 1.5 and w[8] or math.max(l, 0.24)
+      out[#out + 1] = { w[1], w[2], w[3], w[4] / l, w[5] / l, w[6] / l, w[7], width / 2 + 0.03 }
+    end
+  end
+  wheels[id] = { list = out, at = os.clock() }
+end
 
 -- ---------------------------------------------------------------- cars
 
@@ -189,6 +215,26 @@ end
 
 -- ---------------------------------------------------------------- the packet
 
+local function carWheels(cars, room)
+  local t = {}
+  for i, c in ipairs(cars) do
+    local w = wheels[c.id]
+    local p = w and os.clock() - w.at < 1.5 and c.veh:getPosition()
+    if p then
+      local u = { c.r[2] * c.f[3] - c.r[3] * c.f[2], c.r[3] * c.f[1] - c.r[1] * c.f[3], c.r[1] * c.f[2] - c.r[2] * c.f[1] }
+      local x, y, z = p.x - c.c[1], p.y - c.c[2], p.z - c.c[3]
+      local ox, oy, oz = x * c.r[1] + y * c.r[2] + z * c.r[3], x * c.f[1] + y * c.f[2] + z * c.f[3], x * u[1] + y * u[2] + z * u[3]
+      for _, k in ipairs(w.list) do
+        local s = string.format('%d %.4g %.4g %.4g %.5g %.5g %.5g %.4g %.4g', i - 1, k[1] + ox, k[2] + oy, k[3] + oz, k[4], k[5], k[6], k[7], k[8])
+        room = room - #s - 1
+        if #t >= WHEELS or room < 0 then return t end
+        t[#t + 1] = s
+      end
+    end
+  end
+  return t
+end
+
 function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
   local t = { string.format('BRT1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g %.6g %.6g %.6g %d %d', n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov,
     clip.near, clip.far, sun and sun[1] or 0, sun and sun[2] or 0, sun and 1 or 0, flags), tostring(#cars) }
@@ -197,7 +243,9 @@ function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
   end
   t[#t + 1] = tostring(#lights)
   for _, l in ipairs(lights) do t[#t + 1] = string.format('%.6g %.6g %.6g %.4g %.4g %.4g %.4g %.4g %.4g %.4g %.4g %d', unpack(l)) end
-  return table.concat(t, ' ')
+  local s = table.concat(t, ' ')
+  local w = try('wheels', carWheels, cars, 3950 - #s) or {}   -- the add-on reads at most 4095 bytes
+  return s .. ' ' .. #w .. (#w > 0 and ' ' .. table.concat(w, ' ') or '')
 end
 
 local static = {}
@@ -266,7 +314,7 @@ function M.onUpdate(_, _, dtRaw)
 end
 
 function M.onVehicleSpawned(id) sizes[id] = nil end
-function M.onVehicleDestroyed(id) sizes[id], lamps[id] = nil, nil end
+function M.onVehicleDestroyed(id) sizes[id], lamps[id], wheels[id] = nil, nil, nil end
 function M.onClientStartMission() slowIn = 0; clip = { near = 0.1, far = 0 } end
 function M.onExtensionLoaded() log('I', 'BeamRT', 'Loaded') end
 
