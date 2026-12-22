@@ -514,8 +514,16 @@ bool is_dlss(int feature) { return feature == NVSDK_NGX_Feature_SuperSampling ||
 bool linearization(const float* m, float near_plane, float far_plane, int inverted, float& a, float& b);
 int64_t on_ngx_camera(const float w2v[16], const float v2c[16], int inverted);
 
+// BeamRT denoises with Ray Reconstruction before the game's own upscaler and marks those calls. They say nothing
+// about the picture on screen, so they go straight through. The export tells BeamRT that this build does so.
+bool is_beamrt(const NVSDK_NGX_Parameter* params) {
+    unsigned int mark = 0;
+    return params && params->Get("BeamRT.Internal", &mark) == NVSDK_NGX_Result_Success && mark == 1;
+}
+
 NVSDK_NGX_Result NVSDK_CONV hk_create(ID3D12GraphicsCommandList* list, NVSDK_NGX_Feature feature, NVSDK_NGX_Parameter* params,
                                       NVSDK_NGX_Handle** out) {
+    if (is_beamrt(params)) return g_create_orig(list, feature, params, out);
     NVSDK_NGX_Result r;
     {
         std::lock_guard<std::recursive_mutex> lock(g_ngx_mutex);
@@ -557,6 +565,7 @@ ID3D12Resource* fg_texture(const NVSDK_NGX_Parameter* params, const char* name) 
 
 NVSDK_NGX_Result NVSDK_CONV hk_evaluate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Handle* handle, const NVSDK_NGX_Parameter* params,
                                         PFN_NVSDK_NGX_ProgressCallback callback) {
+    if (is_beamrt(params)) return g_evaluate_orig(list, handle, params, callback);
     if (!handle || !params || handle == g_own_handle.load(std::memory_order_relaxed)) {
         std::lock_guard<std::recursive_mutex> lock(g_ngx_mutex);
         return g_evaluate_orig(list, handle, params, callback);

@@ -18,6 +18,7 @@
 
 #include "../../common/game_window.hpp"
 
+extern "C" __declspec(dllexport) const int BNGFrameWarpSkipsInternal = 1;  // see is_beamrt in hooks.cpp
 extern "C" __declspec(dllexport) const char* NAME = "BeamNG Frame Warp";
 extern "C" __declspec(dllexport) const char* DESCRIPTION =
     "Frame Warp for BeamNG.drive, part of BeamNG Performance Suite. Based on Reflex2Warp by JeanueOW (MIT).";

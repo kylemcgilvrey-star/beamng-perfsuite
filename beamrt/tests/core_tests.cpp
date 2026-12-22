@@ -150,6 +150,19 @@ int main(int argc, char** argv) {
         std::string many = text;
         many.replace(many.find(" 1 42 "), 6, " 9 42 ");
         CHECK(!parse_scene(many.c_str(), s));
+        if (argc > 2) {   // what mod_tests.lua really sent: day, night, multiplayer, the largest, one without cars
+            std::ifstream f(argv[2]);
+            std::vector<ScenePacket> got;
+            for (std::string line; std::getline(f, line);) { ScenePacket t; const bool r = parse_scene(line.c_str(), t); CHECK(r); got.push_back(t); }
+            CHECK(got.size() == 5);
+            if (got.size() == 5) {
+                CHECK(got[0].vehicles == 2 && got[0].sun_known && got[0].lights == 1 && got[0].light[0].range == 12);
+                CHECK(got[1].lights == 5 && got[1].light[0].kind == 1 && got[1].light[1].kind == 2);
+                CHECK(got[2].multiplayer() && !got[0].multiplayer());
+                CHECK(got[3].vehicles == ScenePacket::kVehicles && got[3].lights == ScenePacket::kLights);
+                CHECK(got[4].vehicles == 0);
+            }
+        }
     }
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

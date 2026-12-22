@@ -75,10 +75,9 @@ void maintain(uint slot : SV_DispatchThreadID) {
     uint veh = slot < BRT_WORLD_SLOTS ? 0 : 1 + (slot - BRT_WORLD_SLOTS) / BRT_VEHICLE_SLOTS;
 #ifdef BRT_PARK_EMPTY   // Mesa's software driver tests every NaN box against every ray; a point under the ground does no harm there
     float3 lo = veh ? float3(0, 0, -4) : F.cam_pos.xyz - float3(0, 0, 40), hi = lo;
-#elif defined(BRT_DIAG_X)
-    float3 lo = float3(NEVER, 0, 0), hi = 0;
 #else
-    float3 lo = NEVER, hi = NEVER;
+    // NaN in min.x alone, as the DXR spec words it: with NaN in all six, Microsoft's WARP lost the valid boxes as well.
+    float3 lo = float3(NEVER, 0, 0), hi = 0;
 #endif
     if (b_BRT_B_KEYS[slot] != 0) {
         Geom g = b_BRT_B_GEOM[slot]; Lit l = b_BRT_B_LIGHT[slot];

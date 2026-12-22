@@ -9,6 +9,19 @@ concurrency:
   group: beamrt-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  scripts:
+    name: Game mod and setup script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq luajit > /dev/null
+          cd beamrt
+          luajit tests/mod_tests.lua packets.txt
+          g++ -std=c++20 -Wall -Wextra tests/core_tests.cpp -o core_tests && ./core_tests presets packets.txt
+      - run: ./beamrt/tests/installer_tests.ps1
+        shell: pwsh
   native:
     name: Add-on ${{ matrix.config }} (MSVC, self-test on WARP)
     runs-on: windows-latest
@@ -23,3 +36,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'native-${{ matrix.config }}', path: beamrt/out/ }
+  installer:
+    name: BeamRT-Setup.exe
+    needs: [scripts, native]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: native-RelWithDebInfo, path: beamrt/out }
+      - name: Setup script in Windows PowerShell 5.1
+        run: |
+          .\beamrt\tests\installer_tests.ps1
+        shell: powershell
+      - run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress | Select-Object -Last 3 }
+          ./beamrt/tools/build_installer.ps1
+        shell: pwsh
+      - run: ./beamrt/tests/setup_exe_test.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BeamRT-Setup
+          path: |
+            beamrt/out/BeamRT-Setup.exe
+            beamrt/out/SHA256.txt
