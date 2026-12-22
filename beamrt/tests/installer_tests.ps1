@@ -27,7 +27,7 @@ function New-Game($name) {
 }
 function Run($g, [string[]]$more) {
     $env:BEAMRT_TEST_STEAM = $g.steam
-    $script:out = (& $shell -NoProfile -File $engine @more 2>&1 | Out-String)
+    $script:out = (& $shell -NoProfile -ExecutionPolicy Bypass -File $engine @more 2>&1 | Out-String)
     $LASTEXITCODE
 }
 $in = '-Install', '-Payload', $pay, '-ReShadeDll', $rs

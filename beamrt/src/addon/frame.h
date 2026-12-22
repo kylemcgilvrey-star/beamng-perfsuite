@@ -64,6 +64,7 @@ private:
     Governor governor_;
     ID3D12Device* device_ = nullptr;
     bool refused_ = false;
+    unsigned refused_w_ = 0;
     std::atomic<uint64_t> presents_{0};
     std::atomic<ID3D12CommandQueue*> queue_{nullptr};
     std::atomic<uint64_t> hz_{0};

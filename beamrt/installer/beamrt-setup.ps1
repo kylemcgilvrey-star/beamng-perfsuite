@@ -47,7 +47,7 @@ function Find-Bin64 {
 function Resolve-Bin64([string]$path) {
     $path = $path.Trim().Trim('"')
     if (Test-Path -LiteralPath $path -PathType Leaf) { $path = Split-Path -Parent $path }
-    foreach ($p in $path, (Join-Path $path 'Bin64')) { if (Test-Path -LiteralPath (Join-Path $p $Exe)) { return (Resolve-Path -LiteralPath $p).ProviderPath.TrimEnd('\', '/') } }
+    foreach ($p in $path, (Join-Path $path 'Bin64')) { if (Test-Path -LiteralPath (Join-Path $p $Exe)) { return [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $p).ProviderPath).TrimEnd('\', '/', '.') } }
 }
 function Find-User([string]$bin) {
     $root = Split-Path -Parent $bin
@@ -325,7 +325,7 @@ try {
     if ($FindGame) { $p = Find-Bin64; if ($Report) { Write-Text $Report "$p" } else { $p }; exit 0 }
     if (-not ($Install -or $Uninstall)) { Say 'Use -Install or -Uninstall.'; exit 2 }
     $bin = if ($Bin64) { Resolve-Bin64 $Bin64 } else { Find-Bin64 }
-    while (-not $bin -and -not $Report -and $OnWindows) {
+    while (-not $bin -and -not $Bin64 -and -not $Report -and $OnWindows) {
         Add-Type -AssemblyName System.Windows.Forms
         $d = New-Object Windows.Forms.FolderBrowserDialog
         $d.Description = 'BeamNG.drive was not found through Steam. Pick its folder.'

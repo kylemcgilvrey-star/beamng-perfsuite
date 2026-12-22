@@ -23,6 +23,12 @@ else {
 }
 $d = Compare-Object @($before) @(& $files)
 if ($d) { $bad += "left behind or lost: $(($d | ForEach-Object { $_.InputObject + $_.SideIndicator }) -join ', ')" }
+# Again, and away with the file in Bin64
+$p = Start-Process out\BeamRT-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$bin`"" -PassThru -Wait
+if ($p.ExitCode) { $bad += "the second setup ended with $($p.ExitCode)" }
+'' | cmd /c "`"$bin\Uninstall-BeamRT.cmd`""
+$d = Compare-Object @($before) @(& $files)
+if ($d) { $bad += "Uninstall-BeamRT.cmd left behind or lost: $(($d | ForEach-Object { $_.InputObject + $_.SideIndicator }) -join ', ')" }
 # A folder without the game
 $p = Start-Process out\BeamRT-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$root\user`"" -PassThru -Wait
 if (-not $p.ExitCode) { $bad += 'a folder without the game was accepted' }

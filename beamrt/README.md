@@ -96,7 +96,7 @@ Windows Settings, Apps, "BeamRT for BeamNG.drive", or `Uninstall-BeamRT.cmd` in 
 
 ## Build
 
-Visual Studio 2022 with C++, CMake, Git, Python and Inno Setup 6:
+Visual Studio 2022 with C++, CMake, Git, Python, PowerShell 7 and Inno Setup 6:
 
 ```powershell
 .\tools\build.ps1            # add -Warp without an RTX card

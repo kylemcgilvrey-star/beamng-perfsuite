@@ -122,7 +122,12 @@ void Frame::present() {
 
 void Frame::device_lost_or_gone(bool idle) {
     if (!device_) return;
-    if (idle) { rr_.release(); renderer_.release(); }
+    if (idle) {
+        // Quitting within the first seconds is no crash.
+        if (SUCCEEDED(device_->GetDeviceRemovedReason())) DeleteFileW((folder_ + L"starting.flag").c_str());
+        rr_.release();
+        renderer_.release();
+    }
     device_ = nullptr;
     entry_ = nullptr;
     output_ = color_ = nullptr;
@@ -200,7 +205,9 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     const int view = debug_view;
     if (safe_) { reset_ = true; return nullptr; }
     if (!p.enabled || !(p.reflections || p.gi || p.sun_shadows || p.local_shadows)) { say("Off"); reset_ = true; return nullptr; }
-    if (refused_) return nullptr;
+    if (refused_ && w == refused_w_) return nullptr;   // another resolution is worth another try
+    refused_ = false;
+    refused_w_ = w;
     if (now < hold_until_) { reset_ = true; return nullptr; }
 
     ScenePacket scene;
