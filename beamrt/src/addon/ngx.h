@@ -35,6 +35,13 @@ std::string order(); // who else sits on the same functions, for the log and the
 bool behind_warp();  // a FrameWarp build got there first and would take Ray Reconstruction for the game's camera
 double fg_seen();    // time of the last DLSS frame generation evaluation, 0 never
 
+// Which model the game's DLSS upscaler starts with. DLSS 5's neural pass is another feature that runs after it, so both work
+// together. The model is chosen when the upscaler is created: a change waits until the game creates it again.
+enum class DlssModel { automatic, dlss45, m, l, k };   // dlss45: M, and L for Ultra Performance, as NVIDIA recommends
+void set_model(DlssModel m);
+struct Upscaler { int asked = -1; std::string version; bool old = false; };   // asked: -1 when it was created before the hook was there
+Upscaler upscaler();
+
 class RayReconstruction {
 public:
     // Records the denoiser. False when it isn't available; `status` then says why.

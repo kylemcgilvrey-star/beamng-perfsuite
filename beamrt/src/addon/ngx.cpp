@@ -1,6 +1,7 @@
 #include "../rt/d3d_calls.h"
 #include "log.hpp"
 #include "ngx.h"
+#include "parts.hpp"
 #include <MinHook.h>
 #include <nvsdk_ngx.h>
 #include <nvsdk_ngx_defs.h>
@@ -48,8 +49,55 @@ void remember(const Slot& n) {
 
 template <class T> bool get(const NVSDK_NGX_Parameter* p, const char* name, T* out) { return NVSDK_NGX_SUCCEED(p->Get(name, out)); }
 
+std::atomic<int> g_model{int(DlssModel::automatic)};
+std::mutex g_upscaler_mutex;
+Upscaler g_upscaler;
+
+unsigned hint(DlssModel m, bool ultra_performance) {
+    switch (m) {
+    case DlssModel::dlss45: return ultra_performance ? NVSDK_NGX_DLSS_Hint_Render_Preset_L : NVSDK_NGX_DLSS_Hint_Render_Preset_M;
+    case DlssModel::m: return NVSDK_NGX_DLSS_Hint_Render_Preset_M;
+    case DlssModel::l: return NVSDK_NGX_DLSS_Hint_Render_Preset_L;
+    case DlssModel::k: return NVSDK_NGX_DLSS_Hint_Render_Preset_K;
+    default: return NVSDK_NGX_DLSS_Hint_Render_Preset_Default;
+    }
+}
+
+NVSDK_NGX_Result create_upscaler(ID3D12GraphicsCommandList* list, NVSDK_NGX_Parameter* p, NVSDK_NGX_Handle** out) {
+    static const char* const names[] = {NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraQuality, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality,
+        NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance};
+    DlssModel m = DlssModel(g_model.load());
+    NVSDK_NGX_Result r;
+    if (m == DlssModel::automatic) r = g_create(list, NVSDK_NGX_Feature_SuperSampling, p, out);
+    else {
+        unsigned was[6] = {};
+        for (int i = 0; i < 6; ++i) { if (!get(p, names[i], &was[i])) was[i] = 0; p->Set(names[i], hint(m, i == 5)); }
+        r = g_create(list, NVSDK_NGX_Feature_SuperSampling, p, out);
+        for (int i = 0; i < 6; ++i) p->Set(names[i], was[i]);   // whoever owns the parameters finds them as they were
+        if (NVSDK_NGX_FAILED(r)) {
+            warn("DLSS didn't start with the chosen model (0x%08x): starting it with its own", unsigned(r));
+            r = g_create(list, NVSDK_NGX_Feature_SuperSampling, p, out);
+            m = DlssModel::automatic;
+        }
+    }
+    if (NVSDK_NGX_FAILED(r)) return r;
+    Upscaler u;
+    u.asked = int(m);
+    wchar_t path[MAX_PATH] = {};
+    if (const HMODULE d = GetModuleHandleW(L"nvngx_dlss.dll")) GetModuleFileNameW(d, path, MAX_PATH);
+    if (path[0]) u.version = file_version(path);
+    unsigned a = 0, b = 0;
+    u.old = std::sscanf(u.version.c_str(), "%u.%u", &a, &b) == 2 && (a < 310 || (a == 310 && b < 5));   // M and L came with 310.5
+    static const char* const said[] = {"its own choice", "DLSS 4.5 (M, L for Ultra Performance)", "M", "L", "K"};
+    info("DLSS upscaler: model asked for: %s, nvngx_dlss.dll %s", said[int(m)], u.version.empty() ? "not loaded as a file of its own" : u.version.c_str());
+    if (u.old && m != DlssModel::automatic && m != DlssModel::k) warn("this nvngx_dlss.dll is older than 310.5, the first one with the DLSS 4.5 models");
+    std::lock_guard<std::mutex> lock(g_upscaler_mutex);
+    g_upscaler = u;
+    return r;
+}
+
 NVSDK_NGX_Result NVSDK_CONV hk_create(ID3D12GraphicsCommandList* list, NVSDK_NGX_Feature feature, NVSDK_NGX_Parameter* params, NVSDK_NGX_Handle** out) {
-    const NVSDK_NGX_Result r = g_create(list, feature, params, out);
+    const NVSDK_NGX_Result r = feature == NVSDK_NGX_Feature_SuperSampling && params ? create_upscaler(list, params, out) : g_create(list, feature, params, out);
     if (NVSDK_NGX_SUCCEED(r) && out && *out && params) {
         Slot s{*out, int(feature)};
         get(params, NVSDK_NGX_Parameter_Width, &s.w); get(params, NVSDK_NGX_Parameter_Height, &s.h);
@@ -124,6 +172,8 @@ int Call::geti(const char* n, int f) const { int v = 0; return ngx::get(params, 
 float Call::getf(const char* n, float f) const { float v = 0; return ngx::get(params, n, &v) ? v : f; }
 
 void set_handler(Handler h) { g_handler = h; }
+void set_model(DlssModel m) { g_model = int(m); }
+Upscaler upscaler() { std::lock_guard<std::mutex> lock(g_upscaler_mutex); return g_upscaler; }
 bool hooked() { return g_hooked; }
 bool behind_warp() { return g_behind_warp; }
 double fg_seen() { return g_fg; }

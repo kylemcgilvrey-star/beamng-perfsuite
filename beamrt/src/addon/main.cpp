@@ -75,12 +75,8 @@ void on_present(command_queue* q, swapchain* sc, const rect*, const rect*, uint3
     }
     static double next = 0;
     if (const double t = seconds(); t > next) {
-        next = t + 0.5;
-        const Status s = f.status();
-        const auto yes = [](bool b) { return b ? "true" : "false"; };
-        char b[512];
-        std::snprintf(b, sizeof(b), "\"version\":\"" BRT_VERSION "\",\"drawing\":%s,\"state\":%s,\"rtMs\":%.2f,\"rrMs\":%.2f,\"fps\":%.1f", yes(s.drawing), json_lite::quote(s.state).c_str(), s.rt_ms, s.rr_ms, s.fps);
-        link::set_status(b);
+        next = t + 0.25;
+        link::set_status("\"version\":\"" BRT_VERSION "\"," + f.menu_status());
     }
 }
 

@@ -16,7 +16,10 @@
 #include <cmath>
 #include <cstdio>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #ifndef PFS_VERSION
 #define PFS_VERSION "dev"
@@ -39,9 +42,12 @@ struct Request {
     float reduction = 0.5f, edge = 1.5f;
     int clean = 2;
     double calibrate = 0, trace = 0;
+    std::string seq;                                   // of the advanced settings
+    std::vector<std::pair<std::string, double>> advanced;
 };
 Request g_request;
 bool g_pending = false;
+std::string g_seq;   // the last advanced settings applied
 
 struct Lead {
     double ms = 0, kept = 1, peak = 0;
@@ -61,6 +67,11 @@ void read_request(const std::wstring& folder) {
     r.clean = int(std::clamp(v["clean"].as_number(2), 0.0, 2.0));
     r.calibrate = v["calibrate"].as_number(0);
     r.trace = v["trace"].as_number(0);
+    r.seq = v["advancedSeq"].as_string("");
+    for (const auto& [key, value] : v["advanced"].o) {
+        const double n = value.type == json_lite::Value::Type::boolean ? (value.b ? 1 : 0) : value.as_number(NAN);
+        if (r.advanced.size() < 64) r.advanced.emplace_back(key, n);
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_request = r;
     g_pending = true;
@@ -71,9 +82,11 @@ void write_status(const std::wstring& folder) {
     const WarpStatus st = g_warp.status();
     uint64_t packets;
     double age, lead, kept, peak;
+    std::string seq;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         packets = g_packets;
+        seq = g_seq;
         age = g_packet_qpc ? ms_since(g_packet_qpc) : -1;
         const bool fresh = g_lead.at && ms_since(g_lead.at) < 1000.0;
         lead = fresh ? g_lead.ms : 0;
@@ -89,12 +102,12 @@ void write_status(const std::wstring& folder) {
         "{\"tick\":%llu,\"version\":\"" PFS_VERSION "\",\"port\":%d,\"packets\":%llu,\"packetAgeMs\":%.1f,\"enabled\":%s,\"warping\":%s,"
         "\"state\":%s,\"latewarp\":%s,\"latewarpStatus\":%s,\"camera\":\"%s\",\"leadMs\":%.2f,\"kept\":%.3f,\"edgePeak\":%.4f,"
         "\"frameGen\":%s,\"pictures\":%u,\"warped\":%u,\"hudSeparated\":%u,\"gameFps\":%.1f,\"pictureFps\":%.1f,\"calibrating\":%s,"
-        "\"calibration\":%s,\"reduction\":%.2f,\"mouseTurns\":%s,\"vfov\":%.1f}",
+        "\"calibration\":%s,\"reduction\":%.2f,\"mouseTurns\":%s,\"vfov\":%.1f",
         static_cast<unsigned long long>(++tick), g_port.load(), static_cast<unsigned long long>(packets), age, yes(g_settings.enabled), yes(st.warping),
         json_lite::quote(st.state).c_str(), yes(st.latewarp_dll_loaded), json_lite::quote(st.latewarp).c_str(), camera, lead, kept, peak,
         yes(st.fg_on), f.pictures, f.corrected, f.hud, double(st.game_fps), double(st.picture_fps), yes(st.calibrating),
         json_lite::quote(st.calibration_result).c_str(), double(g_settings.latency_reduction), yes(g_settings.mouse_turns), double(st.vfov_deg));
-    pfs::write_file(folder + L"framewarp_status.json", b);
+    pfs::write_file(folder + L"framewarp_status.json", std::string(b) + ",\"advancedSeq\":" + json_lite::quote(seq) + ",\"advanced\":" + advanced_json() + "}");
 }
 
 void run() {
@@ -251,6 +264,16 @@ void apply_settings() {
         r = g_request;
     }
     Settings& s = g_settings;
+    bool advanced = false;
+    if (!r.seq.empty() && r.seq != g_seq) {
+        for (const auto& [key, value] : r.advanced) {
+            if (!set_advanced(key.c_str(), value)) continue;
+            advanced = true;
+            logf(Log::info, "settings from the F3 menu: %s = %g", key.c_str(), value);
+        }
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_seq = r.seq;
+    }
     const bool changed = wanted != r.enabled || s.fg_support != r.with_fg || s.mouse_turns != r.mouse || s.latency_reduction != r.reduction ||
                          s.edge_blur != r.edge || s.clean_warp != r.clean;
     wanted = r.enabled;
@@ -265,8 +288,8 @@ void apply_settings() {
     static double trace = -1;
     if (trace >= 0 && r.trace != trace) hud::request_trace();
     trace = r.trace;
+    if (changed || advanced) save_settings();
     if (!changed) return;
-    save_settings();
     logf(Log::info, "settings from the F3 menu: %s, latency reduction %.0f%%, edge blur %.1f, clean warp %d, generated pictures %s, raw mouse %s",
          s.enabled ? "on" : "off", double(s.latency_reduction) * 100, double(s.edge_blur), s.clean_warp, s.fg_support ? "yes" : "no", s.mouse_turns ? "yes" : "no");
 }

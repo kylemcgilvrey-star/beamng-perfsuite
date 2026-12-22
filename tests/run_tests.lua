@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -166,6 +166,65 @@ clicks['Quality'] = true draw() check(near(game.GraphicUpscalingQuality, 0.667),
 im_mouse = true slides.dlssres = 71 draw() check(near(game.GraphicUpscalingQuality, 0.667), 'resolution waits while dragging')
 im_mouse = false draw() check(near(game.GraphicUpscalingQuality, 0.71), 'and applies when let go')
 
+-- BeamRT and Frame Warp's advanced settings: a stand-in for the add-ons answers like the real ones
+local RTS, RTR = '/settings/beamrt/status.json', '/settings/beamrt/menu_request.json'
+local answer, applied = true, 0
+local function addons(n)
+  for _ = 1, n or 1 do
+    local s, r = files[RTS], files[RTR]
+    s.tick = s.tick + 1
+    if answer and r and r.seq ~= s.menuSeq then
+      applied, s.menuSeq = applied + 1, r.seq
+      for k, v in pairs(r.set) do if k == 'preset' then s.settings.name = v elseif s.options[k] ~= nil then s.options[k] = v else s.settings[k] = v end end
+    end
+    local w, q = files['/settings/perfsuite/framewarp_status.json'], files['/settings/perfsuite/framewarp_request.json']
+    if w.advanced and q.advancedSeq ~= '' and q.advancedSeq ~= w.advancedSeq then
+      w.advancedSeq = q.advancedSeq
+      for k, v in pairs(q.advanced) do w.advanced[k] = v end
+    end
+    tick(1)
+  end
+end
+pfs_core.set('menu', 'tab', 'rt') draw() check(said('BeamRT isn\'t running'), 'a missing BeamRT is named')
+files[RTS] = { tick = 1, version = '0.1.1' } addons(3) draw() check(said('0.2.0 or newer'), 'an older BeamRT is named')
+pfs_core.set('menu', 'tab', 'dlss') draw() check(said('0.2.0 or newer'), 'also where the DLSS model is picked')
+files[RTS] = { tick = 1, version = '0.2.0', drawing = true, state = 'Ray tracing', error = '', menuSeq = '', presets = { 'Cinematic', 'Quality' }, targets = { 'R8#0' },
+  settings = { name = 'Quality', enabled = true, gi = true, giRays = 1, giDarkRays = 4, giScale = 1, giBounces = 2, giStrength = 1, reflections = true, reflectionScale = 1, wetness = 0, meshStep = 3, sunShadows = true, shadowScope = 2 },
+  options = { safe = false, debugView = 0, showNoisy = false, overlayKey = 45, safeKey = 117, safeShift = true, dlssModel = 1, autoNormals = true, albedo = '', material = '', roughnessChannel = 0, metalChannel = 0 },
+  dlss = { asked = 1, version = '310.9.1.0', old = false, running = true } }
+pfs_core.set('menu', 'tab', 'rt') addons(3)
+local rt = files[RTS]
+clicks.GI = true draw() slides.rtgiDarkRays = 8.4 draw() slides.rtgiStrength = 1.52 draw()
+check(pfs_remote.get('rt', 'giDarkRays') == 8 and rt.settings.giDarkRays == 4, 'the menu shows a change before the add-on answers')
+addons(2) check(rt.settings.giDarkRays == 8 and near(rt.settings.giStrength, 1.5), 'two quick changes both arrive')
+clicks.Half = true draw() addons(2) check(rt.settings.giScale == 2, 'a choice arrives')
+answer = false checks_['Ray traced global illumination'] = false draw() run(0.3) check(files[RTR].set.gi == false, 'sent')
+local first = files[RTR].seq addons(8) check(files[RTR].seq ~= first and files[RTR].set.gi == false, 'sent again without an answer')
+answer = true addons(2) check(rt.settings.gi == false and next(files[RTR].set) and pfs_remote.get('rt', 'gi') == false, 'and answered')
+local n0 = applied addons(12) check(applied == n0, 'nothing is sent without a change')
+clicks.Main = true draw() clicks.Cinematic = true draw() addons(2) check(rt.settings.name == 'Cinematic', 'a preset arrives')
+clicks.Advanced = true draw() clicks['>'] = true draw() addons(2) check(rt.options.overlayKey == 0x24, 'a key arrives')
+for _, page in ipairs({ 'Reflections', 'Shadows', 'Advanced', 'Main' }) do clicks[page] = true draw() draw() end
+-- the DLSS model
+pfs_core.set('menu', 'tab', 'dlss') game.GraphicUpscalingQuality = 0.667 draw()
+check(said('Working. nvngx_dlss.dll 310.9.1.0'), 'the running model is shown')
+local seen = {}
+local function until_(s) for _ = 1, s do addons(1) seen[game.GraphicUpscalingQuality] = true if game.GraphicUpscalingQuality ~= 0.667 then rt.dlss.asked = rt.options.dlssModel end end end
+clicks['DLSS 4'] = true draw() until_(20)
+check(rt.options.dlssModel == 4 and rt.dlss.asked == 4 and seen[0.657] and game.GraphicUpscalingQuality == 0.667, 'DLSS is started again and the resolution comes back')
+draw() check(said('Working.'), 'and works')
+seen = {} rt.options.dlssModel = 3 for _ = 1, 60 do addons(1) if game.GraphicUpscalingQuality ~= 0.667 then seen.n = (seen.n or 0) + 1 end end
+draw() check(pfs_remote.modelState() == 'restart' and said('Restart the game') and seen.n <= 8 and game.GraphicUpscalingQuality == 0.667, 'it gives up after two tries: ' .. tostring(seen.n))
+rt.dlss.old = true addons(1) draw() check(said('310.5 or newer'), 'a too old DLSS file is named')
+rt.dlss.old, rt.options.dlssModel = false, 4 addons(1)
+-- Frame Warp
+pfs_core.set('menu', 'tab', 'warp') draw() clicks['Show advanced settings'] = true draw() check(said('older than the menu'), 'an older Frame Warp is named')
+files['/settings/perfsuite/framewarp_status.json'].advanced = { HudEnable = 1, MaxAngle = 20, PresentMode = 0, DebugView = 0, SensitivityYaw = 0.022 } addons(2)
+checks_['Keep the HUD in place'] = false slides.warpMaxAngle = 12.2 draw() addons(3)
+local w = files['/settings/perfsuite/framewarp_status.json'].advanced
+check(w.HudEnable == 0 and w.MaxAngle == 12 and w.PresentMode == 0, 'advanced Frame Warp settings arrive')
+check(files['/settings/perfsuite/framewarp_request.json'].advancedSeq == '' and next(files['/settings/perfsuite/framewarp_request.json'].advanced) == nil, 'and nothing is left to apply at the next start')
+
 -- LOD
 pfs_core.applyLodPreset('Ultra')
 check(near(vars['$pref::TS::detailAdjust'], 10), 'Ultra changes the variables')
@@ -208,7 +267,18 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 8, 'all eight parts are loaded')
+check(count == 9, 'all nine parts are loaded')
+-- Every setting the add-ons take has a control in the F3 menu.
+do
+  local function text(p) local f = assert(io.open(p)) local s = f:read('*a') f:close() return s end
+  local root = arg[0]:match('^(.*)[/\\]tests') or '.'
+  local menu, n = text(MOD .. '/lua/ge/extensions/pfs/menu.lua'), 0
+  local function has(key) n = n + 1 check(menu:find("'" .. key .. "'", 1, true), key .. ' is in the F3 menu') end
+  for k in text(root .. '/beamrt/src/core/preset.hpp'):gmatch('f%("(%w+)", &Preset') do has(k) end
+  for k in text(root .. '/beamrt/src/addon/frame.cpp'):gmatch('set%["(%w+)"%]') do has(k) end
+  for k in text(root .. '/native/framewarp/src/settings.cpp'):gmatch('{"(%w+)", [%d.]+, [%d.]+}') do has(k) end
+  check(n > 60, 'the lists were found: ' .. n)
+end
 -- the key files
 local function read(p) local f = assert(io.open(MOD .. p)) local s = f:read('*a') f:close() return json.decode(s) end
 local actions, map = read('/lua/ge/extensions/core/input/actions/pfs.json'), read('/settings/inputmaps/keyboard_pfs.json')

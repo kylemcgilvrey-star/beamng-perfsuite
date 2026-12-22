@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+DLSS 4.5 together with DLSS 5, and everything in the F3 menu.
+
+- The game's DLSS upscaler starts with NVIDIA's DLSS 4.5 model: M, and L for Ultra Performance. DLSS 5 still works on the upscaled picture. No NVIDIA file is replaced; `nvngx_dlss.dll` has to be 310.5 or newer, which the menu checks.
+- Every setting can be changed in the F3 menu of the Performance Suite 1.2.0, on its Ray tracing tab. The Insert window stays.
+- `settings.json` has a new `dlssModel`: 0 automatic, 1 DLSS 4.5 (default), 2 M, 3 L, 4 DLSS 4 (K).
+
 ## 0.1.1
 
 Better light under cars and in dark places.

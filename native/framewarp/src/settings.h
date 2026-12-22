@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 // User settings, stored in Reflex2Warp.ini next to the add-on (read from the game's ReShade.ini [Reflex2Warp]
 // when that file does not exist yet, as earlier versions saved them there).
 
@@ -106,6 +107,9 @@ struct Settings {
 extern Settings g_settings;
 void load_settings();
 void save_settings();
+// The F3 menu's advanced settings, by their names in the ini file. Unknown names are ignored, values are kept in range.
+bool set_advanced(const char* key, double value);
+std::string advanced_json();
 
 // Third-person character protection is on (it needs the game's depth; the first-person weapon mask replaces it).
 inline bool character_protection(const Settings& s) { return s.protect_character && s.use_depth && !s.weapon_mask; }

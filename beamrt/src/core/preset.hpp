@@ -65,6 +65,11 @@ struct Preset {
         if (!json_lite::parse(text, v) || v.type != json_lite::Value::Type::object) return false;
         name = v["name"].as_string(name);
         version = int(v["version"].as_number(1));
+        apply(v);
+        return true;
+    }
+    // Takes over the values that are there, within their limits. Everything else stays.
+    void apply(const json_lite::Value& v) {
         fields([&](const char* key, auto member, float lo, float hi) {
             using T = std::decay_t<decltype(this->*member)>;
             T& at = this->*member;
@@ -74,7 +79,6 @@ struct Preset {
                 if (std::isfinite(n)) at = T(std::clamp(n, double(lo), double(hi)));
             }
         });
-        return true;
     }
 
     // Settings saved by an older version: the user's choices stay, only how densely GI is sampled comes from the new preset.

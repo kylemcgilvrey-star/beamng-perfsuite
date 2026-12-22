@@ -14,6 +14,8 @@ bool packet_number(unsigned n, ScenePacket& out);
 double age();              // seconds since the last packet, 1e9 when none came
 std::wstring user_folder(); // <user folder>\settings\beamrt\, empty until the mod has run
 std::string mod_note();     // what the mod reports: Nova Overhaul, settings it changed
+bool take_request(std::string& json);   // what the F3 menu asked for since the last call
+void post_request(const std::string& json);
 void set_status(const std::string& json_body);
 void feed(const char* text); // for the tests
 

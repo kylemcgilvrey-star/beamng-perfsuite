@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max } or a list of allowed values
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'warp', 'lod', 'overlay', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },

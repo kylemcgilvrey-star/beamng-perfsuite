@@ -96,6 +96,20 @@ local function choice(id, options, current, label)
   return picked
 end
 
+-- One of many: the current one with a button on each side.
+local function cycle(id, label, options, current)
+  local at = 1
+  for i, o in ipairs(options) do if o[1] == current then at = i end end
+  local picked
+  im.Text(label)
+  if im.Button('<##' .. id .. 'p') then picked = options[(at - 2) % #options + 1][1] end
+  im.SameLine()
+  if im.Button('>##' .. id .. 'n') then picked = options[at % #options + 1][1] end
+  im.SameLine()
+  im.Text(C().esc(options[at] and options[at][2] or '-'))
+  return picked
+end
+
 local function step(v, s) return math.floor(v / s + 0.5) * s end
 local function say(t) note, noteFor = t, 6 end
 
@@ -145,6 +159,45 @@ local function frameGen()
   end
 end
 
+-- The settings below live in the add-ons: see remote.lua. { key, label, 'check' | min, max, step, format, hint }
+local function remote(which, list)
+  local r = extensions.pfs_remote
+  for _, o in ipairs(list) do
+    local key, v = o[1], r.get(which, o[1])
+    if v == nil then  -- an older add-on without this setting
+    elseif o[3] == 'check' then
+      local on = check(which .. key, o[2], v == true or v == 1, o[4])
+      if on ~= nil then r.set(which, key, type(v) == 'number' and (on and 1 or 0) or on) end
+    elseif type(o[3]) == 'table' then
+      local p = choice(which .. key, o[3], v, o[2])
+      if p ~= nil then r.set(which, key, p) end
+    else
+      local n = slider(which .. key, o[2], tonumber(v), o[3], o[4], o[6] or '%.0f', o[7])
+      if n then r.set(which, key, math.max(o[3], math.min(o[4], step(n, o[5])))) end
+    end
+  end
+end
+
+local MODELS = { { 1, 'DLSS 4.5', 'NVIDIA\'s recommended DLSS 4.5 model: M, and L for Ultra Performance' }, { 2, 'M', 'DLSS 4.5, always model M' },
+  { 3, 'L', 'DLSS 4.5, always model L: the heaviest' }, { 4, 'DLSS 4', 'Model K: lighter than DLSS 4.5' }, { 0, 'Auto', 'Leaves the choice to NVIDIA: K, or M for Performance and L for Ultra Performance' } }
+local MODEL_TEXT = {
+  active = { GOOD, 'Working.' }, starting = { MUTED, 'DLSS is starting again with this model. The picture blinks once or twice.' },
+  waiting = { MUTED, 'Starts with the next DLSS picture.' }, restart = { WARN, 'DLSS didn\'t take this model yet. Restart the game.' },
+}
+local function upscalerModel()
+  local r = extensions.pfs_remote
+  if not r.ready('rt') or r.get('rt', 'dlssModel') == nil then
+    muted('DLSS 4.5 can be picked here once BeamRT 0.2.0 or newer is running.')
+    return
+  end
+  local m = choice('dlssmodel', MODELS, tonumber(r.get('rt', 'dlssModel')), 'Upscaler model')
+  if m then r.set('rt', 'dlssModel', m) end
+  local st, d = r.modelState(), S().rt.dlss or {}
+  if st == 'old' then text('The nvngx_dlss.dll in use is ' .. tostring(d.version) .. '. DLSS 4.5 needs 310.5 or newer: update the DLSS 5 mod.', BAD)
+  elseif MODEL_TEXT[st] then text(MODEL_TEXT[st][2] .. (st == 'active' and d.version and d.version ~= '' and ' nvngx_dlss.dll ' .. d.version or ''), MODEL_TEXT[st][1]) end
+  if S().rt.dlss and C().hasZip() and C().zip('nr') == true then muted('DLSS 5 works on the upscaled picture, so both run together.') end
+end
+
 local function tabDlss()
   local c = C()
   heading('DLSS')
@@ -166,6 +219,7 @@ local function tabDlss()
     end
     local s = slider('dlsssharp', 'Sharpness', tonumber(c.game('GraphicUpscalingSharpness')) or 0, 0, 1, '%.2f')
     if s then c.setGame('GraphicUpscalingSharpness', step(s, 0.05)) end
+    upscalerModel()
   end
 
   heading('DLSS 5')
@@ -192,7 +246,139 @@ local function tabDlss()
   frameGen()
 end
 
+-- ---------------------------------------------------------------- BeamRT
+
+local FULL, HALF, QUARTER, EIGHTH = { 1, 'Full' }, { 2, 'Half' }, { 4, 'Quarter' }, { 8, 'Eighth' }
+local RT = {
+  reflections = {
+    { 'reflections', 'Ray traced reflections', 'check', 'Keep the game\'s own SSR off: this replaces it' },
+    { 'reflectionScale', 'Resolution', { FULL, HALF, QUARTER } },
+    { 'reflectionRange', 'Range', 20, 1000, 10, '%.0f m' }, { 'reflectionStrength', 'Strength', 0, 2, 0.05, '%.2f' },
+    { 'maxRoughness', 'Roughest surface that reflects', 0.1, 1, 0.05, '%.2f' },
+    { 'bothLobes', 'Trace clear coat and base paint separately', 'check', 'Cleaner paint, more rays' },
+    { 'paintRoughness', 'Paint roughness', 0.02, 0.5, 0.01, '%.2f' }, { 'worldRoughness', 'World roughness', 0.1, 1, 0.05, '%.2f' },
+    { 'wetness', 'Wet ground', 0, 1, 0.05, '%.2f' },
+  },
+  gi = {
+    { 'gi', 'Ray traced global illumination', 'check', 'Includes ambient occlusion: keep the game\'s AO off or low' },
+    { 'giScale', 'Resolution', { FULL, HALF, QUARTER, EIGHTH } },
+    { 'giRays', 'Rays per pixel in the open', 1, 8, 1 }, { 'giDarkRays', 'Rays in dark and closed places', 1, 16, 1, '%.0f', 'Under cars, in shade, indoors and at night. Raise it if those places are grainy' },
+    { 'giBounces', 'Bounces', 1, 4, 1 }, { 'giRange', 'Range', 10, 500, 10, '%.0f m' }, { 'secondBounceRange', 'Range after the first bounce', 5, 500, 5, '%.0f m' },
+    { 'giStrength', 'Strength', 0, 2, 0.05, '%.2f' },
+  },
+  shadows = {
+    { 'sunShadows', 'Ray traced sun shadows', 'check' }, { 'sunShadowRange', 'Sun range, the game\'s shadows beyond', 10, 300, 5, '%.0f m' },
+    { 'sunAngle', 'Sun size', 0, 2, 0.01, '%.2f degrees', 'Larger makes softer edges. The real sun is 0.53' },
+    { 'localShadows', 'Shadows from lamps', 'check' }, { 'shadowScope', 'Where', { { 0, 'Sun only' }, { 1, 'Your car' }, { 2, 'Everywhere' } } },
+  },
+}
+local RT_ADVANCED = {
+  { 'rayReconstruction', 'DLSS Ray Reconstruction (the denoiser)', 'check' },
+  { 'showNoisy', 'Without it, show the undenoised light', 'check', 'Off shows the game\'s own picture instead' },
+  { 'meshStep', 'Screen mesh, pixels between points', 2, 8, 1, '%.0f', 'Lower follows shapes more closely and costs more' },
+  { 'cacheRange', 'Remembered surroundings', 50, 1000, 10, '%.0f m' }, { 'cacheRefresh', 'Frames between their updates', 1, 8, 1 },
+  { 'vramBudgetMB', 'Video memory budget', 4096, 16384, 256, '%.0f MB', 'Over it for 3 seconds, GI goes down one step' },
+}
+local VIEWS = { 'Off', 'Diffuse albedo', 'Specular albedo', 'Normals', 'Roughness', 'Motion vectors', 'Linear depth', 'Noisy GI', 'Noisy reflections', 'Denoised light',
+  'Shadows', 'Reflection distance', 'Which car', 'Noisy light, all', 'Light taken out', 'Normal buffer candidate' }
+local RT_KEYS = { { 0x2D, 'Insert' }, { 0x24, 'Home' }, { 0x23, 'End' }, { 0x2E, 'Delete' }, { 0x21, 'Page Up' }, { 0x22, 'Page Down' } }
+local SAFE_KEYS = {}
+for i = 1, 12 do SAFE_KEYS[i] = { 0x6F + i, 'F' .. i } end
+local CHANNELS = { { 0, 'None' }, { 1, 'Red' }, { 2, 'Green' }, { 3, 'Blue' }, { 4, 'Alpha' } }
+
+local function withCurrent(options, v, name)
+  local t = {}
+  for _, o in ipairs(options) do t[#t + 1] = o; if o[1] == v then v = nil end end
+  if v ~= nil then t[#t + 1] = { v, name } end
+  return t
+end
+
+local rtPage = 'main'
+local function rtAdvanced(s, r)
+  remote('rt', RT_ADVANCED)
+  heading('Keys')
+  local v = tonumber(r.get('rt', 'overlayKey'))
+  local k = cycle('rtkey', 'BeamRT\'s own window', withCurrent(RT_KEYS, v, 'Key ' .. tostring(v)), v)
+  if k then r.set('rt', 'overlayKey', k) end
+  v = tonumber(r.get('rt', 'safeKey'))
+  k = cycle('rtsafekey', 'Safe mode', withCurrent(SAFE_KEYS, v, 'Key ' .. tostring(v)), v)
+  if k then r.set('rt', 'safeKey', k) end
+  remote('rt', { { 'safeShift', 'Safe mode needs Shift as well', 'check' } })
+  heading('Checking')
+  local views = {}
+  for i, n in ipairs(VIEWS) do views[i] = { i - 1, n } end
+  k = cycle('rtview', 'Debug view', views, tonumber(r.get('rt', 'debugView')))
+  if k then r.set('rt', 'debugView', k) end
+  heading('The game\'s buffers')
+  muted('BeamNG doesn\'t say which buffer is which. Leave these on Estimated unless you know.')
+  remote('rt', { { 'autoNormals', 'Find normals automatically', 'check' } })
+  local targets = { { '', 'Estimated' } }
+  for _, t in ipairs(s.targets or {}) do targets[#targets + 1] = { t, t } end
+  for _, o in ipairs({ { 'albedo', 'Albedo' }, { 'material', 'Roughness, metallic' } }) do
+    v = r.get('rt', o[1])
+    k = cycle('rt' .. o[1], o[2], withCurrent(targets, v, v), v)
+    if k then r.set('rt', o[1], k) end
+  end
+  remote('rt', { { 'roughnessChannel', 'Roughness channel', CHANNELS }, { 'metalChannel', 'Metallic channel', CHANNELS } })
+end
+
+local function tabRt()
+  local s, r = S().rt, extensions.pfs_remote
+  heading('Ray tracing')
+  if not s then text('BeamRT isn\'t running. It has its own setup, BeamRT-Setup.exe.', WARN) return end
+  if not r.ready('rt') then text('This BeamRT (' .. tostring(s.version) .. ') can\'t be set from here. Install BeamRT 0.2.0 or newer.', WARN) return end
+  text(tostring(s.state) .. (s.error and s.error ~= '' and '. ' .. s.error or ''), s.drawing and GOOD or WARN)
+  muted(string.format('Rays %.1f ms   Ray Reconstruction %.1f ms   %.0f fps rendered   %.1f of %.1f GB', tonumber(s.rtMs) or 0, tonumber(s.rrMs) or 0, tonumber(s.fps) or 0,
+    (tonumber(s.vramUsed) or 0) / 1024, (tonumber(s.vramBudget) or 0) / 1024))
+  if (tonumber(s.giStep) or 0) > 0 then text('GI is reduced: video memory is over the budget.', WARN) end
+  local p = choice('rtpage', { { 'main', 'Main' }, { 'reflections', 'Reflections' }, { 'gi', 'GI' }, { 'shadows', 'Shadows' }, { 'more', 'Advanced' } }, rtPage)
+  if p then rtPage = p end
+  if rtPage == 'more' then rtAdvanced(s, r) return end
+  if rtPage ~= 'main' then
+    if rtPage == 'shadows' and not s.sunKnown then muted('Sun shadows start once the sun\'s direction is confirmed. Drive a few seconds in sunlight.') end
+    remote('rt', RT[rtPage])
+    return
+  end
+  remote('rt', { { 'enabled', 'Ray tracing', 'check' }, { 'safe', 'Safe mode', 'check', 'Everything of BeamRT off at once, without changing your settings' } })
+  local presets = {}
+  for _, n in ipairs(s.presets or {}) do presets[#presets + 1] = { n, n } end
+  if #presets > 0 then
+    p = choice('rtpreset', presets, r.get('rt', 'preset') or r.get('rt', 'name'), 'Preset')
+    if p then r.set('rt', 'preset', p) end
+    muted('A preset replaces the settings on the other pages.')
+  end
+end
+
 -- ---------------------------------------------------------------- Reflex and Frame Warp
+
+local WARP_ADVANCED = {
+  { 'Camera', { { 'FollowGameCamera', 'Follow the game\'s camera between frames', 'check' }, { 'MaxAngle', 'Largest correction', 1, 45, 1, '%.0f degrees' },
+    { 'UseGameDepth', 'Use the game\'s depth', 'check', 'Off warps as if everything were far away' }, { 'AutoFov', 'Field of view from the game', 'check' },
+    { 'Fov', 'Field of view when it isn\'t known', 30, 150, 1, '%.0f degrees' }, { 'FovHorizontal', 'That field of view is horizontal', 'check' } } },
+  { 'Mouse', { { 'SensitivityAuto', 'Measure the mouse from the game\'s camera', 'check' }, { 'SensitivityYaw', 'Degrees per count, sideways', 0.001, 0.2, 0.0005, '%.4f' },
+    { 'SensitivityPitch', 'Degrees per count, up and down', 0.001, 0.2, 0.0005, '%.4f' }, { 'InvertY', 'Up and down are swapped', 'check' },
+    { 'UseReflexMarkers', 'Use Reflex markers for the mouse position', 'check' }, { 'PresentsAgo', 'Otherwise: input was read this many frames ago', 0, 4, 1 } } },
+  { 'HUD', { { 'HudEnable', 'Keep the HUD in place', 'check' }, { 'HudStreamline', 'Take the picture without HUD from NVIDIA\'s frame generation', 'check' },
+    { 'HudPatterns', 'Copy the picture before the HUD is drawn', 'check' }, { 'HudThreshold', 'Colour difference that counts as HUD', 0.005, 0.2, 0.005, '%.3f' },
+    { 'HudDilate', 'Border around the HUD', 0, 4, 1, '%.0f pixels' }, { 'HudMaxCoverage', 'Largest share of the screen', 0.05, 1, 0.05, '%.2f' } } },
+  { 'How frames are shown', { { 'PresentMode', 'Presentation', { { 0, 'In the game\'s frames' }, { 1, 'On its own' } } }, { 'PresentFpsCap', 'Rate on its own (0 = your monitor)', 0, 500, 5 },
+    { 'PresentQueuedFrames', 'Frames queued ahead', 1, 3, 1 }, { 'OutOfBandQueue', 'Tell the driver it runs outside the game\'s frames', 'check' },
+    { 'PresentLowLatencyQueue', 'NVIDIA\'s low-latency queue', 'check' } } },
+  { 'Pauses and checking', { { 'SkipWhenCursorVisible', 'Pause while a mouse cursor shows', 'check' }, { 'SkipWhenNoDlss', 'Pause in frames without DLSS', 'check' },
+    { 'DebugView', 'Show', { { 0, 'Nothing' }, { 1, 'HUD' }, { 2, 'Unwarped parts' } } } } },
+}
+local warpMore = false
+local function warpAdvanced()
+  im.Spacing()
+  if im.Button((warpMore and 'Hide advanced settings' or 'Show advanced settings') .. '##fwmore') then warpMore = not warpMore end
+  if not warpMore then return end
+  if not extensions.pfs_remote.ready('warp') then muted('This Frame Warp add-on is older than the menu. Run the suite\'s installer again.') return end
+  for _, group in ipairs(WARP_ADVANCED) do
+    heading(group[1])
+    remote('warp', group[2])
+  end
+  muted('What the camera turns around, and whether it follows movement, is set for each BeamNG camera by itself.')
+end
 
 local function tabWarp()
   local c, s = C(), S()
@@ -236,6 +422,7 @@ local function tabWarp()
     if im.Button((s.warp.calibrating and 'Finish calibration' or 'Calibrate the mouse') .. '##cal') then s.startCalibration() end
     muted(s.warp.calibrating and 'Turn the camera exactly once around with the mouse, then press Finish.' or 'Only needed for the raw mouse.')
   end
+  warpAdvanced()
 end
 
 -- ---------------------------------------------------------------- LOD, overlay, help
@@ -286,7 +473,7 @@ local function tabHelp()
   end
   heading('Versions')
   muted(string.format('Suite %s   Suite add-on %s   Frame Warp %s', c.VERSION, s.suite and s.suite.version or '-', s.warp and s.warp.version or '-'))
-  muted(string.format('BeamNG %s   DLSS 5 mod %s', tostring(beamng_versionb or '?'), s.zip and tostring(s.zip.version or 'running') or '-'))
+  muted(string.format('BeamRT %s   BeamNG %s   DLSS 5 mod %s', s.rt and tostring(s.rt.version) or '-', tostring(beamng_versionb or '?'), s.zip and tostring(s.zip.version or 'running') or '-'))
   heading('Diagnostics')
   if im.Button('Run diagnostics##diag') then
     local _, copied = extensions.pfs_diagnostics.run()
@@ -302,7 +489,7 @@ local function tabHelp()
   if b ~= nil then c.set('menu', 'keyFallback', b) end
 end
 
-local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
+local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'rt', 'Ray tracing', nil, tabRt }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
   { 'overlay', 'Stats', nil, tabOverlay }, { 'help', 'Help', nil, tabHelp } }
 M.TABS = TABS
 
@@ -327,7 +514,8 @@ function M.render(dt)
       im.SameLine(im.GetWindowWidth() - 78 * scale)
       if im.Button('Close##pfsclose') then open = false end
       local tab = C().get('menu', 'tab')
-      local p = choice('tabs', TABS, tab)
+      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3] }, tab), choice('tabs2', { TABS[4], TABS[5], TABS[6] }, tab)
+      p = p or q
       if p then C().set('menu', 'tab', p); tab = p end
       for _, t in ipairs(TABS) do if t[1] == tab then t[4]() end end
       if note and noteFor > 0 then im.Spacing(); text(note, GOOD) end

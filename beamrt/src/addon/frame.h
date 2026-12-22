@@ -2,6 +2,7 @@
 // Decides once per frame whether and how BeamRT draws, and keeps what the overlay shows. No ReShade types in here.
 #include "../core/budget.hpp"
 #include "../core/preset.hpp"
+#include "buffers.h"
 #include "ngx.h"
 #include <atomic>
 #include <mutex>
@@ -12,6 +13,7 @@ struct Settings {   // BeamRT\settings.json
     std::string preset = "Quality";
     int overlay_key = 0x2D;                 // Insert
     int safe_key = 0x75; bool safe_shift = true;   // Shift+F6
+    int dlss_model = 1;                     // ngx::DlssModel, 1: DLSS 4.5
     bool show_noisy = false;                // without Ray Reconstruction, show the undenoised light instead of the game's picture
 };
 
@@ -41,6 +43,9 @@ public:
     Settings settings(); void set_settings(const Settings& s);
     std::vector<std::string> presets(); bool load_preset(const std::string& name);
     Status status();
+    void set_roles(const buffers::Roles& r);
+    std::string menu_status();                      // for the F3 menu, the inside of a JSON object
+    void menu_request(const std::string& json);
     void safe_mode(bool on); bool safe() const { return safe_; }
     std::atomic<int> debug_view{0};
     std::wstring folder() const { return folder_; }
@@ -53,6 +58,7 @@ private:
     void say(const char* state, const std::string& error = "");
 
     std::wstring folder_;
+    std::string menu_seq_;
     std::mutex m_;               // preset, settings, status
     Preset preset_;
     Settings settings_;

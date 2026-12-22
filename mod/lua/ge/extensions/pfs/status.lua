@@ -4,9 +4,9 @@ local function C() return extensions.pfs_core end
 
 local SUITE, WARP = '/settings/perfsuite/suite_status.json', '/settings/perfsuite/framewarp_status.json'
 local SUITE_REQ, WARP_REQ = '/settings/perfsuite/suite_request.json', '/settings/perfsuite/framewarp_request.json'
-local ZIP = '/settings/beamngNative/status.json'
+local ZIP, RT = '/settings/beamngNative/status.json', '/settings/beamrt/status.json'
 
-M.suite, M.warp, M.zip = nil, nil, nil   -- nil unless the part is running right now
+M.suite, M.warp, M.zip, M.rt = nil, nil, nil, nil   -- nil unless the part is running right now
 M.fg = { requested = 0, state = 'off' }  -- see updateFrameGen
 M.multiplayer = false
 
@@ -14,6 +14,7 @@ local feeds = {
   suite = { file = SUITE, stamp = nil, age = 99, limit = 3 },
   warp = { file = WARP, stamp = nil, age = 99, limit = 3 },
   zip = { file = ZIP, stamp = nil, age = 99, limit = 5 },
+  rt = { file = RT, stamp = nil, age = 99, limit = 3 },
 }
 local readIn, writeIn, calibrate, trace = 0, 0, 0, 0
 local lastGenerated, lastPresents, stalled = nil, nil, 0
@@ -69,10 +70,12 @@ end
 
 function M.write()
   local w, mp = C().get('warp'), M.multiplayer
+  local advanced, seq = extensions.pfs_remote.advanced()
   C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode') })
   C().writeJson(WARP_REQ, {
     enabled = w.enabled and not mp, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
     withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate, trace = trace,
+    advanced = advanced, advancedSeq = seq,
   })
 end
 

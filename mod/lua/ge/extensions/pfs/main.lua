@@ -49,6 +49,7 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('key', pollKey)
   guard('settings', C().tick, dt)
   guard('status', extensions.pfs_status.tick, dt)
+  guard('add-on settings', extensions.pfs_remote.tick, dt)
   guard('lod', extensions.pfs_lod.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
   guard('overlay', extensions.pfs_overlay.render)
@@ -76,6 +77,7 @@ end
 
 local function leave()
   guard('save', C().save)
+  guard('add-on settings', extensions.pfs_remote.onExit)
   guard('lod', extensions.pfs_lod.restore)
 end
 M.onExtensionUnloaded, M.onExit, M.onPreExit = leave, leave, leave

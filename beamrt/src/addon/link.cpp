@@ -15,7 +15,7 @@ ScenePacket g_ring[kKeep];
 unsigned g_newest = 0;
 bool g_any = false;
 double g_at = -1e9;
-std::string g_status, g_note;
+std::string g_status, g_note, g_request;
 std::wstring g_folder;
 std::thread g_thread;
 std::atomic<bool> g_run{false};
@@ -38,7 +38,7 @@ void run() {
     std::wstring folder;
     double next = 0, search = 0;
     unsigned copied = 0, tick = 0;
-    uint64_t seen = 0;
+    uint64_t seen = 0, asked = 0;
     while (g_run) {
         if (port) {
             char text[4096];
@@ -47,12 +47,13 @@ void run() {
         } else Sleep(50);
         const double now = seconds();
         if (now < next) continue;
-        next = now + 0.5;
+        next = now + 0.25;
         if (folder.empty()) {
             if (now < search) continue;
             search = now + 2;
             folder = pfs::find_folder(L"request.json", L"settings\\beamrt\\");
             if (folder.empty()) continue;
+            asked = pfs::write_time(folder + L"menu_request.json");   // left over from the last session
             info("user folder: %s", utf8(folder).c_str());
             std::lock_guard<std::mutex> lock(g_mutex);
             g_folder = folder;
@@ -65,6 +66,8 @@ void run() {
             std::lock_guard<std::mutex> lock(g_mutex);
             g_note = v["note"].as_string("");
         }
+        const uint64_t m = pfs::write_time(folder + L"menu_request.json");
+        if (m && m != asked && pfs::read_file(folder + L"menu_request.json", text)) { asked = m; post_request(text); }
         std::string body;
         { std::lock_guard<std::mutex> lock(g_mutex); body = g_status; }
         pfs::write_file(folder + L"status.json", "{\"tick\":" + std::to_string(++tick) + ",\"port\":" + std::to_string(port) + (body.empty() ? "" : "," + body) + "}");
@@ -110,6 +113,8 @@ bool packet(unsigned back, ScenePacket& out, unsigned* newest) {
 double age() { std::lock_guard<std::mutex> lock(g_mutex); return g_any ? seconds() - g_at : 1e9; }
 std::wstring user_folder() { std::lock_guard<std::mutex> lock(g_mutex); return g_folder; }
 std::string mod_note() { std::lock_guard<std::mutex> lock(g_mutex); return g_note; }
+void post_request(const std::string& j) { std::lock_guard<std::mutex> lock(g_mutex); g_request = j; }
+bool take_request(std::string& j) { std::lock_guard<std::mutex> lock(g_mutex); if (g_request.empty()) return false; j.swap(g_request); g_request.clear(); return true; }
 void set_status(const std::string& b) { std::lock_guard<std::mutex> lock(g_mutex); g_status = b; }
 
 }  // namespace brt::link

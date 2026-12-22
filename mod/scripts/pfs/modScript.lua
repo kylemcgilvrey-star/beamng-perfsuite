@@ -1,5 +1,5 @@
 -- BeamNG Performance Suite: loads the mod's extensions. They stay loaded across maps.
-for _, name in ipairs({ 'core', 'status', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }) do
+for _, name in ipairs({ 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }) do
   local path = 'pfs/' .. name
   local ok, err = pcall(function()
     load(path)

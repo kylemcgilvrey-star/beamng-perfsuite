@@ -28,6 +28,7 @@ void Frame::start(const std::wstring& bin64) {
         settings_.overlay_key = int(v["overlayKey"].as_number(settings_.overlay_key));
         settings_.safe_key = int(v["safeKey"].as_number(settings_.safe_key));
         settings_.safe_shift = v["safeShift"].as_bool(settings_.safe_shift);
+        settings_.dlss_model = std::clamp(int(v["dlssModel"].as_number(settings_.dlss_model)), 0, 4);
         settings_.show_noisy = v["showNoisy"].as_bool(false);
     }
     // active.json holds the preset with the user's changes, the files in presets\ stay as they were installed.
@@ -60,6 +61,7 @@ void Frame::start(const std::wstring& bin64) {
         warn("the last session ended while ray tracing was starting: safe mode is on. Shift+F6 turns it off");
         say("Safe mode", "The game stopped while ray tracing was starting last time. Press Shift+F6 to try again.");
     }
+    ngx::set_model(ngx::DlssModel(settings_.dlss_model));
     info("preset %s, %s", preset_.name.c_str(), stored_ ? "conventions from the last session, checked again while driving" : "no stored conventions yet");
 }
 
@@ -87,8 +89,72 @@ Settings Frame::settings() { std::lock_guard<std::mutex> lock(m_); return settin
 void Frame::set_settings(const Settings& s) {
     { std::lock_guard<std::mutex> lock(m_); settings_ = s; }
     pfs::write_file(folder_ + L"settings.json", "{\n  \"preset\": " + json_lite::quote(s.preset) + ",\n  \"overlayKey\": " + std::to_string(s.overlay_key) + ",\n  \"safeKey\": " + std::to_string(s.safe_key) +
-                    ",\n  \"safeShift\": " + (s.safe_shift ? "true" : "false") + ",\n  \"showNoisy\": " + (s.show_noisy ? "true" : "false") + "\n}\n");
+                    ",\n  \"safeShift\": " + (s.safe_shift ? "true" : "false") + ",\n  \"dlssModel\": " + std::to_string(s.dlss_model) + ",\n  \"showNoisy\": " + (s.show_noisy ? "true" : "false") + "\n}\n");
 }
+void Frame::set_roles(const buffers::Roles& r) {
+    buffers::set_roles(r);
+    pfs::write_file(folder_ + L"gbuffer.json", "{\"autoNormals\":" + std::string(r.auto_normals ? "true" : "false") + ",\"albedo\":" + json_lite::quote(r.albedo) + ",\"material\":" + json_lite::quote(r.material) +
+                    ",\"roughnessChannel\":" + std::to_string(r.roughness) + ",\"metalChannel\":" + std::to_string(r.metal) + "}\n");
+}
+
+// ---------------------------------------------------------------- the F3 menu of the Performance Suite
+
+std::string Frame::menu_status() {
+    const Status s = status();
+    const Settings set = settings();
+    const buffers::Roles r = buffers::roles();
+    const ngx::Upscaler u = ngx::upscaler();
+    const auto yes = [](bool b) { return std::string(b ? "true" : "false"); };
+    const auto num = [](double v) { return json_lite::num(std::isfinite(v) ? v : 0); };
+    using json_lite::quote;
+    static const std::vector<std::string> names = presets();
+    std::string all, targets;
+    for (const auto& n : names) all += (all.empty() ? "" : ",") + quote(n);
+    for (const auto& t : buffers::list(s.width, s.height)) if (t.readable) targets += (targets.empty() ? "" : ",") + quote(t.id());
+    return "\"drawing\":" + yes(s.drawing) + ",\"state\":" + quote(s.state) + ",\"error\":" + quote(s.error) + ",\"rr\":" + quote(s.rr) + ",\"rtMs\":" + num(s.rt_ms) + ",\"rrMs\":" + num(s.rr_ms) + ",\"fps\":" + num(s.fps) +
+        ",\"vramUsed\":" + num(s.vram_used) + ",\"vramBudget\":" + num(s.vram_budget) + ",\"giStep\":" + num(s.gi_step) + ",\"sunKnown\":" + yes(s.sun >= 0) + ",\"menuSeq\":" + quote(menu_seq_) +
+        ",\"presets\":[" + all + "],\"settings\":" + preset().json() +
+        ",\"options\":{\"safe\":" + yes(safe_) + ",\"debugView\":" + num(debug_view) + ",\"showNoisy\":" + yes(set.show_noisy) + ",\"overlayKey\":" + num(set.overlay_key) + ",\"safeKey\":" + num(set.safe_key) +
+        ",\"safeShift\":" + yes(set.safe_shift) + ",\"dlssModel\":" + num(set.dlss_model) + ",\"autoNormals\":" + yes(r.auto_normals) + ",\"albedo\":" + quote(r.albedo) + ",\"material\":" + quote(r.material) +
+        ",\"roughnessChannel\":" + num(r.roughness) + ",\"metalChannel\":" + num(r.metal) + "},\"targets\":[" + targets + "]" +
+        ",\"dlss\":{\"asked\":" + num(u.asked) + ",\"version\":" + quote(u.version) + ",\"old\":" + yes(u.old) + ",\"running\":" + yes(seconds() - entry_at_ < 1) + "}";
+}
+
+void Frame::menu_request(const std::string& json) {
+    json_lite::Value v;
+    if (!json_lite::parse(json, v)) { warn("a request from the F3 menu wasn't understood"); return; }
+    const std::string seq = v["seq"].as_string("");
+    if (seq.empty() || seq == menu_seq_) return;
+    menu_seq_ = seq;
+    const json_lite::Value& set = v["set"];
+    if (set.type != json_lite::Value::Type::object || set.o.empty()) return;
+    const std::string name = set["preset"].as_string("");
+    for (const auto& n : presets()) if (n == name) load_preset(n);   // only names of our own files
+    const Preset had = preset();
+    Preset p = had;
+    p.apply(set);
+    if (p.json() != had.json()) set_preset(p);
+
+    Settings s = settings();
+    const auto key = [&](const char* k, int now) { const int n = int(std::clamp(set[k].as_number(now), 0.0, 254.0)); return n > 6 ? n : now; };   // never a mouse button
+    s.overlay_key = key("overlayKey", s.overlay_key);
+    s.safe_key = key("safeKey", s.safe_key);
+    s.safe_shift = set["safeShift"].as_bool(s.safe_shift);
+    s.show_noisy = set["showNoisy"].as_bool(s.show_noisy);
+    s.dlss_model = int(std::clamp(set["dlssModel"].as_number(s.dlss_model), 0.0, 4.0));
+    const Settings old = settings();
+    if (s.overlay_key != old.overlay_key || s.safe_key != old.safe_key || s.safe_shift != old.safe_shift || s.show_noisy != old.show_noisy || s.dlss_model != old.dlss_model) set_settings(s);
+    if (const bool on = set["safe"].as_bool(safe_); on != safe_) safe_mode(on);
+    debug_view = int(std::clamp(set["debugView"].as_number(debug_view), 0.0, 15.0));
+
+    const buffers::Roles was = buffers::roles();
+    buffers::Roles r = was;
+    r.auto_normals = set["autoNormals"].as_bool(r.auto_normals);
+    r.albedo = set["albedo"].as_string(r.albedo); r.material = set["material"].as_string(r.material);
+    r.roughness = int(std::clamp(set["roughnessChannel"].as_number(r.roughness), 0.0, 4.0)); r.metal = int(std::clamp(set["metalChannel"].as_number(r.metal), 0.0, 4.0));
+    if (r.auto_normals != was.auto_normals || r.albedo != was.albedo || r.material != was.material || r.roughness != was.roughness || r.metal != was.metal) set_roles(r);
+}
+
 void Frame::save_calibration() {
     pfs::write_file(folder_ + L"calibration.json", "{\"mvX\":" + std::to_string(int(sx_)) + ",\"mvY\":" + std::to_string(int(sy_)) + ",\"cameraLag\":" + std::to_string(lag_) + ",\"sun\":" + std::to_string(sun_) + "}\n");
 }
@@ -119,6 +185,11 @@ void Frame::set_queue(ID3D12CommandQueue* q) {
 void Frame::present() {
     ++presents_;
     const double now = seconds();
+    if (std::string asked; link::take_request(asked)) menu_request(asked);
+    {   // On a server nothing about the game's picture is changed.
+        ScenePacket scene;
+        ngx::set_model(link::age() < 5 && link::packet(0, scene) && scene.multiplayer() ? ngx::DlssModel::automatic : ngx::DlssModel(settings().dlss_model));
+    }
     // NVIDIA's frame generation rebuilds its swap chain on other threads when it is switched. Work of ours in between
     // could hang the GPU (seen on this RTX 5070 with FrameWarp), so BeamRT keeps still until that has settled.
     const bool fg = now - ngx::fg_seen() < 1;

@@ -43,6 +43,7 @@ settings. When Zip releases a new version, download it and open the installer: i
 | `native/suite/` | ReShade add-on: Reflex, PC latency, GPU, VRAM (C++) |
 | `native/framewarp/` | Frame Warp, a fork of [Reflex2Warp](https://github.com/JeanueOW/reflex2warp) by JeanueOW (MIT) |
 | `installer/` | The installer (.NET Framework 4.8) |
+| `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. It has its own setup; its settings are in the F3 menu |
 | `tests/`, `native/tests/`, `tools/` | Tests and build scripts |
 
 GitHub Actions builds and tests every part on every push. See `docs/PLAN.md` (design), `docs/STATUS.md` (what works) and

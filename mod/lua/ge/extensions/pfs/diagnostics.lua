@@ -52,7 +52,7 @@ function M.run()
   local c, s = C(), S()
   local r = {
     suite = c.VERSION, game = tostring(beamng_versionb or beamng_version), time = os.date('!%Y-%m-%dT%H:%M:%SZ'),
-    settings = c.data, lod = extensions.pfs_lod.state, addon = s.suite, frameWarp = s.warp, dlss5 = s.zip, frameGen = s.fg,
+    settings = c.data, lod = extensions.pfs_lod.state, addon = s.suite, frameWarp = s.warp, dlss5 = s.zip, beamRT = s.rt, dlssModel = extensions.pfs_remote.modelState(), frameGen = s.fg,
     cameraPackets = extensions.pfs_camera.sent, cameraError = extensions.pfs_camera.error, multiplayer = s.multiplayer,
     keys = { f3 = bindings('f3'), f4 = bindings('f4') }, errors = extensions.pfs_main.errors, gameSettings = {}, checks = {},
   }

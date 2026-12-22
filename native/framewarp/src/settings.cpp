@@ -2,8 +2,12 @@
 #include "common.h"
 #include "rs.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <type_traits>
 #include <string>
 
 namespace r2w {
@@ -77,6 +81,52 @@ void format(char* out, size_t n, int v) { std::snprintf(out, n, "%d", v); }
 void format(char* out, size_t n, float v) { std::snprintf(out, n, "%.6g", double(v)); }
 
 }  // namespace
+
+namespace {
+// What the F3 menu may change here. Left out: what the menu sends on its own, and what suite_link sets for each camera.
+struct Range { const char* key; double lo, hi; };
+constexpr Range kAdvanced[] = {
+    {"PresentMode", 0, 1}, {"PresentFpsCap", 0, 500}, {"OutOfBandQueue", 0, 1}, {"PresentLowLatencyQueue", 0, 1}, {"PresentQueuedFrames", 1, 3},
+    {"FollowGameCamera", 0, 1}, {"SensitivityAuto", 0, 1}, {"SensitivityYaw", 0.0001, 1}, {"SensitivityPitch", 0.0001, 1}, {"InvertY", 0, 1},
+    {"AutoFov", 0, 1}, {"Fov", 30, 150}, {"FovHorizontal", 0, 1}, {"MaxAngle", 1, 45}, {"UseGameDepth", 0, 1}, {"UseReflexMarkers", 0, 1}, {"PresentsAgo", 0, 4},
+    {"SkipWhenCursorVisible", 0, 1}, {"SkipWhenNoDlss", 0, 1}, {"HudEnable", 0, 1}, {"HudStreamline", 0, 1}, {"HudPatterns", 0, 1},
+    {"HudThreshold", 0.005, 0.2}, {"HudDilate", 0, 4}, {"HudMaxCoverage", 0.05, 1},
+};
+const Range* advanced(const char* key) {
+    for (const auto& r : kAdvanced) if (!std::strcmp(r.key, key)) return &r;
+    return nullptr;
+}
+}  // namespace
+
+bool set_advanced(const char* key, double value) {
+    if (!std::isfinite(value)) return false;
+    if (!std::strcmp(key, "DebugView")) {   // not saved
+        g_settings.debug_view = int(std::clamp(value, 0.0, 2.0));
+        return false;
+    }
+    const Range* r = advanced(key);
+    if (!r) return false;
+    bool changed = false;
+    each(g_settings, [&](const char* k, auto& at) {
+        if (std::strcmp(k, key)) return;
+        using T = std::decay_t<decltype(at)>;
+        const T v = static_cast<T>(std::clamp(value, r->lo, r->hi));
+        changed = v != at;
+        at = v;
+    });
+    return changed;
+}
+
+std::string advanced_json() {
+    std::string s = "{\"DebugView\":" + std::to_string(g_settings.debug_view);
+    each(g_settings, [&](const char* key, auto& value) {
+        if (!advanced(key)) return;
+        char v[64];
+        format(v, sizeof(v), value);
+        s += std::string(",\"") + key + "\":" + v;
+    });
+    return s + "}";
+}
 
 void load_settings() {
     std::wstring path = ini_path();

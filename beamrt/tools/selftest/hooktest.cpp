@@ -7,7 +7,7 @@
 #include <nvsdk_ngx_defs.h>
 #include <nvsdk_ngx_params.h>
 
-struct Counters { int sr, rr, rr_created, released, bad; char why[200]; bool refuse_rr; };
+struct Counters { int sr, rr, rr_created, released, bad; char why[200]; bool refuse_rr; unsigned model, model_ultra; bool refuse_model; };
 using Create = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
 using Evaluate = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*, void*);
 
@@ -57,7 +57,16 @@ int main(int argc, char** argv) {
     params->Set("Width", unsigned(Game::W)); params->Set("Height", unsigned(Game::H)); params->Set("OutWidth", unsigned(Game::W)); params->Set("OutHeight", unsigned(Game::H));
     params->Set("DLSS.Feature.Create.Flags", 1 | 2 | 8);
     NVSDK_NGX_Handle *sr = nullptr, *second = nullptr;
+    params->Set("DLSS.Hint.Render.Preset.Quality", 5u);   // the game's own wish
     create(list, NVSDK_NGX_Feature_SuperSampling, params, &sr);
+    unsigned wish = 0;
+    params->Get("DLSS.Hint.Render.Preset.Quality", &wish);
+    check(count.model == 13 && count.model_ultra == 12 && wish == 5, "the upscaler starts with DLSS 4.5 (M, L for Ultra Performance) and the game's parameters are put back", count.model, 13);
+    count.refuse_model = true;
+    NVSDK_NGX_Handle* other = nullptr;
+    params->Set("DLSS.Hint.Render.Preset.Quality", 0u);
+    check(NVSDK_NGX_SUCCEED(create(list, NVSDK_NGX_Feature_SuperSampling, params, &other)) && other && ngx::upscaler().asked == 0, "a DLSS that refuses the model still starts");
+    count.refuse_model = false;
     create(list, NVSDK_NGX_Feature_Reserved16, params, &second);
     submit();
 
@@ -116,6 +125,20 @@ int main(int argc, char** argv) {
     const int before = count.rr;
     frame(false, true);
     check(count.rr == before + 1, "a second NVIDIA pass on the same picture doesn't trace again", count.rr - before, 1);
+
+    // The F3 menu
+    const auto ask = [&](const char* j) { link::post_request(j); frame(); };
+    ask("{\"seq\":\"7\",\"set\":{\"giDarkRays\":99,\"giStrength\":1.25,\"dlssModel\":4,\"overlayKey\":1,\"safeKey\":120,\"preset\":\"..\\\\x\",\"debugView\":3}}");
+    check(f.preset().gi_dark_rays == 16 && f.preset().gi_strength == 1.25f && f.preset().name == "Quality" && f.settings().overlay_key == 0x2D && f.settings().safe_key == 120 && f.debug_view == 3, "requests from the F3 menu are applied within limits");
+    json_lite::Value st;
+    check(json_lite::parse("{" + f.menu_status() + "}", st) && st["menuSeq"].as_string("") == "7" && st["settings"]["giDarkRays"].as_number(0) == 16 && st["options"]["dlssModel"].as_number(0) == 4 && st["dlss"]["running"].as_bool(false), "and reported back");
+    ask("{\"seq\":\"7\",\"set\":{\"giDarkRays\":2}}");
+    check(f.preset().gi_dark_rays == 16, "the same request counts once");
+    create(list, NVSDK_NGX_Feature_SuperSampling, params, &other);
+    check(count.model == 11 && ngx::upscaler().asked == 4, "another model is used from the next start of DLSS", count.model, 11);
+    ask("{\"seq\":\"8\",\"set\":{\"debugView\":0,\"dlssModel\":1}}");
+    std::string saved;
+    check(pfs::read_file(dir + L"BeamRT\\settings.json", saved) && saved.find("\"dlssModel\": 1") != std::string::npos, "the model is saved");
 
     f.safe_mode(true);
     check(difference() == 0, "safe mode: the game's own picture at once");
