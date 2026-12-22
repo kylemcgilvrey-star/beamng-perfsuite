@@ -394,7 +394,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world) {
     for (UINT i = 0; i < kInstances; ++i) {
         auto& d = inst[i];
         d.Transform[0][0] = d.Transform[1][1] = d.Transform[2][2] = 1;
-        d.InstanceMask = 0xff;
+        d.InstanceMask = i == 0 ? BRT_MASK_SCREEN : i == 1 ? BRT_MASK_WORLD : BRT_MASK_VEHICLE(i - 2);
         d.Flags = D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE;
     }
     const FrameConstants& c = constants_;

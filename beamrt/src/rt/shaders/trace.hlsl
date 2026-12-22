@@ -5,12 +5,15 @@ struct Hit { bool ok, car; float t; float3 radiance, normal, albedo; };
 
 // Whether the current ray starts on scenery. On a car, the discs of one panel stick out past its edge and would shade the next.
 static bool FromScenery = false;
+// Shadow rays shrink the discs by a random amount, so their round edges become a soft blur instead of a row of circles.
+static float DiscScale = 1;
 
 // A disc of the cache. The first stretch of a ray belongs to the exact screen mesh, or a surface would shadow itself.
 bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
     UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
     Geom g = b_BRT_B_GEOM[slot];
     float r = unpack_rgbr(b_BRT_B_LIGHT[slot].rgb_radius).w;
+    float edge = r * DiscScale;
     float3 n = unpack_oct(g.normal);
     float dn = dot(d, n);
     t = dot(g.pos - o, n) / (abs(dn) > 1e-5 ? dn : 1e-5);
@@ -22,7 +25,7 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
     // Seen from the road, a car's panel close by is another surface: that keeps the contact under bumpers and sills.
     // The scenery's own discs are too coarse for that.
     float skip = FromScenery && slot >= BRT_WORLD_SLOTS && plane > 0.35 * r ? 0 : 2 * r;
-    return t > max(tmin, skip) && t < tmax && dot(e, e) < r * r;
+    return t > max(tmin, skip) && t < tmax && dot(e, e) < edge * edge;
 }
 
 // The underside of a car is hardly ever seen. Without it, rays from the road went into the body and found the lit roof
@@ -46,11 +49,11 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
 
 RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
 
-bool visible(float3 o, float3 d, float tmax) {
+bool visible(float3 o, float3 d, float tmax, uint mask) {
     float under; uint car;
     if (underbody(o, d, tmax, under, car)) return false;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
-    q.TraceRayInline(Scene, RAY_FLAG_NONE, 0xff, make_ray(o, d, tmax));
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, mask, make_ray(o, d, tmax));
     WALK(q)
     return q.CommittedStatus() == COMMITTED_NOTHING;
 }
@@ -133,7 +136,13 @@ void shadows(uint2 p : SV_DispatchThreadID) {
         if (pick * total < w) { sun = false; float size = 0.08; dir = cone_dir(l, d / sqrt(d2 + size * size), r); reach = max(d - 0.15, 0.02); }   // a lamp 16 cm wide gives the penumbra
     }
     if (total <= 0) return;
-    float v = dot(dir, s.normal) > 0 && !visible(lift(s), dir, reach) ? 0 : 1;
+    // The sun: the game's shadow maps already hold everything out of view, in better shape than the discs. Only the exact
+    // screen mesh adds to that, with contact and fine detail. Lamps often cast no shadow in the game, so they use the
+    // discs too, except those of the car the ray starts on.
+    uint mask = sun ? BRT_MASK_SCREEN : 0xff;
+    if (!sun && s.mask >= 1 && s.mask <= BRT_VEHICLES) mask &= ~BRT_MASK_VEHICLE(s.mask - 1);
+    DiscScale = lerp(0.45, 1.1, rnd(seed));
+    float v = dot(dir, s.normal) > 0 && !visible(lift(s), dir, reach, mask) ? 0 : 1;
     if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
     u_BRT_T_SHADOW[p] = float2(v, 1);
 }

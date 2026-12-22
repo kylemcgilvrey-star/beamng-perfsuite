@@ -50,6 +50,11 @@ struct FrameConstants {
     BRT_F4 light_col[BRT_LIGHTS];   // w: kind
 };
 
+// Ray masks. Six bits for eight vehicles: the last three share one.
+#define BRT_MASK_SCREEN 1u
+#define BRT_MASK_WORLD 2u
+#define BRT_MASK_VEHICLE(i) (4u << ((i) < 5u ? (i) : 5u))
+
 // size.w
 #define BRT_F_HDR 1u
 #define BRT_F_REFLECT 2u

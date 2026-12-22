@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..9]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..10]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -304,6 +304,29 @@ int main(int argc, char** argv) {
         check(rubber < 0.75f * roof, "rubber has no clear coat: reflectivity against the paint", rubber / roof, 0.75);
         n.release();
         g.wheels = 0;
+        g.day();
+    }
+    // --- 10. Slats beside the car, seen a moment ago and now behind the camera. The game has them in its own shadow map;
+    // the round pieces they are remembered as must not be stamped on the car's paint.
+    if (part(10)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.sun = {0.85f, -0.2f, 0.4873f};
+        g.boxes = {{{0, 5, 0.8f, 0}, {1, 2.2f, 0.7f, 1}, {0.6f, 0.6f, 0.6f, 0}, {}}};
+        for (int i = 0; i < 6; ++i) g.boxes.push_back({{3.6f, 1.2f + 0.8f * float(i), 1.6f, 0}, {0.05f, 0.12f, 1.6f, 0}, {0.3f, 0.2f, 0.1f, 0}, {}});
+        const Preset q = quality();
+        // From the car's side first, so the faces towards it are remembered, then between slats and car.
+        for (int i = 0; i < 16; ++i) { g.look(1.57f, {1.3f, 1 + 0.3f * float(i), 1.9f}); if (!i) g.prev = g.cam; step(n, q); }
+        g.look(-1.57f, {3.2f, 5, 1.2f});
+        for (int i = 0; i < 3; ++i) step(n, q);
+        const Image seen = average(g, n, q, BRT_T_OUTPUT, 12, 10);
+        save(seen, out + "/F_slats.bmp");
+        int marks = 0, all = 0;
+        for (int i = -12; i <= 12; ++i) for (int k = 0; k < 8; ++k) { float u, v; where(g.cam, {1, 5 + 0.1f * float(i), 0.4f + 0.13f * float(k)}, u, v); ++all; marks += seen.at(int(u * float(seen.w)), int(v * float(seen.h)))[1] < 0.8f; }
+        check(marks == 0, "no round marks on the paint from things out of view: share of points", double(marks) / all, 0);
+        n.release();
+        g.sun = noon;
         g.day();
     }
     UINT64 hz = 0;

@@ -48,6 +48,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.3.0, tested automatically only
+
+- `beamctl`, a command on the PC that controls the game for testing: maps, cars, driving, cameras, time of day, settings, fps, pictures and logs. A fixed list, single player only, through files in the user folder and never the network. It is installed as `beamctl\beamctl.cmd` in BeamNG's user folder; run it without arguments for the list. The game functions it calls have only been tried against stand-ins.
+
 ## New in 1.2.1, tested automatically only
 
 - Ray tracing tab with every setting of BeamRT, and a switch between DLSS 5 and DLSS 4.5 on the DLSS tab (both need BeamRT 0.2.0).

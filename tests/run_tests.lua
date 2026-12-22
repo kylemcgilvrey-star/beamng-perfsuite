@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -275,7 +275,62 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 9, 'all nine parts are loaded')
+check(count == 10, 'all ten parts are loaded')
+-- The control tool.
+do
+  local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
+  local n, queued, level, moved = 0, {}, nil, nil
+  local function ask(c, args, wait, at)
+    n = n + 1
+    files[RES] = nil
+    files[REQ] = { seq = 'q' .. n, at = at or os.time(), cmd = c, args = args or {} }
+    run(wait or 0.2)
+    return files[RES] or {}
+  end
+  local old = { be, freeroam_freeroam, core_environment, spawn, vec3, quatFromDir, getMissionFilename }
+  local function V(x, y, z) return { x = x, y = y, z = z, length = function() return math.sqrt(x * x + y * y + z * z) end } end
+  vec3, quatFromDir = V, function() return { x = 0, y = 0, z = 0, w = 1 } end
+  local car = { getID = function() return 7 end, getJBeamFilename = function() return 'etk800' end, getPosition = function() return V(1, 2, 3) end, getDirectionVector = function() return V(0, 1, 0) end,
+    getVelocity = function() return V(10, 0, 0) end, queueLuaCommand = function(_, s) queued[#queued + 1] = s end }
+  be = { getPlayerVehicle = function() return car end, getObjectByID = function(_, i) return i == 7 and car or nil end, getPlayerVehicleID = function() return 7 end, getObjectOOBBCenterXYZ = function() return 1, 2, 3 end, resetVehicle = function() end }
+  getMissionFilename = function() return '/levels/gridmap_v2/main.level.json' end
+  freeroam_freeroam = { startFreeroam = function(p) level = p end }
+  local tod = { time = 0.3, play = true }
+  core_environment = { getTimeOfDay = function() return tod end, setTimeOfDay = function(t) tod = t end }
+  spawn = { safeTeleport = function(_, p) moved = p end }
+  local r = ask('status')
+  check(r.ok and r.seq == 'q1' and r.result.map == 'gridmap_v2' and r.result.car.kmh == 36, 'control: status ' .. tostring(r.error))
+  check(ask('status', {}, 0.2, os.time() - 100).seq == nil, 'control: an old request is left alone')
+  files['/levels/italy/main.level.json'] = {}
+  check(ask('map', { 'italy' }).ok and level == '/levels/italy/main.level.json', 'control: a map')
+  level = nil
+  check(ask('map', { '../x' }).ok == false and ask('map', { "a'b" }).ok == false and level == nil, 'control: no paths in names')
+  check(ask('teleport', { '5', '6', '7' }).ok and moved.x == 5, 'control: teleport')
+  check(ask('teleport', { '5', 'nan', '7' }).ok == false and ask('teleport', { '5' }).ok == false, 'control: bad numbers are refused')
+  check(ask('time', { '0' }).ok and tod.time == 0.5 and tod.play == false, 'control: midnight')
+  r = ask('drive', { '1', '0', '-0.5', '1' }, 0.5)
+  check(r.seq == nil and queued[1]:find("'throttle',1,2", 1, true) and queued[1]:find("'steering',-0.5,2", 1, true) and loadstring(queued[1]), 'control: driving')
+  run(1)
+  check(files[RES] and files[RES].ok and queued[#queued]:find("'throttle',0,2", 1, true), 'control: lets go afterwards')
+  ask('drive', { '1', '0', '0', '20' }) queued = {}
+  ask('status')
+  check(#queued == 1 and queued[1]:find("'throttle',0,2", 1, true), 'control: the next command stops the car first')
+  r = ask('fps', { '2' }, 2.5)
+  check(r.ok and near(r.result.renderedFps, 20) and near(r.result.onePercentLow, 20), 'control: fps')
+  check(ask('set', { 'warp.enabled', 'off' }).result == false and pfs_core.get('warp', 'enabled') == false, 'control: a setting')
+  ask('set', { 'warp.enabled', 'on' })
+  check(ask('set', { 'warp.nothing', '1' }).ok == false and ask('set', { 'warp.reduction', 'x' }).ok == false, 'control: wrong settings are refused')
+  check(ask('dlss', { '6' }).ok == false, 'control: only 5 or 4.5')
+  r = ask('os.execute', { 'x' })
+  check(r.ok == false and r.error:find('unknown command'), 'control: nothing outside the list')
+  local keep = pfs_status.multiplayer
+  local oldMp = pfs_core.multiplayer
+  pfs_core.multiplayer = function() return true end run(1)
+  check(ask('reset').ok == false, 'control: not in multiplayer')
+  pfs_core.multiplayer = oldMp run(1)
+  files[REQ], files[RES] = nil, nil
+  be, freeroam_freeroam, core_environment, spawn, vec3, quatFromDir, getMissionFilename = unpack(old, 1, 7)
+end
 -- Every setting the add-ons take has a control in the F3 menu.
 do
   local function text(p) local f = assert(io.open(p)) local s = f:read('*a') f:close() return s end

@@ -212,6 +212,7 @@ namespace PerfSuite.Setup
             foreach (var f in new[] { "BNGPerfSuite.addon64", "BNGFrameWarp.addon64", "BNGFrameWarp_input.exe", "BNGFrameWarp-LICENSE.txt", "BNGFrameWarp-THIRD_PARTY_NOTICES.md" })
                 Place(() => Util.Resource("payload/" + f), "file", f);
             Place(() => Util.Resource("payload/beamng_perfsuite.zip"), "user", @"mods\beamng_perfsuite.zip");
+            foreach (var f in new[] { "beamctl.ps1", "beamctl.cmd" }) Place(() => Util.Resource("payload/" + f), "user", @"beamctl\" + f);
             Ui.Log("Installed the add-ons and the F3 menu, version " + Util.AppVersion);
             Dlss5.Enable(this);
             M.Set("version", "suite", Util.AppVersion.ToString());

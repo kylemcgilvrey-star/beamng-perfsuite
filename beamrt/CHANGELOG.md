@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- No more rows of circles in shadows on cars. They were the round pieces surfaces are remembered as, casting sun shadows. Sun rays now use only the exact shapes on screen; everything out of view is already in the game's own shadow maps.
+- Lamp shadows still use the remembered pieces, with soft edges, and a car no longer shades itself with its own.
+
 ## 0.2.2
 
 Tyres, mountains, and fewer wasted rays. Reported from the game; reproduced and measured in the self-test, not yet confirmed in the game.

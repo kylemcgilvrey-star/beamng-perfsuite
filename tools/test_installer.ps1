@@ -46,6 +46,31 @@ $at = @('/game', "`"$g`"")
 Invoke-Setup install $at
 foreach ($f in 'dxgi.dll', 'ReShade.ini', 'BNGPerfSuite.addon64', 'BNGFrameWarp.addon64', 'BNGFrameWarp_input.exe') { Test-That (Test-Path "$b\$f") "$f installed" }
 Test-That (Test-Path "$u\mods\beamng_perfsuite.zip") 'mod installed'
+# The control tool against a stand-in for the game: requests go out whole, answers and errors come back.
+Test-That (Test-Path "$u\beamctl\beamctl.cmd") 'control tool installed'
+New-Item -ItemType Directory -Force "$u\settings\perfsuite" | Out-Null
+$job = Start-Job -ArgumentList "$u\settings\perfsuite" { param($d)
+    $last = ''
+    while ($true) {
+        Start-Sleep -Milliseconds 50
+        try { $r = Get-Content "$d\control_request.json" -Raw -ErrorAction Stop | ConvertFrom-Json } catch { continue }
+        if (-not $r -or $r.seq -eq $last) { continue }
+        $last = $r.seq
+        $o = if ($r.cmd -eq 'teleport') { @{ seq = $r.seq; ok = $false; error = 'there is no car' } } else { @{ seq = $r.seq; ok = $true; result = @{ cmd = $r.cmd; args = $r.args; map = 'gridmap_v2'; car = 1 } } }
+        [IO.File]::WriteAllText("$d\control_result.json", (ConvertTo-Json $o -Depth 5))
+    }
+}
+$env:BEAMCTL_USER = $u
+$ctl = "$u\beamctl\beamctl.cmd"
+$got = & $ctl drive 0.5 0 -0.25 1 | Out-String | ConvertFrom-Json
+Test-That ($LASTEXITCODE -eq 0 -and $got.cmd -eq 'drive' -and ($got.args -join ' ') -eq '0.5 0 -0.25 1') "a command and its numbers arrive: $($got.args -join ' ')"
+$got = & $ctl map gridmap_v2 | Out-String | ConvertFrom-Json
+Test-That ($LASTEXITCODE -eq 0 -and $got.map -eq 'gridmap_v2') 'waiting for a map'
+$said = cmd /c "`"$ctl`" teleport 1 2 3 2>&1" | Out-String
+Test-That ($LASTEXITCODE -eq 1 -and $said -match 'there is no car') "an error comes back: $said"
+Test-That ((& $ctl | Out-String) -match 'screenshot') 'help'
+Stop-Job $job; Remove-Job $job -Force; $env:BEAMCTL_USER = $null
+Remove-Item "$u\settings\perfsuite" -Recurse -Force
 $s = Get-Content "$u\settings\settings.json" -Raw | ConvertFrom-Json
 Test-That ($s.GraphicAntialias -eq 4 -and $s.GraphicAntialiasType -eq 'dlss' -and $s.GraphicDisplayModes -eq 'Borderless' -and $s.fpsLimit -eq 45) 'BeamNG settings'
 Test-That ((Get-Content "$b\ReShade.ini" -Raw) -match 'KeyOverlay=114,0,1,0') 'ReShade key'
