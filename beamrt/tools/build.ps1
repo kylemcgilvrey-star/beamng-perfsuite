@@ -1,6 +1,6 @@
 # Fetches the pinned sources, builds BeamRT in Debug and RelWithDebInfo and runs every test into beamrt\out\.
 # Needs Visual Studio 2022 with C++, CMake, Git and Python. -Warp: run the self-tests on Microsoft's software renderer (no RTX card needed).
-param([switch]$Warp, [string]$Only = '')
+param([switch]$Warp, [string]$Only = '', [string]$Defines = '', [string]$Tests = '')
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
 function Get-Source($dir, $url, $commit, $sparse) {
@@ -23,7 +23,7 @@ function Get-Zip($dir, $url, $sha) {
 Get-Source deps/minhook https://github.com/TsudaKageyu/minhook.git 6c159f4e551edaff1bc00b4dd267fa53bfabca74
 Get-Source deps/Streamline https://github.com/NVIDIA-RTX/Streamline.git refs/tags/v2.12.0 external/ngx-sdk/include
 Get-Zip deps/dxc https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/dxc_2025_07_14.zip 9AD895A6B039E3A8F8C22A1009F866800B840A74B50DB9218D13319E215EA8A4
-cmake -S . -B build -A x64
+cmake -S . -B build -A x64 "-DBRT_DEFINES=$Defines"
 if ($LASTEXITCODE) { exit 1 }
 foreach ($config in 'RelWithDebInfo', 'Debug') {
     if ($Only -and $config -ne $Only) { continue }
@@ -48,6 +48,7 @@ $t | Select-Object -Last 3
 if ($LASTEXITCODE) { $bad += "core tests: " + (($t | Where-Object { "$_" -match 'FAIL' }) -join '%0A') }
 # The parts don't depend on each other. Two at a time, so they don't starve one another.
 $jobs = @(@{ n = 'hooktest'; e = 'beamrt_hooktest.exe'; a = "$flag" }) + (1..5 | ForEach-Object { @{ n = "selftest $_"; e = 'beamrt_selftest.exe'; a = "pictures $flag --part $_" } })
+if ($Tests) { $jobs = $jobs | Where-Object { $_.n -match $Tests } }
 New-Item -ItemType Directory -Force "$dir/pictures" | Out-Null
 $results = $jobs | ForEach-Object -ThrottleLimit 2 -Parallel {
     $log = "$using:dir/$($_.n -replace ' ', '').txt"

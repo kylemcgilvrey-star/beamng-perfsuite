@@ -1,0 +1,273 @@
+-- BeamRT: once per rendered frame, sends the camera, sun, cars and lamps to the add-on on this PC (localhost UDP).
+-- The format is in src/core/scene_packet.hpp. It reads the game and changes nothing, no settings either.
+local M = {}
+local STATUS, REQUEST = '/settings/beamrt/status.json', '/settings/beamrt/request.json'
+local VEHICLES, LIGHTS = 8, 16
+
+local udp, port, frame = nil, nil, 0
+local stamp, age, readIn, slowIn = nil, 99, 0, 0
+local failures = {}
+local sun, clip, mapLamps, lamps, sizes, note = nil, { near = 0.1, far = 0 }, {}, {}, {}, nil
+M.sent, M.errors = 0, {}
+
+-- One part that fails is logged once and left out; the rest goes on.
+local function try(name, f, ...)
+  if (failures[name] or 0) >= 5 then return nil end
+  local ok, a, b, c = pcall(f, ...)
+  if ok then return a, b, c end
+  failures[name] = (failures[name] or 0) + 1
+  if failures[name] == 1 then log('W', 'BeamRT', name .. ': ' .. tostring(a)) end
+  M.errors[name] = tostring(a)
+end
+
+local function finite(...)
+  for i = 1, select('#', ...) do
+    local v = select(i, ...)
+    if type(v) ~= 'number' or v ~= v or v > 1e9 or v < -1e9 then return false end
+  end
+  return true
+end
+local function num(obj, field) return tonumber(obj:getField(field, 0)) end
+local function game(key) local ok, v = pcall(settings.getValue, key) if ok then return v end end
+
+local function connect(p)
+  if udp then pcall(function() udp:close() end) end
+  udp, port = nil, p
+  try('socket', function()
+    local s = assert(require('socket').udp())
+    s:settimeout(0)
+    assert(s:setpeername('127.0.0.1', p))
+    udp = s
+  end)
+end
+
+-- BeamMP. rawget, because indexing `extensions` would load an extension.
+function M.multiplayer()
+  local mp = rawget(_G, 'MPCoreNetwork')
+  if not mp then return false end
+  for _, f in ipairs({ 'isMPSession', 'isGoingMPSession' }) do
+    if type(mp[f]) == 'function' then
+      local ok, v = pcall(mp[f])
+      if ok and v then return true end
+    end
+  end
+  return false
+end
+
+-- Two still seconds while frame generation, HDR or the upscaler is switched: the picture chain is rebuilt then.
+local lastChain, holdUntil = nil, 0
+function M.hold()
+  local s = ''
+  for _, k in ipairs({ 'BeamNGNativeFG', 'BeamNGNativeFGMode', 'GraphicHDREnabled', 'GraphicAntialiasType', 'GraphicUpscalingQuality' }) do s = s .. tostring(game(k)) .. ' ' end
+  if lastChain and s ~= lastChain then holdUntil = os.clock() + 2 end
+  lastChain = s
+  return os.clock() < holdUntil
+end
+
+-- ---------------------------------------------------------------- sun and clip planes, twice a second
+
+local function readSky()
+  sun = nil
+  for _, name in ipairs(scenetree.findClassObjects('ScatterSky') or {}) do
+    local o = scenetree.findObject(name)
+    local a, e = o and num(o, 'azimuth'), o and num(o, 'elevation')
+    if finite(a, e) then sun = { math.rad(a), math.rad(e) } return end
+  end
+end
+local function readClip()
+  for _, name in ipairs(scenetree.findClassObjects('LevelInfo') or {}) do
+    local o = scenetree.findObject(name)
+    local n, f = o and num(o, 'nearClip'), o and num(o, 'visibleDistance')
+    if finite(n) and n > 0.001 and n < 5 then clip.near = n end
+    if finite(f) and f > 10 then clip.far = f end
+  end
+end
+
+-- ---------------------------------------------------------------- lamps
+
+local function readMapLamps()
+  mapLamps = {}
+  for _, class in ipairs({ 'PointLight', 'SpotLight' }) do
+    for _, name in ipairs(scenetree.findClassObjects(class) or {}) do
+      local o = #mapLamps < 2000 and scenetree.findObject(name)
+      local p = o and o:getPosition()
+      if p and finite(p.x, p.y, p.z) then mapLamps[#mapLamps + 1] = { o = o, x = p.x, y = p.y, z = p.z, spot = class == 'SpotLight' } end
+    end
+  end
+end
+
+local function nearestMapLamps(pos, room)
+  local near, out = {}, {}
+  for _, l in ipairs(mapLamps) do
+    local d = (l.x - pos.x) ^ 2 + (l.y - pos.y) ^ 2 + (l.z - pos.z) ^ 2
+    if d < 150 * 150 then near[#near + 1] = { d, l } end
+  end
+  table.sort(near, function(a, b) return a[1] < b[1] end)
+  for i = 1, #near do
+    if #out >= room then break end
+    local l, o = near[i][2], near[i][2].o
+    local on = tostring(o:getField('isEnabled', 0))
+    if on ~= '0' and on ~= 'false' then
+      local r, g, b = tostring(o:getField('color', 0)):match('([%d%.eE%-]+)%s+([%d%.eE%-]+)%s+([%d%.eE%-]+)')
+      local bright = num(o, 'brightness') or 1
+      local range = num(o, l.spot and 'range' or 'radius') or 10
+      local dx, dy, dz, cone = 0, 0, -1, -1
+      if l.spot then
+        local dir = o.getDirectionVector and o:getDirectionVector()
+        if dir and finite(dir.x, dir.y, dir.z) then dx, dy, dz = dir.x, dir.y, dir.z end
+        cone = math.cos(math.rad((num(o, 'outerAngle') or 45) / 2))
+      end
+      r, g, b = tonumber(r) or 1, tonumber(g) or 1, tonumber(b) or 1
+      if finite(range, bright) and range > 0 and bright > 0 then out[#out + 1] = { l.x, l.y, l.z, dx, dy, dz, cone, range, r * bright * 10, g * bright * 10, b * bright * 10, 0 } end
+    end
+  end
+  return out
+end
+
+-- Asked from each nearby car four times a second; it answers through electrics() below.
+local ASK = [[local v = electrics and electrics.values or {}
+obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.electrics(%d,%g,%g,%g) end', objectId, tonumber(v.lowbeam) or 0, tonumber(v.highbeam) or 0, tonumber(v.brakelights or v.brake) or 0))]]
+function M.electrics(id, low, high, brake) lamps[id] = { low = low, high = high, brake = brake, at = os.clock() } end
+
+-- ---------------------------------------------------------------- cars
+
+local function half(veh, id)
+  if sizes[id] then return sizes[id] end
+  local w, l, h = veh:getInitialWidth(), veh:getInitialLength(), veh:getInitialHeight()
+  if finite(w, l, h) and w > 0.1 and l > 0.1 and h > 0.1 then sizes[id] = { w / 2, l / 2, h / 2 } return sizes[id] end
+end
+
+function M.cars(pos)
+  local all = {}
+  local own = be:getPlayerVehicleID(0)
+  for i = 0, be:getObjectCount() - 1 do
+    local v = be:getObject(i)
+    if v and v:getActive() then
+      local id = v:getID()
+      local x, y, z = be:getObjectOOBBCenterXYZ(id)
+      local f, u, s = v:getDirectionVector(), v:getDirectionVectorUp(), half(v, id)
+      if s and f and u and finite(x, y, z, f.x, f.y, f.z, u.x, u.y, u.z) then
+        local d = id == own and -1 or (x - pos.x) ^ 2 + (y - pos.y) ^ 2 + (z - pos.z) ^ 2
+        local fl = math.sqrt(f.x * f.x + f.y * f.y + f.z * f.z)
+        -- right = forward x up, made exactly unit length: the add-on refuses axes that aren't
+        local rx, ry, rz = f.y * u.z - f.z * u.y, f.z * u.x - f.x * u.z, f.x * u.y - f.y * u.x
+        local rl = math.sqrt(rx * rx + ry * ry + rz * rz)
+        if d < 200 * 200 and fl > 0.5 and rl > 0.1 then
+          all[#all + 1] = { d = d, id = id, veh = v, c = { x, y, z }, r = { rx / rl, ry / rl, rz / rl }, f = { f.x / fl, f.y / fl, f.z / fl }, s = s }
+        end
+      end
+    end
+  end
+  table.sort(all, function(a, b) return a.d < b.d end)
+  for i = #all, VEHICLES + 1, -1 do all[i] = nil end
+  return all
+end
+
+local function carLamps(cars)
+  local out = {}
+  local function add(c, side, along, up, sign, cone, range, r, g, b, kind)
+    if #out >= LIGHTS then return end
+    local u = { c.r[2] * c.f[3] - c.r[3] * c.f[2], c.r[3] * c.f[1] - c.r[1] * c.f[3], c.r[1] * c.f[2] - c.r[2] * c.f[1] }
+    local l = {}
+    for k = 1, 3 do l[k] = c.c[k] + c.r[k] * side * c.s[1] + c.f[k] * along * (c.s[2] + 0.05) + u[k] * up * c.s[3] end
+    for k = 1, 3 do l[3 + k] = c.f[k] * sign end
+    l[7], l[8], l[9], l[10], l[11], l[12] = cone, range, r, g, b, kind
+    out[#out + 1] = l
+  end
+  for _, c in ipairs(cars) do
+    local e = lamps[c.id]
+    if e and os.clock() - e.at < 1.5 then
+      local head = e.high > 0.1 and 120 or e.low > 0.1 and 60 or 0
+      for side = -0.75, 0.75, 1.5 do
+        if head > 0 then add(c, side, 1, -0.15, 1, 0.82, e.high > 0.1 and 150 or 80, head, head * 0.93, head * 0.8, 1) end
+        if e.brake > 0.1 then add(c, side, -1, 0.05, -1, 0, 15, 8, 0.3, 0.1, 2) end
+      end
+    end
+  end
+  return out
+end
+
+-- ---------------------------------------------------------------- the packet
+
+function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
+  local t = { string.format('BRT1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.6g %.6g %.6g %.6g %d %d', n, pos.x, pos.y, pos.z, r.x, r.y, r.z, u.x, u.y, u.z, f.x, f.y, f.z, fov,
+    clip.near, clip.far, sun and sun[1] or 0, sun and sun[2] or 0, sun and 1 or 0, flags), tostring(#cars) }
+  for _, c in ipairs(cars) do
+    t[#t + 1] = string.format('%d %.7g %.7g %.7g %.7g %.7g %.7g %.7g %.7g %.7g %.4g %.4g %.4g', c.id, c.c[1], c.c[2], c.c[3], c.r[1], c.r[2], c.r[3], c.f[1], c.f[2], c.f[3], c.s[1], c.s[2], c.s[3])
+  end
+  t[#t + 1] = tostring(#lights)
+  for _, l in ipairs(lights) do t[#t + 1] = string.format('%.6g %.6g %.6g %.4g %.4g %.4g %.4g %.4g %.4g %.4g %.4g %d', unpack(l)) end
+  return table.concat(t, ' ')
+end
+
+local static = {}
+function M.onPreRender()
+  if not udp or age > 3 or not core_camera then return end
+  local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
+  if not (pos and r and u and f) then return end
+  frame = frame + 1
+  local cars = try('cars', M.cars, pos) or {}
+  local lights = try('car lamps', carLamps, cars) or {}
+  for i = 1, math.min(#static, LIGHTS - #lights) do lights[#lights + 1] = static[i] end
+  local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0)
+  if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), flags, cars, lights)) then M.sent = M.sent + 1 end
+end
+
+-- ---------------------------------------------------------------- what the user should know, for the overlay
+
+function M.advice()
+  local t = {}
+  local mods = core_modmanager and core_modmanager.getMods and core_modmanager.getMods() or {}
+  for name, m in pairs(mods) do
+    local title = tostring(name) .. ' ' .. tostring(type(m) == 'table' and m.modData and m.modData.title or '')
+    if title:lower():find('nova') and (type(m) ~= 'table' or m.active ~= false) then
+      t[#t + 1] = 'Project NOVA Overhaul is on (' .. tostring(name) .. '). Turn off its screen-space GI and reflections: BeamRT replaces them, and both together count the same light twice.'
+      break
+    end
+  end
+  -- The settings' names aren't documented, so they are looked for and reported, never changed.
+  local on = {}
+  for k, v in pairs(jsonReadFile('/settings/settings.json') or {}) do
+    local l = tostring(k):lower()
+    if (l:find('ssr') or l:find('screenspacereflection')) and (v == true or (type(v) == 'number' and v > 0) or (type(v) == 'string' and v ~= '' and not v:lower():find('off') and v ~= '0')) then on[#on + 1] = tostring(k) .. ' = ' .. tostring(v) end
+  end
+  table.sort(on)
+  if #on > 0 then t[#t + 1] = "The game's own screen-space reflections look switched on (" .. table.concat(on, ', ') .. '). Set SSR to Off in Options, Graphics.' end
+  return table.concat(t, '\n')
+end
+
+function M.onUpdate(_, _, dtRaw)
+  local dt = dtRaw or 0.016
+  age, readIn, slowIn = age + dt, readIn - dt, slowIn - dt
+  if readIn <= 0 then
+    readIn = 0.25
+    local s = jsonReadFile(STATUS)
+    if type(s) == 'table' and s.tick ~= stamp then
+      if stamp ~= nil then age = 0 end   -- the first one may be left over from the last session
+      stamp = s.tick
+      if tonumber(s.port) and s.port > 0 and s.port ~= port then connect(s.port) end
+    end
+    if age < 3 and core_camera then
+      try('sky', readSky)
+      try('clip planes', readClip)
+      local pos = core_camera.getPosition()
+      if pos then
+        static = try('map lamps', nearestMapLamps, pos, 8) or {}
+        for _, c in ipairs(try('cars', M.cars, pos) or {}) do try('electrics', function() c.veh:queueLuaCommand(ASK) end) end
+      end
+    end
+  end
+  if slowIn <= 0 then
+    slowIn = 10
+    try('map lamps', readMapLamps)
+    local n = try('advice', M.advice) or ''
+    if n ~= note then note = n; try('request', jsonWriteFile, REQUEST, { note = n }, true) end
+  end
+end
+
+function M.onVehicleSpawned(id) sizes[id] = nil end
+function M.onVehicleDestroyed(id) sizes[id], lamps[id] = nil, nil end
+function M.onClientStartMission() slowIn = 0; clip = { near = 0.1, far = 0 } end
+function M.onExtensionLoaded() log('I', 'BeamRT', 'Loaded') end
+
+return M

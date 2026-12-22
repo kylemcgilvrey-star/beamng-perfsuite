@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
         const Image one = average(g, r, q, BRT_T_REFLECT, 1);
         float u, v;
         where(g.cam, {0, 5.8f, 1.3f}, u, v);
+        if (i == 0 || i == 12) for (int x = -4; x <= 4; x += 2) { const float* c = one.at(int(u * float(one.w)) + x, int(v * float(one.h))); std::printf("      ray %d: %.3f m, light %.3f %.3f %.3f\n", x, double(c[3]), double(c[0]), double(c[1]), double(c[2])); }
         for (int y = -1; y <= 1; ++y) for (int x = -4; x <= 4; ++x) {
             const float* c = one.at(int(u * float(one.w)) + x, int(v * float(one.h)) + y);
             const bool hit = c[3] > 19.1f && c[3] < 19.5f;   // rays start about 10 cm in front of the paint; the road before the wall is nearer

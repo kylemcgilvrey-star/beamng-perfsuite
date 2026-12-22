@@ -1,0 +1,18 @@
+name: BeamRT diagnosis
+on:
+  push:
+    paths: ['.github/workflows/beamrt-diag.yml']
+permissions:
+  contents: read
+jobs:
+  try:
+    name: Try ${{ matrix.defines }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { defines: ['BRT_PARK_EMPTY=1', 'BRT_DIAG_X=1', 'BRT_WORLD_SLOTS=32768', 'BRT_DIAG_TRACE=1'] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./beamrt/tools/build.ps1 -Warp -Only RelWithDebInfo -Defines '${{ matrix.defines }}' -Tests 'selftest 2'
+        shell: pwsh

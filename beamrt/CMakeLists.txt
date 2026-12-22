@@ -10,6 +10,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(BRT_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/deps" CACHE PATH "minhook/, Streamline/, dxc/, headers/")
 set(DXC "${BRT_DEPS}/dxc/bin/x64/dxc.exe" CACHE FILEPATH "DirectX shader compiler 1.8")
 file(STRINGS VERSION BRT_VERSION LIMIT_COUNT 1)
+set(BRT_DEFINES "" CACHE STRING "Extra NAME=value for the shaders and the C++ next to them")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(THIRD "${CMAKE_CURRENT_SOURCE_DIR}/../native/framewarp/third_party")
 
@@ -17,7 +18,7 @@ file(GLOB SHADERS CONFIGURE_DEPENDS src/rt/shaders/*.hlsl src/rt/shaders/*.hlsli
 set(GEN "${CMAKE_BINARY_DIR}/gen")
 file(MAKE_DIRECTORY ${GEN})
 add_custom_command(OUTPUT ${GEN}/shaders_generated.h
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_shaders.py ${DXC} ${GEN}/shaders_generated.h
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_shaders.py ${DXC} ${GEN}/shaders_generated.h ${BRT_DEFINES}
     DEPENDS ${SHADERS} tools/compile_shaders.py VERBATIM)
 add_custom_command(OUTPUT ${GEN}/scene_generated.h
     COMMAND ${DXC} -nologo -T cs_6_0 -E main -HV 2021 -O3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/selftest/scene.hlsl -Fh ${GEN}/scene_generated.h -Vn kScene
@@ -35,6 +36,7 @@ add_library(rt STATIC src/rt/renderer.cpp)
 add_dependencies(rt shaders)
 target_include_directories(rt SYSTEM PUBLIC ${GEN})
 target_link_libraries(rt PUBLIC options)
+target_compile_definitions(rt PUBLIC ${BRT_DEFINES})
 
 add_library(frame STATIC src/addon/ngx.cpp src/addon/frame.cpp src/addon/link.cpp src/addon/buffers.cpp)
 target_include_directories(frame SYSTEM PUBLIC ${BRT_DEPS}/Streamline/external/ngx-sdk/include)
