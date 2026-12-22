@@ -17,8 +17,9 @@ foreach ($f in "$bin\BeamRT.addon64", "$bin\dxgi.dll", "$bin\BeamRT\presets\Qual
 if (-not (Test-Path $key)) { $bad += "not in Windows' Apps list" }
 else {
     $c = (Get-ItemProperty $key).UninstallString
-    cmd /c $c
-    if ($LASTEXITCODE) { $bad += "uninstall ended with $LASTEXITCODE" }
+    $parts = [regex]::Match($c, '^(\S+) (.*)$')
+    $u = Start-Process $parts.Groups[1].Value $parts.Groups[2].Value -PassThru -Wait -NoNewWindow
+    if ($u.ExitCode) { $bad += "uninstall ended with $($u.ExitCode)" }
     if (Test-Path $key) { $bad += 'the Apps entry is still there' }
 }
 $d = Compare-Object @($before) @(& $files)
@@ -26,7 +27,7 @@ if ($d) { $bad += "left behind or lost: $(($d | ForEach-Object { $_.InputObject 
 # Again, and away with the file in Bin64
 $p = Start-Process out\BeamRT-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /DIR=`"$bin`"" -PassThru -Wait
 if ($p.ExitCode) { $bad += "the second setup ended with $($p.ExitCode)" }
-'' | cmd /c "`"$bin\Uninstall-BeamRT.cmd`""
+'' | cmd /c call "$bin\Uninstall-BeamRT.cmd"
 $d = Compare-Object @($before) @(& $files)
 if ($d) { $bad += "Uninstall-BeamRT.cmd left behind or lost: $(($d | ForEach-Object { $_.InputObject + $_.SideIndicator }) -join ', ')" }
 # A folder without the game

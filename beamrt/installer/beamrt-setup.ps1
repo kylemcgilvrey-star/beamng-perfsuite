@@ -12,6 +12,8 @@ $ReShadeUrl = 'https://reshade.me/downloads/ReShade_Setup_6.9.1_Addon.exe'
 $ReShadeSha = 'BBC176D567B1C4F68B91F1362FB24F3F607104A494F431D99427C2D819551F5A'
 $ReShadeDllSha = 'DF86E94E6ED75C8CC19866A33064CA6467E6122F8BCDB595F8D234241540852B'
 $OnWindows = $env:OS -eq 'Windows_NT'
+# Started from PowerShell 7, Windows PowerShell inherits its module folders and then lacks commands of its own.
+if ($OnWindows -and $PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules" }
 $script:Lines = New-Object Collections.ArrayList
 
 function Say([string]$text) { [void]$script:Lines.Add($text); Write-Host $text }
