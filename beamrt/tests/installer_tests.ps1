@@ -20,7 +20,7 @@ function New-Game($name) {
     $lib = "$root/$name/lib with space"
     $bin = "$lib/steamapps/common/BeamNG.drive/Bin64"
     Put "$bin/BeamNG.drive.x64.exe" 'game'
-    Put "$root/$name/steam/steamapps/libraryfolders.vdf" "`"libraryfolders`" { `"1`" { `"path`" `"$($lib -replace '\\', '\\')`" } }"
+    Put "$root/$name/steam/steamapps/libraryfolders.vdf" "`"libraryfolders`" { `"0`" { `"path`" `"Q:\\SteamLibrary`" } `"1`" { `"path`" `"$($lib -replace '\\', '\\')`" } }"
     Put "$root/$name/user/current/settings/settings.json" '{"GraphicSSR":true}'
     Put "$lib/steamapps/common/BeamNG.drive/startup.ini" "[filesystem]`nUserPath = $root/$name/user`n"
     [pscustomobject]@{ steam = "$root/$name/steam"; lib = $lib; bin = (Resolve-Path $bin).ProviderPath; user = (Resolve-Path "$root/$name/user/current").ProviderPath; all = (Resolve-Path "$root/$name").ProviderPath }
@@ -116,6 +116,14 @@ $before = Snapshot $g.all
 Put "$($g.all)/new/current/settings/settings.json" '{}'
 Check ((Run $g ($in + '-User', "$($g.all)/new/current")) -eq 0 -and (Test-Path "$($g.all)/new/current/mods/beamrt.zip") -and -not (Test-Path "$($g.user)/mods/beamrt.zip")) "the game mod moves along: $out"
 Check ((Run $g '-Uninstall') -eq 0 -and -not (Test-Path "$($g.all)/new/current/mods/beamrt.zip")) 'and is removed from there'
+
+# ... or was on a drive that is gone. In Steam's list, every made-up PC here has one of those too.
+$g = New-Game 'gone'; $b = $g.bin
+[void](Run $g $in)
+$j = [IO.File]::ReadAllText("$b/BeamRT/manifest.json") | ConvertFrom-Json; $j.user = 'Q:\BeamNG\current'; $j | Add-Member rr 'Q:\old\nvngx_dlssd.dll' -Force
+Put "$b/BeamRT/manifest.json" (ConvertTo-Json $j -Depth 4)
+Check ((Run $g $in) -eq 0 -and $out -match 'you picked is gone' -and (Test-Path "$($g.user)/mods/beamrt.zip")) "a missing drive doesn't stop setup: $out"
+Check ((Run $g '-ListRr') -eq 0 -and (Run $g '-SetRr', 'auto') -eq 0 -and (Run $g '-Uninstall') -eq 0) "nor the rest: $out"
 
 # Two copies of the game: the one Steam knows
 $g = New-Game 'two'; $second = "$($g.all)/second"

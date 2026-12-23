@@ -48,6 +48,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.4.2, tested automatically only
+
+- BeamRT's part of setup stopped on the user's PC, because Steam's library list names a drive F: that isn't there. Drives that are gone are now passed over. This was the cause of the report under 1.4.1.
+
 ## New in 1.4.1, tested automatically only
 
 - Files, next to BeamRT in the setup: shows which copy of the game and which Ray Reconstruction file (`nvngx_dlssd.dll`) is used, lists the others on the PC, and takes one the user picks, also out of a zip. The picks stay for the next time. The user reported that the right file wasn't found; which file and why isn't known, their log wasn't seen.

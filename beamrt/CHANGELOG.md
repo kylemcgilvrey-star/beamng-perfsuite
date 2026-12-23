@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Setup no longer stops with "A drive with the name 'F' does not exist" when Steam's list names a drive that isn't connected any more. Reported from a user's PC.
+
 ## 0.3.1
 
 - The Ray Reconstruction file (`nvngx_dlssd.dll`) can be picked: Files in the suite's setup, or `beamrt-setup.ps1 -SetRr`. The pick stays through updates.
