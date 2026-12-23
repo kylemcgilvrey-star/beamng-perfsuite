@@ -1,7 +1,7 @@
 # BeamNG Performance Suite
 
 Hardware ray tracing (BeamRT), DLSS 5, up to 6x frame generation, Reflex, Frame Warp, level of detail and a stats overlay for BeamNG.drive, all in one
-in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Single-player only: it switches itself off on BeamMP servers.
+in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Works in single player, and with BeamMP on servers that hand out its mod.
 
 ### [Download the installer](https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases/latest/download/BeamNG-Performance-Suite-Setup.exe)
 
@@ -23,6 +23,20 @@ You can skip 3 and 4 and do them later. **Uninstall** in the same program puts b
 
 **"Windows protected your PC"?** The installer isn't signed yet, so Chrome and Windows warn about it. Only go on if you got it
 from this page: in Chrome pick Keep, in Windows pick More info, then Run anyway. `SHA256.txt` next to it has its checksum.
+
+## Multiplayer with BeamMP
+
+Press **BeamMP** in the installer. **Start BeamMP** there starts the game through BeamMP's own launcher, which you install from [beammp.com](https://beammp.com).
+
+When you join a server, BeamMP switches off every mod the server doesn't hand out. That includes this suite, so on other people's servers ray tracing and the F3 menu are off. On your own server:
+
+1. In the installer press BeamMP, then **Pick server**, and pick `BeamMP-Server.exe`. It copies `beamrt.zip` and `beamng_perfsuite.zip` to the server's `Resources\Client` folder and
+   keeps them up to date. For a server on another PC or a rented one, press **Save files** and copy them there yourself.
+2. Restart the server.
+3. Everyone who wants ray tracing runs this installer on their own PC, in the same version. The others get the two small files and see no difference.
+
+After a session, the suite switches its mods on again for single player. If you closed the game while on the server, start it next time from the installer, or switch both on in the Mod Manager.
+None of this has been tried on a real server yet.
 
 ## Which cards
 

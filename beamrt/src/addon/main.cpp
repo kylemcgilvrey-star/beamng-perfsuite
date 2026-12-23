@@ -14,7 +14,7 @@
 #endif
 
 extern "C" __declspec(dllexport) const char* NAME = "BeamRT";
-extern "C" __declspec(dllexport) const char* DESCRIPTION = "Hardware ray tracing with DLSS Ray Reconstruction for BeamNG.drive. Single player only.";
+extern "C" __declspec(dllexport) const char* DESCRIPTION = "Hardware ray tracing with DLSS Ray Reconstruction for BeamNG.drive.";
 
 using namespace reshade::api;
 using namespace brt;
@@ -87,7 +87,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         if (!pfs::in_beamng()) return FALSE;   // never in any other program
         if (!reshade::register_addon(module)) return FALSE;
         Log::get().open(pfs::exe_folder() + L"beamrt.log");
-        info("BeamRT " BRT_VERSION ". Single player only; untested with BeamMP");
+        info("BeamRT " BRT_VERSION "");
         Frame::get().start(pfs::exe_folder());
         ngx::set_handler(&Frame::on_upscale);
         reshade::register_event<reshade::addon_event::init_device>(on_init_device);

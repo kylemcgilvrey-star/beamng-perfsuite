@@ -43,6 +43,9 @@ local function pollKey()
   if im.IsKeyPressed(im.Key_F3, false) then M.toggleMenu('key check') end
 end
 
+-- A server hands the mod to everyone on it. Without the add-on there is nothing to show them unless they press F3.
+local function guest() local s = extensions.pfs_status return s.session and not s.suite end
+
 function M.onUpdate(dtReal, _, dtRaw)
   local dt = dtRaw or dtReal or 0
   clock = clock + dt
@@ -53,13 +56,13 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('control tool', extensions.pfs_control.tick, dt)
   guard('lod', extensions.pfs_lod.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
-  guard('overlay', extensions.pfs_overlay.render)
+  if not guest() then guard('overlay', extensions.pfs_overlay.render) end
   guard('menu', extensions.pfs_menu.render, dt)
 end
 
 function M.onClientPostStartMission()
   guard('lod', extensions.pfs_lod.onLevel)
-  if not C().get('menu', 'greeted') then
+  if not C().get('menu', 'greeted') and not guest() then
     C().set('menu', 'greeted', true)
     guihooks.trigger('toastrMsg', { type = 'info', title = 'Performance Suite', msg = 'Press F3 for the menu. Change the key in Options > Controls.' })
   end

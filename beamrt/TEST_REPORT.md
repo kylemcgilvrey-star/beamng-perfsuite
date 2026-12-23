@@ -1,6 +1,6 @@
-# Test report, BeamRT 0.3.0 to 0.3.3
+# Test report, BeamRT 0.3.0 to 0.3.4
 
-0.3.1 and 0.3.2 change the setup only. 0.3.3 fixes the whitish film on black car parts, tested in part 11 of the self-test and not in the game yet.
+0.3.1 and 0.3.2 change the setup only. 0.3.4 only changes when it switches off on BeamMP servers. 0.3.3 fixes the whitish film on black car parts, tested in part 11 of the self-test and not in the game yet.
 
 **In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. The user has since played with 0.2.x and called it "definitely working better"; again without timings. 0.3.0 has not been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
 
@@ -39,7 +39,7 @@ What the ray tracing self-test shows, with numbers from Windows:
 - A pillar shadows the ground; open ground keeps its brightness within 0.2%; the sky stays as it was.
 - After a car drives off, no shadow stays behind. At night, a brake light reddens the road.
 - Motion vector signs, camera delay, reversed depth and the near plane are found from the picture alone, even when the stored values are wrong.
-- Safe mode, multiplayer, no camera data or no Ray Reconstruction: the upscaler gets the game's picture, bit for bit.
+- Safe mode, a BeamMP server that doesn't hand out the mod, no camera data or no Ray Reconstruction: the upscaler gets the game's picture, bit for bit.
 
 Two bugs came out of this and are fixed: cache cells could mix surfaces that don't belong together, and on Windows no off-screen surface was hit at all.
 

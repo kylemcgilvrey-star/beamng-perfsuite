@@ -250,6 +250,23 @@ check(near(vars['$pref::TS::detailAdjust'], 2), 'LOD back to the game\'s on a se
 local n = #sent pfs_camera.onPreRender() check(#sent == n, 'no camera on a server')
 MPCoreNetwork = { isMPSession = function() return false end } tick(3)
 check(files['/settings/perfsuite/framewarp_request.json'].enabled == true and near(vars['$pref::TS::detailAdjust'], 5), 'back on in single-player')
+-- a server that hands out the mod
+local handed, asked, activated = 'multiplayerbeamng_perfsuite', nil, {}
+MPModManager = { isModAllowed = function(n) asked = n return n == handed end }
+files['/mods/db.json'] = { mods = { beamng_perfsuite = { active = true }, beamrt = { active = true }, other = { active = true } } }
+local oldManager = core_modmanager
+core_modmanager = { activateMod = function(n) activated[#activated + 1] = n files['/mods/db.json'].mods[n].active = true end }
+MPCoreNetwork = { isMPSession = function() return true end } tick(3)
+check(asked == handed and files['/settings/perfsuite/framewarp_request.json'].enabled == true and near(vars['$pref::TS::detailAdjust'], 5), 'on where the server hands out the mod')
+n = #sent pfs_camera.onPreRender() check(#sent == n + 1, 'with the camera')
+check(#files['/settings/perfsuite/beammp.json'].off == 2, 'what BeamMP will switch off is written down')
+for _, m in pairs(files['/mods/db.json'].mods) do m.active = false end
+MPCoreNetwork = { isMPSession = function() return false end } run(0.05)
+check(table.concat(activated, ' ') == 'beamng_perfsuite beamrt' and #files['/settings/perfsuite/beammp.json'].off == 0, 'and on again after the session, the suite\'s two only')
+files['/mods/db.json'].mods.beamrt.active = false activated = {}
+MPCoreNetwork = { isMPSession = function() return true end } run(0.05) MPCoreNetwork = { isMPSession = function() return false end } run(0.05)
+check(#activated == 0, 'a mod the user had switched off stays off')
+core_modmanager = oldManager tick(3)
 
 -- keys and menu
 pfs_menu.setOpen(false) run(1)
@@ -323,11 +340,11 @@ do
   check(ask('dlss', { '6' }).ok == false, 'control: only 5 or 4.5')
   r = ask('os.execute', { 'x' })
   check(r.ok == false and r.error:find('unknown command'), 'control: nothing outside the list')
-  local keep = pfs_status.multiplayer
-  local oldMp = pfs_core.multiplayer
-  pfs_core.multiplayer = function() return true end run(1)
+  local keep = pfs_status.session
+  local oldMp = pfs_core.session
+  pfs_core.session = function() return true end run(1)
   check(ask('reset').ok == false, 'control: not in multiplayer')
-  pfs_core.multiplayer = oldMp run(1)
+  pfs_core.session = oldMp run(1)
   files[REQ], files[RES] = nil, nil
   be, freeroam_freeroam, core_environment, spawn, vec3, quatFromDir, getMissionFilename = unpack(old, 1, 7)
 end

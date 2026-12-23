@@ -2,9 +2,9 @@
 
 Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
-**Status: 0.3.3.** Versions up to 0.2.3 run in the game on the PC it was made for. The changes since 0.3.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
+**Status: 0.3.4.** Versions up to 0.2.3 run in the game on the PC it was made for. The changes since 0.3.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
-**Single player only.** It switches itself off in a BeamMP session and is untested with BeamMP. It sends nothing over the network.
+**BeamMP:** it draws only on servers that hand out `beamrt.zip` (in their `Resources/Client`), and is off on all others, as BeamMP wants. Not tried on a real server yet. It sends nothing over the network.
 
 ## What it is, and what it can't be
 

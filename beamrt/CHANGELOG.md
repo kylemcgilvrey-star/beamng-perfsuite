@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Works on BeamMP servers that hand out `beamrt.zip`. On all others it stays off, because BeamMP switches off mods the server doesn't provide. Tested automatically only.
+
 ## 0.3.3
 
 - No more whitish film on black parts: spare tyres, flares, roll cages, bumpers. Everything above a car's sills was taken for clear-coated paint and got a sky reflection the game doesn't show there. A part now only counts as coated where the game's own picture is bright enough for that reflection. In the self-test, matte black under an evening sky came out 10 to 30 times too bright and is now within 20%; gloss paint next to it keeps its coat. Reported from the game with a picture; not yet confirmed there.

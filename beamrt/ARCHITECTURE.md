@@ -28,6 +28,6 @@ DLSS 5 upscaler (yours) -> HUD -> frame generation, if on -> FrameWarp, last
 
 **Nothing is assumed about conventions.** Reversed depth, motion vector signs, camera delay and the sun's direction are measured from the picture while driving. Each stays off or at DLSS's own convention until confirmed.
 
-**Fails open.** Any error, a missing `nvngx_dlssd.dll`, no camera data, multiplayer or safe mode: the upscaler gets the game's own picture and the overlay shows one line saying why. If the game dies in the first seconds of ray tracing, the next start is in safe mode.
+**Fails open.** Any error, a missing `nvngx_dlssd.dll`, no camera data, a BeamMP server that doesn't hand out the mod, or safe mode: the upscaler gets the game's own picture and the overlay shows one line saying why. If the game dies in the first seconds of ray tracing, the next start is in safe mode.
 
 **Files.** `src/rt` renderer and shaders, `src/addon` NGX hook and frame logic, `overlay` ImGui window, `mod` the Lua mod that sends camera, sun, cars and lamps over localhost, `installer`, `tools/selftest`, `tests`.

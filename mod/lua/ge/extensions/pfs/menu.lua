@@ -391,7 +391,7 @@ end
 
 local function tabWarp()
   local c, s = C(), S()
-  if s.multiplayer then text('You\'re on a multiplayer server, so Reflex and Frame Warp from the suite are off.', WARN) end
+  if s.multiplayer then text('This BeamMP server doesn\'t hand out the suite\'s mod, so Reflex and Frame Warp from the suite are off.', WARN) end
   heading('Delay')
   local raw, lead, after = s.latency()
   if raw then

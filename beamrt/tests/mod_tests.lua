@@ -93,7 +93,11 @@ files['/settings/beamrt/status.json'] = { tick = 3, port = 4001 }
 run(0.4)
 local mp = sent[#sent]
 check(mp:match(' 4000 [%d%.]+ [%d%.]+ 1 4 ') ~= nil, 'multiplayer is reported')
-MPCoreNetwork = nil
+MPModManager = { isModAllowed = function(n) return n == 'multiplayerbeamrt' end }
+files['/settings/beamrt/status.json'] = { tick = 4, port = 4001 }
+run(0.4)
+check(sent[#sent]:match(' 4000 [%d%.]+ [%d%.]+ 1 0 ') ~= nil, 'not on a server that hands out the mod')
+MPCoreNetwork, MPModManager = nil, nil
 
 local many = {}
 for i = 1, 12 do many[i] = car(100 + i, i * 3, 5) end

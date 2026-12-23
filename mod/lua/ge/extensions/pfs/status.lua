@@ -8,7 +8,8 @@ local ZIP, RT = '/settings/beamngNative/status.json', '/settings/beamrt/status.j
 
 M.suite, M.warp, M.zip, M.rt = nil, nil, nil, nil   -- nil unless the part is running right now
 M.fg = { requested = 0, state = 'off' }  -- see updateFrameGen
-M.multiplayer = false
+M.multiplayer = false -- on a server that doesn't allow the suite
+M.session = false     -- on any server
 
 local feeds = {
   suite = { file = SUITE, stamp = nil, age = 99, limit = 3 },
@@ -64,7 +65,7 @@ function M.read(dt)
     end
     M[name] = t and f.age < f.limit and t or nil
   end
-  M.multiplayer = C().multiplayer()
+  M.session, M.multiplayer = C().session(), C().multiplayer()
   M.updateFrameGen(dt)
 end
 
@@ -110,9 +111,35 @@ local function restoreMode(dt)
   if core_settings_graphic then core_settings_graphic.applyGraphicsState() end
 end
 
+-- BeamMP leaves the mods it switched off that way. The ones that were on are written down when a session starts and switched
+-- on again after it. If the game is closed on the server, the suite's setup does that before the next start.
+local OFF = '/settings/perfsuite/beammp.json'
+local joined = false
+local function modList() local t = C().readJson('/mods/db.json') return t and type(t.mods) == 'table' and t.mods or {} end
+local function followSession()
+  local now = C().session()
+  if now == joined then return end
+  joined = now
+  if now then
+    local on, mods = {}, modList()
+    for _, name in ipairs({ 'beamng_perfsuite', 'beamrt' }) do if mods[name] and mods[name].active then on[#on + 1] = name end end
+    if #on > 0 then C().writeJson(OFF, { off = on }) end
+    return
+  end
+  local t, mods = C().readJson(OFF), modList()
+  for _, name in ipairs(t and t.off or {}) do
+    if mods[name] and not mods[name].active then
+      C().log('I', 'Switching ' .. name .. ' on again after BeamMP')
+      pcall(core_modmanager.activateMod, name)
+    end
+  end
+  if t then C().writeJson(OFF, { off = {} }) end
+end
+
 local wasMp = false
 function M.tick(dt)
   restoreMode(dt)
+  followSession()
   readIn = readIn - dt
   if readIn <= 0 then
     M.read(0.5 - readIn)
@@ -120,7 +147,7 @@ function M.tick(dt)
     if M.multiplayer ~= wasMp then
       wasMp = M.multiplayer
       M.requestWrite()
-      C().log('I', wasMp and 'Multiplayer server: the suite is off' or 'Single-player: the suite is on')
+      C().log('I', wasMp and 'This server doesn\'t hand out the suite\'s mod: the suite is off' or 'The suite is on again')
       extensions.pfs_lod.apply()
     end
   end

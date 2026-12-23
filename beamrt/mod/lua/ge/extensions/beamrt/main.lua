@@ -41,14 +41,19 @@ local function connect(p)
   end)
 end
 
--- BeamMP. rawget, because indexing `extensions` would load an extension.
+-- On a BeamMP server that doesn't hand out this mod: BeamMP switches it off there, and what is loaded already has to stop too.
+-- rawget, because indexing `extensions` would load an extension.
+local function handedOut()
+  local ok, v = pcall(function() return rawget(_G, 'MPModManager').isModAllowed('multiplayerbeamrt') end)
+  return ok and v == true
+end
 function M.multiplayer()
   local mp = rawget(_G, 'MPCoreNetwork')
   if not mp then return false end
   for _, f in ipairs({ 'isMPSession', 'isGoingMPSession' }) do
     if type(mp[f]) == 'function' then
       local ok, v = pcall(mp[f])
-      if ok and v then return true end
+      if ok and v then return not handedOut() end
     end
   end
   return false

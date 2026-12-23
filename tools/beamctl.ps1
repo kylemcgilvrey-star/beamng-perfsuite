@@ -1,4 +1,4 @@
-# beamctl: controls BeamNG.drive on this PC through the Performance Suite's mod. Needs suite 1.3.0 or newer. Single player only.
+# beamctl: controls BeamNG.drive on this PC through the Performance Suite's mod. Needs suite 1.3.0 or newer. Off on multiplayer servers.
 # Works in Windows PowerShell 5.1 and newer. Prints JSON; exit code 0 when it worked. Run it without arguments for the list.
 $ErrorActionPreference = 'Stop'
 $words = @($args | ForEach-Object { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $_) })

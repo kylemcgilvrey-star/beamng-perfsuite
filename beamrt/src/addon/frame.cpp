@@ -308,7 +308,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
         reset_ = true;
         return nullptr;
     }
-    if (scene.multiplayer()) { say("Off", "Multiplayer session: BeamRT is for single player only."); reset_ = true; return nullptr; }
+    if (scene.multiplayer()) { say("Off", "This BeamMP server doesn't hand out BeamRT's mod. For your own server, press BeamMP in the suite's setup."); reset_ = true; return nullptr; }
     if (scene.hold()) { hold_until_ = now + 0.2; reset_ = true; return nullptr; }
 
     // The camera that belongs to this picture is `lag_` packets old. Packets and pictures advance together, so the count

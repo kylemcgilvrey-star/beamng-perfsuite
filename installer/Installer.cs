@@ -227,6 +227,11 @@ namespace PerfSuite.Setup
             M.Save();
             Ui.Step(85, "Installing ray tracing");
             BeamRt.Install(this);   // last: it puts Ray Reconstruction next to every DLSS file, and a problem there leaves the rest in place
+            // The server's copies have to match the add-ons.
+            var server = M.Items.Where(i => i[0] == "beammp").Select(i => i[1]).FirstOrDefault();
+            if (server != null)
+                try { if (Directory.Exists(server) && BeamMp.Copy(G, server) > 0) Ui.Log("Updated the mods on your BeamMP server. Restart it if it's running"); }
+                catch (Exception e) { Ui.Log("The mods on your BeamMP server weren't updated: " + e.Message); }
             Ui.Step(100, G.HasLatewarp ? "Done. Start BeamNG and press F3" : "Done. Frame Warp still needs its file from Steam");
         }
 
@@ -445,6 +450,7 @@ namespace PerfSuite.Setup
             if (Directory.Exists(G.InUser(@"settings\perfsuite"))) Directory.Delete(G.InUser(@"settings\perfsuite"), true);
             foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(G.In(d));
             Dlss5.Tidy(this);
+            BeamMp.Remove(this);
             M.Delete();
             Game.Forget();
             if (Directory.Exists(G.In(BackupRoot))) Ui.Log("Parts of older versions are still in " + G.In(BackupRoot) + ". You can delete that folder");

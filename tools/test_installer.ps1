@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 11) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 12) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -220,10 +220,30 @@ Test-That ($text -match 'with a d at the end') 'another DLSS file is refused'
 Invoke-Setup install $at
 Test-That ((Get-Content "$b\nvngx_dlssd.dll" -Raw) -eq 'NVIDIA-SIGNED rel') 'the pick stays through an update'
 $env:BEAMRT_TEST_STEAM = $null
+# BeamMP: the server gets the two mods, and what a session switched off comes on again
+$srv = "$root\our server"; Set-File "$srv\ServerConfig.toml" "[General]`nPort = 30814`nResourceFolder = `"Files`"`n"; Set-File "$srv\Files\Client\car.zip" 'a car'
+Invoke-Setup beammp-server (@("`"$srv`"") + $at)
+Test-That ((Get-FileHash "$srv\Files\Client\beamrt.zip").Hash -eq (Get-FileHash "$u\mods\beamrt.zip").Hash -and (Test-Path "$srv\Files\Client\beamng_perfsuite.zip")) 'the server hands out both mods'
+Invoke-Setup beammp-server (@("`"$root\sdk`"") + $at) 1
+Test-That ($text -match "isn't a BeamMP server") 'another folder is refused'
+Set-File "$srv\Files\Client\beamrt.zip" 'old'
+Invoke-Setup install $at
+Test-That ((Get-Item "$srv\Files\Client\beamrt.zip").Length -gt 1000) 'an update reaches the server'
+Invoke-Setup beammp-files (@("`"$root\to send`"") + $at)
+Test-That (@(Get-ChildItem "$root\to send").Count -eq 2) 'the files for a server somewhere else'
+$list = '{"mods":{"beamrt":{"active":false},"beamng_perfsuite":{"active":false},"other":{"active":false}}}'
+Set-File "$u\mods\db.json" $list
+Invoke-Setup switch-on $at
+Test-That ((Get-Content "$u\mods\db.json" -Raw) -eq $list) 'without a BeamMP session no mod is switched on'
+Set-File "$u\settings\perfsuite\beammp.json" '{"off":["beamrt"]}'
+Invoke-Setup switch-on $at
+Test-That ((Get-Content "$u\mods\db.json" -Raw) -eq $list.Replace('"beamrt":{"active":false}', '"beamrt":{"active":true}')) 'only what the session switched off is on again'
+Remove-Item "$u\mods\db.json"
 (Get-Content "$b\BeamRT\manifest.json" -Raw) -replace '("version":\s*)"[^"]+"', '$1"99.0.0"' | Set-Content "$b\BeamRT\manifest.json"
 Invoke-Setup install $at
 Test-That ($text -match 'BeamRT 99\.0\.0 is newer') 'a newer BeamRT stays'
 Invoke-Setup uninstall $at
+Test-That (@(Get-ChildItem "$srv\Files\Client").Count -eq 1) 'uninstall takes the mods off the server and leaves the rest'
 $diff = Compare-Object $before (Get-Tree $g)
 Test-That (-not $diff) "one uninstall removes both: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 Test-That (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BeamRT')) "BeamRT's entry in the Apps list is gone"

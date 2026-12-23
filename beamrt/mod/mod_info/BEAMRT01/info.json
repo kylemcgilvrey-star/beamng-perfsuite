@@ -3,5 +3,5 @@
   "title": "BeamRT",
   "tagid": "BEAMRT01",
   "version_string": "@VERSION@",
-  "message": "Tells BeamRT where the camera, the sun, the cars and the lamps are. Changes nothing in the game. Installed by BeamRT Setup; single player only."
+  "message": "Tells BeamRT where the camera, the sun, the cars and the lamps are. Changes nothing in the game. Installed by BeamRT Setup. On a BeamMP server it works only if the server hands it out."
 }

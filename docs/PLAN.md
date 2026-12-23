@@ -32,7 +32,7 @@ All files are in `<user folder>/settings/perfsuite/`.
 4. **Latency numbers.** PC latency comes from the NVIDIA driver (simulation start to GPU done). The add-on also measures how many milliseconds of camera time each picture was really moved, after limits. `with Frame Warp = PC latency - that lead`. It applies to camera motion only, and the menu says so.
 5. **Keys.** F3 opens the menu and F4 toggles Frame Warp, only without Ctrl, Shift or Alt. F6 was the first choice, but Zip's mod uses F6, Shift+F6 and Ctrl+F6. BeamNG uses F1, F2, F5, F7, F8 and F11; ReShade is on Shift+F3 here.
 6. **LOD** uses only variables and level fields that were seen to change the picture in 0.41, and restores the game's values on exit.
-7. **BeamMP.** On a multiplayer server the suite stops the camera feed, turns Frame Warp off and restores LOD.
+7. **BeamMP.** BeamMP switches off every mod the server doesn't hand out, and the suite keeps to that: without its zip on the server it stops the camera feed, turns Frame Warp off and restores LOD. The setup copies the zips to the user's own server. beamctl is off on every server. BeamMP doesn't switch mods on again after a session, so the menu does, or the setup before it starts the game.
 8. **Nothing of NVIDIA's or Zip's is in this repository or the releases.** The installer takes `nvngx_latewarp.dll` from the player's own copy of THE FINALS, and DLSS 5 from the zip the player downloaded.
 9. **Builds.** MSVC in GitHub Actions. ReShade add-ons need the MSVC ABI, so MinGW isn't used.
 

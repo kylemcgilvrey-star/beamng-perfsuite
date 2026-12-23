@@ -328,7 +328,7 @@ BeamRT is installed. In BeamNG, set these once:
 
 In the game: Insert opens BeamRT, Shift+F6 switches it off and on at once.
   The DLSS 5 mod also listens to Shift+F6. To move BeamRT's: safeKey in Bin64\BeamRT\settings.json.
-Single player only. Not tested with BeamMP.
+With BeamMP it works only on servers that hand out beamrt.zip. Not tested there yet.
 '@
 
 function Install-BeamRT([string]$bin, [string]$userDir, [string]$payload, [string]$rr = '') {

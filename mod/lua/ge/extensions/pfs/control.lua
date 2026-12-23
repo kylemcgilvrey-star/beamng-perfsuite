@@ -1,5 +1,5 @@
 -- BeamNG Performance Suite: lets beamctl (tools/beamctl.ps1) drive the game for testing. A fixed list of commands, no way
--- to run other code, single player only. Requests come through a file in the user's settings folder, never the network.
+-- to run other code, never on a multiplayer server. Requests come through a file in the user's settings folder, never the network.
 local M = {}
 local function C() return extensions.pfs_core end
 local function S() return extensions.pfs_status end
@@ -27,7 +27,7 @@ local function xyz(p) return { round(p.x), round(p.y), round(p.z) } end
 local function mapName() local f = getMissionFilename and getMissionFilename() or '' return f:match('levels/([^/]+)/') end
 
 function cmd.status()
-  local t = { version = C().VERSION, game = tostring(rawget(_G, 'beamng_versionb') or ''), map = mapName(), multiplayer = S().multiplayer,
+  local t = { version = C().VERSION, game = tostring(rawget(_G, 'beamng_versionb') or ''), map = mapName(), multiplayer = S().session,
     dlss = extensions.pfs_remote.dlssMode(), rayTracing = S().rt, suite = S().suite, frameWarp = S().warp and S().warp.state, errors = extensions.pfs_main.errors }
   local v = be:getPlayerVehicle(0)
   if v then
@@ -184,7 +184,7 @@ end
 
 local function handle(r)
   local f = type(r.cmd) == 'string' and rawget(cmd, r.cmd)
-  if S().multiplayer then return answer(r.seq, false, 'not on a multiplayer server') end
+  if S().session then return answer(r.seq, false, 'not on a multiplayer server') end
   if not f then return answer(r.seq, false, 'unknown command ' .. tostring(r.cmd)) end
   if driving then release() end
   sampling = nil
@@ -198,7 +198,7 @@ end
 function M.tick(dt)
   if driving then
     driving.left = driving.left - dt
-    if driving.left <= 0 or S().multiplayer then
+    if driving.left <= 0 or S().session then
       local done = driving.done
       release()
       local v = be:getPlayerVehicle(0)

@@ -31,7 +31,8 @@ function M.checks()
     add(not hdr, hdr and 'HDR is on, so frame generation makes no frames' or 'HDR is off, as frame generation needs',
       hdr and { 'Turn off HDR', function() c.setGame('GraphicHDREnabled', false) end } or nil)
   end
-  if s.multiplayer then add(false, 'You\'re on a multiplayer server, so the suite is off') end
+  if s.multiplayer then add(false, 'This BeamMP server doesn\'t hand out the suite\'s mod, so the suite is off. For your own server, press BeamMP in the suite\'s setup')
+  elseif s.session then add(true, 'This BeamMP server hands out the suite\'s mod') end
   return out
 end
 

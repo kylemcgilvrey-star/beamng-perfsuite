@@ -178,6 +178,20 @@
         </DockPanel>
       </Grid>
 
+      <!-- playing with others -->
+      <Grid x:Name="mp" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Play with BeamMP"/>
+          <TextBlock Style="{StaticResource Sub}" Text="BeamMP switches off every mod the server doesn't hand out. For ray tracing and the F3 menu in multiplayer, put the suite's two mod files on your own server."/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,12" Focusable="False"><StackPanel x:Name="mpRows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="mpGo" Style="{StaticResource Main}" Content="Start BeamMP" Click="PlayMp"/>
+          <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Back" Click="BackHome"/>
+        </DockPanel>
+      </Grid>
+
       <!-- working -->
       <Grid x:Name="busy" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -272,6 +286,7 @@
         </StackPanel>
         <DockPanel Grid.Row="2" LastChildFill="False">
           <Button Style="{StaticResource Main}" Content="Start BeamNG" Click="Play"/>
+          <Button x:Name="doneMp" Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Start BeamMP" Click="PlayMp"/>
           <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Back to overview" Click="BackHome"/>
         </DockPanel>
       </Grid>

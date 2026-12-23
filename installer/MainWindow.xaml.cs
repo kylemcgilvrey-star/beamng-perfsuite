@@ -65,7 +65,7 @@ namespace PerfSuite.Setup
 
         void Go(Grid to)
         {
-            foreach (var p in new[] { home, files, busy, dlss, steam, done, ask }) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in new[] { home, files, mp, busy, dlss, steam, done, ask }) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
             page = to;
             ShowLog(false);
             if (to == dlss) { LookForZip(); watch.Start(); } else watch.Stop();
@@ -111,6 +111,7 @@ namespace PerfSuite.Setup
                 rows.Children.Add(Notice(c.State == State.Fail ? Red : Amber, c.Text + ".", fix.Item1, fix.Item2));
             }
             foreach (var p in parts) rows.Children.Add(Row(p));
+            if (installed && stop == null) rows.Children.Add(FileRow("BeamMP, for multiplayer", MpLauncher != null ? "Start the game through BeamMP" : "Not found on this PC", "BeamMP", ShowMp, MpLauncher != null));
 
             var ready = parts.Count(p => p.Need == Need.Ready);
             var wanted = parts.Count(p => p.Need != Need.Optional);
@@ -285,6 +286,7 @@ namespace PerfSuite.Setup
             skipped.Visibility = left.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             skippedText.Text = "Still to add: " + string.Join(" and ", left) + ". Open setup again whenever you like and press Finish setup.";
             doneText.Text = "Start the game and pick a map. The first start takes a little longer." + (Of("beamrt")?.Need == Need.Ready && BeamRt.Possible ? "\n\nFor ray tracing, set in Options > Graphics: Lighting quality Ultra, Screen-space reflections Off, Ambient occlusion Off or Low." : "");
+            doneMp.Visibility = MpLauncher != null ? Visibility.Visible : Visibility.Collapsed;
             Go(done);
             var wanted = parts.Count(p => p.Need != Need.Optional);
             Meter(wanted == 0 ? 1 : Math.Min(1, (double)parts.Count(p => p.Need == Need.Ready) / wanted), "Ready", "", Green, 1);
@@ -446,6 +448,65 @@ namespace PerfSuite.Setup
             if (back) ShowFiles();
         }
 
+        // ---------------------------------------------------------------- BeamMP
+
+        string MpLauncher => Program.Testing ? (sample ? @"C:\Users\You\AppData\Roaming\BeamMP-Launcher\BeamMP-Launcher.exe" : null) : BeamMp.Launcher;
+
+        void ShowMp()
+        {
+            Go(mp);
+            mpRows.Children.Clear();
+            var launcher = MpLauncher; var server = game != null ? BeamMp.Server(game) : null; var current = server != null && BeamMp.Current(game);
+            mpGo.IsEnabled = launcher != null;
+            mpRows.Children.Add(FileRow(BeamMp.Exe, launcher ?? "Get it from beammp.com, or pick it if it's somewhere else", launcher != null ? "Change" : "Pick file", PickLauncher, launcher != null));
+            if (launcher == null) mpRows.Children.Add(FileRow("Get BeamMP", "It's free", "Open beammp.com", () => Open(BeamMp.Site)));
+            mpRows.Children.Add(FileRow("Your server, on this PC", server == null ? "Pick BeamMP-Server.exe, and setup copies the two files. It also keeps them up to date" : server + (current ? "" : "\nThe files there are older than yours"), server == null ? "Pick server" : current ? "Change" : "Update", () => { if (server != null && !current) UseServer(null); else PickServer(); }, current));
+            mpRows.Children.Add(FileRow("A server somewhere else", "Saves the two files to a folder. Put them in the server's Resources\\Client folder, then restart it", "Save files", SaveMods));
+            var note = Text("Everyone who joins gets the two files from the server. They do nothing without the suite: for ray tracing the other player runs this setup too. Ask first on servers that aren't yours.", 13, (Brush)Resources["Muted"]);
+            note.Margin = new Thickness(0, 14, 4, 0);
+            mpRows.Children.Add(note);
+        }
+
+        void PickLauncher()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Pick BeamMP-Launcher.exe", Filter = "BeamMP|BeamMP-Launcher*.exe" };
+            if (d.ShowDialog(this) != true) return;
+            BeamMp.Launcher = d.FileName;
+            ShowMp();
+        }
+
+        void PickServer()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Pick BeamMP-Server.exe or ServerConfig.toml in your server's folder", Filter = "BeamMP server|BeamMP-Server*;ServerConfig.toml|All files|*.*" };
+            if (d.ShowDialog(this) == true) UseServer(d.FileName);
+        }
+
+        async void UseServer(string picked)
+        {
+            if (await Work("Putting the mods on your server", s => { s.Ui.Step(20, "One moment"); if (picked != null) BeamMp.SetServer(s, picked); else BeamMp.Copy(s.G, BeamMp.Server(s.G)); s.Ui.Step(100, "Done"); })) ShowMp();
+        }
+
+        async void SaveMods()
+        {
+            var to = Path.Combine(Dlss5.Downloads, "For the BeamMP server");
+            if (!await Work("Saving the files", s => { BeamMp.Copy(s.G, to); s.Ui.Step(100, "Done"); })) return;
+            Open(to);
+            ShowMp();
+        }
+
+        // What BeamMP switched off in the last session, on again.
+        void Before() { try { if (game != null) foreach (var n in BeamMp.SwitchOn(game)) ((IUi)this).Log("Switched " + n + " on again after BeamMP"); } catch (Exception e) { ((IUi)this).Log("The game's list of mods wasn't changed: " + e.Message); } }
+
+        void PlayMp(object o, RoutedEventArgs e)
+        {
+            var launcher = MpLauncher;
+            if (launcher == null) { ShowMp(); return; }
+            if (Game.Running || BeamMp.Running) { Ask(Game.Running ? "BeamNG is already open" : "BeamMP is already open", "Close it first. BeamMP has to start the game itself.", "Start BeamMP", () => PlayMp(null, null), "Back"); return; }
+            Before();
+            try { BeamMp.Start(launcher); if (page == ask) ShowMp(); }
+            catch (Exception x) { Ask("BeamMP didn't start", x.Message, "Try again", () => PlayMp(null, null), "Back"); }
+        }
+
         // ---------------------------------------------------------------- the rest
 
         void Ask(string title, string text, string yes, Action act, string no) { askTitle.Text = title; askText.Text = text; askYes.Content = yes; askNo.Content = no; onYes = act; Go(ask); }
@@ -511,7 +572,7 @@ namespace PerfSuite.Setup
         }
 
         static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { } }
-        void Play(object o, RoutedEventArgs e) => Open("steam://rungameid/284160");
+        void Play(object o, RoutedEventArgs e) { Before(); Open("steam://rungameid/284160"); }
         void CancelWork(object o, RoutedEventArgs e) { running?.Cancel(); cancel.IsEnabled = false; busyText.Text = "Stopping"; }
         void MinimizeWindow(object o, RoutedEventArgs e) => WindowState = WindowState.Minimized;
         void CloseWindow(object o, RoutedEventArgs e) => Close();
@@ -567,11 +628,12 @@ namespace PerfSuite.Setup
             checks = new List<Check> { card };
             found = new List<string[]> { new[] { "310.6.0.0", @"D:\SteamLibrary\steamapps\common\Another Game\bin\nvngx_dlssd.dll" }, new[] { "310.2.1.0", @"C:\Users\You\Downloads\nvngx_dlssd.dll" } };
             Go(files); FileRows(); Shot("11-files");
+            ShowMp(); Shot("12-beammp");
             Go(busy); busyTitle.Text = "Installing"; Set(0.62, "62%", "", Green); busyText.Text = "Installing the add-ons and the F3 menu";
             foreach (var t in new[] { "Backed up your ReShade.ini", "Installed ReShade 6.9.1 with add-on support, from reshade.me", "Installed the add-ons and the F3 menu, version " + v2 }) ((IUi)this).Log(t);
             Shot("5-working");
             dlssText.Text = "Both come with a mod by Zip. Its license doesn't let us include it, so you download it once and setup does the rest."; dlssFile.Text = "Download \u201CZipNativDLSS Rtx5000\u201D, the one for your card"; dlssWatch.Text = @"Watching C:\Users\You\Downloads";
-            foreach (var p in new[] { home, files, busy, dlss, steam, done, ask }) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in new[] { home, files, mp, busy, dlss, steam, done, ask }) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
             page = dlss; Set(0.6, "DLSS 5", "Waiting for the download", Green); Shot("6-dlss5");
             ShowSteam(null); var q = new bool[29, 29]; var random = new Random(3);
             for (int y = 0; y < 29; y++) for (int x = 0; x < 29; x++) { bool F(int a, int b) => a >= 0 && b >= 0 && a < 7 && b < 7 && (a == 0 || a == 6 || b == 0 || b == 6 || (a > 1 && a < 5 && b > 1 && b < 5)); q[y, x] = (y < 8 && x < 8) || (y < 8 && x > 20) || (y > 20 && x < 8) ? F(y, x) || F(y, x - 22) || F(y - 22, x) : random.Next(2) == 0; }

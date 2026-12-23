@@ -172,8 +172,8 @@ function M.hasZip() return rawget(_G, 'beamngNativeController') ~= nil and M.zip
 function M.dlssPicked() return M.game('GraphicAntialiasType') == 'dlss' or tonumber(M.game('GraphicAntialias')) == 4 end
 function M.hdrOn() return M.game('GraphicHDREnabled') == true end
 
--- True on a BeamMP server. Read with rawget: indexing `extensions` would load an extension.
-function M.multiplayer()
+-- True on a BeamMP server, or while joining one. Read with rawget: indexing `extensions` would load an extension.
+function M.session()
   local mp = rawget(_G, 'MPCoreNetwork')
   if not mp then return false end
   for _, f in ipairs({ 'isMPSession', 'isGoingMPSession' }) do
@@ -184,6 +184,14 @@ function M.multiplayer()
   end
   return false
 end
+-- BeamMP switches off every mod the server doesn't hand out. What is loaded already would go on running, so the suite asks
+-- as well: it stays on only where the server hands out its zip.
+function M.allowed(zip)
+  local mods = rawget(_G, 'MPModManager')
+  local ok, v = pcall(function() return mods.isModAllowed('multiplayer' .. zip) end)
+  return ok and v == true
+end
+function M.multiplayer() return M.session() and not M.allowed('beamng_perfsuite') end
 
 function M.onExtensionLoaded() M.load() end
 

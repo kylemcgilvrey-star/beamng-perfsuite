@@ -48,6 +48,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.5.0, tested automatically only
+
+- BeamMP: the setup starts the game through BeamMP's launcher and puts the two mods on the user's own server. Ray tracing and the F3 menu work on servers that hand them out and stay off on others. BeamRT 0.3.4.
+
 ## New in 1.4.3, tested automatically only
 
 - BeamRT 0.3.3: no whitish film on tyres and black body parts. The user reported it with a picture of a rock crawler; the cause was reproduced in the self-test. See `beamrt/CHANGELOG.md`.
@@ -82,7 +86,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Zip's real download, about 350 MB. Version 1.0.0 would have refused it, because it now holds an unpacked mod. 1.1.0 is tested with
   a stand-in made after the file list on Nexus Mods.
 - RTX 20, 30 and 40 cards, a PC without Microsoft's C++ runtime, and Windows 10.
-- A BeamMP server. The switch-off is covered by the automatic tests only.
+- A BeamMP server. How it treats mods was read from BeamMP's source (December 2026) and is covered by automatic tests with stand-ins only.
 - Which DLSS 5 style is which was worked out by comparing pictures: 0 Default, 1 Natural, 2 Cinematic. NVIDIA's labels aren't in the files.
 ## To judge by eye
 
