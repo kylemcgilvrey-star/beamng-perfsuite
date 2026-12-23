@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Sun shadows are traced against the screen's triangles alone, without the shader in between, and car lookups stop at the last car in view. Less work per ray with the same picture; what it saves on an RTX card hasn't been measured.
+- The time limit for rays has a fourth step: reflections at half resolution, after everything else has been lowered.
+- Off for about 600 frames (safe mode, menus, a server without the mod): the video memory goes back to the game. Also when there wasn't enough of it.
+- First start: the preset follows the card and its memory. Settings that are already there stay. Cards with more than 12 GB may use 85% of their memory unless a limit was set.
+- Tested automatically only.
+
 ## 0.3.4
 
 - Works on BeamMP servers that hand out `beamrt.zip`. On all others it stays off, because BeamMP switches off mods the server doesn't provide. Tested automatically only.

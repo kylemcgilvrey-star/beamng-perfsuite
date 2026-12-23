@@ -25,8 +25,8 @@ struct Governor {
 
 // Keeps the rays within their time. Works in small steps and slowly, so the picture doesn't change back and forth.
 struct SpeedGovernor {
-    static constexpr int kSteps = 3;
-    int step = 0;           // 1: half the extra rays in dark places, 2: none of them, 3: GI at half resolution as well
+    static constexpr int kSteps = 4;
+    int step = 0;           // 1: half the extra rays in dark places, 2: none of them, 3: GI at half resolution, 4: reflections too
     double average = 0, over = 0, under = 0, wait = 20;
 
     bool tick(double ray_ms, double budget_ms, double dt) {
@@ -50,6 +50,7 @@ struct SpeedGovernor {
         if (step >= 1) p.gi_dark_rays = std::max(p.gi_rays, p.gi_dark_rays / 2);
         if (step >= 2) { p.gi_rays = 1; p.gi_dark_rays = 1; }
         if (step >= 3) p.gi_scale = std::min(p.gi_scale * 2, 8);
+        if (step >= 4) p.reflection_scale = std::max(p.reflection_scale, 2);   // last: they are what one looks at
     }
 };
 

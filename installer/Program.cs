@@ -11,7 +11,7 @@ namespace PerfSuite.Setup
         // Set by /test: the fake game folders in the automated tests may be used while the real game runs, and Steam is never asked.
         public static bool Testing;
 
-        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /check | /selftest | /pictures <folder>
+        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
         static int Main(string[] args)
@@ -19,7 +19,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -39,6 +39,8 @@ namespace PerfSuite.Setup
                 if (action == "/rayfiles") { foreach (var f in BeamRt.Found(game)) ui.Log(f[0] + "  " + f[1]); return 0; }
                 if (action == "/beammp-files") { ui.Log(BeamMp.Copy(game, Value(action) ?? throw new Exception("Which folder?")) + " copied"); return 0; }
                 if (action == "/switch-on") { ui.Log("Switched on: " + string.Join(", ", BeamMp.SwitchOn(game))); return 0; }
+                if (action == "/update") { Updater.Run(game, ui); return 0; }
+                if (action == "/finish-update") { Updater.Finish(game, ui); return 0; }
                 using (var s = new Installer(game, ui))
                     switch (action)
                     {
@@ -128,7 +130,8 @@ namespace PerfSuite.Setup
 
             // which card, which release
             Is(Game.SeriesFrom("NVIDIA GeForce RTX 5070") == 50 && Game.SeriesFrom("NVIDIA GeForce RTX 4060 Laptop GPU") == 40 && Game.SeriesFrom("NVIDIA GeForce RTX 2080 Ti") == 20, "card series");
-            Is(Game.SeriesFrom("NVIDIA RTX 5000 Ada Generation") == 0 && Game.SeriesFrom("NVIDIA GeForce GTX 1660") == 0, "no series for other cards");
+            Is(Game.SeriesFrom("NVIDIA TITAN RTX") == 20 && Game.SeriesFrom("Quadro RTX 4000") == 20 && Game.SeriesFrom("NVIDIA RTX A2000 12GB") == 30 && Game.SeriesFrom("NVIDIA RTX 4000 SFF Ada Generation") == 40 && Game.SeriesFrom("NVIDIA RTX PRO 6000 Blackwell Workstation Edition") == 50 && Game.SeriesFrom("NVIDIA GeForce RTX 3050 6GB Laptop GPU") == 30, "workstation and laptop cards");
+            Is(Game.SeriesFrom("NVIDIA GeForce GTX 1660") == 0 && Game.SeriesFrom("AMD Radeon RX 9070") == 0 && Game.SeriesFrom("NVIDIA T1000") == 0, "no series for other cards");
             Is(Equals(SelfUpdate.Newer("{\"tag_name\": \"v1.2.0\"}", new Version(1, 1, 0)), new Version(1, 2, 0)) && SelfUpdate.Newer("{\"tag_name\":\"v1.1.0\"}", new Version(1, 1, 0)) == null && SelfUpdate.Newer("{}", new Version(1, 1, 0)) == null, "newer release");
             Is(SelfUpdate.ShaFrom(new string('a', 64) + "  BeamNG-Performance-Suite-Setup.exe\r\n") == new string('A', 64) && SelfUpdate.ShaFrom("Not Found") == null, "checksum of a release");
 

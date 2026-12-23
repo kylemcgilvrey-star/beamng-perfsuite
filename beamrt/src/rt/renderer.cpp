@@ -159,10 +159,33 @@ bool Renderer::init(ID3D12Device* device, std::string& error) {
     return true;
 }
 
-void Renderer::retire(ID3D12Object* o) { if (o) retired_.push_back({o, frame_}); }
+void Renderer::retire(ID3D12Object* o) { if (o) retired_.push_back({o, tick_}); }
 void Renderer::collect(bool all) {
     for (size_t i = 0; i < retired_.size();)
-        if (all || frame_ > retired_[i].frame + kRing) { retired_[i].object->Release(); retired_[i] = retired_.back(); retired_.pop_back(); } else ++i;
+        if (all || tick_ > retired_[i].frame + kRing) { retired_[i].object->Release(); retired_[i] = retired_.back(); retired_.pop_back(); } else ++i;
+}
+
+// Gives the memory back that grows with the picture or holds the scene. The next record makes it again.
+void Renderer::free_targets() {
+    for (auto& t : tex_) { retire(t.res); t.res = nullptr; }
+    retire(denoised_.res);
+    denoised_.res = nullptr;
+    const auto let_go = [&](ID3D12Resource*& r) { retire(r); r = nullptr; };
+    let_go(blas_mesh_); let_go(blas_world_); let_go(tlas_); let_go(scratch_);
+    for (auto& b : blas_veh_) let_go(b);
+    w_ = h_ = out_w_ = out_h_ = step_ = 0;
+    memory_ = 0;
+    world_built_ = false;
+    first_ = true;
+    light_scale_ = 0;
+    std::fill(std::begin(veh_built_), std::end(veh_built_), false);
+}
+
+void Renderer::rest() {
+    if (!dev_) return;
+    ++tick_;
+    if (++idle_ == 600 && w_) free_targets();
+    collect(false);
 }
 
 // The caller makes sure the GPU is done with everything (the device or the swap chain is going away).
@@ -177,7 +200,8 @@ void Renderer::release() {
     drop(cb_); drop(inst_); drop(readback_); drop(ts_read_); drop(ts_); drop(heap_); drop(root_); drop(dev_);
     cb_map_ = inst_map_ = nullptr;
     w_ = h_ = out_w_ = out_h_ = step_ = 0;
-    memory_ = frame_ = probe_seen_ = stamped_ = 0;
+    memory_ = frame_ = probe_seen_ = stamped_ = tick_ = 0;
+    idle_ = 0;
     world_built_ = false;
     first_ = true;
     light_scale_ = 0;
@@ -258,7 +282,7 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
         scratch_ = ok ? buffer(scratch_mesh_ + scratch_world_ + scratch_veh_ * (BRT_VEHICLES + 1), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, L"BeamRT build scratch") : nullptr;
         ok = ok && scratch_;
     }
-    if (!ok) { error = "Not enough video memory for the ray tracing buffers"; return false; }
+    if (!ok) { free_targets(); error = "Not enough video memory for the ray tracing buffers"; return false; }
     w_ = in.width; h_ = in.height; out_w_ = ow; out_h_ = oh; step_ = step;
     // Counted anew, because replaced buffers are only released later.
     memory_ = 0;
@@ -329,7 +353,7 @@ void Renderer::write_descriptors(const FrameInputs& in) {
 // Each car keeps its place in the cache for as long as it is around. Returns the places that have to start empty.
 uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
     uint32_t clear = 0;
-    c.counts.x = BRT_VEHICLES;
+    c.counts.x = 0;   // places to look through: up to the last one in use
     if (!in.scene) return 0;
     bool taken[BRT_VEHICLES] = {};
     int place[ScenePacket::kVehicles];
@@ -364,6 +388,7 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
         c.veh_y[s] = v4(v.y);
         c.veh_half[s] = v4(v.half, 1);
         veh_seen_[s] = frame_ + 1;
+        c.counts.x = std::max(c.counts.x, uint32_t(s) + 1);
     }
     int wheels = 0;
     for (int i = 0; i < in.scene->wheels; ++i) {
@@ -434,6 +459,8 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     ID3D12GraphicsCommandList4* l = nullptr;
     if (FAILED(base->QueryInterface(IID_PPV_ARGS(&l)))) { error = "This command list can't trace rays"; return nullptr; }
     struct Done { ID3D12GraphicsCommandList4* l; ~Done() { l->Release(); } } done{l};
+    ++tick_;
+    idle_ = 0;
     collect(false);
     if (!make_targets(in, p.mesh_step, error)) return nullptr;
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;

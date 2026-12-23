@@ -48,6 +48,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.6.0, tested automatically only
+
+- Updates by itself: the add-on starts setup's copy in the user folder with the game, the new version installs after the game closes. 1.5.0 and older only find it when setup is opened.
+- All RTX generations: workstation, TITAN and laptop cards are recognised, ray tracing picks its first preset by card, DLSS 4 instead of 4.5 is the default model on RTX 20 and 30. No card other than the RTX 5070 has been tried.
+- BeamRT 0.4.0: see `beamrt/CHANGELOG.md`.
+
 ## New in 1.5.0, tested automatically only
 
 - BeamMP: the setup starts the game through BeamMP's launcher and puts the two mods on the user's own server. Ray tracing and the F3 menu work on servers that hand them out and stay off on others. BeamRT 0.3.4.
@@ -85,7 +91,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The Steam sign-in by QR code (needs the owner's phone).
 - Zip's real download, about 350 MB. Version 1.0.0 would have refused it, because it now holds an unpacked mod. 1.1.0 is tested with
   a stand-in made after the file list on Nexus Mods.
-- RTX 20, 30 and 40 cards, a PC without Microsoft's C++ runtime, and Windows 10.
+- RTX 20, 30 and 40 cards, workstation cards, the choice of preset for them, a PC without Microsoft's C++ runtime, and Windows 10.
 - A BeamMP server. How it treats mods was read from BeamMP's source (December 2026) and is covered by automatic tests with stand-ins only.
 - Which DLSS 5 style is which was worked out by comparing pictures: 0 Default, 1 Natural, 2 Cinematic. NVIDIA's labels aren't in the files.
 ## To judge by eye

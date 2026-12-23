@@ -233,6 +233,24 @@ local w = files['/settings/perfsuite/framewarp_status.json'].advanced
 check(w.HudEnable == 0 and w.MaxAngle == 12 and w.PresentMode == 0, 'advanced Frame Warp settings arrive')
 check(files['/settings/perfsuite/framewarp_request.json'].advancedSeq == '' and next(files['/settings/perfsuite/framewarp_request.json'].advanced) == nil, 'and nothing is left to apply at the next start')
 
+-- the model that suits the card
+pfs_core.set('dlss', 'model', 0)
+local gpu = pfs_status.suite.gpu
+local keepSeries = gpu.series
+gpu.series = 20 check(pfs_remote.model45() == 4, 'DLSS 4 on RTX 20') gpu.series = 30 check(pfs_remote.model45() == 4, 'and on RTX 30')
+gpu.series = 40 check(pfs_remote.model45() == 1, 'DLSS 4.5 on RTX 40') gpu.series = 50 check(pfs_remote.model45() == 1, 'and on RTX 50')
+gpu.series = 20 pfs_core.set('dlss', 'model', 2) check(pfs_remote.model45() == 2, 'the user\'s own choice counts')
+gpu.series = keepSeries pfs_core.set('dlss', 'model', 4)
+-- updates
+pfs_core.set('menu', 'tab', 'help')
+files['/settings/perfsuite/update.json'] = { state = 'ready', version = '9.9.9', text = '' } run(11) draw()
+check(said('9.9.9 is ready'), 'an update that waits is shown')
+files['/settings/perfsuite/update.json'] = { state = 'installed', version = '9.9.9', text = '' } run(11)
+check(files['/settings/perfsuite/update.json'].state == 'seen', 'and named once after it')
+checks_['Automatic updates'] = false draw() run(1)
+check(files['/settings/perfsuite/suite_request.json'].updates == false, 'updates can be switched off')
+checks_['Automatic updates'] = nil pfs_core.set('menu', 'updates', true) run(1)
+
 -- LOD
 pfs_core.applyLodPreset('Ultra')
 check(near(vars['$pref::TS::detailAdjust'], 10), 'Ultra changes the variables')

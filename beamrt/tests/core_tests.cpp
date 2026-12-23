@@ -1,6 +1,7 @@
 // Unit tests for the platform-independent parts. Synthetic frames with a known answer; run anywhere.
 #include "../src/core/budget.hpp"
 #include "../src/core/conventions.hpp"
+#include "../src/core/gpu.hpp"
 #include "../src/core/preset.hpp"
 #include "../src/core/scene_packet.hpp"
 #include <cstdio>
@@ -186,6 +187,19 @@ int main(int argc, char** argv) {
         g.step = 3; g.ease(p);
         CHECK(p.gi_dark_rays == 1 && p.gi_scale == 2 && p.reflections && p.reflection_scale == 1);
         CHECK(g.tick(14, 0, 0.016) && g.step == 0);
+    }
+    {
+        SpeedGovernor g;
+        Preset p;
+        g.step = 4; g.ease(p);
+        CHECK(p.reflections && p.reflection_scale == 2);
+        const auto first = [](const char* n, double mb) { return std::string(first_preset(n, mb)); };
+        CHECK(first("NVIDIA GeForce RTX 5070", 12227) == "Quality" && first("NVIDIA GeForce RTX 4090", 24564) == "Quality" && first("NVIDIA GeForce RTX 3080", 10240) == "Quality");
+        CHECK(first("NVIDIA GeForce RTX 5060 Ti", 16384) == "Balanced" && first("NVIDIA GeForce RTX 3060 Ti", 8192) == "Balanced" && first("NVIDIA GeForce RTX 2080 Ti", 11264) == "Balanced");
+        CHECK(first("NVIDIA GeForce RTX 3060", 12288) == "Performance" && first("NVIDIA GeForce RTX 2060", 6144) == "Performance" && first("NVIDIA GeForce RTX 3050 Laptop GPU", 4096) == "Performance");
+        CHECK(first("NVIDIA GeForce RTX 4070 Laptop GPU", 8188) == "Balanced" && first("NVIDIA GeForce RTX 5070 Ti Laptop GPU", 12227) == "Balanced");
+        CHECK(first("NVIDIA RTX 6000 Ada Generation", 49140) == "Balanced" && first("NVIDIA TITAN RTX", 24576) == "Balanced");
+        CHECK(vram_limit(10240, 12227) == 10240 && vram_limit(10240, 24000) == 20400 && vram_limit(6000, 24000) == 6000);
     }
     {   // Settings saved by 0.1.0 have no version: the user's own values stay, the sampling is brought up to date.
         Preset old, fresh;

@@ -83,10 +83,17 @@ function M.setDlssMode(mode)
   if C().hasZip() then C().setZip('nr', mode == '5') end
   M.keepModel()
 end
+-- NVIDIA made the DLSS 4.5 models for RTX 40 and newer. RTX 20 and 30 cards have no FP8 and lose much of the gain with them.
+function M.olderCard() local g = S().suite and S().suite.gpu local n = g and tonumber(g.series) or 0 return n == 20 or n == 30 end
+function M.model45()
+  local m = C().get('dlss', 'model')
+  if m ~= 0 then return m end
+  return M.olderCard() and 4 or 1
+end
 -- Also follows when DLSS 5 is switched in its own mod.
 function M.keepModel()
   if M.get('rt', 'dlssModel') == nil then return end
-  M.set('rt', 'dlssModel', M.dlssMode() == '5' and 4 or C().get('dlss', 'model'))
+  M.set('rt', 'dlssModel', M.dlssMode() == '5' and 4 or M.model45())
 end
 
 local function tickModel(dt)

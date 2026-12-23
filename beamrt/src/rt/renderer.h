@@ -54,6 +54,7 @@ public:
     ID3D12Resource* record(ID3D12GraphicsCommandList* list, const FrameInputs& in, const Preset& preset, int gi_step,
                            const std::function<bool(ID3D12GraphicsCommandList4*, const DenoiseInputs&)>& denoise, bool noisy_ok, std::string& error);
 
+    void rest();                              // instead of record in a frame without ray tracing; after 600 the memory is given back
     bool read_probe(ProbeData& out);          // the newest finished grid, once
     struct Times { double rt = 0, denoise = 0, total = 0; };
     Times times(uint64_t ticks_per_second);
@@ -68,6 +69,7 @@ private:
 
     ID3D12Resource* buffer(uint64_t size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, const wchar_t* name);
     bool make_targets(const FrameInputs& in, int mesh_step, std::string& error);
+    void free_targets();
     void retire(ID3D12Object* o);
     void collect(bool all);
     void to(Tex& t, D3D12_RESOURCE_STATES s);
@@ -92,7 +94,8 @@ private:
     std::vector<D3D12_RESOURCE_BARRIER> pending_;
     std::vector<Retired> retired_;
     uint32_t w_ = 0, h_ = 0, out_w_ = 0, out_h_ = 0, step_ = 0;
-    uint64_t frame_ = 0, probe_seen_ = 0, memory_ = 0;
+    uint64_t frame_ = 0, probe_seen_ = 0, memory_ = 0, tick_ = 0;   // frame_: recorded ones, tick_: all
+    int idle_ = 0;
     bool world_built_ = false, first_ = true;
     uint64_t stamped_ = 0;
     uint32_t light_scale_ = 0;   // GI scale of the remembered light, 0 without one

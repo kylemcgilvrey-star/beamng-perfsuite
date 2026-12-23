@@ -197,7 +197,8 @@ namespace PerfSuite.Setup
 
         // ---------------------------------------------------------------- install
 
-        public void Install()
+        // quiet: an update by itself. It changes files only and leaves the game's settings as the user has them.
+        public void Install(bool quiet = false)
         {
             if (Version.TryParse(G.Version(), out var there) && there > Util.AppVersion)
                 throw new Exception("Version " + there + " is installed, which is newer than this setup (" + Util.AppVersion + "). Get the newest setup instead.");
@@ -208,25 +209,28 @@ namespace PerfSuite.Setup
             foreach (var h in G.Clashes()) Retire("file", h, "a hook that clashes", restore: true);
             Ui.Step(12, "Setting up ReShade");
             ReShade();
-            VcRuntime.Install(this);
+            if (!quiet) VcRuntime.Install(this);   // Windows asks for permission there
             Ui.Step(35, "Installing the add-ons and the F3 menu");
             foreach (var f in new[] { "BNGPerfSuite.addon64", "BNGFrameWarp.addon64", "BNGFrameWarp_input.exe", "BNGFrameWarp-LICENSE.txt", "BNGFrameWarp-THIRD_PARTY_NOTICES.md" })
                 Place(() => Util.Resource("payload/" + f), "file", f);
             Place(() => Util.Resource("payload/beamng_perfsuite.zip"), "user", @"mods\beamng_perfsuite.zip");
             foreach (var f in new[] { "beamctl.ps1", "beamctl.cmd" }) Place(() => Util.Resource("payload/" + f), "user", @"beamctl\" + f);
+            // For automatic updates. When that copy is the one running, it is in place already.
+            var me = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (!me.Is(G.InUser(Updater.Copy))) Place(() => Util.Open(me), "user", Updater.Copy);
             Ui.Log("Installed the add-ons and the F3 menu, version " + Util.AppVersion);
-            Dlss5.Enable(this);
+            if (!quiet) Dlss5.Enable(this);
             M.Set("version", "suite", Util.AppVersion.ToString());
             M.Save();
-            Ui.Log(SetGame("GraphicAntialias", "4", "GraphicAntialiasType", "\"dlss\"", "GraphicDisplayModes", "\"Borderless\"") ? "Turned on DLSS and Borderless in BeamNG's settings" : "BeamNG already uses DLSS and Borderless");
-            Dlss5.Settings(this);
+            if (!quiet) Ui.Log(SetGame("GraphicAntialias", "4", "GraphicAntialiasType", "\"dlss\"", "GraphicDisplayModes", "\"Borderless\"") ? "Turned on DLSS and Borderless in BeamNG's settings" : "BeamNG already uses DLSS and Borderless");
+            if (!quiet) Dlss5.Settings(this);
             M.Save();
             Ui.Step(75, "Looking for NVIDIA's Frame Warp file");
             if (!G.HasLatewarp && !Program.Testing && LatewarpOnThisPc() is string found) UseLatewarp(found);
             SpreadLatewarp();
             M.Save();
             Ui.Step(85, "Installing ray tracing");
-            BeamRt.Install(this);   // last: it puts Ray Reconstruction next to every DLSS file, and a problem there leaves the rest in place
+            if (!quiet || BeamRt.Version(G) != null) BeamRt.Install(this);   // last: it puts Ray Reconstruction next to every DLSS file, and a problem there leaves the rest in place
             // The server's copies have to match the add-ons.
             var server = M.Items.Where(i => i[0] == "beammp").Select(i => i[1]).FirstOrDefault();
             if (server != null)
@@ -451,6 +455,8 @@ namespace PerfSuite.Setup
             foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(G.In(d));
             Dlss5.Tidy(this);
             BeamMp.Remove(this);
+            Updater.Remove(G);
+            Tidy(G.InUser("perfsuite"));
             M.Delete();
             Game.Forget();
             if (Directory.Exists(G.In(BackupRoot))) Ui.Log("Parts of older versions are still in " + G.In(BackupRoot) + ". You can delete that folder");

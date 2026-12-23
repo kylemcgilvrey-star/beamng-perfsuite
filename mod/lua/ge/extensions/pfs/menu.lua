@@ -178,7 +178,7 @@ local function remote(which, list)
   end
 end
 
-local MODELS = { { 1, 'Recommended', 'M, and L for Ultra Performance' }, { 2, 'M', 'Always model M' }, { 3, 'L', 'Always model L: the heaviest' },
+local MODELS = { { 0, 'Automatic', 'What suits your card: DLSS 4.5 on RTX 40 and 50, DLSS 4 on RTX 20 and 30' }, { 1, 'DLSS 4.5', 'M, and L for Ultra Performance' }, { 2, 'M', 'Always model M' }, { 3, 'L', 'Always model L: the heaviest' },
   { 4, 'DLSS 4', 'The older model K: lighter still, softer in motion' } }
 local MODEL_TEXT = {
   active = { GOOD, 'Working.' }, starting = { MUTED, 'DLSS is starting again with this model. The picture blinks once or twice.' },
@@ -204,6 +204,7 @@ local function upscalerModel()
   if r.get('rt', 'dlssModel') == nil then muted('The DLSS 4.5 model needs BeamRT 0.2.0 or newer, and it isn\'t running. DLSS uses its own choice.') return end
   local m = choice('dlssmodel', MODELS, c.get('dlss', 'model'), 'DLSS 4.5 model')
   if m then c.set('dlss', 'model', m); r.keepModel() end
+  if r.olderCard() then muted('The DLSS 4.5 models cost much more on RTX 20 and 30 cards. Automatic uses DLSS 4 there.') end
   modelState()
 end
 
@@ -285,7 +286,7 @@ local RT_ADVANCED = {
   { 'meshStep', 'Screen mesh, pixels between points', 2, 8, 1, '%.0f', 'Lower follows shapes more closely and costs more' },
   { 'cacheRange', 'Remembered surroundings', 50, 1000, 10, '%.0f m' }, { 'cacheRefresh', 'Frames between their updates', 1, 8, 1 },
   { 'rayBudgetMs', 'Time limit for the rays', 0, 30, 0.5, '%.1f ms', 'Over it, dark places get fewer rays, then GI goes to half resolution. It comes back by itself. 0 is no limit' },
-  { 'vramBudgetMB', 'Video memory budget', 4096, 16384, 256, '%.0f MB', 'Over it for 3 seconds, GI goes down one step' },
+  { 'vramBudgetMB', 'Video memory budget', 4096, 16384, 256, '%.0f MB', 'Over it for 3 seconds, GI goes down one step. At 10240, cards with more than 12 GB may use 85% of theirs' },
 }
 local VIEWS = { 'Off', 'Diffuse albedo', 'Specular albedo', 'Normals', 'Roughness', 'Motion vectors', 'Linear depth', 'Noisy GI', 'Noisy reflections', 'Denoised light',
   'Shadows', 'Reflection distance', 'Which car', 'Noisy light, all', 'Light taken out', 'Normal buffer candidate' }
@@ -483,6 +484,12 @@ local function tabHelp()
   heading('Versions')
   muted(string.format('Suite %s   Suite add-on %s   Frame Warp %s', c.VERSION, s.suite and s.suite.version or '-', s.warp and s.warp.version or '-'))
   muted(string.format('BeamRT %s   BeamNG %s   DLSS 5 mod %s', s.rt and tostring(s.rt.version) or '-', tostring(beamng_versionb or '?'), s.zip and tostring(s.zip.version or 'running') or '-'))
+  local u = s.update
+  if u and u.state == 'ready' then text('Version ' .. tostring(u.version) .. ' is ready. It installs when you close the game.', GOOD)
+  elseif u and u.state == 'manual' then text('Version ' .. tostring(u.version) .. ' is out. Open the suite\'s setup to install it: Windows asks for permission there.', WARN)
+  elseif u and u.state == 'failed' then text('The update to ' .. tostring(u.version) .. ' didn\'t work: ' .. tostring(u.text), WARN) end
+  local up = check('mupd', 'Automatic updates', c.get('menu', 'updates'), 'Asks GitHub for a newer version when the game starts, and installs it after you close the game. Nothing about you or your PC is sent')
+  if up ~= nil then c.set('menu', 'updates', up) end
   heading('Diagnostics')
   if im.Button('Run diagnostics##diag') then
     local _, copied = extensions.pfs_diagnostics.run()

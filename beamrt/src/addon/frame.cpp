@@ -32,7 +32,10 @@ void Frame::start(const std::wstring& bin64) {
         settings_.show_noisy = v["showNoisy"].as_bool(false);
     }
     // active.json holds the preset with the user's changes, the files in presets\ stay as they were installed.
-    if (!pfs::read_file(folder_ + L"active.json", text) || !preset_.load(text)) load_preset(settings_.preset);
+    if (!pfs::read_file(folder_ + L"active.json", text) || !preset_.load(text)) {   // new here: the card decides, once it is known
+        load_preset(settings_.preset, false);
+        first_start_ = true;
+    }
     else if (preset_.version < Preset::kVersion) {
         Preset fresh;
         if (pfs::read_file(folder_ + L"presets\\" + wide(preset_.name) + L".json", text)) fresh.load(text);
@@ -70,19 +73,20 @@ std::vector<std::string> Frame::presets() {
     for (const char* n : {"Cinematic", "Quality", "Balanced", "Performance"}) if (pfs::write_time(folder_ + L"presets\\" + wide(n) + L".json")) r.push_back(n);
     return r;
 }
-bool Frame::load_preset(const std::string& name) {
+bool Frame::load_preset(const std::string& name, bool save) {
     std::string text;
     Preset p;
     if (!pfs::read_file(folder_ + L"presets\\" + wide(name) + L".json", text) || !p.load(text)) { warn("preset %s is missing or damaged, using the built-in Quality values", name.c_str()); return false; }
     p.name = name;
-    set_preset(p);
+    set_preset(p, save);
     Settings s = settings();
-    if (s.preset != name) { s.preset = name; set_settings(s); }
+    if (save && s.preset != name) { s.preset = name; set_settings(s); }
     return true;
 }
 Preset Frame::preset() { std::lock_guard<std::mutex> lock(m_); return preset_; }
 void Frame::set_preset(const Preset& p, bool save) {
     { std::lock_guard<std::mutex> lock(m_); preset_ = p; }
+    if (save) first_start_ = false;
     if (save && !folder_.empty() && !pfs::write_file(folder_ + L"active.json", p.json())) warn("BeamRT\\active.json can't be written");
 }
 Settings Frame::settings() { std::lock_guard<std::mutex> lock(m_); return settings_; }
@@ -217,8 +221,36 @@ void Frame::device_lost_or_gone(bool idle) {
     output_ = color_ = nullptr;
     refused_ = false; tries_ = 0;
     if (adapter_) adapter_->Release();
-    adapter_ = nullptr; adapter_tried_ = false;
+    adapter_ = nullptr; card_mb_ = 0;
     reset_ = true;
+}
+
+// Once per device: making a factory goes through every mod that hooks DXGI and can take milliseconds.
+void Frame::find_card(ID3D12Device* dev) {
+    IDXGIFactory4* f = nullptr;
+    using Create = HRESULT(WINAPI*)(REFIID, void**);
+    const HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
+    const auto create = dxgi ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dxgi, "CreateDXGIFactory1"))) : nullptr;
+#if defined(_MSC_VER)
+    const LUID id = dev->GetAdapterLuid();
+#else
+    LUID id; dev->GetAdapterLuid(&id);
+#endif
+    if (create && SUCCEEDED(create(IID_PPV_ARGS(&f)))) { f->EnumAdapterByLuid(id, IID_PPV_ARGS(&adapter_)); f->Release(); }
+    IDXGIAdapter1* a = nullptr;
+    DXGI_ADAPTER_DESC1 d{};
+    if (!adapter_ || FAILED(adapter_->QueryInterface(IID_PPV_ARGS(&a)))) return;
+    if (SUCCEEDED(a->GetDesc1(&d))) {
+        const std::string name = utf8(d.Description);
+        card_mb_ = double(d.DedicatedVideoMemory) / 1048576;
+        info("%s, %.0f MB", name.c_str(), card_mb_);
+        if (first_start_) {
+            const std::string pick = first_preset(name, card_mb_);
+            info("first start on this card: preset %s", pick.c_str());
+            load_preset(pick);
+        }
+    }
+    a->Release();
 }
 
 // ---------------------------------------------------------------- render thread, in front of the upscaler
@@ -286,6 +318,11 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     ++fps_n_;
     if (now - fps_from_ > 1) { std::lock_guard<std::mutex> lock(m_); status_.fps = fps_n_ / (now - fps_from_); fps_from_ = now; fps_n_ = 0; }
 
+    // Without drawing for a while, the video memory goes back to the game.
+    struct Rest {
+        Frame& f; const uint64_t was;
+        ~Rest() { if (f.renderer_.frame() != was) return; f.renderer_.rest(); std::lock_guard<std::mutex> lock(f.m_); f.status_.own_vram = double(f.renderer_.memory()) / 1048576; }
+    } rest{*this, renderer_.frame()};
     Preset p = preset();
     const Settings set = settings();
     const int view = debug_view;
@@ -335,6 +372,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
             return nullptr;
         }
         device_ = dev;
+        find_card(dev);
         info("ray tracing ready after %.0f ms", (seconds() - t) * 1000);
     }
 
@@ -386,20 +424,6 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     static double used = 0, budget = 0;
     if (now - vram_at > 0.5) {
         vram_at = now;
-        // Found once: making a factory goes through every mod that hooks DXGI and can take milliseconds.
-        if (!adapter_ && !adapter_tried_) {
-            adapter_tried_ = true;
-            IDXGIFactory4* f = nullptr;
-            using Create = HRESULT(WINAPI*)(REFIID, void**);
-            const HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
-            const auto create = dxgi ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dxgi, "CreateDXGIFactory1"))) : nullptr;
-#if defined(_MSC_VER)
-            const LUID id = dev->GetAdapterLuid();
-#else
-            LUID id; dev->GetAdapterLuid(&id);
-#endif
-            if (create && SUCCEEDED(create(IID_PPV_ARGS(&f)))) { f->EnumAdapterByLuid(id, IID_PPV_ARGS(&adapter_)); f->Release(); }
-        }
         DXGI_QUERY_VIDEO_MEMORY_INFO m{};
         if (adapter_ && SUCCEEDED(adapter_->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &m))) { used = double(m.CurrentUsage) / 1048576; budget = double(m.Budget) / 1048576; }
         if (const HRESULT gone = dev->GetDeviceRemovedReason(); FAILED(gone)) {
@@ -411,7 +435,8 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
             return nullptr;
         }
     }
-    governor_.budget_mb = budget > 0 ? std::min(double(p.vram_budget_mb), budget) : p.vram_budget_mb;
+    const double limit = vram_limit(p.vram_budget_mb, card_mb_);
+    governor_.budget_mb = budget > 0 ? std::min(limit, budget) : limit;
     if (governor_.tick(used, dt)) warn("video memory %.0f of %.0f MB: GI quality step is now %d (0 is full)", used, governor_.budget_mb, governor_.step);
     const auto t = renderer_.times(hz_);
     if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt)) info("rays take %.1f of %.1f ms: GI savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);

@@ -13,9 +13,10 @@ local SCHEMA = {
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
     greeted = { false },
+    updates = { true }, -- setup looks for a newer version when the game starts and installs it after the game closes
   },
   dlss = {
-    model = { 1, min = 1, max = 4 }, -- the upscaler's model while DLSS 5 is off, BeamRT's numbers: 1 DLSS 4.5, 2 M, 3 L, 4 DLSS 4
+    model = { 0, min = 0, max = 4 }, -- the upscaler's model while DLSS 5 is off. 0 what suits the card, else BeamRT's numbers: 1 DLSS 4.5, 2 M, 3 L, 4 DLSS 4
   },
   reflex = {
     mode = { 'on', { 'off', 'on', 'boost' } },

@@ -13,11 +13,15 @@ namespace PerfSuite.Setup
         static string Me => Assembly.GetExecutingAssembly().Location;
         static string Old => Me + ".old";
 
+        // The automatic tests put a made-up release in a folder.
+        static string Feed => Program.Testing ? Environment.GetEnvironmentVariable("PERFSUITE_TEST_FEED") : null;
+
         // The newest release when it is newer than this setup, else null. Also null without a connection.
         public static Version Check()
         {
             try
             {
+                if (Feed != null) return Newer(File.ReadAllText(Path.Combine(Feed, "latest.json")), Util.AppVersion);
                 var t = Installer.Http.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest");
                 return t.Wait(8000) ? Newer(t.Result, Util.AppVersion) : null;
             }
@@ -36,13 +40,20 @@ namespace PerfSuite.Setup
             return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
         }
 
-        // Downloads the new setup, puts it where this one is, and starts it. The caller closes this one.
-        public static void Run(Version v, string args)
+        // The new setup, checked against its published checksum.
+        public static byte[] Download(Version v)
         {
             var from = "https://github.com/" + Repo + "/releases/download/v" + v + "/";
-            var sha = ShaFrom(Installer.Http.GetStringAsync(from + "SHA256.txt").GetAwaiter().GetResult()) ?? throw new Exception("The new version has no checksum, so it wasn't used.");
-            var bytes = Installer.Http.GetByteArrayAsync(from + File_).GetAwaiter().GetResult();
+            var sha = ShaFrom(Feed != null ? File.ReadAllText(Path.Combine(Feed, "SHA256.txt")) : Installer.Http.GetStringAsync(from + "SHA256.txt").GetAwaiter().GetResult()) ?? throw new Exception("The new version has no checksum, so it wasn't used.");
+            var bytes = Feed != null ? File.ReadAllBytes(Path.Combine(Feed, File_)) : Installer.Http.GetByteArrayAsync(from + File_).GetAwaiter().GetResult();
             using (var s = new MemoryStream(bytes)) if (Util.Sha(s) != sha) throw new Exception("The new version's download is damaged. Try again.");
+            return bytes;
+        }
+
+        // Puts the new setup where this one is, and starts it. The caller closes this one.
+        public static void Run(Version v, string args)
+        {
+            var bytes = Download(v);
             var target = Me;
             try
             {

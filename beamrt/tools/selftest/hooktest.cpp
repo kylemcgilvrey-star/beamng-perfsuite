@@ -147,6 +147,13 @@ int main(int argc, char** argv) {
     f.safe_mode(false);
     for (int i = 0; i < 3; ++i) frame();
     check(f.status().drawing, "and back on");
+    check(f.status().own_vram > 1, "it uses video memory", f.status().own_vram, 1);
+    f.safe_mode(true);
+    for (int i = 0; i < 620; ++i) frame();
+    check(f.status().own_vram == 0, "after a while off the video memory is given back", f.status().own_vram, 0);
+    f.safe_mode(false);
+    for (int i = 0; i < 6; ++i) frame();
+    check(f.status().drawing && difference() > 0.05 && f.status().own_vram > 1, "and taken again when it's back on");
     flags = 4;
     frame();
     check(difference() == 0 && f.status().state == "Off", "multiplayer switches it off");

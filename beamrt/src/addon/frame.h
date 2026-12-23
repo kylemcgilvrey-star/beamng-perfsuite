@@ -1,6 +1,7 @@
 #pragma once
 // Decides once per frame whether and how BeamRT draws, and keeps what the overlay shows. No ReShade types in here.
 #include "../core/budget.hpp"
+#include "../core/gpu.hpp"
 #include "../core/preset.hpp"
 #include "buffers.h"
 #include "ngx.h"
@@ -42,7 +43,7 @@ public:
 
     Preset preset(); void set_preset(const Preset& p, bool save = true);
     Settings settings(); void set_settings(const Settings& s);
-    std::vector<std::string> presets(); bool load_preset(const std::string& name);
+    std::vector<std::string> presets(); bool load_preset(const std::string& name, bool save = true);
     Status status();
     void set_roles(const buffers::Roles& r);
     std::string menu_status();                      // for the F3 menu, the inside of a JSON object
@@ -77,7 +78,9 @@ private:
     int tries_ = 0;
     void refuse(double now);
     IDXGIAdapter3* adapter_ = nullptr;   // for the video memory
-    bool adapter_tried_ = false;
+    double card_mb_ = 0;
+    std::atomic<bool> first_start_{false};   // no settings yet: the card picks the preset
+    void find_card(ID3D12Device* dev);
     std::atomic<uint64_t> presents_{0};
     std::atomic<ID3D12CommandQueue*> queue_{nullptr};
     std::atomic<uint64_t> hz_{0};

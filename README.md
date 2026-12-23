@@ -43,12 +43,17 @@ None of this has been tried on a real server yet.
 | Card | What works |
 | --- | --- |
 | RTX 50 | Everything. Tested on an RTX 5070 |
-| RTX 20, 30, 40 | The menu, overlay, Reflex and level of detail should work, but haven't been tested. Zip's DLSS 5 and frame generation are experimental there and optional |
+| RTX 20, 30, 40, laptops, TITAN RTX, RTX workstation cards | Supported, but not yet tested on a real card. Ray tracing starts with the preset that suits the card, and DLSS with DLSS 4 on RTX 20 and 30. Zip's DLSS 5 and frame generation are experimental there and optional |
 | Other cards | Not supported |
 
 ## Updates
 
-The installer looks for a newer version of itself each time it starts and can replace itself. It also shows the version of
+The suite updates itself, from version 1.6.0 on. When the game starts, it asks GitHub whether there is a newer release, downloads
+it and checks it against its checksum. It installs after you close the game, and keeps your settings. Nothing about you or your PC
+is sent. F3, Help shows a waiting update and has the switch, *Automatic updates*. If Windows needs permission for the game folder,
+it only tells you, and you open the installer yourself.
+
+The installer also looks for a newer version of itself each time you open it. It shows the version of
 every part, updates ReShade, the menu and the add-ons, removes older versions (FrameWarp for BeamNG, Reflex2Warp) and keeps your
 settings. When Zip releases a new version, download it and open the installer: it sees it.
 ## What is in here

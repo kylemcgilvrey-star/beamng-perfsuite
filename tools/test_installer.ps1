@@ -248,6 +248,43 @@ $diff = Compare-Object $before (Get-Tree $g)
 Test-That (-not $diff) "one uninstall removes both: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 Test-That (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BeamRT')) "BeamRT's entry in the Apps list is gone"
 
+# ---- an update by itself, with a made-up release: setup with a few bytes more
+$g = New-Game auto; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
+$before = Get-Tree $g
+Invoke-Setup install $at
+$copy = "$u\perfsuite\Setup.exe"; $note = "$u\settings\perfsuite\update.json"
+Test-That ((Get-FileHash $copy).Hash -eq (Get-FileHash $exe).Hash) 'setup leaves a copy of itself'
+$feed = "$root\feed"; New-Item -ItemType Directory $feed | Out-Null
+$new = "$feed\BeamNG-Performance-Suite-Setup.exe"
+[IO.File]::WriteAllBytes($new, [IO.File]::ReadAllBytes($exe) + [byte[]](1, 2, 3))
+Set-File "$feed\latest.json" '{"tag_name": "v99.0.0"}'
+$env:PERFSUITE_TEST_FEED = $feed
+$installed = $exe; $exe = $copy   # as the add-on does it
+Set-File "$feed\SHA256.txt" "$('0' * 64)  BeamNG-Performance-Suite-Setup.exe"
+Invoke-Setup update $at 1
+Test-That ((Get-Content $note -Raw) -match '"failed"' -and -not (Test-Path "$u\perfsuite\Setup-99.0.0.exe")) 'a download with the wrong checksum is refused'
+Set-File "$feed\SHA256.txt" "$((Get-FileHash $new).Hash)  BeamNG-Performance-Suite-Setup.exe"
+Set-File "$u\settings\perfsuite\suite_request.json" '{"updates":false}'
+Invoke-Setup update $at
+Test-That ($text -match 'updates are off' -and -not (Test-Path "$u\perfsuite\Setup-99.0.0.exe")) 'switched off, nothing is downloaded'
+Set-File "$u\settings\perfsuite\suite_request.json" '{"updates":true}'
+Set-File "$b\BNGPerfSuite.addon64" 'old'
+$mine = '{"GraphicAntialias":2,"GraphicAntialiasType":"smaa"}'; $was = Get-Content "$u\settings\settings.json" -Raw
+Set-File "$u\settings\settings.json" $mine
+Invoke-Setup update $at
+for ($i = 0; $i -lt 90 -and -not ((Get-Content $note -Raw -ErrorAction Ignore) -match '"installed"|"failed"'); $i++) { Start-Sleep 1 }
+Get-Content $note -Raw; Get-Content "$u\perfsuite\update.log" -Raw -ErrorAction Ignore
+Test-That ((Get-Content $note -Raw) -match '"installed"') 'the update installs itself'
+Test-That ((Get-Item "$b\BNGPerfSuite.addon64").Length -gt 1000) 'and replaces the add-on'
+Test-That ((Get-FileHash $copy).Hash -eq (Get-FileHash $new).Hash) 'and the copy of setup, for the next time'
+Test-That ((Get-Content "$u\settings\settings.json" -Raw) -eq $mine) "and leaves the game's settings alone"
+Set-File "$u\settings\settings.json" $was
+$exe = $installed; $env:PERFSUITE_TEST_FEED = $null
+Start-Sleep 2
+Invoke-Setup uninstall $at
+$diff = Compare-Object $before (Get-Tree $g)
+Test-That (-not $diff) "uninstall removes the updater too: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+
 Remove-Item $root -Recurse -Force
 "$ok passed, $($bad.Count) failed"
 if ($bad) { "::error::" + ($bad -join '%0A'); exit 1 }

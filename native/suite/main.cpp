@@ -23,7 +23,7 @@
 #endif
 
 extern "C" __declspec(dllexport) const char* NAME = "BeamNG Performance Suite";
-extern "C" __declspec(dllexport) const char* DESCRIPTION = "Reflex and live stats for the F3 menu in BeamNG.drive. Single-player only.";
+extern "C" __declspec(dllexport) const char* DESCRIPTION = "Reflex and live stats for the F3 menu in BeamNG.drive.";
 
 using namespace reshade::api;
 
@@ -257,6 +257,26 @@ void read_request(const std::wstring& path) {
     if (g_mode.exchange(mode) != mode) g_dirty = true;
 }
 
+// Setup's copy in the user folder looks for a newer version, waits for the game to close and updates then. Once per start.
+void look_for_update(const std::wstring& folder) {
+    std::string text;
+    json_lite::Value v;
+    if (pfs::read_file(folder + L"suite_request.json", text) && json_lite::parse(text, v) && !v["updates"].as_bool(true)) return;
+    const std::wstring tail = L"\\settings\\perfsuite\\";
+    std::wstring bin = pfs::exe_folder();
+    if (folder.size() <= tail.size() || bin.empty()) return;
+    const std::wstring user = folder.substr(0, folder.size() - tail.size()), exe = user + L"\\perfsuite\\Setup.exe";
+    if (!pfs::write_time(exe)) return;
+    bin.pop_back();   // a backslash before the closing quote would escape it
+    std::wstring line = L"\"" + exe + L"\" /update /game \"" + bin + L"\" /user \"" + user + L"\"";
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), &line[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { info("the update check didn't start, error " + std::to_string(GetLastError())); return; }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
 std::string status(const Nvml& nvml, uint64_t tick) {
     Gpu g;
     bool d3d12;
@@ -302,6 +322,8 @@ void worker() {
             search = now + 2000;
             folder = pfs::find_folder(L"suite_request.json");
             if (folder.empty()) continue;
+            static bool looked = false;
+            if (!looked && tick == 0) { looked = true; look_for_update(folder); }
         }
         const uint64_t t = pfs::write_time(folder + L"suite_request.json");
         if (t && t != seen) { seen = t; read_request(folder + L"suite_request.json"); }

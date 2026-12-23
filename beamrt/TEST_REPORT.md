@@ -1,4 +1,4 @@
-# Test report, BeamRT 0.3.0 to 0.3.4
+# Test report, BeamRT 0.3.0 to 0.4.0
 
 0.3.1 and 0.3.2 change the setup only. 0.3.4 only changes when it switches off on BeamMP servers. 0.3.3 fixes the whitish film on black car parts, tested in part 11 of the self-test and not in the game yet.
 

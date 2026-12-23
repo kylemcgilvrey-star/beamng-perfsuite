@@ -124,18 +124,27 @@ namespace PerfSuite.Setup
                     {
                         var name = o["Name"] as string ?? "";
                         if (!name.Has("NVIDIA")) continue;
+                        if (Gpu != null && (Gpu.Has("RTX") || !name.Has("RTX"))) continue;   // of two cards, the one that can do it
                         Gpu = name;
                         var digits = (o["DriverVersion"] as string ?? "").Replace(".", "");
                         if (digits.Length >= 5) Driver = digits.Substring(digits.Length - 5, 3) + "." + digits.Substring(digits.Length - 2);
-                        return;
                     }
             }
             catch (Exception) { }
         }
 
-        // 20, 30, 40 or 50 for a GeForce RTX card, else 0. Zip has one download for each.
+        // The generation, 20 to 50, also for the workstation cards with the same chips. 0 without RT cores. Zip has one download for each.
         public static int Series { get { ReadGpu(); return SeriesFrom(Gpu); } }
-        public static int SeriesFrom(string gpu) { var m = Regex.Match(gpu ?? "", @"GeForce RTX\s*([2-5]0)\d\d", RegexOptions.IgnoreCase); return m.Success ? int.Parse(m.Groups[1].Value) : 0; }
+        public static int SeriesFrom(string gpu) 
+        {
+            gpu = gpu ?? "";
+            var m = Regex.Match(gpu, @"GeForce RTX\s*([2-9]0)\d\d", RegexOptions.IgnoreCase);
+            if (m.Success) return int.Parse(m.Groups[1].Value);
+            if (Regex.IsMatch(gpu, @"RTX PRO \d", RegexOptions.IgnoreCase)) return 50;
+            if (Regex.IsMatch(gpu, @"RTX \d{3,4}\b.*\bAda", RegexOptions.IgnoreCase)) return 40;
+            if (Regex.IsMatch(gpu, @"RTX A\d{3,4}", RegexOptions.IgnoreCase)) return 30;
+            return gpu.Has("TITAN RTX") || gpu.Has("Quadro RTX") ? 20 : 0;
+        }
 
         // DLSS 5 came with this driver.
         static readonly Version Dlss5Driver = new Version(616, 64);

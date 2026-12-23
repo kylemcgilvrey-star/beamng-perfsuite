@@ -32,7 +32,7 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
 // from inside. A plate at the height of the sills stands in for it: 13% of the height, or 18 cm for a normal car.
 bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
     t = tmax; car = 0;
-    for (uint i = 0; i < BRT_VEHICLES; ++i) {
+    for (uint i = 0; i < F.counts.x; ++i) {
         float3 h = F.veh_half[i].xyz;
         if (F.veh_half[i].w == 0) continue;
         float dz = veh_dir_in(i, d).z, oz = to_vehicle(i, o).z, plate = clamp(0.26 * h.z, 0.12, 0.5) - h.z;
@@ -55,6 +55,16 @@ bool visible(float3 o, float3 d, float tmax, uint mask) {
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, mask, make_ray(o, d, tmax));
     WALK(q)
+    return q.CommittedStatus() == COMMITTED_NOTHING;
+}
+
+// Against the screen mesh alone. It has no discs, so the RT cores finish the ray without asking the shader in between.
+bool visible_on_screen(float3 o, float3 d, float tmax) {
+    float under; uint car;
+    if (underbody(o, d, tmax, under, car)) return false;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
+    q.Proceed();
     return q.CommittedStatus() == COMMITTED_NOTHING;
 }
 
@@ -143,10 +153,15 @@ void shadows(uint2 p : SV_DispatchThreadID) {
     // The sun: the game's shadow maps already hold everything out of view, in better shape than the discs. Only the exact
     // screen mesh adds to that, with contact and fine detail. Lamps often cast no shadow in the game, so they use the
     // discs too, except those of the car the ray starts on.
-    uint mask = sun ? BRT_MASK_SCREEN : 0xff;
-    if (!sun && s.mask >= 1 && s.mask <= BRT_VEHICLES) mask &= ~BRT_MASK_VEHICLE(s.mask - 1);
+    uint mask = 0xff;
+    if (s.mask >= 1 && s.mask <= BRT_VEHICLES) mask &= ~BRT_MASK_VEHICLE(s.mask - 1);
     DiscScale = lerp(0.45, 1.1, rnd(seed));
-    float v = dot(dir, s.normal) > 0 && !visible(lift(s), dir, reach, mask) ? 0 : 1;
+    float v = 1;
+    if (dot(dir, s.normal) > 0) {
+        float3 o = lift(s);
+        if (sun) { if (!visible_on_screen(o, dir, reach)) v = 0; }
+        else if (!visible(o, dir, reach, mask)) v = 0;
+    }
     if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
     u_BRT_T_SHADOW[p] = float2(v, 1);
 }
@@ -229,7 +244,7 @@ uint gi_rays(Surface s, uint2 p) {
     SRV2(float2, BRT_T_SHADOW);
     if (flag(BRT_F_SUN) && F.sun_color.w > 0 && dot(s.normal, F.sun.xyz) > 0.1 && s.dist < F.ranges.w * 0.8 && t_BRT_T_SHADOW.Load(int3(p, 0)).x > 0.5
         && luminance(s.lit) > 0.35 * luminance(game_ambient(s.normal))) dark = 0;
-    for (uint i = 0; i < BRT_VEHICLES; ++i) {
+    for (uint i = 0; i < F.counts.x; ++i) {
         if (F.veh_half[i].w == 0) continue;
         float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
         if (q.x < 0.6 && q.y < 0.6 && q.z < 0.3 && to_vehicle(i, s.rel).z < 0.1 * h.z) dark = 1;

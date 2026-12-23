@@ -72,7 +72,7 @@ end
 function M.write()
   local w, mp = C().get('warp'), M.multiplayer
   local advanced, seq = extensions.pfs_remote.advanced()
-  C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode') })
+  C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode'), updates = C().get('menu', 'updates') })
   C().writeJson(WARP_REQ, {
     enabled = w.enabled and not mp, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
     withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate, trace = trace,
@@ -136,10 +136,25 @@ local function followSession()
   if t then C().writeJson(OFF, { off = {} }) end
 end
 
+-- What setup's update check found, for the menu: { state, version, text }. Said once after an update.
+M.update = nil
+local UPDATE, updateIn = '/settings/perfsuite/update.json', 1
+local function followUpdate(dt)
+  updateIn = updateIn - dt
+  if updateIn > 0 then return end
+  updateIn = 10
+  M.update = C().readJson(UPDATE)
+  local u = M.update
+  if not u or u.state ~= 'installed' then return end
+  guihooks.trigger('toastrMsg', { type = 'info', title = 'Performance Suite', msg = 'Updated to ' .. C().VERSION .. '.' })
+  C().writeJson(UPDATE, { state = 'seen', version = u.version, text = '' })
+end
+
 local wasMp = false
 function M.tick(dt)
   restoreMode(dt)
   followSession()
+  followUpdate(dt)
   readIn = readIn - dt
   if readIn <= 0 then
     M.read(0.5 - readIn)
@@ -158,7 +173,7 @@ function M.tick(dt)
 end
 
 function M.onExtensionLoaded()
-  C().onChange('status', function(section) if section == 'warp' or section == 'reflex' then M.requestWrite() end end)
+  C().onChange('status', function(section) if section == 'warp' or section == 'reflex' or section == 'menu' then M.requestWrite() end end)
 end
 
 return M
