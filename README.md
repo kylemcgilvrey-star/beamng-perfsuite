@@ -5,7 +5,7 @@ in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Works in single playe
 
 ### [Download the installer](https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases/latest/download/BeamNG-Performance-Suite-Setup.exe)
 
-![The installer](docs/setup.png)
+![The mods hub](docs/setup.png)
 
 ## Install
 
