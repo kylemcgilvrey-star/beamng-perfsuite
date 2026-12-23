@@ -11,7 +11,7 @@ namespace PerfSuite.Setup
         // Set by /test: the fake game folders in the automated tests may be used while the real game runs, and Steam is never asked.
         public static bool Testing;
 
-        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /check | /selftest | /pictures <folder>
+        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /check | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
         static int Main(string[] args)
@@ -19,7 +19,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -36,12 +36,14 @@ namespace PerfSuite.Setup
                 var bin = Game.Normalize(Value("/game")) ?? (Value("/game") == null ? Game.Find() : null) ?? throw new Exception("BeamNG.drive wasn't found.");
                 var game = new Game(bin, Value("/user"));
                 if (action == "/check") { foreach (var c in Game.CheckAll(game)) ui.Log(c.State + "  " + c.Name + ": " + c.Text); foreach (var p in Part.All(game)) ui.Log(p.Need + "  " + p.Name + ": " + p.Versions + ". " + p.Note); return 0; }
+                if (action == "/rayfiles") { foreach (var f in BeamRt.Found(game)) ui.Log(f[0] + "  " + f[1]); return 0; }
                 using (var s = new Installer(game, ui))
                     switch (action)
                     {
                         case "/install": s.Install(); break;
                         case "/uninstall": s.Uninstall(); break;
                         case "/dlss5": s.AddDlss5(Value("/dlss5")); break;
+                        case "/rayfile": BeamRt.SetRr(s, Value("/rayfile") ?? throw new Exception("Which file?")); break;
                         case "/raytracing": RayTracing.Install(s); s.M.Save(); break;
                         case "/remove-raytracing": RayTracing.Remove(s); s.M.Save(); break;
                     }

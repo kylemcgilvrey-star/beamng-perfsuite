@@ -263,7 +263,7 @@ bool RayReconstruction::evaluate(ID3D12GraphicsCommandList* list, const DenoiseI
             failed_w_ = in.width; failed_h_ = in.height;
             char t[200];
             std::snprintf(t, sizeof(t), "Couldn't start (NGX 0x%08x). %s", unsigned(r),
-                          r == NVSDK_NGX_Result_FAIL_OutOfGPUMemory ? "Not enough video memory." : "nvngx_dlssd.dll is missing or the driver is too old: update the NVIDIA driver, then run the BeamRT setup again.");
+                          r == NVSDK_NGX_Result_FAIL_OutOfGPUMemory ? "Not enough video memory." : "nvngx_dlssd.dll is missing or the driver is too old: update the NVIDIA driver, or pick the file in the Performance Suite setup (Files, next to BeamRT).");
             status = t;
             fail("Ray Reconstruction %ux%u: %s", in.width, in.height, t);
             return false;

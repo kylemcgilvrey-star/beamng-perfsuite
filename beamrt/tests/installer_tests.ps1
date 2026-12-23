@@ -87,6 +87,42 @@ Put "$($g.bin)/BeamRT/presets/Quality.json" 'edited'
 Check ((Run $g '-Uninstall') -eq 0 -and [IO.File]::ReadAllText("$($g.user)/mods/beamrt.zip") -eq "the user's own" -and (Test-Path "$($g.bin)/nvngx_dlssd.dll")) "originals come back: $out"
 Check ((Test-Path "$($g.bin)/BeamRT/presets/Quality.json") -and $out -match 'changed it since') 'an edited file is left and named'
 
+# Picking the Ray Reconstruction file: the pick wins over the user's own and over newer ones, stays through updates, and all of it can be taken back.
+$g = New-Game 'pick'; $b = $g.bin; $rr = "$b/nvngx_dlssd.dll"
+Put "$b/dxgi.dll" 'RESHADE theirs'; Put $rr 'NVIDIA-SIGNED theirs'; Put "$b/sl/nvngx_dlss.dll" 'x'
+Put "$($g.lib)/steamapps/common/Other Game/deep/er/nvngx_dlssd.dll" 'NVIDIA-SIGNED other'
+Put "$root/my files/nvngx_dlssd (1).dll" 'NVIDIA-SIGNED mine'; Put "$root/my files/nvngx_dlss.dll" 'NVIDIA-SIGNED sr'; Put "$root/my files/nvngx_dlssd.dll" 'changed by somebody'
+$before = Snapshot $g.all
+$pick = "$root/my files/nvngx_dlssd (1).dll"
+Check ((Run $g '-SetRr', $pick) -eq 1 -and $out -match "isn't installed") 'picking needs BeamRT'
+Check ((Run $g ($in + '-SetRr', "$root/my files/nvngx_dlss.dll")) -eq 1 -and $out -match 'with a d at the end' -and -not (Same $before (Snapshot $g.all))) "a wrong pick changes nothing: $out"
+Check ((Run $g '-ListRr') -eq 0 -and $out -match 'Other Game.deep.er.nvngx_dlssd' -and $out -match '0\.0\.0\.0\|') "the list: $out"
+[void](Run $g $in)
+Check ([IO.File]::ReadAllText($rr) -match 'theirs' ) 'without a pick the own file stays'
+Check ((Run $g '-SetRr', $pick) -eq 0 -and [IO.File]::ReadAllText($rr) -match 'mine' -and [IO.File]::ReadAllText("$b/sl/nvngx_dlssd.dll") -match 'mine') "the picked file is used everywhere: $out"
+Check ((Run $g '-SetRr', "$root/my files/nvngx_dlssd.dll") -eq 1 -and $out -match "isn't signed" -and [IO.File]::ReadAllText($rr) -match 'mine') "an unsigned file is refused: $out"
+Check ((Run $g '-SetRr', "$root/none/nvngx_dlssd.dll") -eq 1 -and $out -match 'There is no file') 'a missing file is refused'
+Move-Item $pick "$pick.away"
+Check ((Run $g $in) -eq 0 -and [IO.File]::ReadAllText($rr) -match 'mine' -and $out -match 'picked by you') "an update keeps the pick: $out"
+Move-Item "$pick.away" $pick
+Check ((Run $g '-SetRr', 'auto') -eq 0 -and [IO.File]::ReadAllText($rr) -match 'theirs' -and [IO.File]::ReadAllText("$b/sl/nvngx_dlssd.dll") -notmatch 'mine') "automatic brings the own file back: $out"
+[void](Run $g '-SetRr', $pick)
+Check ((Run $g '-Uninstall') -eq 0 -and -not (Same $before (Snapshot $g.all))) "uninstall after a pick: $(Same $before (Snapshot $g.all)) $out"
+
+# The settings folder moved since the last install
+$g = New-Game 'moved'; $b = $g.bin
+$before = Snapshot $g.all
+[void](Run $g $in)
+Put "$($g.all)/new/current/settings/settings.json" '{}'
+Check ((Run $g ($in + '-User', "$($g.all)/new/current")) -eq 0 -and (Test-Path "$($g.all)/new/current/mods/beamrt.zip") -and -not (Test-Path "$($g.user)/mods/beamrt.zip")) "the game mod moves along: $out"
+Check ((Run $g '-Uninstall') -eq 0 -and -not (Test-Path "$($g.all)/new/current/mods/beamrt.zip")) 'and is removed from there'
+
+# Two copies of the game: the one Steam knows
+$g = New-Game 'two'; $second = "$($g.all)/second"
+Put "$second/steamapps/common/BeamNG.drive/Bin64/BeamNG.drive.x64.exe" 'game'; Put "$second/steamapps/appmanifest_284160.acf" 'x'
+Put "$($g.steam)/steamapps/libraryfolders.vdf" ("`"path`" `"$($g.lib -replace '\\', '\\')`" `"path`" `"$($second -replace '\\', '\\')`"")
+Check ((Run $g '-FindGame') -eq 0 -and $out -match 'second') "a leftover folder isn't taken for the game: $out"
+
 Check ((Run $g ($in + '-Bin64', "$root/nowhere")) -eq 1 -and $out -match 'was not found') 'a wrong folder is refused'
 $env:BEAMRT_TEST_STEAM = ''
 Remove-Item $root -Recurse -Force

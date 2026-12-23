@@ -2,7 +2,7 @@
 
 Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
-**Status: 0.3.0.** Versions up to 0.2.3 run in the game on the PC it was made for. The changes in 0.3.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
+**Status: 0.3.1.** Versions up to 0.2.3 run in the game on the PC it was made for. The changes since 0.3.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
 **Single player only.** It switches itself off in a BeamMP session and is untested with BeamMP. It sends nothing over the network.
 
@@ -19,7 +19,7 @@ The setup of the [Performance Suite](../README.md) installs BeamRT too. The step
 
 1. Start BeamNG once if you never have, then close it.
 2. Run `BeamRT-Setup.exe`. It finds the game through Steam and backs up anything it replaces. It isn't signed, so Windows may ask: More info, Run anyway.
-3. If it says that Ray Reconstruction is missing, update the NVIDIA driver and run it again. BeamRT comes without any NVIDIA file.
+3. If it says that Ray Reconstruction is missing, update the NVIDIA driver and run it again, or pick the file yourself: the Performance Suite setup has a Files button next to BeamRT, and the script takes `-SetRr <file>` (`auto` goes back to the newest one on the PC). BeamRT comes without any NVIDIA file.
 4. In BeamNG, set the options below, load a map and press **Insert**.
 5. Drive for a minute in daylight and look around. BeamRT measures the motion vectors, then the sun's direction. Sun shadows wait for that.
 
@@ -94,7 +94,7 @@ Motion vectors follow DLSS: vector times `MV.Scale` is the way to the previous p
 |---|---|
 | `state: Waiting. No camera from the game mod` | Load a map; check that BeamRT is active in the Mod Manager |
 | `state: Waiting. The game isn't running an upscaler` | Pick a DLSS mode |
-| `Ray Reconstruction ... nvngx_dlssd.dll is missing` | Update the driver, run setup again |
+| `Ray Reconstruction ... nvngx_dlssd.dll is missing` | Update the driver, or pick the file with Files in the suite's setup |
 | `motion vectors measured: ... error 0.05 px` | Good. Above 1 px is bad |
 | `depth doesn't fit` | Distances are wrong: please report the log |
 | `the graphics device was lost` | The GPU reset. If rays were on, the next start is in safe mode |

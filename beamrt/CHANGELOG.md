@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- The Ray Reconstruction file (`nvngx_dlssd.dll`) can be picked: Files in the suite's setup, or `beamrt-setup.ps1 -SetRr`. The pick stays through updates.
+- The search for it no longer stops after 25 seconds without a word, and also looks at Epic, Xbox, GOG, EA and Ubisoft games, Downloads and the desktop. NVIDIA's development build is only used when there is nothing else.
+- With several copies of BeamNG, the one Steam knows is used, not a folder left behind in another library.
+- If the game's settings folder moved, BeamRT's game mod moves along. Before, it stayed in the old one.
+
 ## 0.3.0
 
 Less work for the card, less grain, and it recovers by itself. Measured in the self-test scenes only; the speed on an RTX card has not been measured.

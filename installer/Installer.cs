@@ -446,6 +446,7 @@ namespace PerfSuite.Setup
             foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(G.In(d));
             Dlss5.Tidy(this);
             M.Delete();
+            Game.Forget();
             if (Directory.Exists(G.In(BackupRoot))) Ui.Log("Parts of older versions are still in " + G.In(BackupRoot) + ". You can delete that folder");
             if (problem != null) throw new Exception(problem + " Run Uninstall-BeamRT.cmd in " + G.Bin64 + " to remove it.");
             Ui.Step(100, "Uninstalled. Your other mods and settings are as they were");

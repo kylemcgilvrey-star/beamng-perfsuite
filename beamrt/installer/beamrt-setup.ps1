@@ -1,9 +1,11 @@
 # BeamRT setup: installs, checks and uninstalls. Works in the PowerShell that comes with Windows. BeamRT-Setup.exe runs it; it also works alone:
 #   powershell -ExecutionPolicy Bypass -File beamrt-setup.ps1 -Install            finds the game through Steam
 #   powershell -ExecutionPolicy Bypass -File beamrt-setup.ps1 -Uninstall
+#   powershell -ExecutionPolicy Bypass -File beamrt-setup.ps1 -SetRr "C:\...\nvngx_dlssd.dll"      uses this Ray Reconstruction file; auto: the newest on this PC
+#   powershell -ExecutionPolicy Bypass -File beamrt-setup.ps1 -ListRr                             shows the ones on this PC
 # It never changes or deletes files of the DLSS 5 mod or of FrameWarp. Nothing is sent anywhere; the only download is
 # ReShade from its own site, and only when the game doesn't have it.
-param([switch]$Install, [switch]$Uninstall, [switch]$FindGame, [string]$Bin64 = '', [string]$User = '', [string]$Payload = '', [string]$ReShadeDll = '', [string]$Report = '')
+param([switch]$Install, [switch]$Uninstall, [switch]$FindGame, [switch]$ListRr, [string]$SetRr = '', [string]$Bin64 = '', [string]$User = '', [string]$Payload = '', [string]$ReShadeDll = '', [string]$Report = '')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
@@ -23,6 +25,7 @@ function Test-Running { $OnWindows -and @(Get-Process -Name 'BeamNG.drive*' -Err
 
 # ---------------------------------------------------------------- finding things
 
+function Get-Drives { if ($OnWindows) { [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName } } }
 function Get-SteamLibraries {
     $roots = @()
     if ($OnWindows) {
@@ -31,16 +34,19 @@ function Get-SteamLibraries {
             if ($v -and $v.PSObject.Properties[$k[1]]) { $roots += $v.($k[1]) -replace '/', '\' }
         }
     }
-    if ($env:BEAMRT_TEST_STEAM) { $roots += $env:BEAMRT_TEST_STEAM }
+    if ($env:BEAMRT_TEST_STEAM) { $roots = @($env:BEAMRT_TEST_STEAM) }
     $all = @($roots)
     foreach ($r in $roots) {
         $vdf = Join-Path $r 'steamapps/libraryfolders.vdf'
         if (Test-Path -LiteralPath $vdf) { foreach ($m in [regex]::Matches([IO.File]::ReadAllText($vdf), '"path"\s+"([^"]+)"')) { $all += $m.Groups[1].Value -replace '\\\\', '\' } }
     }
+    # Libraries that Steam's own list misses, for instance after Windows was installed again.
+    if (-not $env:BEAMRT_TEST_STEAM) { foreach ($d in @(Get-Drives)) { foreach ($n in 'SteamLibrary', 'Steam', 'Program Files (x86)\Steam', 'Games\SteamLibrary', 'Games\Steam') { $all += (Join-Path $d $n) } } }
     $all | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'steamapps')) } | Select-Object -Unique
 }
 function Find-Bin64 {
-    foreach ($l in @(Get-SteamLibraries)) {
+    # The one Steam itself knows first: a folder left behind in another library can still hold an old copy.
+    foreach ($l in @(Get-SteamLibraries | Sort-Object { -not (Test-Path -LiteralPath (Join-Path $_ 'steamapps/appmanifest_284160.acf')) })) {
         $p = Join-Path $l 'steamapps/common/BeamNG.drive/Bin64'
         if (Test-Path -LiteralPath (Join-Path $p $Exe)) { return (Resolve-Path -LiteralPath $p).ProviderPath }
     }
@@ -94,17 +100,18 @@ function Get-Mods([string]$bin) {
 
 function Read-Manifest([string]$bin) {
     $f = Join-Path $bin 'BeamRT/manifest.json'
-    $m = @{ version = ''; user = ''; items = New-Object Collections.ArrayList }
+    $m = @{ version = ''; user = ''; rr = ''; items = New-Object Collections.ArrayList }
     if (Test-Path -LiteralPath $f) {
         $j = ConvertFrom-Json ([IO.File]::ReadAllText($f))
         $m.version = $j.version; $m.user = $j.user
+        if ($j.PSObject.Properties['rr']) { $m.rr = $j.rr }   # the Ray Reconstruction file the user picked, empty: found by itself
         foreach ($i in $j.items) { [void]$m.items.Add(@{ root = $i.root; path = $i.path; sha = $i.sha; backup = $i.backup }) }
     }
     $m
 }
 function Save-Manifest([string]$bin, $m, [string]$backup) {
     $items = @($m.items | ForEach-Object { [pscustomobject]@{ root = $_.root; path = $_.path; sha = $_.sha; backup = $_.backup } })
-    $text = ConvertTo-Json -Depth 4 ([pscustomobject]@{ version = $m.version; user = $m.user; items = $items })
+    $text = ConvertTo-Json -Depth 4 ([pscustomobject]@{ version = $m.version; user = $m.user; rr = $m.rr; items = $items })
     [void](New-Item -ItemType Directory -Force (Join-Path $bin 'BeamRT'))
     Write-Text (Join-Path $bin 'BeamRT/manifest.json') $text
     if ($backup) { [void](New-Item -ItemType Directory -Force $backup); Write-Text (Join-Path $backup 'manifest.json') $text }
@@ -133,6 +140,20 @@ function Place($m, [string]$bin, [string]$backup, [string]$source, [string]$root
     if (-not $ours) { $ours = @{ root = $root; path = $path; sha = ''; backup = '' }; [void]$m.items.Add($ours) }
     $ours.sha = $sha
     Save-Manifest $bin $m $backup
+}
+
+# Takes one placed file away again and brings back what was there. False: something else changed it since, so it stays.
+function Take-Back($m, [string]$bin, $i) {
+    $f = Full $m $bin $i.root $i.path
+    $gone = $true
+    if (Test-Path -LiteralPath $f) {
+        if ($i.sha -eq '*' -or (Sha $f) -eq $i.sha) { Remove-Item -LiteralPath $f -Force } else { $gone = $false }
+    }
+    if ($i.backup) {
+        $keep = Join-Path $bin $i.backup
+        if (-not (Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath $keep)) { Copy-Item -LiteralPath $keep $f; Say "Put back $($i.path)" }
+    }
+    $gone
 }
 
 # ---------------------------------------------------------------- ReShade and Ray Reconstruction
@@ -188,38 +209,103 @@ function Install-ReShade($m, [string]$bin, [string]$backup) {
     Say "Installed ReShade 6.9.1 as $slot"
 }
 
-# Ray Reconstruction is NVIDIA's file. BeamRT doesn't come with it: it uses the one that is on this PC already.
-function Find-RayReconstruction([string]$bin) {
-    $found = @(Get-ChildItem -LiteralPath $bin -Recurse -File -Filter 'nvngx_dlssd.dll' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'BeamRT_backup|PerfSuiteBackup' })
-    if ($OnWindows) {
-        $found += @(Get-ChildItem "$env:ProgramData\NVIDIA\NGX\models\dlssd" -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.bin', '.dll' })
-        $found += @(Get-ChildItem "$env:windir\System32\DriverStore\FileRepository\nv*" -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'nvngx_dlssd.dll' } | Where-Object { Test-Path -LiteralPath $_ } | Get-Item)
+# Ray Reconstruction is NVIDIA's file. BeamRT doesn't come with it: it uses one that is on this PC already.
+$RrName = 'nvngx_dlssd.dll'
+$NotOurs = 'BeamRT_backup|PerfSuiteBackup|\$Recycle\.Bin'
+
+# Folders without access and links are passed over, where Get-ChildItem or one AllDirectories call would stop or go in circles.
+function Search-Folder([string]$root, $clock, [int]$limit, [int]$depth = 12) {
+    $todo = New-Object Collections.Stack
+    $todo.Push(@($root, 0))
+    while ($todo.Count) {
+        if ($clock.Elapsed.TotalSeconds -gt $limit) { $script:CutShort = $true; return }
+        $at, $level = $todo.Pop()
+        try {
+            [IO.Directory]::GetFiles($at, $RrName)
+            if ($level -lt $depth) { foreach ($d in [IO.Directory]::GetDirectories($at)) { if (-not ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint)) { $todo.Push(@($d, ($level + 1))) } } }
+        } catch { }
     }
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    foreach ($l in @(Get-SteamLibraries)) {
-        foreach ($g in @(Get-ChildItem -LiteralPath (Join-Path $l 'steamapps/common') -Directory -ErrorAction SilentlyContinue)) {
-            if ($clock.Elapsed.TotalSeconds -gt 25) { break }
-            if ($g.Name -ne 'BeamNG.drive') { $found += @(Get-ChildItem -LiteralPath $g.FullName -Recurse -File -Filter 'nvngx_dlssd.dll' -ErrorAction SilentlyContinue) }
-        }
-    }
-    $found | Sort-Object @{ e = { [version](Get-Version $_.FullName) }; Descending = $true } | Where-Object { Test-Nvidia $_.FullName } | Select-Object -First 1
 }
-function Install-RayReconstruction($m, [string]$bin, [string]$backup) {
-    $f = Find-RayReconstruction $bin
-    if (-not $f) {
-        Say 'Ray Reconstruction (nvngx_dlssd.dll) was not found on this PC. BeamRT asks the driver for it when the game starts.'
-        Say 'If the BeamRT window (Insert) then says it is missing: update the NVIDIA driver from nvidia.com or the NVIDIA app, and run this setup again.'
-        return
+# Every copy signed by NVIDIA, the best first.
+function Get-RayReconstruction([string]$bin) {
+    $script:CutShort = $false
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $files = @(Search-Folder $bin $clock 60)
+    if ($OnWindows) {
+        $files += @(Get-ChildItem "$env:ProgramData\NVIDIA\NGX\models\dlssd" -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.bin', '.dll' } | ForEach-Object { $_.FullName })
+        $files += @(Get-ChildItem "$env:windir\System32\DriverStore\FileRepository\nv*" -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName $RrName } | Where-Object { Test-Path -LiteralPath $_ })
     }
-    Say "Ray Reconstruction $(Get-Version $f.FullName), signed by NVIDIA: $($f.FullName)"
-    # NGX looks next to the DLSS file that the game loads. Existing copies stay as they are.
-    $dirs = @(Get-ChildItem -LiteralPath $bin -Recurse -File -Filter 'nvngx_dlss.dll' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'BeamRT_backup|PerfSuiteBackup|_disabled' } | ForEach-Object { $_.DirectoryName })
+    $roots = @(Get-SteamLibraries | ForEach-Object { Join-Path $_ 'steamapps/common' })
+    if ($OnWindows -and -not $env:BEAMRT_TEST_STEAM) {
+        $roots += @(Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue | ForEach-Object { if ([IO.File]::ReadAllText($_.FullName) -match '"InstallLocation"\s*:\s*"([^"]+)"') { $Matches[1] -replace '\\\\', '\' } })
+        foreach ($d in @(Get-Drives)) { foreach ($n in 'Epic Games', 'XboxGames', 'GOG Games', 'EA Games', 'Games', 'Program Files\Epic Games', 'Program Files\EA Games', 'Program Files (x86)\GOG Galaxy\Games', 'Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games') { $roots += (Join-Path $d $n) } }
+        $roots += (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'), [Environment]::GetFolderPath('Desktop')
+    }
+    # With one in hand, a newer one is only worth a short wait.
+    foreach ($r in @($roots | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)) { $files += @(Search-Folder $r $clock $(if ($files.Count) { 40 } else { 120 })) }
+    $good = @($files | Where-Object { $_ -and $_ -notmatch $NotOurs } | Select-Object -Unique | Where-Object { Test-Nvidia $_ } | ForEach-Object { [pscustomobject]@{ path = $_; version = [version](Get-Version $_) } })
+    # The SDK's development build writes text over the picture. NGX's own store holds the same models under other names.
+    $good | Sort-Object @{ e = { $_.path -match '[\\/]dev[\\/][^\\/]+$' } }, @{ e = { $_.version }; Descending = $true }, @{ e = { $_.path -notmatch '\.dll$' } }
+}
+function Get-RrItems($m) { @($m.items | Where-Object { $_.root -eq 'game' -and (Split-Path -Leaf $_.path) -eq $RrName }) }
+
+function Test-Picked([string]$file) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "There is no file $file." }
+    $name = Split-Path -Leaf $file
+    if ($name -notmatch '^nvngx_dlssd.*\.dll$' -and -not ($name -match '\.bin$' -and $file -match '[\\/]dlssd[\\/]')) {
+        if ($name -match '^nvngx_dlss') { throw "$name is another part of DLSS. Ray Reconstruction is $RrName, with a d at the end." }
+        throw "$name isn't Ray Reconstruction. The file is called $RrName."
+    }
+    if (-not (Test-Nvidia $file)) { throw "$name isn't signed by NVIDIA, so it wasn't used. It may be damaged or changed." }
+}
+
+# $choice: a file, 'auto', or empty to go on with what was chosen before.
+function Install-RayReconstruction($m, [string]$bin, [string]$backup, [string]$choice = '') {
+    $file = $null
+    if ($choice -and $choice -ne 'auto') { Test-Picked $choice; $file = $choice; $m.rr = $choice }
+    elseif ($choice -eq 'auto') {
+        $mine = @(Get-RrItems $m)
+        $paths = @($mine | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $bin $_.path)) })
+        # Without another copy anywhere, the placed ones are all there is, and stay.
+        if ($mine.Count -and (@($mine | Where-Object { $_.backup }).Count -or @(Get-RayReconstruction $bin | Where-Object { $paths -notcontains [IO.Path]::GetFullPath($_.path) }).Count)) {
+            foreach ($i in $mine) { if (Take-Back $m $bin $i) { $m.items.Remove($i) } }
+            Save-Manifest $bin $m ''
+        }
+        $m.rr = ''
+    } elseif ($m.rr) {
+        $placed = Join-Path $bin $RrName   # the copy: the original may be gone from where it was picked
+        if (Test-Path -LiteralPath $placed) { $file = $placed } elseif (Test-Path -LiteralPath $m.rr) { $file = $m.rr }
+        else { Say "The Ray Reconstruction file you picked is gone ($($m.rr)). Looking for another"; $m.rr = '' }
+    }
+    if (-not $file) {
+        $best = @(Get-RayReconstruction $bin) | Select-Object -First 1
+        if (-not $best) {
+            Say "Ray Reconstruction ($RrName) was not found on this PC$(if ($script:CutShort) { ' in the time setup gives the search' }). BeamRT asks the driver for it when the game starts."
+            Say 'If it then says it is missing: update the NVIDIA driver, or open the Performance Suite setup, press Files next to BeamRT, and pick the file.'
+            return
+        }
+        $file = $best.path
+    }
+    Say "Ray Reconstruction $(Get-Version $file), signed by NVIDIA$(if ($m.rr) { ', picked by you' }): $file"
+    # NGX looks next to the DLSS file that the game loads. Copies that were there stay as they are, unless the user picked one.
+    $dirs = @(Get-ChildItem -LiteralPath $bin -Recurse -File -Filter 'nvngx_dlss.dll' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch "$NotOurs|_disabled" } | ForEach-Object { $_.DirectoryName })
     foreach ($d in (@($bin) + $dirs | Select-Object -Unique)) {
-        $rel = (Join-Path $d 'nvngx_dlssd.dll').Substring($bin.Length).TrimStart('\', '/')
+        $rel = (Join-Path $d $RrName).Substring($bin.Length).TrimStart('\', '/')
         $mine = @($m.items | Where-Object { $_.path -eq $rel }).Count -gt 0
-        if ((Test-Path -LiteralPath (Join-Path $bin $rel)) -and -not $mine) { continue }
-        if ($f.FullName -ne (Join-Path $bin $rel)) { Place $m $bin $backup $f.FullName 'game' $rel }
+        if (-not $m.rr -and -not $mine -and (Test-Path -LiteralPath (Join-Path $bin $rel))) { continue }
+        if ($file -ne (Join-Path $bin $rel)) { Place $m $bin $backup $file 'game' $rel }
     }
+}
+
+function Set-RayReconstruction([string]$bin, [string]$choice) {
+    if (Test-Running) { throw 'BeamNG.drive is running. Close it, then try again.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $bin 'BeamRT/manifest.json'))) { throw "BeamRT isn't installed in $bin." }
+    $m = Read-Manifest $bin
+    $backup = Join-Path $bin "BeamRT_backup/$(Get-Date -Format 'yyyy-MM-dd_HHmmss')"
+    while (Test-Path -LiteralPath $backup) { $backup += 'b' }
+    Install-RayReconstruction $m $bin $backup $choice
+    Save-Manifest $bin $m ''
+    [IO.File]::AppendAllText((Join-Path $bin 'BeamRT/install.log'), "`r`n$(Get-Date -Format 'yyyy-MM-dd HH:mm')`r`n" + ($script:Lines -join "`r`n") + "`r`n")
 }
 
 # ---------------------------------------------------------------- install
@@ -243,7 +329,8 @@ In the game: Insert opens BeamRT, Shift+F6 switches it off and on at once.
 Single player only. Not tested with BeamMP.
 '@
 
-function Install-BeamRT([string]$bin, [string]$userDir, [string]$payload) {
+function Install-BeamRT([string]$bin, [string]$userDir, [string]$payload, [string]$rr = '') {
+    if ($rr -and $rr -ne 'auto') { Test-Picked $rr }   # before anything changes
     if (Test-Running) { throw 'BeamNG.drive is running. Close it, then run this setup again.' }
     if (-not (Test-Path -LiteralPath $userDir)) { throw "BeamNG's settings folder doesn't exist yet ($userDir). Start the game once, close it, then run this setup again." }
     $probe = Join-Path $bin 'beamrt-write-test.tmp'
@@ -261,6 +348,12 @@ function Install-BeamRT([string]$bin, [string]$userDir, [string]$payload) {
 
     $m = Read-Manifest $bin
     $m.version = $version
+    if ($m.user -and $m.user.TrimEnd('\', '/') -ne $userDir.TrimEnd('\', '/')) {
+        # The game's settings folder moved. The game mod has to be where the game looks now.
+        foreach ($i in @($m.items | Where-Object { $_.root -eq 'user' })) { [void](Take-Back $m $bin $i); $m.items.Remove($i) }
+        Say "The settings folder was $($m.user) before"
+        $m.user = $userDir
+    }
     if (-not $m.user) { $m.user = $userDir }
     $backup = Join-Path $bin "BeamRT_backup/$(Get-Date -Format 'yyyy-MM-dd_HHmmss')"
     while (Test-Path -LiteralPath $backup) { $backup += 'b' }
@@ -275,7 +368,7 @@ function Install-BeamRT([string]$bin, [string]$userDir, [string]$payload) {
     Place $m $bin $backup (Join-Path $payload 'Uninstall-BeamRT.cmd') 'game' 'Uninstall-BeamRT.cmd'
     Place $m $bin $backup (Join-Path $payload 'beamrt.zip') 'user' 'mods/beamrt.zip'
     if (-not (Test-Path -LiteralPath (Join-Path $bin 'BeamRT/settings.json'))) { Write-Text (Join-Path $bin 'BeamRT/settings.json') "{ `"preset`": `"Quality`" }`n" }
-    Install-RayReconstruction $m $bin $backup
+    Install-RayReconstruction $m $bin $backup $rr
     if ($OnWindows -and -not $env:BEAMRT_TEST_STEAM) {
         $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BeamRT'
         [void](New-Item -Force $k)
@@ -300,16 +393,8 @@ function Uninstall-BeamRT([string]$bin) {
     $slots = @('dxgi.dll', 'd3d12.dll', 'ReShade.ini')
     $others = @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match '\.addon(64)?$' -and $_.Name -ne 'BeamRT.addon64' })
     foreach ($i in @($m.items)) {
-        $f = Full $m $bin $i.root $i.path
         if ($others.Count -and -not $i.backup -and $slots -contains $i.path) { Say "Left $($i.path): $($others[0].Name) uses ReShade"; continue }
-        if (Test-Path -LiteralPath $f) {
-            if ($i.sha -eq '*' -or (Sha $f) -eq $i.sha) { Remove-Item -LiteralPath $f -Force }
-            else { $left++; Say "Left $($i.path): something else changed it since" }
-        }
-        if ($i.backup) {
-            $keep = Join-Path $bin $i.backup
-            if (-not (Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath $keep)) { Copy-Item -LiteralPath $keep $f; Say "Put back $($i.path)" }
-        }
+        if (-not (Take-Back $m $bin $i)) { $left++; Say "Left $($i.path): something else changed it since" }
     }
     # What BeamRT itself wrote while running, by name.
     foreach ($n in 'active.json', 'settings.json', 'calibration.json', 'gbuffer.json', 'starting.flag', 'install.log', 'manifest.json') { $f = Join-Path $bin "BeamRT/$n"; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
@@ -325,7 +410,7 @@ function Uninstall-BeamRT([string]$bin) {
 $code = 0
 try {
     if ($FindGame) { $p = Find-Bin64; if ($Report) { Write-Text $Report "$p" } else { $p }; exit 0 }
-    if (-not ($Install -or $Uninstall)) { Say 'Use -Install or -Uninstall.'; exit 2 }
+    if (-not ($Install -or $Uninstall -or $SetRr -or $ListRr)) { Say 'Use -Install, -Uninstall, -SetRr or -ListRr.'; exit 2 }
     $bin = if ($Bin64) { Resolve-Bin64 $Bin64 } else { Find-Bin64 }
     while (-not $bin -and -not $Bin64 -and -not $Report -and $OnWindows) {
         Add-Type -AssemblyName System.Windows.Forms
@@ -335,8 +420,10 @@ try {
         $bin = Resolve-Bin64 $d.SelectedPath
     }
     if (-not $bin) { throw "BeamNG.drive ($Exe) was not found$(if ($Bin64) { " in $Bin64" })." }
-    if ($Uninstall) { Uninstall-BeamRT $bin }
-    else { Install-BeamRT $bin $(if ($User) { $User } else { Find-User $bin }) $(if ($Payload) { $Payload } else { Join-Path $PSScriptRoot 'payload' }) }
+    if ($ListRr) { foreach ($f in @(Get-RayReconstruction $bin)) { Say "$($f.version)|$($f.path)" } }
+    elseif ($Uninstall) { Uninstall-BeamRT $bin }
+    elseif ($SetRr -and -not $Install) { Set-RayReconstruction $bin $SetRr }
+    else { Install-BeamRT $bin $(if ($User) { $User } else { Find-User $bin }) $(if ($Payload) { $Payload } else { Join-Path $PSScriptRoot 'payload' }) $SetRr }
 } catch {
     $code = 1
     Say "BeamRT setup stopped: $($_.Exception.Message)"

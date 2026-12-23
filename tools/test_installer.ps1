@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 10) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 11) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -203,6 +203,23 @@ Invoke-Setup check $at
 Test-That ($text -match 'Update  BeamRT ray tracing.*missing or changed') 'a damaged BeamRT is seen'
 Invoke-Setup install $at
 Test-That ((Get-Item "$b\BeamRT.addon64").Length -gt 1000) 'and repaired'
+# Picking the Ray Reconstruction file. Only NVIDIA's signed file is taken; the variable lets a stand-in through.
+$env:BEAMRT_TEST_STEAM = "$root\nosteam"
+Set-File "$root\my file's\nvngx_dlssd.dll" 'NVIDIA-SIGNED mine'; Set-File "$root\sdk\DLSS\lib\dev\nvngx_dlssd.dll" 'NVIDIA-SIGNED dev'; Set-File "$root\sdk\DLSS\lib\rel\nvngx_dlssd.dll" 'NVIDIA-SIGNED rel'
+Compress-Archive "$root\sdk\*" "$root\sdk.zip"
+Invoke-Setup rayfile (@("`"$root\my file's\nvngx_dlssd.dll`"") + $at)
+Test-That ((Get-Content "$b\nvngx_dlssd.dll" -Raw) -eq 'NVIDIA-SIGNED mine') 'the picked file is used'
+Invoke-Setup check $at
+Test-That ($text -match 'Ready  BeamRT ray tracing.*picked by you') 'and shown'
+Invoke-Setup rayfiles $at
+Test-That ($text -match 'nvngx_dlssd\.dll') 'the files on this PC are listed'
+Invoke-Setup rayfile (@("`"$root\sdk.zip`"") + $at)
+Test-That ((Get-Content "$b\nvngx_dlssd.dll" -Raw) -eq 'NVIDIA-SIGNED rel') "the right file out of NVIDIA's zip"
+Invoke-Setup rayfile (@("`"$b\nvngx_dlss.dll`"") + $at) 1
+Test-That ($text -match 'with a d at the end') 'another DLSS file is refused'
+Invoke-Setup install $at
+Test-That ((Get-Content "$b\nvngx_dlssd.dll" -Raw) -eq 'NVIDIA-SIGNED rel') 'the pick stays through an update'
+$env:BEAMRT_TEST_STEAM = $null
 (Get-Content "$b\BeamRT\manifest.json" -Raw) -replace '("version":\s*)"[^"]+"', '$1"99.0.0"' | Set-Content "$b\BeamRT\manifest.json"
 Invoke-Setup install $at
 Test-That ($text -match 'BeamRT 99\.0\.0 is newer') 'a newer BeamRT stays'

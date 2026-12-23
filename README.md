@@ -16,6 +16,7 @@ in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Single-player only: i
 4. **Frame Warp:** add [THE FINALS](https://store.steampowered.com/app/2073850/) (free) to your Steam library, then scan the QR code with the Steam app on your phone. Only one 1 MB file
    is downloaded, not the game.
 5. **Ray tracing** is installed along with the rest on RTX cards. In Options > Graphics set Lighting quality to Ultra, Screen-space reflections Off and Ambient occlusion Off or Low.
+   Wrong file or folder? Press **Files** next to BeamRT in the installer and pick the right one.
 6. Start BeamNG and press **F3**. **F4** switches Frame Warp on and off.
 
 You can skip 3 and 4 and do them later. **Uninstall** in the same program puts back every file and game setting it replaced.

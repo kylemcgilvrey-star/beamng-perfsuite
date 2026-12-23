@@ -65,8 +65,19 @@ namespace PerfSuite.Setup
         public static IEnumerable<string> ParseLibraries(string vdf) =>
             Regex.Matches(vdf, "\"path\"\\s+\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value.Replace("\\\\", "\\"));
 
-        public static string Find() =>
-            SteamLibraries().Select(l => Path.Combine(l, @"steamapps\common\BeamNG.drive\Bin64")).FirstOrDefault(b => File.Exists(Path.Combine(b, Exe)));
+        // Every copy of the game, the one Steam itself knows first: a folder left behind in another library can still hold an old one.
+        public static List<string> FindAll() =>
+            SteamLibraries().OrderBy(l => !File.Exists(Path.Combine(l, @"steamapps\appmanifest_284160.acf"))).Select(l => Path.Combine(l, @"steamapps\common\BeamNG.drive\Bin64")).Where(b => File.Exists(Path.Combine(b, Exe))).ToList();
+        public static string Find() => Chosen ?? FindAll().FirstOrDefault();
+
+        // The folder the user picked in setup, for the next time it runs.
+        const string Key = @"HKEY_CURRENT_USER\Software\BeamNG Performance Suite";
+        public static string Chosen
+        {
+            get { try { return Program.Testing ? null : Normalize(Registry.GetValue(Key, "Game", null) as string); } catch (Exception) { return null; } }
+            set { try { if (!Program.Testing) Registry.SetValue(Key, "Game", value); } catch (Exception) { } }
+        }
+        public static void Forget() { try { if (!Program.Testing) Registry.CurrentUser.DeleteSubKeyTree(@"Software\BeamNG Performance Suite", false); } catch (Exception) { } }
 
         // Accepts the game folder, Bin64, or a file in either.
         public static string Normalize(string path)
@@ -192,6 +203,12 @@ namespace PerfSuite.Setup
             var r = g.Renderer();
             if (r != null && r != "D3D12") c.Add(new Check("Renderer", State.Warn, "BeamNG runs on " + r + ". Pick Direct3D 12 in its launcher"));
             if (g.Setting("GraphicHDREnabled") == "true" && Dlss5.Present(g)) c.Add(new Check("HDR", State.Warn, "HDR is on in BeamNG, so frame generation makes no frames. Setup turns it off"));
+            if (BeamRt.Version(g) != null && BeamRt.Possible)
+            {
+                var said = BeamRt.RrInGame(g);
+                if (said != null && (said.Has("Couldn't start") || said.Has("Stopped"))) c.Add(new Check("Ray Reconstruction", State.Warn, "Ray tracing had a problem in the game: " + said.TrimEnd('.')));
+                else if (said != "Running" && BeamRt.RrVersion(g) == null) c.Add(new Check("Ray Reconstruction", State.Warn, "NVIDIA's " + BeamRt.RrName + " wasn't found, so ray tracing depends on the driver having it. Pick the file if ray tracing doesn't show"));
+            }
             var clash = g.Clashes();
             if (clash.Count > 0) c.Add(new Check("Other mods", State.Warn, string.Join(", ", clash) + " would clash. Setup moves " + (clash.Count == 1 ? "it" : "them") + " to a backup"));
             return c;

@@ -95,6 +95,7 @@ namespace PerfSuite.Setup
             else if (have == null) p.Need = Need.Missing;
             else if (BeamRt.Older(have)) { p.Need = Need.Update; p.Note = "A newer version is ready to install"; }
             else if (have == p.Want && !BeamRt.Intact(g)) { p.Need = Need.Update; p.Note = "Some files are missing or changed. Update repairs them"; }
+            else if (BeamRt.RrVersion(g) is string rr) p.Note += ". Ray Reconstruction " + rr + (BeamRt.Picked(g) != null ? ", picked by you" : "");
             return p;
         }
 

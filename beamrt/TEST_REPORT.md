@@ -1,4 +1,6 @@
-# Test report, BeamRT 0.3.0
+# Test report, BeamRT 0.3.0 and 0.3.1
+
+0.3.1 changes the setup only. Rendering is the same as in 0.3.0.
 
 **In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. The user has since played with 0.2.x and called it "definitely working better"; again without timings. 0.3.0 has not been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
 

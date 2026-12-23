@@ -163,6 +163,21 @@
         </DockPanel>
       </Grid>
 
+      <!-- which files ray tracing uses -->
+      <Grid x:Name="files" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Files for ray tracing"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Setup finds both by itself. If one is wrong, pick the right one here."/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,12" Focusable="False"><StackPanel x:Name="fileRows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button Style="{StaticResource Main}" Content="Pick nvngx_dlssd.dll" Click="PickRay"/>
+          <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Back" Click="BackHome"/>
+          <Button x:Name="fileAuto" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Choose for me" Click="AutoRay"/>
+        </DockPanel>
+      </Grid>
+
       <!-- working -->
       <Grid x:Name="busy" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

@@ -65,7 +65,7 @@ namespace PerfSuite.Setup
 
         void Go(Grid to)
         {
-            foreach (var p in new[] { home, busy, dlss, steam, done, ask }) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in new[] { home, files, busy, dlss, steam, done, ask }) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
             page = to;
             ShowLog(false);
             if (to == dlss) { LookForZip(); watch.Start(); } else watch.Stop();
@@ -107,7 +107,7 @@ namespace PerfSuite.Setup
             foreach (var c in checks.Where(c => c.State == State.Fail || c.State == State.Warn))
             {
                 var fix = c.Name == "Game folder" ? ("Restart as administrator", Elevate) : c.Name == "BeamNG.drive" && game == null ? ("Pick folder", () => PickFolder(null, null))
-                    : c.Name == "Graphics driver" ? ("Get driver", () => Open("https://www.nvidia.com/Download/index.aspx")) : c.Name == "First start" ? ("Start BeamNG", () => Play(null, null)) : ((string, Action))(null, null);
+                    : c.Name == "Graphics driver" ? ("Get driver", () => Open("https://www.nvidia.com/Download/index.aspx")) : c.Name == "Ray Reconstruction" ? ("Pick file", () => ShowFiles()) : c.Name == "First start" ? ("Start BeamNG", () => Play(null, null)) : ((string, Action))(null, null);
                 rows.Children.Add(Notice(c.State == State.Fail ? Red : Amber, c.Text + ".", fix.Item1, fix.Item2));
             }
             foreach (var p in parts) rows.Children.Add(Row(p));
@@ -156,13 +156,22 @@ namespace PerfSuite.Setup
             d.Children.Add(mark);
             var installed = sample || (game != null && File.Exists(game.In(Manifest.Name)));
             Action act = !real ? null : p.Id == "dlss5" && installed && Game.Series > 0 && (p.Need != Need.Ready) && Dlss5.DisabledLoader(game) == null ? () => { skip.Clear(); walking = false; ShowDlss(); }
-                : p.Id == "latewarp" && installed && p.Need == Need.Missing ? () => { skip.Clear(); walking = false; ShowSteam(null); } : (Action)null;
+                : p.Id == "latewarp" && installed && p.Need == Need.Missing ? () => { skip.Clear(); walking = false; ShowSteam(null); }
+                : p.Id == "beamrt" && BeamRt.Possible ? () => ShowFiles() : (Action)null;
             FrameworkElement right;
             if (act != null && checks.All(c => c.State != State.Fail))
             {
                 var b = new Button { Style = (Style)Resources["Plain"], Height = 32, FontSize = 13, Padding = new Thickness(14, 0, 14, 0), Content = p.Need == Need.Update ? "Update" : "Add" };
                 b.Click += (o, e) => act();
                 right = b;
+                if (p.Id == "beamrt")   // its button is for the files, so the version stays in view
+                {
+                    b.Content = "Files";
+                    var both = new StackPanel { Orientation = Orientation.Horizontal };
+                    both.Children.Add(new TextBlock { Text = p.Versions ?? "", FontFamily = (FontFamily)Resources["Display"], FontSize = 15, Foreground = Paint(p.Need == Need.Update ? Amber : Color.FromRgb(0xEA, 0xEC, 0xF0)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
+                    both.Children.Add(b);
+                    right = both;
+                }
             }
             else right = new TextBlock { Text = p.Versions ?? "", FontFamily = (FontFamily)Resources["Display"], FontSize = 15, Foreground = Paint(p.Need == Need.Update ? Amber : p.Need == Need.Ready ? Color.FromRgb(0xEA, 0xEC, 0xF0) : Color.FromRgb(0x9B, 0xA3, 0xB0)) };
             right.VerticalAlignment = VerticalAlignment.Center; right.Margin = new Thickness(16, 0, 0, 0);
@@ -352,6 +361,91 @@ namespace PerfSuite.Setup
             else if (page == steam && steamGo.IsEnabled == false) ShowSteam(null);
         }
 
+        // ---------------------------------------------------------------- the files for ray tracing
+
+        List<string[]> found;   // Ray Reconstruction files on this PC: version and path. null while looking
+        List<string> games = new List<string>();
+        bool searching;
+
+        async void ShowFiles()
+        {
+            Go(files);
+            FileRows();
+            if (searching) return;
+            searching = true;
+            string problem = null;
+            try { var g = game; (games, found) = await Task.Run(() => (Game.FindAll(), BeamRt.Found(g))); }
+            catch (Exception e) { found = new List<string[]>(); problem = e.Message; ((IUi)this).Log("Looking for " + BeamRt.RrName + " failed: " + e.Message); }
+            searching = false;
+            if (page == files) FileRows(problem);
+        }
+
+        FrameworkElement FileRow(string title, string note, string button, Action act, bool on = false)
+        {
+            var d = new DockPanel { Margin = new Thickness(0, 9, 4, 9) };
+            d.Children.Add(Mark(on ? Need.Ready : Need.Optional));
+            if (button != null)
+            {
+                var b = new Button { Style = (Style)Resources["Plain"], Height = 32, FontSize = 13, Padding = new Thickness(14, 0, 14, 0), Content = button, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                b.Click += (o, e) => act();
+                DockPanel.SetDock(b, Dock.Right);
+                d.Children.Add(b);
+            }
+            var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            t.Children.Add(Text(title, 14.5, Paint(Color.FromRgb(0xEA, 0xEC, 0xF0)), FontWeights.SemiBold));
+            t.Children.Add(Text(note, 12.5, (Brush)Resources["Muted"]));
+            d.Children.Add(t);
+            return new Border { Child = d, BorderBrush = (Brush)Resources["Line"], BorderThickness = new Thickness(0, 0, 0, 1) };
+        }
+
+        void FileRows(string problem = null)
+        {
+            fileRows.Children.Clear();
+            void Head(string t) { var h = Text(t, 13, (Brush)Resources["Accent"], FontWeights.SemiBold); h.Margin = new Thickness(0, 12, 0, 0); fileRows.Children.Add(h); }
+            if (problem != null) fileRows.Children.Add(Notice(Amber, problem, null, null));
+            var bin = game?.Bin64 ?? @"C:\Steam\steamapps\common\BeamNG.drive\Bin64";
+            var version = game != null ? BeamRt.RrVersion(game) : "310.5.3"; var picked = game != null ? BeamRt.Picked(game) ?? BeamRt.Choice : null;
+            if (picked == "auto") picked = null;
+            fileAuto.Visibility = picked != null ? Visibility.Visible : Visibility.Collapsed;
+
+            Head("BeamNG");
+            fileRows.Children.Add(FileRow(Game.Exe, bin, "Change", () => PickFolder(null, null), true));
+            foreach (var other in games.Where(o => !o.Is(bin))) fileRows.Children.Add(FileRow("Another copy of the game", other, "Use this", () => UseGame(other)));
+
+            Head("Ray Reconstruction, NVIDIA's denoiser");
+            var said = game != null ? BeamRt.RrInGame(game) : null;
+            fileRows.Children.Add(FileRow(BeamRt.RrName + (version != null ? "  " + version : ""),
+                (version == null && picked == null ? "Not in the game's folder. The driver may still have it" : (picked != null ? "Picked by you: " + picked : "Chosen by setup")) + (said != null ? "\nIn the game last time: " + said : ""), null, null, version != null || picked != null));
+            if (found == null) { fileRows.Children.Add(FileRow("Looking for others on this PC", "This can take a minute or two. You can pick the file already", null, null)); return; }
+            foreach (var f in found.Where(f => !f[1].StartsWith(bin + "\\", StringComparison.OrdinalIgnoreCase) && !f[1].Is(picked)).Take(12)) fileRows.Children.Add(FileRow(f[0], f[1], "Use this", () => UseRay(f[1])));
+            if (found.Count == 0) fileRows.Children.Add(FileRow("No copy was found on this PC", "Games with Ray Reconstruction come with it. NVIDIA also offers it: Code, Download ZIP, then pick that zip here", "Open NVIDIA's page", () => Open("https://github.com/NVIDIA/DLSS")));
+        }
+
+        async void UseRay(string file)
+        {
+            if (!await Work(file == "auto" ? "Choosing the file" : "Switching the file", s => { s.Ui.Step(20, "One moment"); BeamRt.SetRr(s, file); s.Ui.Step(100, "Done"); })) return;
+            await Recheck();
+            ShowFiles();
+        }
+        void AutoRay(object o, RoutedEventArgs e) => UseRay("auto");
+
+        void PickRay(object o, RoutedEventArgs e)
+        {
+            if (game == null) { PickFolder(null, null); return; }
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Pick nvngx_dlssd.dll, or a zip with it inside", Filter = "Ray Reconstruction|nvngx_dlssd*.dll;*.zip|All files|*.*", InitialDirectory = Dlss5.Downloads };
+            if (d.ShowDialog(this) == true) UseRay(d.FileName);
+        }
+
+        async void UseGame(string bin)
+        {
+            var back = page == files;
+            game = new Game(bin, userFolder);
+            Game.Chosen = bin;
+            found = null;
+            await Recheck();
+            if (back) ShowFiles();
+        }
+
         // ---------------------------------------------------------------- the rest
 
         void Ask(string title, string text, string yes, Action act, string no) { askTitle.Text = title; askText.Text = text; askYes.Content = yes; askNo.Content = no; onYes = act; Go(ask); }
@@ -396,14 +490,13 @@ namespace PerfSuite.Setup
             }
         }
 
-        async void PickFolder(object o, RoutedEventArgs e)
+        void PickFolder(object o, RoutedEventArgs e)
         {
             var d = new Microsoft.Win32.OpenFileDialog { Title = "Pick BeamNG.drive.exe in the game's folder", Filter = "BeamNG.drive|BeamNG.drive*.exe", InitialDirectory = game != null ? Path.GetDirectoryName(game.Bin64) : "" };
             if (d.ShowDialog(this) != true) return;
             var bin = Game.Normalize(d.FileName);
             if (bin == null) { Ask("That isn't BeamNG.drive's folder", "Pick BeamNG.drive.exe in the folder Steam installed the game to. In Steam: right-click BeamNG.drive, Manage, Browse local files.", "Pick again", () => { Go(home); PickFolder(null, null); }, "Back"); return; }
-            game = new Game(bin, userFolder);
-            await Recheck();
+            UseGame(bin);
         }
 
         // The user folder goes along, because an administrator can be another account.
@@ -471,11 +564,14 @@ namespace PerfSuite.Setup
             parts = Set5(Need.Update, "1.0.0", Need.Update, "6.5.1", Need.Ready, Need.Ready); ShowHome(); Shot("2-update");
             parts = Set5(Need.Ready, v2, Need.Ready, "6.9.1", Need.Ready, Need.Ready); newer = new Version(9, 9, 9); ShowHome(); newer = null; Shot("3-new-version");
             checks = new List<Check> { new Check("Game open", State.Fail, "BeamNG is running. Close it, then check again"), new Check("Other mods", State.Warn, "dinput8.dll would clash. Setup moves it to a backup") }; ShowHome(); Shot("4-blocked");
+            checks = new List<Check> { card };
+            found = new List<string[]> { new[] { "310.6.0.0", @"D:\SteamLibrary\steamapps\common\Another Game\bin\nvngx_dlssd.dll" }, new[] { "310.2.1.0", @"C:\Users\You\Downloads\nvngx_dlssd.dll" } };
+            Go(files); FileRows(); Shot("11-files");
             Go(busy); busyTitle.Text = "Installing"; Set(0.62, "62%", "", Green); busyText.Text = "Installing the add-ons and the F3 menu";
             foreach (var t in new[] { "Backed up your ReShade.ini", "Installed ReShade 6.9.1 with add-on support, from reshade.me", "Installed the add-ons and the F3 menu, version " + v2 }) ((IUi)this).Log(t);
             Shot("5-working");
             dlssText.Text = "Both come with a mod by Zip. Its license doesn't let us include it, so you download it once and setup does the rest."; dlssFile.Text = "Download \u201CZipNativDLSS Rtx5000\u201D, the one for your card"; dlssWatch.Text = @"Watching C:\Users\You\Downloads";
-            foreach (var p in new[] { home, busy, dlss, steam, done, ask }) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in new[] { home, files, busy, dlss, steam, done, ask }) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
             page = dlss; Set(0.6, "DLSS 5", "Waiting for the download", Green); Shot("6-dlss5");
             ShowSteam(null); var q = new bool[29, 29]; var random = new Random(3);
             for (int y = 0; y < 29; y++) for (int x = 0; x < 29; x++) { bool F(int a, int b) => a >= 0 && b >= 0 && a < 7 && b < 7 && (a == 0 || a == 6 || b == 0 || b == 6 || (a > 1 && a < 5 && b > 1 && b < 5)); q[y, x] = (y < 8 && x < 8) || (y < 8 && x > 20) || (y > 20 && x < 8) ? F(y, x) || F(y, x - 22) || F(y - 22, x) : random.Next(2) == 0; }
