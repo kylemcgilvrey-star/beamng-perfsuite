@@ -72,14 +72,34 @@ namespace PerfSuite.Setup
             Process.Start(new ProcessStartInfo(file, "/finish-update /game \"" + g.Bin64 + "\" /user \"" + g.User + "\" /log \"" + log + "\"" + (Program.Testing ? " /test" : "")) { UseShellExecute = false, CreateNoWindow = true });
         });
 
+        // Until the copy isn't running any more, up to 20 seconds.
+        public static void Wait(Game g)
+        {
+            for (int i = 0; i < 40 && File.Exists(g.InUser(Copy)); i++)
+                try { using (File.Open(g.InUser(Copy), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) break; } catch (IOException) { Thread.Sleep(500); } catch (UnauthorizedAccessException) { break; }
+        }
+
+        // Keeps this program in the user folder. The hub may be open from there: a running program can be renamed, not replaced.
+        public static void Store(Installer s)
+        {
+            var me = System.Reflection.Assembly.GetExecutingAssembly().Location; var copy = s.G.InUser(Copy);
+            if (!me.Is(copy))
+            {
+                if (File.Exists(copy) && Util.Sha(copy) != Util.Sha(me))
+                    try { File.Delete(copy + ".old"); File.Move(copy, copy + ".old"); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                s.Place(() => Util.Open(me), "user", Copy);
+                try { File.Delete(copy + ".old"); } catch (Exception) { }   // still running: it goes the next time
+            }
+            s.M.Set("user", Copy, "*");   // it can replace itself with a newer one
+            try { Shortcuts.AddStart(s.G); } catch (Exception e) { s.Ui.Log("The Start menu entry wasn't made: " + (e.InnerException ?? e).Message); }
+        }
+
         // /finish-update: the new setup, after the one above has ended.
         public static void Finish(Game g, IUi ui) => Alone(TimeSpan.FromSeconds(60), () =>
         {
             WaitForGame();   // it may have been started again at once
             if (g.Version() == null) return;   // uninstalled in the meantime
-            // The copy that started this one is about to be replaced, and has to have ended.
-            for (int i = 0; i < 40 && File.Exists(g.InUser(Copy)); i++)
-                try { using (File.Open(g.InUser(Copy), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) break; } catch (IOException) { Thread.Sleep(500); }
+            Wait(g);
             Say(g, "installing", Util.AppVersion);
             try
             {
@@ -91,7 +111,7 @@ namespace PerfSuite.Setup
 
         public static void Remove(Game g)
         {
-            try { if (Directory.Exists(Folder(g))) foreach (var f in Directory.GetFiles(Folder(g)).Where(f => Regex.IsMatch(Path.GetFileName(f), @"^(Setup-[\d.]+\.exe|update\.log)$"))) File.Delete(f); }
+            try { if (Directory.Exists(Folder(g))) foreach (var f in Directory.GetFiles(Folder(g)).Where(f => Regex.IsMatch(Path.GetFileName(f), @"^(Setup-[\d.]+\.exe|Setup\.exe\.old|update\.log)$"))) File.Delete(f); }
             catch (Exception) { }
         }
     }

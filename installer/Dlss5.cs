@@ -31,7 +31,7 @@ namespace PerfSuite.Setup
             return File.Exists(f) && !File.Exists(g.In("version.dll")) ? f : null;
         }
 
-        static bool IsMod(string name) => name.Has("NativeDLSS") || name.Has("NativDLSS");
+        public static bool IsMod(string name) => name.Has("NativeDLSS") || name.Has("NativDLSS");
 
         // ---------------------------------------------------------------- what is installed
 

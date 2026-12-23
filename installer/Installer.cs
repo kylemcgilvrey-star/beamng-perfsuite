@@ -215,9 +215,7 @@ namespace PerfSuite.Setup
                 Place(() => Util.Resource("payload/" + f), "file", f);
             Place(() => Util.Resource("payload/beamng_perfsuite.zip"), "user", @"mods\beamng_perfsuite.zip");
             foreach (var f in new[] { "beamctl.ps1", "beamctl.cmd" }) Place(() => Util.Resource("payload/" + f), "user", @"beamctl\" + f);
-            // For automatic updates. When that copy is the one running, it is in place already.
-            var me = System.Reflection.Assembly.GetExecutingAssembly().Location;
-            if (!me.Is(G.InUser(Updater.Copy))) Place(() => Util.Open(me), "user", Updater.Copy);
+            Updater.Store(this);
             Ui.Log("Installed the add-ons and the F3 menu, version " + Util.AppVersion);
             if (!quiet) Dlss5.Enable(this);
             M.Set("version", "suite", Util.AppVersion.ToString());
@@ -456,6 +454,7 @@ namespace PerfSuite.Setup
             Dlss5.Tidy(this);
             BeamMp.Remove(this);
             Updater.Remove(G);
+            Shortcuts.Remove();
             Tidy(G.InUser("perfsuite"));
             M.Delete();
             Game.Forget();

@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 12) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 21) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -248,6 +248,80 @@ $diff = Compare-Object $before (Get-Tree $g)
 Test-That (-not $diff) "one uninstall removes both: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 Test-That (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BeamRT')) "BeamRT's entry in the Apps list is gone"
 
+# ---- the hub: mods, settings, releases
+$g = New-Game hub; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
+Invoke-Setup install $at
+function New-Mod($zip, [hashtable]$files) { $d = "$root\make-$(Get-Random)"; foreach ($k in $files.Keys) { Set-File "$d\$k" $files[$k] }; New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null; Remove-Item $zip -ErrorAction Ignore; Compress-Archive "$d\*" $zip }
+$truck = @{ 'vehicles\truck\info.json' = '{"Name":"Truck"}'; 'mod_info\TRUCK1\info.json' = '{"title":"Big Truck","version_string":"1.0","username":"Someone",}' }
+New-Mod "$root\dl\big_truck.zip" $truck
+Invoke-Setup add-mod (@("`"$root\dl\big_truck.zip`"") + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'new  big_truck  Vehicle  Big Truck  1\.0') 'a mod is added and described'
+Test-That ($text -match 'beamng_perfsuite.*suite') "the suite's own mod is marked"
+$truck['mod_info\TRUCK1\info.json'] = '{"title":"Big Truck","version_string":"2.0"}'; New-Mod "$root\dl\big_truck_v2 (1).zip" $truck
+Invoke-Setup add-mod (@("`"$root\dl\big_truck_v2 (1).zip`"") + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'big_truck  Vehicle  Big Truck  2\.0' -and @(Get-ChildItem "$u\mods" -Filter 'big*').Count -eq 1) 'a newer version takes the place of the old one'
+New-Mod "$root\dl\wrapped.zip" @{ 'My map\read me.txt' = 'x'; 'My map\levels\hill\info.json' = '{"title":"Hill"}' }
+Invoke-Setup add-mod (@("`"$root\dl\wrapped.zip`"") + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'wrapped  Map  Hill') 'a mod inside a folder is put right'
+Copy-Item "$root\dl\big_truck.zip" "$root\dl\inner.zip"; New-Mod "$root\dl\car.zip" @{ 'vehicles\car\info.json' = '{"Name":"Car"}' }
+Compress-Archive "$root\dl\car.zip" "$root\dl\pack.zip"
+Invoke-Setup add-mod (@("`"$root\dl\pack.zip`"") + $at)
+Test-That (Test-Path "$u\mods\car.zip") 'a zip of mods is taken apart'
+New-Mod "$root\dl\bad.zip" @{ 'vehicles\x\info.json' = '{}'; 'setup.exe' = 'x' }
+Invoke-Setup add-mod (@("`"$root\dl\bad.zip`"") + $at) 1
+Test-That ($text -match 'programs in it' -and -not (Test-Path "$u\mods\bad.zip")) 'a zip with programs is refused'
+New-Mod "$root\dl\photos.zip" @{ 'a.txt' = 'x' }
+Invoke-Setup add-mod (@("`"$root\dl\photos.zip`"") + $at) 1
+Test-That ($text -match "isn't a BeamNG mod") 'another zip is refused'
+Test-That (-not (Get-ChildItem "$u\mods" -Filter '*.tmp')) 'nothing half done is left'
+$db = '{"header":{"version":1.1},"mods":{"big_truck":{"modname":"big_truck","modData":{"active":true},"active":true},"car":{"active":true},"beamng_perfsuite":{"active":true}}}'
+Set-File "$u\mods\db.json" $db
+Invoke-Setup mod-off (@('big_truck') + $at)
+Test-That ((Get-Content "$u\mods\db.json" -Raw) -eq $db.Replace('"modData":{"active":true},"active":true', '"modData":{"active":true},"active":false')) 'a mod is switched off and the rest of the list stays'
+Invoke-Setup mod-on (@('big_truck') + $at)
+Test-That ((Get-Content "$u\mods\db.json" -Raw) -eq $db) 'and on again'
+Set-File "$u\mods\db.json" '{"mods":{"big_truck":{"active":true}'
+Invoke-Setup mod-off (@('big_truck') + $at) 1
+Test-That ((Get-Content "$u\mods\db.json" -Raw) -eq '{"mods":{"big_truck":{"active":true}') "a list that can't be read isn't touched"
+Set-File "$u\mods\db.json" $db
+Invoke-Setup remove-mod (@('car') + $at)
+Test-That (-not (Test-Path "$u\mods\car.zip")) 'a mod is removed'
+Invoke-Setup remove-mod (@('beamng_perfsuite') + $at) 1
+Test-That (Test-Path "$u\mods\beamng_perfsuite.zip") "the suite's own isn't"
+
+Set-File "$u\settings\perfsuite\suite.json" '{"menu":{"tab":"rt","greeted":true},"warp":{"reduction":0.5}}'
+Invoke-Setup set (@('suite:warp.reduction=0.8') + $at)
+$s = Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json
+Test-That ($s.warp.reduction -eq 0.8 -and $s.menu.tab -eq 'rt' -and $s.menu.greeted) 'a setting is changed and the others stay'
+Invoke-Setup look (@('Performance') + $at)
+$ray = Get-Content "$b\BeamRT\active.json" -Raw | ConvertFrom-Json
+Test-That ($ray.name -eq 'Performance' -and $ray.giScale -eq 4 -and (Get-Content "$b\BeamRT\settings.json" -Raw) -match 'Performance') 'a look sets ray tracing'
+Test-That ((Get-Content "$u\settings\settings.json" -Raw) -match '"GraphicUpscalingQuality":0\.5' -and (Get-Content "$u\settings\settings.json" -Raw) -match '"fpsLimit":45') "and the game's upscaling, and nothing else"
+Invoke-Setup set (@('ray:giRays=3') + $at)
+Invoke-Setup set (@('suite:lod.mesh=2') + $at)
+Invoke-Setup export (@("`"$root\mine.json`"") + $at)
+Invoke-Setup look (@('Cinematic') + $at)
+Invoke-Setup import (@("`"$root\mine.json`"") + $at)
+$ray = Get-Content "$b\BeamRT\active.json" -Raw | ConvertFrom-Json; $s = Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json
+Test-That ($ray.name -eq 'Performance' -and $ray.giRays -eq 3 -and $s.lod.mesh -eq 2 -and $s.lod.preset -eq 'Custom' -and $s.warp.reduction -eq 0.8) 'settings come back from a file'
+Invoke-Setup import (@("`"$root\dl\photos.zip`"") + $at) 1
+
+$env:PERFSUITE_TEST_FEED = "$root\hubfeed"; New-Item -ItemType Directory $env:PERFSUITE_TEST_FEED | Out-Null
+Copy-Item "$root\dl\car.zip" "$root\hubfeed\car.zip"; $sum = (Get-FileHash "$root\dl\car.zip").Hash.ToLower(); $long = (Get-Item "$root\dl\car.zip").Length
+function Set-Feed($hash) { Set-File "$root\hubfeed\releases-someone-car.json" "[{`"tag_name`":`"v3`",`"prerelease`":true,`"assets`":[]},{`"tag_name`":`"v2`",`"assets`":[{`"name`":`"car.zip`",`"size`":$long,`"browser_download_url`":`"https://x`",`"digest`":`"sha256:$hash`"}]}]" }
+Set-Feed ('0' * 64)
+Invoke-Setup get (@('someone/car') + $at) 1
+Test-That ($text -match 'checksum' -and -not (Test-Path "$u\mods\car.zip")) 'a release with the wrong checksum is refused'
+Set-Feed $sum
+Invoke-Setup get (@('https://github.com/someone/car') + $at)
+Test-That ((Test-Path "$u\mods\car.zip") -and (Get-Content "$u\settings\perfsuite\hub.json" -Raw) -match '"v2"') 'a release from GitHub is installed and remembered'
+$env:PERFSUITE_TEST_FEED = $null
+Invoke-Setup uninstall $at
+Test-That ((Test-Path "$u\mods\car.zip") -and (Test-Path "$u\mods\big_truck.zip") -and -not (Test-Path "$u\mods\beamng_perfsuite.zip") -and -not (Test-Path "$u\perfsuite")) "uninstall leaves the user's own mods"
+
 # ---- an update by itself, with a made-up release: setup with a few bytes more
 $g = New-Game auto; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
 $before = Get-Tree $g
@@ -283,7 +357,7 @@ $exe = $installed; $env:PERFSUITE_TEST_FEED = $null
 Start-Sleep 2
 Invoke-Setup uninstall $at
 $diff = Compare-Object $before (Get-Tree $g)
-Test-That (-not $diff) "uninstall removes the updater too: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+Test-That (-not $diff) "uninstall removes the updater and what the hub made too: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 
 Remove-Item $root -Recurse -Force
 "$ok passed, $($bad.Count) failed"

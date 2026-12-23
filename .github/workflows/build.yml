@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      show: { description: "Pictures of the window to print to the log as base64, e.g. 13-play", default: "" }
 permissions:
   contents: write
 concurrency:
@@ -78,6 +80,17 @@ jobs:
           files-folder-filter: exe
       - run: ./tools/test_installer.ps1
         shell: pwsh
+      - name: Pictures for the log
+        if: ${{ !cancelled() && inputs.show != '' }}
+        shell: pwsh
+        env: { SHOW: '${{ inputs.show }}' }
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $how = New-Object Drawing.Imaging.EncoderParameters 1; $how.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality, 60L)
+          foreach ($n in $env:SHOW -split ' ') { foreach ($f in Get-ChildItem pictures -Filter "$n*.png") {
+            $i = [Drawing.Image]::FromFile($f.FullName); $s = New-Object Drawing.Bitmap $i, 1120, 720; $m = New-Object IO.MemoryStream; $s.Save($m, $jpg, $how)
+            $t = [Convert]::ToBase64String($m.ToArray()); "PIC $($f.BaseName) begin"; for ($k = 0; $k -lt $t.Length; $k += 4000) { "PIC " + $t.Substring($k, [Math]::Min(4000, $t.Length - $k)) }; "PIC end" } }
       - uses: actions/upload-artifact@v4
         with: { name: installer, path: out/, if-no-files-found: error }
   release:

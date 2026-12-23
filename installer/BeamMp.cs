@@ -65,6 +65,16 @@ namespace PerfSuite.Setup
         }
 
         public static string Server(Game g) => new Manifest(g.Bin64).Items.Where(i => i[0] == "beammp").Select(i => i[1]).FirstOrDefault();
+        // The server's program: beside or above the folder it hands files out from.
+        public static string ServerExe(Game g)
+        {
+            var dir = Server(g) is string to ? Path.GetDirectoryName(to) : null;
+            for (int i = 0; i < 4 && dir != null; i++, dir = Path.GetDirectoryName(dir))
+                try { if (Directory.Exists(dir) && Directory.GetFiles(dir, "BeamMP-Server*.exe").FirstOrDefault() is string f) return f; } catch (Exception) { }
+            return null;
+        }
+        public static bool ServerRunning(string exe) => exe != null && Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).Length > 0;
+
         public static bool Current(Game g) { var to = Server(g); return to != null && Sources(g).All(f => File.Exists(Path.Combine(to, Path.GetFileName(f))) && Util.Sha(Path.Combine(to, Path.GetFileName(f))) == Util.Sha(f)); }
 
         public static void SetServer(Installer s, string picked)
@@ -103,8 +113,8 @@ namespace PerfSuite.Setup
             return done;
         }
 
-        // Sets "active" of one mod in the game's list to true and leaves every other byte as it was.
-        public static string Activate(string json, string mod)
+        // Sets "active" of one mod in the game's list and leaves every other byte as it was.
+        public static string Activate(string json, string mod, bool on = true)
         {
             var m = Regex.Match(json, "\"" + Regex.Escape(mod) + "\"\\s*:\\s*\\{");
             if (!m.Success) return json;
@@ -114,7 +124,7 @@ namespace PerfSuite.Setup
                 if (t.Value == "{") depth++;
                 else if (t.Value == "}") { if (--depth == 0) break; }
                 else if (depth == 1 && t.Groups[1].Success)
-                    return t.Groups[1].Value == "true" ? json : json.Remove(m.Index + m.Length + t.Groups[1].Index, 5).Insert(m.Index + m.Length + t.Groups[1].Index, "true");
+                    return t.Groups[1].Value == (on ? "true" : "false") ? json : json.Remove(m.Index + m.Length + t.Groups[1].Index, t.Groups[1].Length).Insert(m.Index + m.Length + t.Groups[1].Index, on ? "true" : "false");
             }
             return json;
         }

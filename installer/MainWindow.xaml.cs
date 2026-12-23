@@ -35,13 +35,16 @@ namespace PerfSuite.Setup
         bool walking, looking, sample;  // walking: going through the steps after Install
         Grid page;
 
-        public MainWindow(string gameFolder, string user)
+        // then: "/go" installs at once, after an update of the hub; "/removing" uninstalls, from outside the folder that goes
+        public MainWindow(string gameFolder, string user, string then = null)
         {
             InitializeComponent();
             userFolder = user;
             using (var s = Util.Resource("app.ico")) Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             version.Text = "Version " + Util.AppVersion;
-            page = home;
+            page = last = home;
+            saving.Tick += (o, e) => Flush();
+            around.Tick += (o, e) => { if (page == fresh && running == null) LookAround(); };
             watch.Tick += (o, e) => LookForZip();
             SourceInitialized += (o, e) => { int round = 2, dark = 1; var h = new WindowInteropHelper(this).Handle; DwmSetWindowAttribute(h, 33, ref round, 4); DwmSetWindowAttribute(h, 20, ref dark, 4); };
             if (Program.Testing) return;  // the pictures fill it in themselves
@@ -52,11 +55,15 @@ namespace PerfSuite.Setup
             Loaded += async (o, e) =>
             {
                 await Recheck();
+                if (then == "/removing" && game != null) { Uninstall(); return; }
+                if (then == "/go" && go.IsEnabled) { Go(null, null); return; }
+                if (Installed && Of("suite")?.Need == Need.Ready && checks.All(c => c.State != State.Fail || c.Name == "Game open")) Show(start);
                 newer = await Task.Run(() => SelfUpdate.Check());
-                if (newer != null && page == home) ShowHome();
+                if (newer != null && page == home) ShowHome(); else if (page == start) ShowStart();
+                LookForNews();
             };
             // After closing the game, starting it once, or changing something in it.
-            Activated += async (o, e) => { if (page == home && running == null && homeTitle.Text != "Looking at your PC") await Recheck(); };
+            Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp) Show(page); };
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
@@ -65,11 +72,13 @@ namespace PerfSuite.Setup
 
         void Go(Grid to)
         {
-            foreach (var p in new[] { home, files, mp, busy, dlss, steam, done, ask }) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in Pages) p.Visibility = p == to ? Visibility.Visible : Visibility.Collapsed;
             page = to;
+            Mark();
             ShowLog(false);
             if (to == dlss) { LookForZip(); watch.Start(); } else watch.Stop();
-            change.IsEnabled = to == home;
+            if (to == fresh) around.Start(); else around.Stop();
+            change.IsEnabled = to == home || to == start;
         }
 
         void ShowLog(bool on) { logPage.Visibility = on ? Visibility.Visible : Visibility.Collapsed; details.Content = on ? "Hide details" : "Show details"; if (on) log.ScrollToEnd(); }
@@ -95,6 +104,7 @@ namespace PerfSuite.Setup
 
         void ShowHome()
         {
+            last = home;
             Go(home);
             if (!Program.Testing) folder.Text = game != null ? Path.GetDirectoryName(game.Bin64) : "No game folder yet";
             folder.ToolTip = game != null ? folder.Text : null;
@@ -111,7 +121,7 @@ namespace PerfSuite.Setup
                 rows.Children.Add(Notice(c.State == State.Fail ? Red : Amber, c.Text + ".", fix.Item1, fix.Item2));
             }
             foreach (var p in parts) rows.Children.Add(Row(p));
-            if (installed && stop == null) rows.Children.Add(FileRow("BeamMP, for multiplayer", MpLauncher != null ? "Start the game through BeamMP" : "Not found on this PC", "BeamMP", ShowMp, MpLauncher != null));
+            if (installed && stop == null && game != null && !Shortcuts.OnDesktop) rows.Children.Add(FileRow("The hub on your desktop", "It's in the Start menu already, as BeamNG Mods Hub", "Add", () => { try { Shortcuts.AddDesktop(game); } catch (Exception x) { ((IUi)this).Log("No shortcut: " + (x.InnerException ?? x).Message); } ShowHome(); }));
 
             var ready = parts.Count(p => p.Need == Need.Ready);
             var wanted = parts.Count(p => p.Need != Need.Optional);
@@ -454,6 +464,7 @@ namespace PerfSuite.Setup
 
         void ShowMp()
         {
+            last = mp;
             Go(mp);
             mpRows.Children.Clear();
             var launcher = MpLauncher; var server = game != null ? BeamMp.Server(game) : null; var current = server != null && BeamMp.Current(game);
@@ -461,6 +472,13 @@ namespace PerfSuite.Setup
             mpRows.Children.Add(FileRow(BeamMp.Exe, launcher ?? "Get it from beammp.com, or pick it if it's somewhere else", launcher != null ? "Change" : "Pick file", PickLauncher, launcher != null));
             if (launcher == null) mpRows.Children.Add(FileRow("Get BeamMP", "It's free", "Open beammp.com", () => Open(BeamMp.Site)));
             mpRows.Children.Add(FileRow("Your server, on this PC", server == null ? "Pick BeamMP-Server.exe, and setup copies the two files. It also keeps them up to date" : server + (current ? "" : "\nThe files there are older than yours"), server == null ? "Pick server" : current ? "Change" : "Update", () => { if (server != null && !current) UseServer(null); else PickServer(); }, current));
+            var serverExe = Program.Testing ? sample ? "BeamMP-Server.exe" : null : game != null ? BeamMp.ServerExe(game) : null;
+            if (serverExe != null)
+            {
+                var runs = BeamMp.ServerRunning(serverExe);
+                mpRows.Children.Add(FileRow(runs ? "Your server is running" : "Start your server", runs ? "Close its window to stop it" : "Then join it from the game's server list", runs ? null : "Start server", () => StartServer(serverExe), runs));
+                mpRows.Children.Add(FileRow("What your server hands out", "Everyone who joins gets these files. Add your own mods to it under My mods", "Open folder", () => Open(BeamMp.Server(game))));
+            }
             mpRows.Children.Add(FileRow("A server somewhere else", "Saves the two files to a folder. Put them in the server's Resources\\Client folder, then restart it", "Save files", SaveMods));
             var note = Text("Everyone who joins gets the two files from the server. They do nothing without the suite: for ray tracing the other player runs this setup too. Ask first on servers that aren't yours.", 13, (Brush)Resources["Muted"]);
             note.Margin = new Thickness(0, 14, 4, 0);
@@ -500,18 +518,20 @@ namespace PerfSuite.Setup
         void PlayMp(object o, RoutedEventArgs e)
         {
             var launcher = MpLauncher;
+            if (!Flush()) return;
             if (launcher == null) { ShowMp(); return; }
             if (Game.Running || BeamMp.Running) { Ask(Game.Running ? "BeamNG is already open" : "BeamMP is already open", "Close it first. BeamMP has to start the game itself.", "Start BeamMP", () => PlayMp(null, null), "Back"); return; }
             Before();
-            try { BeamMp.Start(launcher); if (page == ask) ShowMp(); }
+            try { BeamMp.Start(launcher); if (page == ask) ShowMp(); Started(); }
             catch (Exception x) { Ask("BeamMP didn't start", x.Message, "Try again", () => PlayMp(null, null), "Back"); }
         }
 
         // ---------------------------------------------------------------- the rest
 
-        void Ask(string title, string text, string yes, Action act, string no) { askTitle.Text = title; askText.Text = text; askYes.Content = yes; askNo.Content = no; onYes = act; Go(ask); }
+        void Ask(string title, string text, string yes, Action act, string no) { askTitle.Text = title; askText.Text = text; askYes.Content = yes; askNo.Content = no; onYes = act; onNo = null; Go(ask); }
         void AskYes(object o, RoutedEventArgs e) => onYes?.Invoke();
-        async void BackHome(object o, RoutedEventArgs e) { walking = false; Go(home); await Recheck(); }
+        void AskNo(object o, RoutedEventArgs e) { if (onNo != null) onNo(); else BackHome(null, null); }
+        async void BackHome(object o, RoutedEventArgs e) { walking = false; if (last != home) { Show(last); return; } Go(home); await Recheck(); }
 
         async void ToggleRay(object o, RoutedEventArgs e)
         {
@@ -524,14 +544,32 @@ namespace PerfSuite.Setup
         }
 
         void AskRemove(object o, RoutedEventArgs e) => Ask("Uninstall the Performance Suite?",
-            "Files and game settings that setup replaced are put back. DLSS 5 goes too if setup added it. Your other mods stay.\n\nThe suite's own settings are deleted.", "Uninstall", async () =>
+            "Files and game settings that setup replaced are put back. DLSS 5 goes too if setup added it. Your other mods stay.\n\nThe suite's own settings are deleted.", "Uninstall", () =>
             {
-                if (!await Work("Uninstalling", s => s.Uninstall())) return;
+                // The copy in the user folder can't delete itself while it runs.
+                var me = Assembly.GetExecutingAssembly().Location;
+                if (!Program.Testing && me.Is(game.InUser(Updater.Copy)))
+                    try
+                    {
+                        var away = Path.Combine(Path.GetTempPath(), "BeamNG-Mods-Hub-Uninstall.exe");
+                        File.Copy(me, away, true);
+                        Process.Start(new ProcessStartInfo(away, "/removing /game \"" + game.Bin64 + "\" /user \"" + game.User + "\"") { UseShellExecute = false });
+                        Close();
+                        return;
+                    }
+                    catch (Exception x) { ((IUi)this).Log("Uninstalling from here: " + x.Message); }
+                Uninstall();
+            }, "Keep it");
+
+        async void Uninstall()
+            {
+                last = home;
+                if (!await Work("Uninstalling", s => { Updater.Wait(s.G); s.Uninstall(); })) return;
                 await Recheck();
                 ShowHome();
                 homeTitle.Text = "Uninstalled";
-                homeText.Text = "Your game is as it was. You can delete this setup, or install again.";
-            }, "Keep it");
+                homeText.Text = "Your game is as it was. You can delete this program, or install again.";
+            }
 
         async void UpdateSelf()
         {
@@ -540,7 +578,7 @@ namespace PerfSuite.Setup
             Meter(0.5, "", "", Green);
             try
             {
-                var args = game != null ? "/game \"" + game.Bin64 + "\" /user \"" + game.User + "\"" : "";
+                var args = game != null ? "/game \"" + game.Bin64 + "\" /user \"" + game.User + "\" /go" : "";
                 await Task.Run(() => SelfUpdate.Run(newer, args));
                 Close();
             }
@@ -572,7 +610,7 @@ namespace PerfSuite.Setup
         }
 
         static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { } }
-        void Play(object o, RoutedEventArgs e) { Before(); Open("steam://rungameid/284160"); }
+        void Play(object o, RoutedEventArgs e) { if (!Flush()) return; Before(); Open("steam://rungameid/284160"); Started(); }
         void CancelWork(object o, RoutedEventArgs e) { running?.Cancel(); cancel.IsEnabled = false; busyText.Text = "Stopping"; }
         void MinimizeWindow(object o, RoutedEventArgs e) => WindowState = WindowState.Minimized;
         void CloseWindow(object o, RoutedEventArgs e) => Close();
@@ -580,6 +618,7 @@ namespace PerfSuite.Setup
         bool closing;
         protected override void OnClosing(CancelEventArgs e)
         {
+            if (running == null) Flush();
             if (running != null) { closing = true; running.Cancel(); e.Cancel = true; busyText.Text = "Stopping"; }
             base.OnClosing(e);
         }
@@ -633,7 +672,7 @@ namespace PerfSuite.Setup
             foreach (var t in new[] { "Backed up your ReShade.ini", "Installed ReShade 6.9.1 with add-on support, from reshade.me", "Installed the add-ons and the F3 menu, version " + v2 }) ((IUi)this).Log(t);
             Shot("5-working");
             dlssText.Text = "Both come with a mod by Zip. Its license doesn't let us include it, so you download it once and setup does the rest."; dlssFile.Text = "Download \u201CZipNativDLSS Rtx5000\u201D, the one for your card"; dlssWatch.Text = @"Watching C:\Users\You\Downloads";
-            foreach (var p in new[] { home, files, mp, busy, dlss, steam, done, ask }) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var p in Pages) p.Visibility = p == dlss ? Visibility.Visible : Visibility.Collapsed;
             page = dlss; Set(0.6, "DLSS 5", "Waiting for the download", Green); Shot("6-dlss5");
             ShowSteam(null); var q = new bool[29, 29]; var random = new Random(3);
             for (int y = 0; y < 29; y++) for (int x = 0; x < 29; x++) { bool F(int a, int b) => a >= 0 && b >= 0 && a < 7 && b < 7 && (a == 0 || a == 6 || b == 0 || b == 6 || (a > 1 && a < 5 && b > 1 && b < 5)); q[y, x] = (y < 8 && x < 8) || (y < 8 && x > 20) || (y > 20 && x < 8) ? F(y, x) || F(y, x - 22) || F(y - 22, x) : random.Next(2) == 0; }
@@ -641,6 +680,7 @@ namespace PerfSuite.Setup
             ShowDone(P("dlss5", "", Need.Ready, null, null, ""), P("latewarp", "", Need.Missing, null, null, "")); Set(0.8, "Ready", "", Green); Shot("8-ready");
             AskRemove(null, null); Shot("9-uninstall");
             ShowLog(true); Shot("10-details");
+            ShowLog(false); HubPictures(Shot);
             Close();
         }
     }

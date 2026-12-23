@@ -11,7 +11,9 @@ namespace PerfSuite.Setup
         // Set by /test: the fake game folders in the automated tests may be used while the real game runs, and Steam is never asked.
         public static bool Testing;
 
-        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check | /selftest | /pictures <folder>
+        // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file>
+        //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
         static int Main(string[] args)
@@ -19,13 +21,17 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
                 if (action == null) app.DispatcherUnhandledException += (o, e) => { e.Handled = true; MessageBox.Show(e.Exception.Message + "\n\nIf this keeps happening, download setup again.", "BeamNG Performance Suite Setup", MessageBoxButton.OK, MessageBoxImage.Error); };
-                var w = new MainWindow(Value("/game"), Value("/user"));
-                if (action == null) { app.Run(w); return 0; }
+                // One hub at a time. One that is just closing, to restart itself, gets a moment.
+                var one = new System.Threading.Mutex(false, "BeamNGModsHub");
+                if (action == null)
+                    try { if (!one.WaitOne(4000)) { MainWindow.ToFront(); return 0; } } catch (System.Threading.AbandonedMutexException) { }
+                var w = new MainWindow(Value("/game"), Value("/user"), Flag("/go") ? "/go" : Flag("/removing") ? "/removing" : null);
+                if (action == null) { app.Run(w); GC.KeepAlive(one); return 0; }
                 w.Pictures(Value("/pictures"));
                 return 0;
             }
@@ -39,6 +45,7 @@ namespace PerfSuite.Setup
                 if (action == "/rayfiles") { foreach (var f in BeamRt.Found(game)) ui.Log(f[0] + "  " + f[1]); return 0; }
                 if (action == "/beammp-files") { ui.Log(BeamMp.Copy(game, Value(action) ?? throw new Exception("Which folder?")) + " copied"); return 0; }
                 if (action == "/switch-on") { ui.Log("Switched on: " + string.Join(", ", BeamMp.SwitchOn(game))); return 0; }
+                if (Hub(action, action == null ? null : Value(action), game, ui)) return 0;
                 if (action == "/update") { Updater.Run(game, ui); return 0; }
                 if (action == "/finish-update") { Updater.Finish(game, ui); return 0; }
                 using (var s = new Installer(game, ui))
@@ -55,6 +62,34 @@ namespace PerfSuite.Setup
                 return 0;
             }
             catch (Exception e) { ui.Log("FAILED: " + e.Message); if (Testing) ui.Log(e.ToString()); return 1; }
+        }
+
+        // The hub's own work without its window. False when it's something else.
+        static bool Hub(string action, string value, Game g, IUi ui)
+        {
+            string Need() => string.IsNullOrEmpty(value) || value[0] == '/' ? throw new Exception(action + " needs something after it.") : value;
+            Mod One() => Mods.List(g).FirstOrDefault(m => m.Key.Is(Need())) ?? throw new Exception("There is no mod " + value + ".");
+            switch (action)
+            {
+                case "/mods": foreach (var m in Mods.List(g)) ui.Log((m.Active == true ? "on   " : m.Active == false ? "off  " : "new  ") + m.Key + "  " + m.Kind + "  " + m.Title + "  " + m.Version + (m.Suite ? "  suite" : "")); return true;
+                case "/add-mod": foreach (var f in Mods.Add(g, Need())) ui.Log("Added " + Path.GetFileName(f)); return true;
+                case "/remove-mod": Mods.Remove(One()); return true;
+                case "/mod-on": case "/mod-off": Mods.Switch(g, new Dictionary<string, bool> { { One().Key, action == "/mod-on" } }); return true;
+                case "/get":
+                    var repo = Releases.RepoFrom(Need()) ?? throw new Exception("That isn't a GitHub project.");
+                    var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
+                    Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
+                    return true;
+                case "/set": case "/look": case "/export": case "/import":
+                    var o = new Options(g);
+                    if (action == "/set") { var at = Need().IndexOf('='); var id = at < 0 ? value : value.Substring(0, at); var opt = Options.All.FirstOrDefault(x => x.Id.Is(id)) ?? throw new Exception("There is no setting " + id + "."); if (at > 0) o.Set(opt, value.Substring(at + 1)); ui.Log(opt.Id + "=" + o.Get(opt)); }
+                    else if (action == "/look") o.Look(Options.Presets.FirstOrDefault(p => p.Is(Need())) ?? throw new Exception("Looks: " + string.Join(", ", Options.Presets)));
+                    else if (action == "/export") File.WriteAllText(Need(), o.Export(), Util.Utf8);
+                    else ui.Log(o.Import(File.ReadAllText(Need())) + " settings");
+                    o.Save();
+                    return true;
+            }
+            return false;
         }
     }
 
@@ -89,6 +124,18 @@ namespace PerfSuite.Setup
             // the game's list of mods
             var db = "{\"mods\":{\"beamrt\":{\"modData\":{\"active\":false,\"t\":\"a } b\"},\"active\" : false,\"x\":1},\"other\":{\"active\":false}}}";
             Is(BeamMp.Activate(db, "beamrt") == db.Replace("\"active\" : false", "\"active\" : true") && BeamMp.Activate(db, "none") == db && BeamMp.Activate("{\"a\":{},\"other\":{\"active\":false}}", "a") == "{\"a\":{},\"other\":{\"active\":false}}", "a mod is switched on, and only that one");
+
+            // the hub
+            Is(BeamMp.Activate("{\"a\":{\"active\":true}}", "a", false) == "{\"a\":{\"active\":false}}", "a mod is switched off");
+            Is(Mods.KeyOf(@"repo\Big_Truck.ZIP") == "big_truck" && Mods.KeyOf(@"unpacked\Thing") == "thing" && Mods.KeyOf("a.b.zip") == "a.b", "the game's names for mods");
+            Is(Releases.RepoFrom("https://github.com/some-one/a.mod/releases/tag/v1") == "some-one/a.mod" && Releases.RepoFrom("a/b.git") == "a/b" && Releases.RepoFrom("https://evil.com/a/b") == null && Releases.RepoFrom("a/..") == null && Releases.RepoFrom("nothing") == null, "GitHub links");
+            Is(MainWindow.Plain("# A\r\n\r\n- **b** [c](https://d)\n![x](y)") == "A\n\n\u2022 b c", "release notes");
+            var rel = Releases.Read("[{\"tag_name\":\"v2\",\"draft\":true},{\"tag_name\":\"v1\",\"name\":\"\",\"published_at\":\"2026-12-20T10:00:00Z\",\"assets\":[{\"name\":\"m.zip\",\"size\":5,\"browser_download_url\":\"https://x\",\"digest\":\"sha256:ab\"}]}]");
+            Is(rel.Count == 1 && rel[0].Title == "v1" && rel[0].Files[0].Sha == "ab" && rel[0].Files[0].Size == 5 && rel[0].Date.Year == 2026, "releases are read");
+            Is(Releases.News("{\"appnews\":{\"newsitems\":[{\"title\":\"T\",\"url\":\"https://s\",\"date\":1766000000},{\"title\":\"bad\",\"url\":\"file://x\"}]}}").Count == 1, "news are read, and only web addresses");
+            Is(Options.All.Select(o => o.Id).Distinct().Count() == Options.All.Count && Options.All.All(o => Options.Pages.Contains(o.Page) && (o.Default == null || o.Clean(o.Default) == o.Default) && (o.Kind != Kind.Slider || o.Max > o.Min)), "the list of settings");
+            var slide = Options.Find("suite:warp.reduction"); var pick = Options.Find("game:GraphicUpscalingQuality");
+            Is(slide.Clean("7") == "1" && slide.Clean("\"x\"") == null && slide.Clean("NaN") == null && pick.Clean("0.66") == null && pick.Clean("0.6666") == "0.667" && Options.Find("ray:gi").Clean("1") == null, "values from outside stay within their limits");
 
             // ini
             var ini = new List<string> { "[A]", "x=1", "", "[B]", "x=2" };
