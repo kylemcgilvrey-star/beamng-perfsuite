@@ -48,6 +48,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.7.0, tested automatically only
+
+- The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.
+- Mods are switched by changing `active` in the game's `mods/db.json`, which isn't documented. Every other byte stays, the result is checked before it's written, and a list that looks different isn't touched. A mod the game hasn't seen yet can't be switched off before its first start.
+- `hub/catalog.json` on `main` lists GitHub projects everyone sees under New mods. It's empty so far.
+- BeamNG's mod site has no feed we know of, so its new mods aren't listed. The hub opens the site and picks up what is downloaded.
+- Not tried on a real PC: the hub with a real mods folder, the start of a BeamMP server, Steam's news feed.
+
 ## New in 1.6.0, tested automatically only
 
 - Updates by itself: the add-on starts setup's copy in the user folder with the game, the new version installs after the game closes. 1.5.0 and older only find it when setup is opened.

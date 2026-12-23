@@ -24,13 +24,25 @@ You can skip 3 and 4 and do them later. **Uninstall** in the same program puts b
 **"Windows protected your PC"?** The installer isn't signed yet, so Chrome and Windows warn about it. Only go on if you got it
 from this page: in Chrome pick Keep, in Windows pick More info, then Run anyway. `SHA256.txt` next to it has its checksum.
 
+## The mods hub
+
+After installing, the same program is your hub: **BeamNG Mods Hub** in the Start menu.
+
+- **Play:** start BeamNG or BeamMP, and pick a look (Performance, Balanced, Quality or Cinematic) before you go in.
+- **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
+- **New mods:** finished downloads that are BeamNG mods show up there to install. Follow a mod's GitHub project to see its new releases, read what changed and install or update it. BeamNG's own mod site opens in your browser: the hub doesn't list its mods.
+- **Settings:** the settings of the F3 menu, before the game starts. Save them to a file for a friend, or load theirs.
+- **Multiplayer:** start BeamMP, start your own server, and choose which of your mods it hands out.
+
+Mods and settings can only be changed there while the game is closed. The hub asks GitHub for releases and Steam for BeamNG's news while it's open. Nothing about you is sent.
+
 ## Multiplayer with BeamMP
 
-Press **BeamMP** in the installer. **Start BeamMP** there starts the game through BeamMP's own launcher, which you install from [beammp.com](https://beammp.com).
+Open **Multiplayer** in the hub. **Start BeamMP** there starts the game through BeamMP's own launcher, which you install from [beammp.com](https://beammp.com).
 
 When you join a server, BeamMP switches off every mod the server doesn't hand out. That includes this suite, so on other people's servers ray tracing and the F3 menu are off. On your own server:
 
-1. In the installer press BeamMP, then **Pick server**, and pick `BeamMP-Server.exe`. It copies `beamrt.zip` and `beamng_perfsuite.zip` to the server's `Resources\Client` folder and
+1. Under Multiplayer press **Pick server**, and pick `BeamMP-Server.exe`. It copies `beamrt.zip` and `beamng_perfsuite.zip` to the server's `Resources\Client` folder and
    keeps them up to date. For a server on another PC or a rented one, press **Save files** and copy them there yourself.
 2. Restart the server.
 3. Everyone who wants ray tracing runs this installer on their own PC, in the same version. The others get the two small files and see no difference.
