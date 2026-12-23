@@ -61,6 +61,7 @@ namespace PerfSuite.Setup
         {
             last = to;
             stamp = Stamp();
+            if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
             else if (to == mods) await ShowMods();
             else if (to == fresh) await ShowFresh();
@@ -89,6 +90,21 @@ namespace PerfSuite.Setup
             return false;
         }
         Action onNo;
+
+        // An automatic update put a newer hub in place of this one while it was open.
+        bool Replaced()
+        {
+            var me = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (Program.Testing || running != null || game == null || !me.Is(game.InUser(Updater.Copy)) || !File.Exists(me)) return false;
+            try
+            {
+                if (!Version.TryParse(FileVersionInfo.GetVersionInfo(me).FileVersion, out var v) || new Version(v.Major, v.Minor, Math.Max(0, v.Build)) <= Util.AppVersion || !Flush()) return false;
+                Process.Start(new ProcessStartInfo(me, "/game \"" + game.Bin64 + "\" /user \"" + game.User + "\"") { UseShellExecute = false });
+                Close();
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
 
         static StackPanel Side(params UIElement[] what) { var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) }; foreach (var w in what) if (w != null) s.Children.Add(w); return s; }
         Button Small(string text, Action act, string tip = null) { var b = new Button { Style = (Style)Resources["Plain"], Height = 32, FontSize = 13, Padding = new Thickness(14, 0, 14, 0), Content = text, Margin = new Thickness(0, 0, 0, 0), ToolTip = tip }; b.Click += (o, e) => act(); return b; }
@@ -142,7 +158,7 @@ namespace PerfSuite.Setup
                 var looks = new StackPanel { Orientation = Orientation.Horizontal };
                 foreach (var n in Options.Presets) looks.Children.Add(Chip(n, set.LookNow() == n, () => { set.Look(n); if (Flush(true)) ShowStart(); }));
                 looks.IsEnabled = !open;
-                startRows.Children.Add(Line(null, "Look", "Sets ray tracing, detail and upscaling together. Quality suits an RTX 5070", looks));
+                startRows.Children.Add(Line(null, "Look", "Ray tracing, detail and upscaling together", looks));
                 foreach (var id in new[] { "ray:enabled", "game:BeamNGNativeNR", "game:BeamNGNativeFG", "suite:warp.enabled" })
                 {
                     var o = Options.Find(id);
@@ -152,6 +168,12 @@ namespace PerfSuite.Setup
             }
             if (news.Count > 0) startRows.Children.Add(Head("News from BeamNG"));
             foreach (var n in news) startRows.Children.Add(Line(null, n[0], n[2], Side(Small("Read", () => Open(n[1])))));
+            Parts();
+        }
+
+        void Parts()
+        {
+            var todo = parts.Count(p => p.Need == Need.Update);
             var wanted = parts.Count(p => p.Need != Need.Optional); var ready = Math.Min(wanted, parts.Count(p => p.Need == Need.Ready));
             if (wanted > 0) Meter((double)ready / wanted, ready + " of " + wanted, "parts in place", todo > 0 ? Amber : Green);
         }
@@ -572,7 +594,7 @@ namespace PerfSuite.Setup
                 Directory.CreateDirectory(Path.GetDirectoryName(g.SettingsFile));
                 File.WriteAllText(g.SettingsFile, "{\"GraphicUpscalingQuality\":0.667,\"GraphicUpscalingSharpness\":0.2,\"GraphicGrassDensity\":1}");
                 game = g;
-                new Options(g).Look("Quality");
+                var look = new Options(g); look.Look("Quality"); look.Save();
                 parts = new List<Part>(); ShowStart(); Meter(1, "6 of 6", "parts in place", Green, 0); shot("13-play");
                 game = null;
                 Mod M(string title, string kind, string by, string v, int mb, bool? on) => new Mod { Title = title, Kind = kind, Author = by, Version = v, Size = (long)mb << 20, Active = on, Rel = title + ".zip", File = title + ".zip", Key = title };

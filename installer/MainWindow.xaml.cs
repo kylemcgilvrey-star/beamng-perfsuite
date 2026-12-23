@@ -63,7 +63,7 @@ namespace PerfSuite.Setup
                 LookForNews();
             };
             // After closing the game, starting it once, or changing something in it.
-            Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp) Show(page); };
+            Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (Replaced()) return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp) Show(page); };
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
