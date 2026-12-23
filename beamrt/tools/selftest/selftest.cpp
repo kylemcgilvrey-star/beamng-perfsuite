@@ -360,8 +360,8 @@ int main(int argc, char** argv) {
             const float3 top{0.5f, 5, 1.48f}, back{0.4f, 2.72f, 0.95f}, paint{-0.5f, 5, 1.48f};
             check(spot(after, top) < 1.35f * spot(before, top), ("matte black gets no whitish layer, seen from " + tag + ": ratio").c_str(), spot(after, top) / spot(before, top), 1);
             check(spot(after, back) < 1.7f * spot(before, back), ("nor at the back: ratio"), spot(after, back) / spot(before, back), 1);
-            const float r = spot(after, paint) / spot(before, paint);
-            check(r > 0.7f && r < 1.35f, "gloss paint keeps its brightness: ratio", r, 1);
+            const float kept = spot(after, paint) / spot(before, paint);
+            check(kept > 0.7f && kept < 1.35f, "gloss paint keeps its brightness: ratio", kept, 1);
             check(spot(spec, paint) > 1.5f * spot(spec, top), "and its clear coat: reflectivity against the matte part", spot(spec, paint) / spot(spec, top), 1.5);
         }
         n.release();
