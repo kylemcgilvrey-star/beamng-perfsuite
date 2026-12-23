@@ -48,6 +48,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.4.0, tested automatically only
+
+- One setup for everything: it now installs, updates, repairs and removes BeamRT (0.3.0) as well. A BeamRT that was installed on its own is updated and keeps its settings.
+- The old ReShade ray tracing option is called the screen-space fallback, which is what it is.
+- BeamRT 0.3.0: fewer rays, less grain, a time limit for the rays, and it recovers after errors. See `beamrt/CHANGELOG.md`.
+
 ## New in 1.3.0, tested automatically only
 
 - `beamctl`, a command on the PC that controls the game for testing: maps, cars, driving, cameras, time of day, settings, fps, pictures and logs. A fixed list, single player only, through files in the user folder and never the network. It is installed as `beamctl\beamctl.cmd` in BeamNG's user folder; run it without arguments for the list. The game functions it calls have only been tried against stand-ins.

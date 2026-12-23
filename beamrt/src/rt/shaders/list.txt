@@ -8,6 +8,7 @@ sky average
 trace shadows
 trace reflections
 trace diffuse
+trace remember
 combine main
 composite main
 probe main

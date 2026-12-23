@@ -23,7 +23,7 @@ namespace PerfSuite.Setup
         public static List<Part> All(Game g)
         {
             var manifest = new Manifest(g.Bin64);
-            return new List<Part> { Suite(g, manifest), Shade(g), Dlss(g), Warp(g), Runtime() };
+            return new List<Part> { Suite(g, manifest), Shade(g), Dlss(g), Warp(g), Rays(g), Runtime() };
         }
 
         static Part Suite(Game g, Manifest m)
@@ -84,6 +84,17 @@ namespace PerfSuite.Setup
             var made = Dlss5.SeriesOf(g);
             if (made > 0 && series > 0 && made != series) { p.Need = Need.Update; p.Want = "RTX " + series; p.Have = "RTX " + made; p.Note = "This is the download for another card"; }
             else if (Dlss5.Newer(g) is string zip) { p.Need = Need.Update; p.Want = Dlss5.ZipVersion(zip); p.Note = "A newer download is in your Downloads folder"; }
+            return p;
+        }
+
+        static Part Rays(Game g)
+        {
+            var have = BeamRt.Version(g);
+            var p = new Part { Id = "beamrt", Name = "BeamRT ray tracing", Have = have, Want = BeamRt.Packed(), Note = "Ray traced reflections, light and shadows", Need = Need.Ready };
+            if (!BeamRt.Possible) { p.Need = have != null ? Need.Ready : Need.Optional; p.Note = "Needs a GeForce RTX card"; }
+            else if (have == null) p.Need = Need.Missing;
+            else if (BeamRt.Older(have)) { p.Need = Need.Update; p.Note = "A newer version is ready to install"; }
+            else if (have == p.Want && !BeamRt.Intact(g)) { p.Need = Need.Update; p.Note = "Some files are missing or changed. Update repairs them"; }
             return p;
         }
 

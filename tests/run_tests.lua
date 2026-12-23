@@ -186,7 +186,7 @@ local function addons(n)
   end
 end
 pfs_core.set('menu', 'tab', 'rt') draw() check(said('BeamRT isn\'t running'), 'a missing BeamRT is named')
-files[RTS] = { tick = 1, version = '0.1.1' } addons(3) draw() check(said('0.2.0 or newer'), 'an older BeamRT is named')
+files[RTS] = { tick = 1, version = '0.1.1' } addons(3) draw() check(said('setup again to update it'), 'an older BeamRT is named')
 pfs_core.set('menu', 'tab', 'dlss') draw() check(said('0.2.0 or newer'), 'also where the DLSS model is picked')
 files[RTS] = { tick = 1, version = '0.2.0', drawing = true, state = 'Ray tracing', error = '', menuSeq = '', presets = { 'Cinematic', 'Quality' }, targets = { 'R8#0' },
   settings = { name = 'Quality', enabled = true, gi = true, giRays = 1, giDarkRays = 4, giScale = 1, giBounces = 2, giStrength = 1, reflections = true, reflectionScale = 1, wetness = 0, meshStep = 3, sunShadows = true, shadowScope = 2 },

@@ -1,5 +1,7 @@
 #pragma once
 // Keeps the card out of system memory: gives up GI resolution first, then world cache range. Never the car's reflections.
+#include "preset.hpp"
+#include <algorithm>
 #include <string>
 
 namespace brt {
@@ -18,6 +20,36 @@ struct Governor {
         // Coming back up is slow, so a map on the edge doesn't flicker between two qualities.
         if (under > 60 && step > 0) { --step; under = 0; return true; }
         return false;
+    }
+};
+
+// Keeps the rays within their time. Works in small steps and slowly, so the picture doesn't change back and forth.
+struct SpeedGovernor {
+    static constexpr int kSteps = 3;
+    int step = 0;           // 1: half the extra rays in dark places, 2: none of them, 3: GI at half resolution as well
+    double average = 0, over = 0, under = 0, wait = 20;
+
+    bool tick(double ray_ms, double budget_ms, double dt) {
+        if (budget_ms <= 0) { const bool had = step > 0; *this = {}; return had; }
+        if (ray_ms <= 0) return false;
+        average = average <= 0 ? ray_ms : average + (ray_ms - average) * std::min(dt * 2, 1.0);
+        over = average > budget_ms * 1.1 ? over + dt : 0;
+        under = average < budget_ms * 0.6 ? under + dt : 0;
+        if (over > 1.5 && step < kSteps) {
+            if (since < wait) wait = std::min(wait * 2, 160.0);   // it had just come back up: try that less often
+            ++step; since = 1e9;
+            average = under = 0; over = -0.5;   // judge the new step by its own times
+            return true;
+        }
+        since += dt;
+        if (under > wait && step > 0) { --step; average = under = since = 0; over = -0.5; return true; }
+        return false;
+    }
+    double since = 1e9;     // since the last step up
+    void ease(Preset& p) const {
+        if (step >= 1) p.gi_dark_rays = std::max(p.gi_rays, p.gi_dark_rays / 2);
+        if (step >= 2) { p.gi_rays = 1; p.gi_dark_rays = 1; }
+        if (step >= 3) p.gi_scale = std::min(p.gi_scale * 2, 8);
     }
 };
 

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "name": "Performance",
   "enabled": true,
   "rayReconstruction": true,
@@ -11,7 +11,7 @@
   "bothLobes": false,
   "gi": true,
   "giScale": 4,
-  "giBounces": 1,
+  "giBounces": 2,
   "giRays": 1,
   "giDarkRays": 2,
   "giRange": 200,
@@ -28,5 +28,6 @@
   "meshStep": 4,
   "cacheRefresh": 3,
   "cacheRange": 250,
+  "rayBudgetMs": 4,
   "vramBudgetMB": 10240
 }

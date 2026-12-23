@@ -270,7 +270,7 @@ local RT = {
     { 'gi', 'Ray traced global illumination', 'check', 'Includes ambient occlusion: keep the game\'s AO off or low' },
     { 'giScale', 'Resolution', { FULL, HALF, QUARTER, EIGHTH } },
     { 'giRays', 'Rays per pixel in the open', 1, 8, 1 }, { 'giDarkRays', 'Rays in dark and closed places', 1, 16, 1, '%.0f', 'Under cars, in shade, indoors and at night. Raise it if those places are grainy' },
-    { 'giBounces', 'Bounces', 1, 4, 1 }, { 'giRange', 'Range', 10, 500, 10, '%.0f m' }, { 'secondBounceRange', 'Range after the first bounce', 5, 500, 5, '%.0f m' },
+    { 'giBounces', 'Bounces', 1, 4, 1, '%.0f', 'The last one uses the light of earlier frames, so 2 costs no more than 1' }, { 'giRange', 'Range', 10, 500, 10, '%.0f m' }, { 'secondBounceRange', 'Range after the first bounce', 5, 500, 5, '%.0f m' },
     { 'giStrength', 'Strength', 0, 2, 0.05, '%.2f' },
   },
   shadows = {
@@ -284,6 +284,7 @@ local RT_ADVANCED = {
   { 'showNoisy', 'Without it, show the undenoised light', 'check', 'Off shows the game\'s own picture instead' },
   { 'meshStep', 'Screen mesh, pixels between points', 2, 8, 1, '%.0f', 'Lower follows shapes more closely and costs more' },
   { 'cacheRange', 'Remembered surroundings', 50, 1000, 10, '%.0f m' }, { 'cacheRefresh', 'Frames between their updates', 1, 8, 1 },
+  { 'rayBudgetMs', 'Time limit for the rays', 0, 30, 0.5, '%.1f ms', 'Over it, dark places get fewer rays, then GI goes to half resolution. It comes back by itself. 0 is no limit' },
   { 'vramBudgetMB', 'Video memory budget', 4096, 16384, 256, '%.0f MB', 'Over it for 3 seconds, GI goes down one step' },
 }
 local VIEWS = { 'Off', 'Diffuse albedo', 'Specular albedo', 'Normals', 'Roughness', 'Motion vectors', 'Linear depth', 'Noisy GI', 'Noisy reflections', 'Denoised light',
@@ -332,12 +333,13 @@ end
 local function tabRt()
   local s, r = S().rt, extensions.pfs_remote
   heading('Ray tracing')
-  if not s then text('BeamRT isn\'t running. It has its own setup, BeamRT-Setup.exe.', WARN) return end
-  if not r.ready('rt') then text('This BeamRT (' .. tostring(s.version) .. ') can\'t be set from here. Install BeamRT 0.2.0 or newer.', WARN) return end
+  if not s then text('BeamRT isn\'t running. Run the suite\'s setup again to add it.', WARN) return end
+  if not r.ready('rt') then text('This BeamRT (' .. tostring(s.version) .. ') can\'t be set from here. Run the suite\'s setup again to update it.', WARN) return end
   text(tostring(s.state) .. (s.error and s.error ~= '' and '. ' .. s.error or ''), s.drawing and GOOD or WARN)
   muted(string.format('Rays %.1f ms   Ray Reconstruction %.1f ms   %.0f fps rendered   %.1f of %.1f GB', tonumber(s.rtMs) or 0, tonumber(s.rrMs) or 0, tonumber(s.fps) or 0,
     (tonumber(s.vramUsed) or 0) / 1024, (tonumber(s.vramBudget) or 0) / 1024))
   if (tonumber(s.giStep) or 0) > 0 then text('GI is reduced: video memory is over the budget.', WARN) end
+  if (tonumber(s.speedStep) or 0) > 0 then text('GI is reduced to keep the rays within their time limit. It\'s under Advanced.', WARN) end
   local p = choice('rtpage', { { 'main', 'Main' }, { 'reflections', 'Reflections' }, { 'gi', 'GI' }, { 'shadows', 'Shadows' }, { 'more', 'Advanced' } }, rtPage)
   if p then rtPage = p end
   if rtPage == 'more' then rtAdvanced(s, r) return end

@@ -1,12 +1,20 @@
-# Test report, BeamRT 0.2.3
+# Test report, BeamRT 0.3.0
 
-**In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. Neither it nor 0.2.x (DLSS 4.5 model, F3 menu) has been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
+**In the game:** the user ran 0.1.0 on their RTX 5070 PC and reported that it works and that all acceptance tests passed, with one complaint: fuzzy, inaccurate light under the car and in dark places. No screenshots or timings were recorded. 0.1.1 addresses that complaint. The user has since played with 0.2.x and called it "definitely working better"; again without timings. 0.3.0 has not been in the game yet. The model choice is tested against a stand-in for NVIDIA's NGX: that the right model is asked for, not how it looks or what it costs.
 
 | Light under a car, in the test scene | 0.1.0 | 0.1.1 |
 |---|---|---|
 | Compared with the open road (about 0.1 is right) | 1.37 | 0.11 |
 | Grain with the new 4 rays, 1 ray being 1.0 | | 0.52 |
 | Darkest false patch on open road | 6.6% | 0.8% |
+
+| Light under a car, in the test scene | 0.2.3 | 0.3.0 | Six traced bounces |
+|---|---|---|---|
+| Brightness | 0.0715 | 0.0691 | 0.0769 |
+| Grain, Quality | 0.637 | 0.605 | |
+| Rays per GI path (one more where it meets a car's underside) | 2 | 1 | 6 |
+
+The tests run on a software renderer. Its timings say nothing about an RTX card, so the gain in frames per second is unknown.
 
 This was built in a cloud session without BeamNG, without an NVIDIA card and without access to your PC. Everything below ran against a small Direct3D 12 test scene and a stand-in for NVIDIA's NGX. The seven acceptance tests at the end need your PC.
 

@@ -35,6 +35,7 @@ namespace PerfSuite.Setup
         public readonly Manifest M;
         readonly CancellationToken cancel;
         readonly string stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture);
+        public string Temp => temp;
         readonly string temp = Path.Combine(Path.GetTempPath(), "BeamNGPerfSuite-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         public static readonly HttpClient Http = MakeHttp();
 
@@ -224,6 +225,8 @@ namespace PerfSuite.Setup
             if (!G.HasLatewarp && !Program.Testing && LatewarpOnThisPc() is string found) UseLatewarp(found);
             SpreadLatewarp();
             M.Save();
+            Ui.Step(85, "Installing ray tracing");
+            BeamRt.Install(this);   // last: it puts Ray Reconstruction next to every DLSS file, and a problem there leaves the rest in place
             Ui.Step(100, G.HasLatewarp ? "Done. Start BeamNG and press F3" : "Done. Frame Warp still needs its file from Steam");
         }
 
@@ -405,6 +408,7 @@ namespace PerfSuite.Setup
             Dlss5.Settings(this);
             SpreadLatewarp();
             M.Save();
+            if (BeamRt.Version(G) != null) BeamRt.Install(this);   // the new DLSS files need Ray Reconstruction next to them
             Ui.Step(100, "DLSS 5 added. Its options are under F3 in the game");
         }
 
@@ -417,11 +421,16 @@ namespace PerfSuite.Setup
             Ui.Step(10, "Putting your files back");
             var ownReShade = M.Find("file", "dxgi.dll") != null;
             // ReShade stays when another add-on needs it.
-            var keep = ownReShade && Directory.GetFiles(G.Bin64, "*.addon*").Any(f => M.Find("file", Path.GetFileName(f)) == null);
+            var keep = ownReShade && Directory.GetFiles(G.Bin64, "*.addon*").Any(f => M.Find("file", Path.GetFileName(f)) == null && !Path.GetFileName(f).Is("BeamRT.addon64"));
+            var hadReShade = Game.IsReShade(G.In("dxgi.dll"));
             if (keep) Ui.Log("Left ReShade in place, because another add-on uses it");
             foreach (var i in M.Items.Where(i => i[0] == "file" || i[0] == "user").ToList())
                 if (!(keep && (i[1].Is("dxgi.dll") || i[1].Is("ReShade.ini")))) TakeBack(i[0], i[1]);
             foreach (var b in M.Items.Where(i => i[0] == "backup").ToList()) TakeBack(b[1], b[2]);
+            // After the suite's add-ons: whichever of the two brought ReShade, it goes with the last one that uses it.
+            Ui.Step(50, "Removing ray tracing");
+            string problem = null;
+            try { BeamRt.Remove(this); } catch (Exception e) { problem = e.Message; }
             Ui.Step(70, "Putting BeamNG's settings back");
             if (File.Exists(G.SettingsFile))
             {
@@ -432,12 +441,13 @@ namespace PerfSuite.Setup
             }
             // What the suite and its ReShade wrote while playing.
             File.Delete(G.In("BNGFrameWarp.ini"));
-            if (ownReShade && !keep) foreach (var f in Directory.GetFiles(G.Bin64, "ReShade.log*").Concat(new[] { G.In("ReShadePreset.ini") })) File.Delete(f);
+            if (!keep && (ownReShade || (hadReShade && !File.Exists(G.In("dxgi.dll"))))) foreach (var f in Directory.GetFiles(G.Bin64, "ReShade.log*").Concat(new[] { G.In("ReShadePreset.ini") })) File.Delete(f);
             if (Directory.Exists(G.InUser(@"settings\perfsuite"))) Directory.Delete(G.InUser(@"settings\perfsuite"), true);
             foreach (var d in new[] { "reshade-shaders", "BeamNGNative", BackupRoot }) Tidy(G.In(d));
             Dlss5.Tidy(this);
             M.Delete();
             if (Directory.Exists(G.In(BackupRoot))) Ui.Log("Parts of older versions are still in " + G.In(BackupRoot) + ". You can delete that folder");
+            if (problem != null) throw new Exception(problem + " Run Uninstall-BeamRT.cmd in " + G.Bin64 + " to remove it.");
             Ui.Step(100, "Uninstalled. Your other mods and settings are as they were");
         }
     }

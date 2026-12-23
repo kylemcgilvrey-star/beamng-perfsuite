@@ -1,6 +1,6 @@
 # BeamNG Performance Suite
 
-DLSS 5, up to 6x frame generation, Reflex, Frame Warp, level of detail and a stats overlay for BeamNG.drive, all in one
+Hardware ray tracing (BeamRT), DLSS 5, up to 6x frame generation, Reflex, Frame Warp, level of detail and a stats overlay for BeamNG.drive, all in one
 in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Single-player only: it switches itself off on BeamMP servers.
 
 ### [Download the installer](https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases/latest/download/BeamNG-Performance-Suite-Setup.exe)
@@ -15,7 +15,8 @@ in-game **F3** menu. For BeamNG 0.41 and NVIDIA RTX cards. Single-player only: i
    press Manual download. The installer sees the finished download and adds it.
 4. **Frame Warp:** add [THE FINALS](https://store.steampowered.com/app/2073850/) (free) to your Steam library, then scan the QR code with the Steam app on your phone. Only one 1 MB file
    is downloaded, not the game.
-5. Start BeamNG and press **F3**. **F4** switches Frame Warp on and off.
+5. **Ray tracing** is installed along with the rest on RTX cards. In Options > Graphics set Lighting quality to Ultra, Screen-space reflections Off and Ambient occlusion Off or Low.
+6. Start BeamNG and press **F3**. **F4** switches Frame Warp on and off.
 
 You can skip 3 and 4 and do them later. **Uninstall** in the same program puts back every file and game setting it replaced.
 
@@ -43,7 +44,7 @@ settings. When Zip releases a new version, download it and open the installer: i
 | `native/suite/` | ReShade add-on: Reflex, PC latency, GPU, VRAM (C++) |
 | `native/framewarp/` | Frame Warp, a fork of [Reflex2Warp](https://github.com/JeanueOW/reflex2warp) by JeanueOW (MIT) |
 | `installer/` | The installer (.NET Framework 4.8) |
-| `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. It has its own setup; its settings are in the F3 menu |
+| `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. The installer includes it; its settings are in the F3 menu |
 | `tests/`, `native/tests/`, `tools/` | Tests and build scripts |
 
 GitHub Actions builds and tests every part on every push. See `docs/PLAN.md` (design), `docs/STATUS.md` (what works) and

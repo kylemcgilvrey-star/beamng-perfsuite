@@ -112,7 +112,7 @@ std::string Frame::menu_status() {
     for (const auto& n : names) all += (all.empty() ? "" : ",") + quote(n);
     for (const auto& t : buffers::list(s.width, s.height)) if (t.readable) targets += (targets.empty() ? "" : ",") + quote(t.id());
     return "\"drawing\":" + yes(s.drawing) + ",\"state\":" + quote(s.state) + ",\"error\":" + quote(s.error) + ",\"rr\":" + quote(s.rr) + ",\"rtMs\":" + num(s.rt_ms) + ",\"rrMs\":" + num(s.rr_ms) + ",\"fps\":" + num(s.fps) +
-        ",\"vramUsed\":" + num(s.vram_used) + ",\"vramBudget\":" + num(s.vram_budget) + ",\"giStep\":" + num(s.gi_step) + ",\"sunKnown\":" + yes(s.sun >= 0) + ",\"menuSeq\":" + quote(menu_seq_) +
+        ",\"vramUsed\":" + num(s.vram_used) + ",\"vramBudget\":" + num(s.vram_budget) + ",\"giStep\":" + num(s.gi_step) + ",\"speedStep\":" + num(s.speed_step) + ",\"sunKnown\":" + yes(s.sun >= 0) + ",\"menuSeq\":" + quote(menu_seq_) +
         ",\"presets\":[" + all + "],\"settings\":" + preset().json() +
         ",\"options\":{\"safe\":" + yes(safe_) + ",\"debugView\":" + num(debug_view) + ",\"showNoisy\":" + yes(set.show_noisy) + ",\"overlayKey\":" + num(set.overlay_key) + ",\"safeKey\":" + num(set.safe_key) +
         ",\"safeShift\":" + yes(set.safe_shift) + ",\"dlssModel\":" + num(set.dlss_model) + ",\"autoNormals\":" + yes(r.auto_normals) + ",\"albedo\":" + quote(r.albedo) + ",\"material\":" + quote(r.material) +
@@ -170,7 +170,13 @@ void Frame::say(const char* state, const std::string& error) {
 void Frame::safe_mode(bool on) {
     safe_ = on;
     info("safe mode %s", on ? "on: ray tracing and Ray Reconstruction are off" : "off");
-    if (on) say("Safe mode"); else { rr_.retry(); refused_ = false; reset_ = true; }
+    if (on) say("Safe mode"); else { rr_.retry(); refused_ = false; tries_ = 0; reset_ = true; }
+}
+// Off for now: tried again after 5, 15, 45 and 135 seconds, then no more.
+void Frame::refuse(double now) {
+    static constexpr double kWait[] = {5, 15, 45, 135};
+    refused_ = true;
+    retry_at_ = tries_ < 4 ? now + kWait[tries_++] : 1e18;
 }
 
 // ---------------------------------------------------------------- present thread
@@ -209,7 +215,9 @@ void Frame::device_lost_or_gone(bool idle) {
     device_ = nullptr;
     entry_ = nullptr;
     output_ = color_ = nullptr;
-    refused_ = false;
+    refused_ = false; tries_ = 0;
+    if (adapter_) adapter_->Release();
+    adapter_ = nullptr; adapter_tried_ = false;
     reset_ = true;
 }
 
@@ -283,7 +291,12 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     const int view = debug_view;
     if (safe_) { reset_ = true; return nullptr; }
     if (!p.enabled || !(p.reflections || p.gi || p.sun_shadows || p.local_shadows)) { say("Off"); reset_ = true; return nullptr; }
-    if (refused_ && w == refused_w_) return nullptr;   // another resolution is worth another try
+    if (refused_ && w == refused_w_) {   // another resolution is worth another try, and so is some time: memory gets freed, a mode switch ends
+        if (now < retry_at_) return nullptr;
+        info("trying ray tracing again");
+        rr_.retry();
+        reset_ = true;
+    }
     refused_ = false;
     refused_w_ = w;
     if (now < hold_until_) { reset_ = true; return nullptr; }
@@ -315,7 +328,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
         pfs::write_file(folder_ + L"starting.flag", "1");
         started_ = 0;
         if (!renderer_.init(dev, error)) {
-            refused_ = true;
+            refused_ = true; retry_at_ = 1e18;   // the card or driver can't do it: time won't change that
             DeleteFileW((folder_ + L"starting.flag").c_str());
             fail("ray tracing can't start: %s", error.c_str());
             say("Off", error + ". The game draws as usual.");
@@ -354,16 +367,17 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     Seen& s = seen_[renderer_.frame() % 16];
     s = {renderer_.frame(), newest, use, sx_, sy_, in.depth_map, in.cam, in.prev, scene.sun_azimuth, scene.sun_elevation, scene.sun_known, b.judging ? b.normal : nullptr, in.width, in.height};
     const float frame_ms = float(std::clamp(since * 1000, 1.0, 200.0));
+    speed_.ease(p);
     std::string error;
     const auto denoise = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { return p.rr && rr_.evaluate(l, d, in.jitter_x, in.jitter_y, in.reset, inverted, in.cam, near_z, frame_ms); };
     ID3D12Resource* out = renderer_.record(c.list, in, p, governor_.step, denoise, set.show_noisy, error);
     prev_ = in.cam; used_ = use; have_prev_ = true; reset_ = false;
     if (++started_ == 120) DeleteFileW((folder_ + L"starting.flag").c_str());
-    if (!error.empty()) { say("Off", error + ". The game draws as usual."); refused_ = true; }
-    else if (out) say("Ray tracing");
+    if (!error.empty()) { say("Off", error + ". The game draws as usual."); refuse(now); }
+    else if (out) { say("Ray tracing"); if (tries_ && now - retry_at_ > 60) tries_ = 0; }
     else {   // Ray Reconstruction gave up on the way
         say("Off", "Ray Reconstruction: " + rr_.status);
-        refused_ = true;
+        refuse(now);
     }
     learn(in);
 
@@ -372,32 +386,41 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     static double used = 0, budget = 0;
     if (now - vram_at > 0.5) {
         vram_at = now;
-        IDXGIFactory4* f = nullptr;
-        IDXGIAdapter3* a = nullptr;
-        using Create = HRESULT(WINAPI*)(REFIID, void**);
-        const HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
-        const auto create = dxgi ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dxgi, "CreateDXGIFactory1"))) : nullptr;
+        // Found once: making a factory goes through every mod that hooks DXGI and can take milliseconds.
+        if (!adapter_ && !adapter_tried_) {
+            adapter_tried_ = true;
+            IDXGIFactory4* f = nullptr;
+            using Create = HRESULT(WINAPI*)(REFIID, void**);
+            const HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
+            const auto create = dxgi ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dxgi, "CreateDXGIFactory1"))) : nullptr;
 #if defined(_MSC_VER)
-        const LUID id = dev->GetAdapterLuid();
+            const LUID id = dev->GetAdapterLuid();
 #else
-        LUID id; dev->GetAdapterLuid(&id);
+            LUID id; dev->GetAdapterLuid(&id);
 #endif
-        if (create && SUCCEEDED(create(IID_PPV_ARGS(&f))) && SUCCEEDED(f->EnumAdapterByLuid(id, IID_PPV_ARGS(&a)))) {
-            DXGI_QUERY_VIDEO_MEMORY_INFO m{};
-            if (SUCCEEDED(a->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &m))) { used = double(m.CurrentUsage) / 1048576; budget = double(m.Budget) / 1048576; }
+            if (create && SUCCEEDED(create(IID_PPV_ARGS(&f)))) { f->EnumAdapterByLuid(id, IID_PPV_ARGS(&adapter_)); f->Release(); }
         }
-        if (a) a->Release();
-        if (f) f->Release();
+        DXGI_QUERY_VIDEO_MEMORY_INFO m{};
+        if (adapter_ && SUCCEEDED(adapter_->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &m))) { used = double(m.CurrentUsage) / 1048576; budget = double(m.Budget) / 1048576; }
+        if (const HRESULT gone = dev->GetDeviceRemovedReason(); FAILED(gone)) {
+            char text[200];
+            std::snprintf(text, sizeof(text), "Windows stopped the graphics card (0x%08x). Restart the game", unsigned(gone));
+            fail("%s. Frame %llu, %ux%u, rays %.1f ms, video memory %.0f of %.0f MB", text, static_cast<unsigned long long>(renderer_.frame()), in.width, in.height, status().rt_ms, used, budget);
+            say("Off", text);
+            refused_ = true; retry_at_ = 1e18;
+            return nullptr;
+        }
     }
     governor_.budget_mb = budget > 0 ? std::min(double(p.vram_budget_mb), budget) : p.vram_budget_mb;
     if (governor_.tick(used, dt)) warn("video memory %.0f of %.0f MB: GI quality step is now %d (0 is full)", used, governor_.budget_mb, governor_.step);
     const auto t = renderer_.times(hz_);
+    if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt)) info("rays take %.1f of %.1f ms: GI savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);
     std::lock_guard<std::mutex> lock(m_);
     status_.width = in.width; status_.height = in.height; status_.out_width = c.out_width; status_.out_height = c.out_height;
     status_.hdr = in.hdr; status_.inverted = inverted; status_.near_z = near_z;
     status_.rt_ms = t.rt; status_.rr_ms = t.denoise; status_.total_ms = t.total;
     status_.vram_used = used; status_.vram_budget = governor_.budget_mb; status_.own_vram = double(renderer_.memory()) / 1048576;
-    status_.gi_step = governor_.step; status_.vehicles = scene.vehicles; status_.lights = scene.lights;
+    status_.gi_step = governor_.step; status_.speed_step = speed_.step; status_.vehicles = scene.vehicles; status_.lights = scene.lights;
     status_.rr = rr_.status; status_.mv_x = int(sx_); status_.mv_y = int(sy_); status_.camera_lag = lag_known_ || stored_ ? lag_ : -1; status_.sun = sun_;
     status_.entry_feature = unsigned(std::max(c.feature, 0)); status_.frames = renderer_.frame();
     status_.calibration = !lag_known_ ? (stored_ ? "From the last session, checking" : "Drive a little: measuring motion and camera") : sun_ < 0 ? "Motion confirmed, looking for the sun's side (needs daylight and slopes or walls)" : "Confirmed";

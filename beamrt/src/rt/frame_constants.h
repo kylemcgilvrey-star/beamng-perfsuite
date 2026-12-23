@@ -36,7 +36,7 @@ struct FrameConstants {
     BRT_F4 sun;             // direction to the sun, cosine of the angular radius
     BRT_F4 sun_color;       // relative brightness, w: 1 when the direction has been confirmed
     BRT_U4 trace;           // reflection scale, GI scale, GI bounces, mesh step
-    BRT_U4 rays;            // GI rays per traced pixel in the open, and where it is dark or closed in; unused x 2
+    BRT_U4 rays;            // GI rays per traced pixel in the open, and where it is dark or closed in; GI scale of the last frame's light, 0 without one; unused
     BRT_F4 ranges;          // reflection, GI, second bounce, sun shadow (metres)
     BRT_F4 strength;        // reflection, GI, max roughness, cache range
     BRT_F4 material;        // paint roughness, world roughness, wetness, 1 when a normal or candidate buffer is bound
@@ -94,15 +94,17 @@ struct FrameConstants {
 #define BRT_T_HITDIST 12
 #define BRT_T_SKY 13
 #define BRT_T_OUTPUT 14
-#define BRT_T_COUNT 15
-#define BRT_B_VERTEX 15
-#define BRT_B_INDEX 16
-#define BRT_B_KEYS 17
-#define BRT_B_GEOM 18
-#define BRT_B_LIGHT 19
-#define BRT_B_AABB 20
-#define BRT_B_PROBE 21
-#define BRT_B_COUNT 22
+#define BRT_T_LIGHT_NEW 15   // indirect light averaged over time, at GI resolution, w: distance. Only bounces read it
+#define BRT_T_LIGHT_OLD 16   // the same from the last frame
+#define BRT_T_COUNT 17
+#define BRT_B_VERTEX 17
+#define BRT_B_INDEX 18
+#define BRT_B_KEYS 19
+#define BRT_B_GEOM 20
+#define BRT_B_LIGHT 21
+#define BRT_B_AABB 22
+#define BRT_B_PROBE 23
+#define BRT_B_COUNT 24
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

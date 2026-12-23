@@ -27,9 +27,21 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with: { name: native, path: out/, if-no-files-found: error }
+  beamrt:
+    name: BeamRT (MSVC, self-test on WARP)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./beamrt/tools/build.ps1 -Warp -Only RelWithDebInfo
+        shell: pwsh
+      - run: ./beamrt/tools/build_installer.ps1 -Parts
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: beamrt-parts, path: beamrt/out/beamrt-parts.zip, if-no-files-found: error }
   installer:
     name: Installer (self-test)
-    needs: [mod, native]
+    needs: [mod, native, beamrt]
     runs-on: windows-latest
     env:
       SIGN_PFX: ${{ secrets.SIGN_PFX }}

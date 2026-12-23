@@ -21,7 +21,7 @@ function New-Game($name) {
     Set-File "$g\user\current\settings\settings.json" "{`n  `"GraphicAntialias`":2,`n  `"GraphicAntialiasType`":`"smaa`",`n  `"fpsLimit`":45`n}"
     $g
 }
-function Get-Tree($g) { Get-ChildItem $g -Recurse -File | ForEach-Object { "$($_.FullName.Substring($g.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object }
+function Get-Tree($g) { Get-ChildItem $g -Recurse -File | Where-Object FullName -NotMatch 'BeamRT_backup' | ForEach-Object { "$($_.FullName.Substring($g.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object }
 
 New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
@@ -46,6 +46,9 @@ $at = @('/game', "`"$g`"")
 Invoke-Setup install $at
 foreach ($f in 'dxgi.dll', 'ReShade.ini', 'BNGPerfSuite.addon64', 'BNGFrameWarp.addon64', 'BNGFrameWarp_input.exe') { Test-That (Test-Path "$b\$f") "$f installed" }
 Test-That (Test-Path "$u\mods\beamng_perfsuite.zip") 'mod installed'
+foreach ($f in "$b\BeamRT.addon64", "$b\BeamRT\presets\Quality.json", "$b\BeamRT\manifest.json", "$u\mods\beamrt.zip") { Test-That (Test-Path $f) "BeamRT: $(Split-Path $f -Leaf) installed" }
+Invoke-Setup check $at
+Test-That ($text -match "Ready  BeamRT ray tracing: $([regex]::Escape((Get-Content beamrt/VERSION -Raw).Trim()))") 'the check shows BeamRT'
 # The control tool against a stand-in for the game: requests go out whole, answers and errors come back.
 Test-That (Test-Path "$u\beamctl\beamctl.cmd") 'control tool installed'
 New-Item -ItemType Directory -Force "$u\settings\perfsuite" | Out-Null
@@ -180,6 +183,33 @@ Test-That ((Get-Content "$b\dinput8.dll" -Raw) -eq 'old dinput8.dll') 'dinput8.d
 Test-That ((Get-Content "$b\nvngx_dlss.dll" -Raw) -eq 'original DLSS') 'the game''s DLSS is back'
 Test-That (Test-Path "$b\nvngx_latewarp.dll") 'the Frame Warp file is still there'
 Test-That (-not (Test-Path "$b\reflex2warp.addon64")) 'older versions don''t come back'
+
+# ---- BeamRT was installed on its own first, with ReShade; then the suite on top: its settings stay, and all of it goes in one uninstall
+$g = New-Game rays; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
+$before = Get-Tree $g
+$parts = "$root\parts"; Expand-Archive installer/payload/beamrt-parts.zip $parts
+powershell -NoProfile -ExecutionPolicy Bypass -File "$parts\beamrt-setup.ps1" -Install -Payload $parts -Bin64 $b -User $u | Out-Null
+Test-That ($LASTEXITCODE -eq 0 -and (Test-Path "$b\dxgi.dll")) 'BeamRT alone brings ReShade'
+$own = '{ "preset": "Cinematic" }'; Set-File "$b\BeamRT\settings.json" $own
+(Get-Content "$b\BeamRT\manifest.json" -Raw) -replace '("version":\s*)"[^"]+"', '$1"0.2.0"' | Set-Content "$b\BeamRT\manifest.json"
+Invoke-Setup check $at
+Test-That ($text -match 'Update  BeamRT ray tracing: 0\.2\.0') 'an older BeamRT is seen'
+Invoke-Setup install $at
+Test-That ((Get-Content "$b\BeamRT\settings.json" -Raw) -eq $own) 'BeamRT keeps its settings'
+Invoke-Setup check $at
+Test-That ($text -match 'Ready  BeamRT ray tracing') 'BeamRT is updated'
+Set-File "$b\BeamRT.addon64" 'damaged'
+Invoke-Setup check $at
+Test-That ($text -match 'Update  BeamRT ray tracing.*missing or changed') 'a damaged BeamRT is seen'
+Invoke-Setup install $at
+Test-That ((Get-Item "$b\BeamRT.addon64").Length -gt 1000) 'and repaired'
+(Get-Content "$b\BeamRT\manifest.json" -Raw) -replace '("version":\s*)"[^"]+"', '$1"99.0.0"' | Set-Content "$b\BeamRT\manifest.json"
+Invoke-Setup install $at
+Test-That ($text -match 'BeamRT 99\.0\.0 is newer') 'a newer BeamRT stays'
+Invoke-Setup uninstall $at
+$diff = Compare-Object $before (Get-Tree $g)
+Test-That (-not $diff) "one uninstall removes both: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+Test-That (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BeamRT')) "BeamRT's entry in the Apps list is gone"
 
 Remove-Item $root -Recurse -Force
 "$ok passed, $($bad.Count) failed"

@@ -159,7 +159,7 @@
           <Button x:Name="go" Style="{StaticResource Main}" Content="Install" Click="Go"/>
           <Button x:Name="play" Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Start BeamNG" Click="Play"/>
           <Button x:Name="remove" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Uninstall" Click="AskRemove"/>
-          <Button x:Name="ray" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,20,0" Content="Add ray tracing" Click="ToggleRay"/>
+          <Button x:Name="ray" Style="{StaticResource Link}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,20,0" Content="Add screen-space fallback" Click="ToggleRay"/>
         </DockPanel>
       </Grid>
 

@@ -123,9 +123,23 @@ float traced_share(float dist) { return 1 - smoothstep(0.4, 0.8, dist / F.ranges
 
 // ---- the persistent cache of surfaces seen before
 struct Geom { float3 pos; uint normal; };
-struct Lit { uint2 rgb_radius; uint stamp; uint albedo; };   // stamp: frame last seen + 1, 0 when empty
+struct Lit { uint2 rgb_radius; uint stamp; uint albedo; uint2 incoming; };   // stamp: frame last seen + 1, 0 when empty
 uint2 pack_rgbr(float3 c, float r) { uint4 h = f32tof16(float4(min(c, 60000), r)); return uint2(h.x | (h.y << 16), h.z | (h.w << 16)); }
 float4 unpack_rgbr(uint2 p) { return f16tof32(uint4(p.x & 0xffff, p.x >> 16, p.y & 0xffff, p.y >> 16)); }
+
+// The indirect light that fell on a pixel in the last frame, averaged over time. False where that place wasn't seen.
+bool remembered(uint2 p, float dist, out float3 light) {
+    light = 0;
+    if (!F.rays.z) return false;
+    SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
+    float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
+    if (any(q < 0) || any(q >= float2(F.size.xy))) return false;
+    float4 v = t_BRT_T_LIGHT_OLD.Load(int3(uint2(q) / F.rays.z, 0));
+    if (v.w <= 0 || abs(v.w - dist) > 0.1 * dist + 0.3) return false;
+    light = v.rgb;
+    return true;
+}
+
 uint pack_rgb8(float3 c) { uint3 q = uint3(round(saturate(sqrt(c)) * 255)); return q.x | (q.y << 8) | (q.z << 16); }
 float3 unpack_rgb8(uint p) { float3 c = float3(p & 255, (p >> 8) & 255, (p >> 16) & 255) / 255.0; return c * c; }
 

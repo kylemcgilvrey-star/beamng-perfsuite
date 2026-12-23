@@ -128,7 +128,7 @@ namespace PerfSuite.Setup
             play.Visibility = installed && stop == null ? Visibility.Visible : Visibility.Collapsed;
             remove.Visibility = ray.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
             remove.IsEnabled = ray.IsEnabled = stop == null;
-            if (game != null) ray.Content = RayTracing.Installed(game) ? "Remove ray tracing" : "Add ray tracing";
+            if (game != null) ray.Content = RayTracing.Installed(game) ? "Remove screen-space fallback" : "Add screen-space fallback";
             Meter(wanted == 0 ? 0 : Math.Min(1, (double)ready / wanted), wanted == 0 ? "" : Math.Min(ready, wanted) + " of " + wanted, wanted == 0 ? "" : ready >= wanted ? "parts in place" : "parts in place so far", stop != null ? Red : updates.Count > 0 ? Amber : Green);
         }
 
@@ -275,7 +275,7 @@ namespace PerfSuite.Setup
             if (w != null && w.Need == Need.Missing) left.Add("Frame Warp's file");
             skipped.Visibility = left.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             skippedText.Text = "Still to add: " + string.Join(" and ", left) + ". Open setup again whenever you like and press Finish setup.";
-            doneText.Text = "Start the game and pick a map. The first start takes a little longer.";
+            doneText.Text = "Start the game and pick a map. The first start takes a little longer." + (Of("beamrt")?.Need == Need.Ready && BeamRt.Possible ? "\n\nFor ray tracing, set in Options > Graphics: Lighting quality Ultra, Screen-space reflections Off, Ambient occlusion Off or Low." : "");
             Go(done);
             var wanted = parts.Count(p => p.Need != Need.Optional);
             Meter(wanted == 0 ? 1 : Math.Min(1, (double)parts.Count(p => p.Need == Need.Ready) / wanted), "Ready", "", Green, 1);
@@ -361,11 +361,11 @@ namespace PerfSuite.Setup
         async void ToggleRay(object o, RoutedEventArgs e)
         {
             var on = RayTracing.Installed(game);
-            if (!await Work(on ? "Removing ray tracing" : "Adding ray tracing", s => { if (on) RayTracing.Remove(s); else RayTracing.Install(s); })) return;
+            if (!await Work(on ? "Removing the screen-space fallback" : "Adding the screen-space fallback", s => { if (on) RayTracing.Remove(s); else RayTracing.Install(s); })) return;
             await Recheck();
             if (on) { ShowHome(); return; }
             Meter(1, "Added", "", Green);
-            Ask("Ray tracing is added", "It costs a lot of frames, so it's off until you want it.\n\nIn the game, open ReShade with Shift+F3. Tick vort_MotionEffects first, then NGLighting.", "Start BeamNG", () => Play(null, null), "Back");
+            Ask("The screen-space fallback is added", "It isn't real ray tracing: it only knows what is on the screen. It's for PCs where BeamRT can't run, and off until you want it.\n\nIn the game, open ReShade with Shift+F3. Tick vort_MotionEffects first, then NGLighting.", "Start BeamNG", () => Play(null, null), "Back");
         }
 
         void AskRemove(object o, RoutedEventArgs e) => Ask("Uninstall the Performance Suite?",
@@ -462,6 +462,7 @@ namespace PerfSuite.Setup
                 P("reshade", "ReShade", rs, rsHave, Installer.ReShadeVersion, rs == Need.Update ? "An older version is there" : "Loads the add-ons into the game"),
                 P("dlss5", "DLSS 5 and frame generation", d5, "1.0", null, d5 == Need.Ready ? "Zip's mod" : "Zip's mod. You download it from Nexus Mods, setup does the rest"),
                 P("latewarp", "NVIDIA's Frame Warp file", lw, "310.7.0", null, lw == Need.Ready ? "Makes the camera answer sooner" : "About 1 MB, from Steam"),
+                P("beamrt", "BeamRT ray tracing", suite, have == null ? null : suite == Need.Ready ? BeamRt.Packed() : "0.2.0", BeamRt.Packed(), "Ray traced reflections, light and shadows"),
                 P("runtime", "Microsoft C++ runtime", Need.Ready, "14.44", "14.44", "DLSS 5 needs it"),
             };
 

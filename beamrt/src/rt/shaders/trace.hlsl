@@ -1,7 +1,7 @@
 // The ray tracing. DXR 1.1 ray queries: every ray below walks an acceleration structure on the RT cores.
 #include "common.hlsli"
 
-struct Hit { bool ok, car; float t; float3 radiance, normal, albedo; };
+struct Hit { bool ok, car, plate; float t; float3 radiance, normal, albedo, incoming; };   // incoming: indirect light arriving there, negative when unknown
 
 // Whether the current ray starts on scenery. On a car, the discs of one panel stick out past its edge and would shade the next.
 static bool FromScenery = false;
@@ -67,11 +67,11 @@ Hit closest(float3 o, float3 d, float tmax) {
     bool plate = underbody(o, d, tmax, under, car), any_ = q.CommittedStatus() != COMMITTED_NOTHING;
     // Something really seen near the plate, a low bumper or the underside itself, is better than the plate.
     if (plate && (!any_ || q.CommittedRayT() > under + 0.3)) {
-        h.ok = h.car = true; h.t = under; h.normal = -veh_z(car - 1); h.albedo = 0.08; h.radiance = 0;   // its light comes with the next bounce
+        h.ok = h.car = true; h.t = under; h.normal = -veh_z(car - 1); h.albedo = 0.08; h.radiance = 0; h.plate = true;   // its light comes with the next bounce
         return h;
     }
     if (!any_) { h.t = SKY_DISTANCE; return h; }
-    h.ok = true; h.t = q.CommittedRayT();
+    h.ok = true; h.t = q.CommittedRayT(); h.incoming = -1;
     if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) {   // on screen: the picture itself has the light
         SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(uint, BRT_T_MASK);
         uint2 p = min(uint2(saturate(to_screen(o + d * h.t).xy) * F.size.xy), F.size.xy - 1);
@@ -79,17 +79,21 @@ Hit closest(float3 o, float3 d, float tmax) {
         h.normal = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz;
         h.albedo = t_BRT_T_DIFFUSE.Load(int3(p, 0)).rgb;
         uint m = t_BRT_T_MASK.Load(int3(p, 0)); inside = m > 0 && m < 254;
+        float3 in_;
+        if (remembered(p, dot(o + d * h.t, F.cam_fwd.xyz), in_)) h.incoming = in_;
     } else {
         UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
         uint slot = q.CommittedInstanceID() + q.CommittedPrimitiveIndex();
         Lit l = b_BRT_B_LIGHT[slot];
         h.radiance = unpack_rgbr(l.rgb_radius).rgb; h.albedo = unpack_rgb8(l.albedo); h.normal = unpack_oct(b_BRT_B_GEOM[slot].normal);
         inside = slot >= BRT_WORLD_SLOTS;
+        float4 in_ = unpack_rgbr(l.incoming);
+        if (in_.w > 0) h.incoming = in_.rgb;
         if (inside) h.normal = veh_dir_out((slot - BRT_WORLD_SLOTS) / BRT_VEHICLE_SLOTS, h.normal);
     }
     h.car = inside;
     // Only the lit side was ever seen. From behind, scenery is taken to be half as bright; the inside of a car is dark.
-    if (dot(h.normal, d) > 0) { h.normal = -h.normal; h.radiance *= inside ? 0.05 : 0.5; if (inside) h.albedo = min(h.albedo, 0.1); }
+    if (dot(h.normal, d) > 0) { h.normal = -h.normal; h.radiance *= inside ? 0.05 : 0.5; if (inside) { h.albedo = min(h.albedo, 0.1); h.incoming *= 0.05; } }
     return h;
 }
 
@@ -185,16 +189,25 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
     u_BRT_T_REFLECT[cell] = float4(got, dist);
 }
 
-float3 gi_path(float3 o, float3 n, inout uint seed, out float first) {
+// The last bounce isn't traced: the light arriving there is remembered from earlier frames, on the screen or with the
+// disc. That light holds all its own bounces, costs no ray, and being an average it adds no noise.
+float3 gi_path(float3 o, float3 n, float2 start, inout uint seed, out float first) {
     float3 light = 0, carry = 1; first = SKY_DISTANCE;
-    for (uint b = 0; b < F.trace.z; ++b) {
-        float3 d = cosine_dir(n, rnd2(seed));
+    uint traced = max(F.trace.z, 2) - 1;
+    for (uint b = 0; b < traced; ++b) {
+        float3 d = cosine_dir(n, b == 0 ? start : rnd2(seed));
         Hit h = closest(o, d, b == 0 ? F.ranges.y : F.ranges.z);
         // What a hit shows already holds the game's direct light there, so each bounce adds the light arriving at the last hit.
         light += carry * radiance_or_sky(h, d);
         if (b == 0) first = h.t;
         if (!h.ok) break;
         carry *= h.albedo;
+        if (h.plate && b + 1 == traced && traced < 5) ++traced;   // nothing is known about the plate: it needs its bounce
+        else if (b + 1 == traced) {
+            float3 flat_ = game_ambient(h.normal);
+            if (F.trace.z > 1 && all(h.incoming >= 0)) light += carry * h.incoming - min(carry * flat_, light * 0.8);
+            break;
+        }
         if (b >= 1) {   // Russian roulette after the first bounce
             float q = clamp(max(carry.r, max(carry.g, carry.b)), 0.05, 0.95);
             if (rnd(seed) > q) break;
@@ -202,7 +215,7 @@ float3 gi_path(float3 o, float3 n, inout uint seed, out float first) {
         }
         o = o + d * h.t + h.normal * (0.01 + 0.002 * h.t); n = h.normal; FromScenery = !h.car;
         // The light from further bounces replaces the ambient light the game had put there.
-        light -= min(carry * game_ambient(n), light * 0.8) * (b + 1 < F.trace.z ? 1 : 0);
+        light -= min(carry * game_ambient(n), light * 0.8);
     }
     return min(max(light, 0), 1000);
 }
@@ -235,6 +248,30 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
     if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
     uint seed = seed_of(p, 5), rays = gi_rays(s, p);
     float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
-    for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, seed, t); first = min(first, t); }
+    float2 start = rnd2(seed);   // the rays of one pixel spread evenly (R2 sequence); from pixel to pixel it stays white noise
+    for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t); first = min(first, t); }
     u_BRT_T_GI[cell] = float4(sum / rays, first);
+}
+
+// Averages the light over time for the bounces of the next frame. The picture itself never shows this average, so what
+// it is late with, or gets wrong at an edge, only reaches the picture weakened by one more bounce.
+[numthreads(8, 8, 1)]
+void remember(uint2 cell : SV_DispatchThreadID) {
+    uint scale = F.trace.y;
+    if (any(cell * scale >= F.size.xy)) return;
+    UAV2(float4, BRT_T_LIGHT_NEW); SRV2(float4, BRT_T_GI); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_HDR);
+    uint2 p = pick_pixel(cell, scale, 4);
+    float w = t_BRT_T_LINEAR.Load(int3(p, 0));
+    if (t_BRT_T_HDR.Load(int3(p, 0)).a > 0.5) { u_BRT_T_LIGHT_NEW[cell] = 0; return; }
+    float3 now = 0, before; float n = 0;
+    int2 last = int2((F.size.xy + scale - 1) / scale) - 1;
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+        int2 c = int2(cell) + int2(x, y);
+        if (any(c < 0) || any(c > last)) continue;
+        if (abs(t_BRT_T_LINEAR.Load(int3(pick_pixel(c, scale, 4), 0)) - w) > 0.05 * w + 0.05) continue;
+        now += t_BRT_T_GI.Load(int3(c, 0)).rgb; ++n;
+    }
+    now /= max(n, 1);
+    if (remembered(p, w, before)) now = lerp(before, now, 0.12);
+    u_BRT_T_LIGHT_NEW[cell] = float4(min(now, 1000), w);
 }

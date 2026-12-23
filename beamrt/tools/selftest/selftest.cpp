@@ -236,6 +236,16 @@ int main(int argc, char** argv) {
         Preset few = q;
         few.gi_dark_rays = 1;
         const double with1 = grain(few), with4 = grain(q);
+        // The same light with six bounces really traced, as the reference.
+        Preset full = q;
+        full.gi_bounces = 6; full.gi_rays = full.gi_dark_rays = 8;
+        const Image ref = average(g, n, full, BRT_T_GI, 8);
+        float ra = 0, rb = 0;
+        for (int i = -2; i <= 2; ++i) { ra += spot(ref, under + float3{0, 0.2f * float(i), 0}) / 5; rb += spot(ref, open_ + float3{0, 0.2f * float(i), 0}) / 5; }
+        std::printf("      reference with six bounces: under the car %.4f, open road %.4f\n", double(ra), double(rb));
+        check(std::abs(a / ra - 1) < 0.25f, "remembered light gives what six traced bounces give, under the car: ratio off by", std::abs(a / ra - 1), 0.25);
+        check(std::abs(b / rb - 1) < 0.1f, "and on the open road: ratio off by", std::abs(b / rb - 1), 0.1);
+        std::printf("      grain under the car: one ray %.3f, Quality %.3f; light %.4f, open road %.4f\n", with1, with4, double(a), double(b));
         check(with4 < 0.65 * with1, "Quality's extra rays make the light under the car less grainy: share of the grain left", with4 / with1, 0.65);
         const Image seen = average(g, n, q, BRT_T_OUTPUT, 12, 10);   // shadows alone
         // The body's long side faces the sun or not as a whole: no panel of the car may shade parts of it.

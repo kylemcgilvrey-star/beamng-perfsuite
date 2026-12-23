@@ -2,7 +2,7 @@
 
 Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
-**Status: 0.2.3.** Version 0.1.0 runs in the game on the PC it was made for. The changes since then are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
+**Status: 0.3.0.** Versions up to 0.2.3 run in the game on the PC it was made for. The changes in 0.3.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
 **Single player only.** It switches itself off in a BeamMP session and is untested with BeamMP. It sends nothing over the network.
 
@@ -14,6 +14,8 @@ Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce glo
 - Materials are estimated: paint counts as clear-coated, the world as fairly rough. If you can identify the game's albedo and roughness buffers, assign them under Buffers in the overlay.
 
 ## Install
+
+The setup of the [Performance Suite](../README.md) installs BeamRT too. The steps below are for BeamRT alone.
 
 1. Start BeamNG once if you never have, then close it.
 2. Run `BeamRT-Setup.exe`. It finds the game through Steam and backs up anything it replaces. It isn't signed, so Windows may ask: More info, Run anyway.
@@ -45,14 +47,14 @@ Frame generation: use FrameWarp, with DLSS Frame Generation off, unless your bas
 
 | Preset | Reflections | GI | Shadows |
 |---|---|---|---|
-| Cinematic | every pixel, coat and base | every pixel, 2 rays, 8 in the dark, 2 bounces | sun 150 m, all lamps |
+| Cinematic | every pixel, coat and base | every pixel, 2 rays, 8 in the dark, 3 bounces | sun 150 m, all lamps |
 | Quality (default) | every pixel | every pixel, 1 ray, 4 in the dark, 2 bounces | sun 80 m, all lamps |
-| Balanced | half | half, 4 rays in the dark, second bounce 5 m | sun 80 m, lamps on your car |
-| Performance | half | quarter, 2 rays in the dark, 1 bounce | sun 50 m |
+| Balanced | half | half, 4 rays in the dark, 2 bounces | sun 80 m, lamps on your car |
+| Performance | half | quarter, 2 rays in the dark, 2 bounces | sun 50 m |
 
 "The dark" means under and around cars, in shade, indoors and at night. If it is still grainy there, raise "Rays in dark and closed places" on the GI page; if the frame rate drops too far, lower it.
 
-Over 10 GB of video memory for 3 seconds, GI goes down one step and the log says so. Reflections are never reduced.
+Over 10 GB of video memory for 3 seconds, GI goes down one step and the log says so. The rays also have a time limit (Advanced page): over it, dark places get fewer rays, then GI goes to half resolution, until there is time again. The last bounce is never traced; it uses the light of earlier frames. Reflections are never reduced.
 
 ## DLSS 5 or DLSS 4.5
 

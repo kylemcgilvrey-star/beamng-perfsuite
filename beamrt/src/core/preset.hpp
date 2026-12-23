@@ -8,7 +8,7 @@
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 3;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 4;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
@@ -33,6 +33,7 @@ struct Preset {
     int cache_refresh = 2;         // frames between world cache rebuilds
     float cache_range = 400;
     float vram_budget_mb = 10240;
+    float ray_budget_ms = 10;      // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
 
     template <class F> static void fields(F&& f) {
         f("enabled", &Preset::enabled, 0, 1); f("rayReconstruction", &Preset::rr, 0, 1);
@@ -46,6 +47,7 @@ struct Preset {
         f("sunShadowRange", &Preset::sun_shadow_range, 5, 400); f("sunAngle", &Preset::sun_angle_deg, 0, 3);
         f("paintRoughness", &Preset::paint_roughness, 0.02f, 1); f("worldRoughness", &Preset::world_roughness, 0.05f, 1); f("wetness", &Preset::wetness, 0, 1);
         f("meshStep", &Preset::mesh_step, 2, 8); f("cacheRefresh", &Preset::cache_refresh, 1, 8); f("cacheRange", &Preset::cache_range, 50, 1000);
+        f("rayBudgetMs", &Preset::ray_budget_ms, 0, 30);
         f("vramBudgetMB", &Preset::vram_budget_mb, 2048, 32768);
     }
 
@@ -85,7 +87,8 @@ struct Preset {
     void update_from(const Preset& fresh) {
         if (version >= kVersion) return;
         if (version < 2) gi_scale = fresh.gi_scale, gi_rays = fresh.gi_rays, gi_dark_rays = fresh.gi_dark_rays, mesh_step = fresh.mesh_step;
-        cache_refresh = fresh.cache_refresh;
+        if (version < 3) cache_refresh = fresh.cache_refresh;
+        gi_bounces = std::max(gi_bounces, fresh.gi_bounces); ray_budget_ms = fresh.ray_budget_ms;
         version = kVersion;
     }
 };

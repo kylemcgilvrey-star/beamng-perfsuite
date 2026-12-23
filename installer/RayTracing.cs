@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace PerfSuite.Setup
 {
-    // Optional: NiceGuy Lighting (CC0) with Vortigern's motion vectors (MIT), from GitHub at fixed commits.
+    // The optional screen-space fallback, for PCs without BeamRT: NiceGuy Lighting (CC0) with Vortigern's motion vectors (MIT), from GitHub at fixed commits.
     static class RayTracing
     {
         class Item { public string Url, Rel, Sha; }
@@ -23,7 +23,7 @@ namespace PerfSuite.Setup
             var got = new List<string>();
             foreach (var f in Files)
             {
-                s.Ui.Step(5 + 80 * got.Count / Files.Count, "Downloading ray tracing, " + (got.Count + 1) + " of " + Files.Count);
+                s.Ui.Step(5 + 80 * got.Count / Files.Count, "Downloading the screen-space fallback, " + (got.Count + 1) + " of " + Files.Count);
                 got.Add(s.Fetch(f.Url, f.Sha));
             }
             for (int i = 0; i < got.Count; i++) { var file = got[i]; s.Place(() => File.OpenRead(file), "file", Files[i].Rel); }
@@ -37,14 +37,14 @@ namespace PerfSuite.Setup
             }
             Ini.Set(lines, "GENERAL", "SkipLoadingDisabledEffects", "1");  // costs nothing until it's switched on
             File.WriteAllLines(ini, lines, Util.Utf8);
-            s.Ui.Log("Ray tracing added. In the game, open ReShade (Shift+F3) and tick vort_MotionEffects, then NGLighting");
+            s.Ui.Log("Screen-space fallback added. In the game, open ReShade (Shift+F3) and tick vort_MotionEffects, then NGLighting");
         }
 
         public static void Remove(Installer s)
         {
             foreach (var f in Files) s.TakeBack("file", f.Rel);
             s.Tidy(s.G.In("reshade-shaders"));
-            s.Ui.Log("Ray tracing removed");
+            s.Ui.Log("Screen-space fallback removed");
         }
     }
 }

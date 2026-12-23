@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+Less work for the card, less grain, and it recovers by itself. Measured in the self-test scenes only; the speed on an RTX card has not been measured.
+
+- The last bounce of the global illumination isn't traced any more. It uses the light of earlier frames, kept per pixel and per remembered surface. Two bounces now take one ray instead of two, and the light still matches a reference with six bounces: within 10% under a car, 2% on open road. Performance gets a second bounce, Cinematic a third.
+- The rays of one pixel are spread evenly instead of at random. Grain under the car is 5% lower than in 0.2.3, with fewer rays.
+- The shapes of other cars are rebuilt every fourth frame instead of every frame. Your own car stays at every frame. The remembered world is only gone through when its shapes are rebuilt.
+- A time limit for the rays (`rayBudgetMs`: Quality 10, Balanced 6, Performance 4, Cinematic none). Over it, dark places get fewer rays first, then GI goes to half resolution. It comes back slowly. Reflections are never reduced.
+- The video memory check no longer goes through every graphics mod twice a second.
+- If Ray Reconstruction or a frame fails, BeamRT tries again after 5, 15, 45 and 135 seconds instead of staying off. If Windows stops the graphics card, the log says so with the cause and BeamRT keeps still.
+- Installed by the Performance Suite's setup from 1.4.0 on. `BeamRT-Setup.exe` still exists.
+
 ## 0.2.3
 
 - No more rows of circles in shadows on cars. They were the round pieces surfaces are remembered as, casting sun shadows. Sun rays now use only the exact shapes on screen; everything out of view is already in the game's own shadow maps.

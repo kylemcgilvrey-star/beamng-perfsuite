@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
             CHECK(got[i].load(t.str()) && got[i].name == names[i] && got[i].max_roughness > 0);
             CHECK(got[i].reflections && got[i].gi && got[i].sun_shadows && got[i].rr);  // no preset hides an off switch
         }
-        CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 1 && got[1].reflection_scale == 1 && got[1].gi_scale == 1 && got[1].gi_dark_rays == 4 && got[1].gi_bounces == 2);
+        CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 2 && got[0].gi_bounces == 3 && got[1].reflection_scale == 1 && got[1].gi_scale == 1 && got[1].gi_dark_rays == 4 && got[1].gi_bounces == 2);
     }
     {   // VRAM: GI gives way after three seconds over budget, and comes back slowly.
         Governor g;
@@ -167,6 +167,25 @@ int main(int argc, char** argv) {
                 CHECK(got[4].vehicles == 0);
             }
         }
+    }
+    {   // Time for the rays: down within seconds, up slowly, and ever more slowly when it doesn't last.
+        SpeedGovernor g;
+        for (int i = 0; i < 60; ++i) g.tick(6, 8, 0.016);
+        CHECK(g.step == 0);
+        for (int i = 0; i < 140; ++i) g.tick(14, 8, 0.016);
+        CHECK(g.step == 1);
+        for (int i = 0; i < 1000; ++i) g.tick(7, 8, 0.016);
+        CHECK(g.step == 1);
+        for (int i = 0; i < 1000; ++i) g.tick(3, 8, 0.016);
+        CHECK(g.step == 1);
+        for (int i = 0; i < 400; ++i) g.tick(3, 8, 0.016);
+        CHECK(g.step == 0);
+        for (int i = 0; i < 140; ++i) g.tick(14, 8, 0.016);
+        CHECK(g.step == 1 && g.wait == 40);
+        Preset p;
+        g.step = 3; g.ease(p);
+        CHECK(p.gi_dark_rays == 1 && p.gi_scale == 2 && p.reflections && p.reflection_scale == 1);
+        CHECK(g.tick(14, 0, 0.016) && g.step == 0);
     }
     {   // Settings saved by 0.1.0 have no version: the user's own values stay, the sampling is brought up to date.
         Preset old, fresh;

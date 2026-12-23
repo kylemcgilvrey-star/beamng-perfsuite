@@ -65,12 +65,20 @@ void insert(uint2 block : SV_DispatchThreadID) {
     Geom o; o.pos = at; o.normal = pack_oct(nn);
     b_BRT_B_GEOM[slot] = o;
     b_BRT_B_LIGHT[slot].rgb_radius = pack_rgbr(rgb, radius);
+    float3 in_ = 0;
+    uint2 kept = b_BRT_B_LIGHT[slot].incoming;
+    if (remembered(p, w, in_)) {
+        float4 had = unpack_rgbr(kept);
+        kept = pack_rgbr(fresh || had.w == 0 ? in_ : lerp(had.rgb, in_, 0.2), 1);
+    } else if (fresh) kept = 0;
+    b_BRT_B_LIGHT[slot].incoming = kept;
     b_BRT_B_LIGHT[slot].albedo = pack_rgb8(t_BRT_T_DIFFUSE.Load(int3(p, 0)).rgb);
 }
 
 // Drops what is no longer there and writes the boxes for the acceleration structures. P.a: vehicles whose slots start over.
 [numthreads(64, 1, 1)]
 void maintain(uint slot : SV_DispatchThreadID) {
+    slot += P.b;   // between world rebuilds only the vehicles' part
     if (slot >= BRT_SLOTS) return;
     UBUF(uint, BRT_B_KEYS); UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT); UBUF(float, BRT_B_AABB);
     SRV2(float, BRT_T_LINEAR);

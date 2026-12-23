@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "name": "Cinematic",
   "enabled": true,
   "rayReconstruction": true,
@@ -11,7 +11,7 @@
   "bothLobes": true,
   "gi": true,
   "giScale": 1,
-  "giBounces": 2,
+  "giBounces": 3,
   "giRays": 2,
   "giDarkRays": 8,
   "giRange": 400,
@@ -28,5 +28,6 @@
   "meshStep": 2,
   "cacheRefresh": 1,
   "cacheRange": 600,
+  "rayBudgetMs": 0,
   "vramBudgetMB": 10240
 }

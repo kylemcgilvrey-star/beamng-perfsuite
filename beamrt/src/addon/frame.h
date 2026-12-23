@@ -4,6 +4,7 @@
 #include "../core/preset.hpp"
 #include "buffers.h"
 #include "ngx.h"
+#include <dxgi1_4.h>
 #include <atomic>
 #include <mutex>
 
@@ -23,7 +24,7 @@ struct Status {
     unsigned width = 0, height = 0, out_width = 0, out_height = 0;
     double rt_ms = 0, rr_ms = 0, total_ms = 0, fps = 0;
     double vram_used = 0, vram_budget = 0, own_vram = 0;
-    int gi_step = 0, vehicles = 0, lights = 0;
+    int gi_step = 0, speed_step = 0, vehicles = 0, lights = 0;
     int mv_x = 1, mv_y = 1, camera_lag = -1, sun = -1;
     float mv_error = -1, near_z = 0;
     unsigned entry_feature = 0;
@@ -68,9 +69,15 @@ private:
     Renderer renderer_;
     ngx::RayReconstruction rr_;
     Governor governor_;
+    SpeedGovernor speed_;
     ID3D12Device* device_ = nullptr;
     bool refused_ = false;
     unsigned refused_w_ = 0;
+    double retry_at_ = 0;
+    int tries_ = 0;
+    void refuse(double now);
+    IDXGIAdapter3* adapter_ = nullptr;   // for the video memory
+    bool adapter_tried_ = false;
     std::atomic<uint64_t> presents_{0};
     std::atomic<ID3D12CommandQueue*> queue_{nullptr};
     std::atomic<uint64_t> hz_{0};

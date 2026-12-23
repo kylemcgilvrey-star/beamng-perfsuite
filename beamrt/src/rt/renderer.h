@@ -74,7 +74,7 @@ private:
     void flush(ID3D12GraphicsCommandList* l);
     void run(ID3D12GraphicsCommandList* l, int pso, uint32_t x, uint32_t y, uint32_t a = 0, uint32_t b = 0);
     void write_descriptors(const FrameInputs& in);
-    void build(ID3D12GraphicsCommandList4* l, bool world);
+    void build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh);
     void stamp(ID3D12GraphicsCommandList* l, int which);
     uint32_t assign_vehicles(const FrameInputs& in, FrameConstants& c);
 
@@ -95,6 +95,8 @@ private:
     uint64_t frame_ = 0, probe_seen_ = 0, memory_ = 0;
     bool world_built_ = false, first_ = true;
     uint64_t stamped_ = 0;
+    uint32_t light_scale_ = 0;   // GI scale of the remembered light, 0 without one
+    bool veh_built_[BRT_VEHICLES] = {};
     int veh_id_[BRT_VEHICLES] = {};
     uint64_t veh_seen_[BRT_VEHICLES] = {};
     FrameConstants constants_{};

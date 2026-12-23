@@ -128,8 +128,9 @@ namespace PerfSuite.Setup
             Is(!Signature.IsNvidia(System.Reflection.Assembly.GetExecutingAssembly().Location), "this file isn't NVIDIA's");
 
             // what is packed inside
-            foreach (var f in new[] { "BNGPerfSuite.addon64", "BNGFrameWarp.addon64", "BNGFrameWarp_input.exe", "beamng_perfsuite.zip", "beamctl.ps1" })
+            foreach (var f in new[] { "BNGPerfSuite.addon64", "BNGFrameWarp.addon64", "BNGFrameWarp_input.exe", "beamng_perfsuite.zip", "beamctl.ps1", "beamrt-parts.zip" })
                 using (var s = Util.Resource("payload/" + f)) Is(s.Length > 1000, f + " is packed");
+            Is(System.Version.TryParse(BeamRt.Packed(), out _), "BeamRT's version");
             Is(Util.Table("raytracing.txt").Count == 19 && Util.Table("raytracing.txt").All(r => r.Length == 5 && r[4].Length == 64), "ray tracing list");
             Is(Util.Table("reshade_theme.txt").All(r => r.Length == 3), "ReShade theme");
 

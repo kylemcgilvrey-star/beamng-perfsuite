@@ -24,8 +24,9 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT GI"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT reflections"}, {DXGI_FORMAT_R8G8_UNORM, L"BeamRT shadows"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT noisy light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT removed light"}, {DXGI_FORMAT_R16_FLOAT, L"BeamRT hit distance"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
+    {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"},
 };
-constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 16, 4, kProbeStride};
+constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};
 
 // Games often make depth and colour typeless; a view needs a real format.
 DXGI_FORMAT readable(DXGI_FORMAT f) {
@@ -179,6 +180,8 @@ void Renderer::release() {
     memory_ = frame_ = probe_seen_ = stamped_ = 0;
     world_built_ = false;
     first_ = true;
+    light_scale_ = 0;
+    std::fill(std::begin(veh_built_), std::end(veh_built_), false);
     pending_.clear();
 }
 
@@ -226,12 +229,13 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
         if (i == BRT_T_OUTPUT || (i == BRT_T_SKY && tex_[i].res)) continue;
         ok = i == BRT_T_SKY ? texture(tex_[i], BRT_SKY, BRT_SKY + 1, kFormats[i].format, kFormats[i].name) : texture(tex_[i], in.width, in.height, kFormats[i].format, kFormats[i].name);
     }
+    if (size) light_scale_ = 0;
     if (size) ok = ok && texture(denoised_, in.width, in.height, DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT denoised light");
     if (out || !tex_[BRT_T_OUTPUT].res) ok = ok && texture(tex_[BRT_T_OUTPUT], ow, oh, kFormats[BRT_T_OUTPUT].format, kFormats[BRT_T_OUTPUT].name);
     const bool cache = !tex_[BRT_B_KEYS].res;
     if (cache) {
         ok = ok && storage(BRT_B_KEYS, 4ull * BRT_SLOTS, L"BeamRT cache keys") && storage(BRT_B_GEOM, 16ull * BRT_SLOTS, L"BeamRT cache discs") &&
-             storage(BRT_B_LIGHT, 16ull * BRT_SLOTS, L"BeamRT cache light") && storage(BRT_B_AABB, 24ull * BRT_SLOTS, L"BeamRT cache boxes") &&
+             storage(BRT_B_LIGHT, 24ull * BRT_SLOTS, L"BeamRT cache light") && storage(BRT_B_AABB, 24ull * BRT_SLOTS, L"BeamRT cache boxes") &&
              storage(BRT_B_PROBE, uint64_t(BRT_PROBES) * kProbeStride, L"BeamRT probe");
         uint64_t s = 0;
         auto g = boxes(0, BRT_WORLD_SLOTS);
@@ -372,7 +376,7 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
     return clear;
 }
 
-void Renderer::build(ID3D12GraphicsCommandList4* l, bool world) {
+void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
     const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
         d.DestAccelerationStructureData = dest->GetGPUVirtualAddress();
@@ -405,8 +409,12 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world) {
         auto& d = inst[2 + i];
         d.InstanceID = BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS;
         if (c.veh_half[i].w == 0) continue;   // no structure: never hit
-        const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
-        as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
+        // The player's car every frame. The others move with their transform, and new pieces of them can wait three frames.
+        if (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0) {
+            const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
+            as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
+            veh_built_[i] = true;
+        }
         d.AccelerationStructure = blas_veh_[i]->GetGPUVirtualAddress();
         const float3 x{c.veh_x[i].x, c.veh_x[i].y, c.veh_x[i].z}, y{c.veh_y[i].x, c.veh_y[i].y, c.veh_y[i].z}, z = cross(x, y);
         const float3 p{c.veh_pos[i].x - c.cam_pos.x, c.veh_pos[i].y - c.cam_pos.y, c.veh_pos[i].z - c.cam_pos.z};
@@ -429,6 +437,8 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     collect(false);
     if (!make_targets(in, p.mesh_step, error)) return nullptr;
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;
+    std::swap(tex_[BRT_T_LIGHT_NEW], tex_[BRT_T_LIGHT_OLD]);
+    if (in.reset || first_) light_scale_ = 0;
 
     FrameConstants& c = constants_;
     c = {};
@@ -449,7 +459,8 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     // Over budget, GI loses resolution first. The reflections stay as they are.
     const uint32_t gi_scale = uint32_t(std::min(p.gi_scale << std::min(gi_step, 2), 8));
     c.trace = {uint32_t(p.reflection_scale), gi_scale, uint32_t(p.gi_bounces), uint32_t(p.mesh_step)};
-    c.rays = {uint32_t(p.gi_rays), uint32_t(std::max(p.gi_rays, p.gi_dark_rays)), 0, 0};
+    c.rays = {uint32_t(p.gi_rays), uint32_t(std::max(p.gi_rays, p.gi_dark_rays)), light_scale_, 0};
+    light_scale_ = p.gi ? gi_scale : 0;
     c.ranges = {p.reflection_range, p.gi_range, p.second_bounce_range, p.sun_shadow_range};
     c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, gi_step >= 3 ? p.cache_range * 0.5f : p.cache_range};
     c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
@@ -482,7 +493,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     // The sky average of the last frame is read while this frame's guides are written.
     srv({BRT_T_SKY}); uav({BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV, BRT_B_PROBE});
     run(l, kPrepareMain, gx, gy);
-    srv({BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV}); uav({BRT_T_SKY, BRT_B_VERTEX, BRT_B_INDEX, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT});
+    srv({BRT_T_LIGHT_OLD, BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV}); uav({BRT_T_SKY, BRT_B_VERTEX, BRT_B_INDEX, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT});
     run(l, kProbeMain, 1, 1, 0, judging ? 1 : 0);
     run(l, kSkyCollect, BRT_SKY / 8, BRT_SKY / 8);
     const uint32_t mx = in.width / step_, my = in.height / step_;
@@ -492,8 +503,9 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!first_ && !in.reset) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
     uav({BRT_T_SKY, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT, BRT_B_AABB});
     run(l, kSkyAverage, 1, 1);
-    run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
-    build(l, world);
+    if (world || in.reset || first_) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
+    else run(l, kCacheMaintain, (BRT_SLOTS - BRT_WORLD_SLOTS + 63) / 64, 1, clear, BRT_WORLD_SLOTS);
+    build(l, world, clear);
     world_built_ = true;
 
     srv({BRT_T_SKY}); uav({BRT_B_GEOM, BRT_B_LIGHT, BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI});
@@ -501,7 +513,11 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     const auto part = [](uint32_t n, uint32_t s) { return ((n + s - 1) / s + 7) / 8; };
     srv({BRT_T_SHADOW});
     if (p.reflections) run(l, kTraceReflections, part(in.width, c.trace.x), part(in.height, c.trace.x));
-    if (p.gi) run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
+    if (p.gi) {
+        run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
+        srv({BRT_T_GI}); uav({BRT_T_LIGHT_NEW});
+        run(l, kTraceRemember, part(in.width, gi_scale), part(in.height, gi_scale));
+    }
     srv({BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI}); uav({BRT_T_NOISY, BRT_T_REMOVED, BRT_T_HITDIST});
     run(l, kCombineMain, gx, gy);
     srv({BRT_T_NOISY, BRT_T_REMOVED, BRT_T_HITDIST});

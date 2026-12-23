@@ -99,6 +99,7 @@ void pages() {
         changed |= ImGui::SliderFloat("Range (m)##g", &p.gi_range, 10, 500, "%.0f");
         changed |= ImGui::SliderFloat("Range after the first bounce (m)", &p.second_bounce_range, 5, 500, "%.0f");
         changed |= ImGui::SliderFloat("Strength##g", &p.gi_strength, 0, 2, "%.2f");
+        if (s.speed_step) ImGui::TextColored(kWarn, "Reduced by %d step(s): the rays take longer than their limit", s.speed_step);
         if (s.gi_step) ImGui::TextColored(kWarn, "Reduced by %d step(s): video memory is over budget", s.gi_step);
         note("Includes ambient occlusion. Keep the game's AO off or low, and Nova Overhaul's screen-space GI off, or the same shadowing is applied twice.");
         ImGui::EndTabItem();
@@ -150,6 +151,7 @@ void pages() {
     if (ImGui::BeginTabItem("VRAM")) {
         line("In use", f1("%.0f MB of %.0f MB", s.vram_used, s.vram_budget), s.vram_used > s.vram_budget ? &kBad : &kGood);
         line("BeamRT's buffers", f1("%.0f MB, plus Ray Reconstruction's own", s.own_vram));
+        changed |= ImGui::SliderFloat("Ray time limit (ms, 0: none)", &p.ray_budget_ms, 0, 30, "%.1f");
         float gb = p.vram_budget_mb / 1024;
         if (ImGui::SliderFloat("Budget (GB)", &gb, 4, 16, "%.1f")) { p.vram_budget_mb = gb * 1024; changed = true; }
         note("Over budget for 3 seconds: GI goes down one step, and the log says so. Reflections are never reduced.");
