@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- No more whitish film on black parts: spare tyres, flares, roll cages, bumpers. Everything above a car's sills was taken for clear-coated paint and got a sky reflection the game doesn't show there. A part now only counts as coated where the game's own picture is bright enough for that reflection. In the self-test, matte black under an evening sky came out 10 to 30 times too bright and is now within 20%; gloss paint next to it keeps its coat. Reported from the game with a picture; not yet confirmed there.
+- Offset wheels, as on rock crawlers: the tyre's place comes from its own nodes instead of the axle's, where the game gives them.
+
 ## 0.3.2
 
 - Setup no longer stops with "A drive with the name 'F' does not exist" when Steam's list names a drive that isn't connected any more. Reported from a user's PC.

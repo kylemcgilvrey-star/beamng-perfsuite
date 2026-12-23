@@ -55,6 +55,18 @@ do
   wheels = { wheels = { [0] = { node1 = 1, node2 = 2, radius = 0.33 }, { node1 = 1, node2 = 2 } } }
   loadstring(asked[1][2])()
   for _, s in ipairs(got) do loadstring(s)() end
+  -- An offset wheel: its tyre reaches from 0.9 to 1.3 m, while the axle's middle is at 0.8.
+  local where, real = nil, beamrt_main.wheels
+  beamrt_main.wheels = function(_, l) where = l[1] end
+  obj.getNodePosition = function(_, n) return v3(n == 1 and 0.7 or n == 2 and 0.9 or n == 3 and 1.3 or 0.9, -1, n > 2 and 0.3 or 0) end
+  for _, key in ipairs({ 'treadNodes', 'nodes' }) do
+    wheels = { wheels = { [0] = { node1 = 1, node2 = 2, radius = 0.33, [key] = { 3, 4 } } } }
+    got = {}
+    loadstring(asked[1][2])()
+    for _, s in ipairs(got) do loadstring(s)() end
+    check(where and math.abs(where[1] - 1.1) < 1e-4 and math.abs(where[2] + 1) < 1e-4 and math.abs(where[3]) < 1e-4 and math.abs(where[8] - 0.4) < 1e-4, 'an offset tyre is found by its ' .. key)
+  end
+  beamrt_main.wheels = real
   electrics, objectId, obj, wheels = nil, nil, nil, nil
 end
 run(0.05)

@@ -48,6 +48,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.4.3, tested automatically only
+
+- BeamRT 0.3.3: no whitish film on tyres and black body parts. The user reported it with a picture of a rock crawler; the cause was reproduced in the self-test. See `beamrt/CHANGELOG.md`.
+
 ## New in 1.4.2, tested automatically only
 
 - BeamRT's part of setup stopped on the user's PC, because Steam's library list names a drive F: that isn't there. Drives that are gone are now passed over. This was the cause of the report under 1.4.1.

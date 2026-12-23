@@ -1,6 +1,6 @@
 // The self-test's stand-in for the game: draws a street, a car, a pillar, a garage and a red wall behind the camera with
 // plain direct light and flat ambient light, and writes colour, reversed depth and motion vectors like a game would.
-struct Box { float4 centre, half_size, colour, moved; };   // half_size.w: 1 for the car; moved: how far it went since the last frame
+struct Box { float4 centre, half_size, colour, moved; };   // half_size.w: 1 for the car; moved: how far it went since the last frame; colour.w: 1 for glossy paint, with the sky's reflection as the game's cube map shows it
 cbuffer C : register(b0) {
     float4 size, jitter;                     // width, height, near, far; jitter x, y
     float4 pos, right, up, fwd, ppos, pright, pup, pfwd, sun;   // right.w, up.w: tangents
@@ -24,14 +24,14 @@ void main(uint2 p : SV_DispatchThreadID) {
     if (any(p >= uint2(size.xy))) return;
     float2 uv = (p + 0.5 - jitter.xy) / size.xy;
     float3 d = fwd.xyz + right.xyz * ((2 * uv.x - 1) * right.w) + up.xyz * ((1 - 2 * uv.y) * up.w);
-    float t = 1e9; float3 n = 0, alb = 0, moved = 0;
+    float t = 1e9; float3 n = 0, alb = 0, moved = 0; float gloss = 0;
     if (d.z < -1e-5) { t = -pos.z / d.z; n = float3(0, 0, 1); alb = 0.3; if (t > 900) t = 1e9; }
     for (uint i = 0; i < uint(mode.x); ++i) {
         float3 a = (box[i].centre.xyz - box[i].half_size.xyz - pos.xyz) / d, b = (box[i].centre.xyz + box[i].half_size.xyz - pos.xyz) / d;
         float3 lo = min(a, b), hi = max(a, b);
         float near = max(lo.x, max(lo.y, lo.z)), far = min(hi.x, min(hi.y, hi.z));
         if (near > 0.05 && near < far && near < t) {
-            t = near; alb = box[i].colour.rgb; moved = box[i].moved.xyz;
+            t = near; alb = box[i].colour.rgb; moved = box[i].moved.xyz; gloss = box[i].colour.w;
             n = near == lo.x ? float3(-sign(d.x), 0, 0) : near == lo.y ? float3(0, -sign(d.y), 0) : float3(0, 0, -sign(d.z));
         }
     }
@@ -60,6 +60,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z);
     if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
     float3 c = alb * light;
+    if (gloss > 0) { float3 v = normalize(d), m = reflect(v, n); c += (0.04 + 0.96 * pow(1 - saturate(-dot(v, n)), 5)) * (m.z > 0 ? sky(m) : 0.2 * sky(float3(0, 0, 0.5))); }
     if (mode.z > 0 && alb.r > 5) c = alb;   // a lamp
     colour[p] = float4(c, 1);
     depth[p] = (size.z / t - size.z / size.w) / (1 - size.z / size.w);   // reversed: 1 near, 0 far

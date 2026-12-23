@@ -136,7 +136,22 @@ pcall(function()
     if w.node1 and w.node2 and w.radius and not w.isBroken then
       local ax, ay, az = own(obj:getNodePosition(w.node1))
       local bx, by, bz = own(obj:getNodePosition(w.node2))
-      t[#t + 1] = string.format('{%g,%g,%g,%g,%g,%g,%g,%g}', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, bx - ax, by - ay, bz - az, w.radius, tonumber(w.tireWidth) or 0)
+      local x, y, z, dx, dy, dz, width = (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, bx - ax, by - ay, bz - az, tonumber(w.tireWidth) or 0
+      -- Offset wheels don't sit in the middle of their axle: the tyre's own nodes say where it is.
+      local l, lo, hi = math.sqrt(dx * dx + dy * dy + dz * dz), 1e9, -1e9
+      for _, n in pairs(type(w.treadNodes) == 'table' and w.treadNodes or type(w.nodes) == 'table' and w.nodes or {}) do
+        n = type(n) == 'table' and n.cid or n
+        if type(n) == 'number' and l > 0.01 then
+          local nx, ny, nz = own(obj:getNodePosition(n))
+          local along = ((nx - x) * dx + (ny - y) * dy + (nz - z) * dz) / l
+          lo, hi = math.min(lo, along), math.max(hi, along)
+        end
+      end
+      if hi - lo > 0.05 and hi - lo < 1.5 and math.abs(hi + lo) < 2 then
+        local m = (hi + lo) / 2 / l
+        x, y, z, width = x + dx * m, y + dy * m, z + dz * m, math.max(width, hi - lo)
+      end
+      t[#t + 1] = string.format('{%g,%g,%g,%g,%g,%g,%g,%g}', x, y, z, dx, dy, dz, w.radius, width)
     end
   end
   obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.wheels(%d,{%s}) end', objectId, table.concat(t, ',')))

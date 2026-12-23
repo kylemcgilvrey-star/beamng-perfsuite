@@ -96,20 +96,25 @@ void main(uint2 p : SV_DispatchThreadID) {
     // Clear coat is a second, much smoother layer over the paint. Ray Reconstruction takes one roughness per pixel,
     // and the sharp layer is the one it must not blur.
     float3 spec = EnvBRDFApprox2(f0, rough * rough, nov);
+    // Not everything above the sills is painted: spare tyres, flares, roll cages, bumpers, seats. A clear coat mirrors the
+    // sky, and the game's own cube map shows that in every colour channel. Where a channel is darker than that mirror
+    // image alone would be, there is no coat, and adding one would lay a whitish film over black parts.
     if (coat) {
-        float3 top = EnvBRDFApprox2(0.04, F.material.x * F.material.x, nov);
-        spec = top + spec * (1 - top.g);
-        rough = F.material.x;
+        float3 top = EnvBRDFApprox2(0.04, F.material.x * F.material.x, nov), shown = c / max(top * sky(reflect(-v, n)), 1e-6);
+        float gloss = smoothstep(0.35, 0.9, min(shown.r, min(shown.g, shown.b)));
+        coat = gloss > 0;
+        spec = top * gloss + spec * (1 - top.g * gloss);
+        rough = lerp(F.buffers.z ? rough : max(rough, 0.5), F.material.x, gloss);
     }
     // An estimate must not hold more light than the pixel shows: black rubber was given grey's share and came out three
     // times too bright, woods in shade turned blue. With this, what is taken out and what is put in agree wherever nothing is in the way.
     if (!F.buffers.y) {
         float3 amb = game_ambient(n);
         float3 dl = flag(BRT_F_GI) ? albedo * (1 - metal) * amb * F.strength.y : 0;
-        float3 sl = flag(BRT_F_REFLECT) && !coat ? spec * lerp(sky(reflect(-v, n)), amb, saturate(rough * 1.5)) * F.strength.x : 0;
+        float3 sl = flag(BRT_F_REFLECT) ? spec * lerp(sky(reflect(-v, n)), amb, saturate(rough * 1.5)) * F.strength.x : 0;
         float3 share = min(1, 0.85 * c / max(dl + sl, 1e-6));
         albedo *= share;
-        if (!coat) spec *= share;
+        spec *= coat ? min(share.r, min(share.g, share.b)) : share;   // a clear coat has no colour of its own
     }
     u_BRT_T_HDR[p] = float4(c, 0);
     u_BRT_T_LINEAR[p] = 1 / inv;

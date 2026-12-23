@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..10]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..11]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -335,6 +335,35 @@ int main(int argc, char** argv) {
         int marks = 0, all = 0;
         for (int i = -12; i <= 12; ++i) for (int k = 0; k < 8; ++k) { float u, v; where(g.cam, {1, 5 + 0.1f * float(i), 0.4f + 0.13f * float(k)}, u, v); ++all; marks += seen.at(int(u * float(seen.w)), int(v * float(seen.h)))[1] < 0.8f; }
         check(marks == 0, "no round marks on the paint from things out of view: share of points", double(marks) / all, 0);
+        n.release();
+        g.sun = noon;
+        g.day();
+    }
+    // --- 11. Matte black on the upper body, like a spare tyre, flares or a roll cage: no sky may appear on it that the game
+    // didn't show. Black gloss paint next to it does show the sky, and keeps its clear coat.
+    if (part(11)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        g.boxes = {{{0, 5, 0.8f, 0}, {1, 2.2f, 0.6f, 1}, {0.5f, 0.05f, 0.05f, 0}, {}},
+                   {{0.5f, 5, 1.44f, 0}, {0.5f, 1.8f, 0.04f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}, {{-0.5f, 5, 1.44f, 0}, {0.45f, 1.8f, 0.04f, 0}, {0.03f, 0.03f, 0.03f, 1}, {}},
+                   {{0, 2.76f, 0.9f, 0}, {0.9f, 0.04f, 0.3f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}};
+        const Preset q = quality();
+        const float3 noon = g.sun;
+        g.sun = {0, 0.5f, -0.8660254f};   // dusk: only the sky's light
+        for (const bool low : {false, true}) {
+            g.look(0, {0, 0.2f, low ? 1.9f : 3.2f}, low ? -0.12f : -0.4f); g.prev = g.cam;
+            for (int i = 0; i < 8; ++i) step(n, q);
+            const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 24), spec = average(g, n, q, BRT_T_SPECULAR, 1);
+            const std::string tag = low ? "low" : "high";
+            save(before, out + "/G_matte_" + tag + "_game.bmp"); save(after, out + "/H_matte_" + tag + ".bmp");
+            const auto spot = [&](const Image& i, float3 at) { float u, v; where(g.cam, at, u, v); return mean(i, u - 0.008f, v - 0.006f, u + 0.008f, v + 0.006f).y; };
+            const float3 top{0.5f, 5, 1.48f}, back{0.4f, 2.72f, 0.95f}, paint{-0.5f, 5, 1.48f};
+            check(spot(after, top) < 1.35f * spot(before, top), ("matte black gets no whitish layer, seen from " + tag + ": ratio").c_str(), spot(after, top) / spot(before, top), 1);
+            check(spot(after, back) < 1.7f * spot(before, back), ("nor at the back: ratio"), spot(after, back) / spot(before, back), 1);
+            const float r = spot(after, paint) / spot(before, paint);
+            check(r > 0.7f && r < 1.35f, "gloss paint keeps its brightness: ratio", r, 1);
+            check(spot(spec, paint) > 1.5f * spot(spec, top), "and its clear coat: reflectivity against the matte part", spot(spec, paint) / spot(spec, top), 1.5);
+        }
         n.release();
         g.sun = noon;
         g.day();
