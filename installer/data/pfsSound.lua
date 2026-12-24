@@ -11,7 +11,7 @@ local LIMITS = { volume = { 0, 1 }, pops = { 0, 1 }, bangs = { 0, 2 } }
 local sounds, info          -- what is in this mod, and the one that plays
 local cars = {}             -- the engines that were changed
 local loaded, banks = {}, nil -- the bangs of every sound that was picked, and of the one that plays
-local clock, retune, failed = 0, nil, false
+local clock, retune, failed, look = 0, nil, false, 0
 local playing             -- as it is in the log
 local last = { gas = 0, gear = 0, rpm = 0, limiter = 0 }
 local heat, crackle, crackleFor, nextPop, row = 0, 0, 1, 0, 0
@@ -40,15 +40,46 @@ end
 
 local function decibel(v) return v <= 0.01 and -60 or 20 * math.log(v) / math.log(10) end
 
--- The car's equaliser was made for the car's own recording, so it is taken out. How far a silencer or a broken pipe muffles stays the car's.
+-- How open the car's own exhaust is, from 0 to 1, and the decibels its parts take away: the game works both out from the silencers and pipes that are fitted.
+local function exhaustOf(engine)
+  local open, change
+  for _, e in pairs(engine.thermals and engine.thermals.exhaustEndNodes or {}) do
+    if type(e.exhaustAudioOpennessCoef) == 'number' then open = math.max(open or 0, e.exhaustAudioOpennessCoef) end
+    if type(e.exhaustAudioGainChange) == 'number' then change = math.max(change or -99, e.exhaustAudioGainChange) end
+  end
+  return clamp(open or 1, 0, 1), clamp(change or 0, -10, 0)
+end
+
+-- How much bigger than the engine of the sound this one is, in doublings. The engine starts' script knows a car's litres, if it is there.
+local function sizeOf(car)
+  local ok, e = pcall(function() return rawget(_G, 'pfsCold').identify(car.engine) end)
+  local litres, own = ok and type(e) == 'table' and not e.hub and tonumber(e.litres), tonumber(info.litres)
+  return litres and own and litres > 0 and own > 0 and clamp(math.log(litres / own) / math.log(2), -1.5, 1.5) or 0
+end
+
+-- The car's equaliser was made for the car's own recording, so it is taken out. In its place: a bigger engine is deeper, a silenced exhaust darker.
 local function tune(car, which, gain, muffle)
   local params = car.config[which].params
   if type(params) ~= 'table' then return end
   for k, v in pairs(params) do
     if type(v) == 'number' and type(k) == 'string' and k:find('^eq_.*gain$') then params[k] = 0 end
   end
+  local open, change = exhaustOf(car.engine)
+  local game = rawget(_G, 'sounds')
+  local low, high = 3 * sizeOf(car), 0
+  high = -low
+  if muffle < 0.1 then   -- the exhaust
+    gain, muffle, high = gain + 0.6 * change, muffle + 0.30 * (1 - open), high - 5 * (1 - open)
+  end
+  for band, v in pairs({ eq_a = { low, 120 }, eq_b = { high, 1500 } }) do   -- the low and the high shelf
+    if v[1] ~= 0 and type(params[band .. '_gain']) == 'number' then
+      params[band .. '_gain'] = v[1]
+      if type(params[band .. '_freq']) == 'number' and game and game.hzToFMODHz then params[band .. '_freq'] = game.hzToFMODHz(v[2]) end
+    end
+  end
   params.base_gain = math.min(0, gain + decibel(set.volume))   -- the game takes nothing above 0
-  if type(params.base_muffled) == 'number' then params.base_muffled = math.min(params.base_muffled, muffle) end
+  car.gain[which] = params.base_gain
+  if type(params.base_muffled) == 'number' then params.base_muffled = muffle end
   if type(params.onLoadGain) == 'number' then params.onLoadGain = 1 end
   if type(params.offLoadGain) == 'number' then params.offLoadGain = 1 end
   car.engine:setEngineSoundParameterList(car.config[which].soundID, params, which)
@@ -102,7 +133,7 @@ local function restore(car)
     local params = car.config[which].params
     if type(params) == 'table' then
       -- Muffling and gain change while driving, so only what was changed here goes back.
-      for k, v in pairs(was.params) do if k == 'base_gain' or k == 'base_muffled' or k == 'onLoadGain' or k == 'offLoadGain' or tostring(k):find('^eq_.*gain$') then params[k] = v end end
+      for k, v in pairs(was.params) do if k == 'base_gain' or k == 'base_muffled' or k == 'onLoadGain' or k == 'offLoadGain' or tostring(k):find('^eq_.*gain$') or tostring(k):find('^eq_.*freq$') then params[k] = v end end
       car.engine:setEngineSoundParameterList(car.config[which].soundID, params, which)
     end
   end
@@ -115,7 +146,7 @@ local function find()
   for _, engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
     local config = engine.type == 'combustionEngine' and engine.getSoundConfiguration and engine:getSoundConfiguration()
     if type(config) == 'table' and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
-      local car = { engine = engine, config = config, was = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
+      local car = { engine = engine, config = config, was = {}, gain = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
       for _, which in ipairs({ 'engine', 'exhaust' }) do
         local c = config[which]
         if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params), ids = { [c.blendFile] = c.soundID } } end
@@ -263,6 +294,10 @@ function M.updateGFX(dt)
   if #cars == 0 then return end
   clock = clock + dt
   if retune and clock > retune then retune = nil guard(refresh) end
+  if clock > look then   -- a pipe that breaks off makes the game set its own values again
+    look = clock + 1
+    for _, car in ipairs(cars) do for which, gain in pairs(car.on and car.gain or {}) do if car.config[which].params.base_gain ~= gain then retune = retune or clock end end end
+  end
   if set.enabled then guard(pops, dt) end
 end
 

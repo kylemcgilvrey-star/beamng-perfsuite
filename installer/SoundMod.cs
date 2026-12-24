@@ -86,18 +86,18 @@ namespace PerfSuite.Setup
                 for (int i = 0; i < names.Length; i++) put(names[i], SoundMaker.Wav(maker.Bang(k, i)));
                 bangs.Add(Quote(SoundMaker.BangKinds[k]) + ":[" + string.Join(",", names.Select(Quote)) + "]");
             }
-            return "{\"name\":" + Quote(s.Name) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
+            return "{\"name\":" + Quote(s.Name) + ",\"litres\":" + (s.Size / 1000) + "." + (s.Size % 1000 / 100) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
                 + ",\"engineGain\":-5,\"exhaustGain\":0,\"bangs\":{" + string.Join(",", bangs) + "}}";
         }
 
         // The same sound gets the same name. Counted up when the maker itself sounds different, so the game doesn't play files it still remembers.
-        const string Make = "5|";
+        const string Make = "6|";
         public static string Key(SoundSpec s)
         {
             uint h = 2166136261;
             foreach (var c in Make + Text(s)) h = (h ^ c) * 16777619;
             return "s" + h.ToString("x8");
         }
-        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth, s.Chop, s.Idle);
+        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth, s.Chop, s.Idle, s.Size, s.Exhaust);
     }
 }

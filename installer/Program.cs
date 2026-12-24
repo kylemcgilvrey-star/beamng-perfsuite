@@ -168,6 +168,20 @@ namespace PerfSuite.Setup
                 double a = Math.Sqrt(Sum(k => x[k] * x[k])), b = Math.Sqrt(Sum(k => x[half + k] * x[half + k]));
                 Is(x.Length > 3 * SoundMaker.Rate && Math.Abs(a / b - 1) < 0.15 && Sum(k => x[k] * x[half + k]) / a / b < 0.97 && a / Math.Sqrt(half) > 0.18, SoundSpec.Idles[i] + ": an idle with weight that doesn't repeat");
             }
+            // The middle of the sound, where half of the energy between 20 Hz and 1 kHz lies below: by size and by exhaust.
+            double Middle(int size, int exhaust)
+            {
+                var x = new SoundMaker(new SoundSpec { Size = size, Exhaust = exhaust }).Loop(SoundMaker.Part.ExhaustOff, 750).Take(SoundMaker.Rate).ToArray(); double sum = 0, all = 0;
+                for (int hz = 25; hz < 1000; hz += 5)
+                {
+                    double c = 0, s = 0, turn = 2 * Math.PI * hz / SoundMaker.Rate;
+                    for (int i = 0; i < x.Length; i += 4) { c += x[i] * Math.Cos(turn * i); s += x[i] * Math.Sin(turn * i); }
+                    var e = Math.Sqrt(c * c + s * s); sum += hz * e; all += e;
+                }
+                return sum / all;
+            }
+            Is(Middle(8500, 3) * 1.15 < Middle(5000, 3) && Middle(5000, 3) * 1.15 < Middle(2000, 3), "a bigger engine sounds lower");
+            Is(Middle(5000, 0) * 1.1 < Middle(5000, 4), "a short open exhaust sounds brighter than the stock one");
             Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
             Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");
 
