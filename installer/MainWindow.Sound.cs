@@ -24,13 +24,13 @@ namespace PerfSuite.Setup
             var d = g == null ? null : Json.Sub(new HubNotes(g).All, "sound");
             if (d == null) return null;
             int N(string key) => (int)Math.Max(-1, Math.Min(99999, Json.Num(d, key)));
-            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop }.Clean();
+            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop, Idle = d.ContainsKey("idle") ? N("idle") : new SoundSpec().Idle }.Clean();
         }
 
         static void WriteOwn(Game g, SoundSpec s)
         {
             var n = new HubNotes(g);
-            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop } };
+            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop }, { "idle", s.Idle } };
             n.Save();
         }
 
@@ -101,6 +101,7 @@ namespace PerfSuite.Setup
             Choose("Firing", "Uneven is the burble of an old V8 or a boxer", new[] { ("Even", !tone.Uneven, (Action)(() => tone.Uneven = false)), ("Uneven", tone.Uneven, () => tone.Uneven = true) });
             Slide("Highest engine speed", "What the sound is made up to. Cars keep their own limit", tone.Redline, 5000, 11000, 100, " rpm", v => tone.Redline = v);
             soundRows.Children.Add(Head("Character"));
+            Choose("Idle", "Deep rumbles, Big cam surges, Open pipe is raw", SoundSpec.Idles.Select((name, i) => (name, tone.Idle == i, (Action)(() => tone.Idle = i))));
             Slide("Idle chop", "The lope of a race cam, gone once you rev", tone.Chop, 0, 100, 5, "%", v => tone.Chop = v);
             Slide("Aggression", "How hard it is driven", tone.Aggression, 0, 100, 5, "%", v => tone.Aggression = v);
             Slide("Depth", "The bass you feel, all the way up", tone.Depth, 0, 100, 5, "%", v => tone.Depth = v);

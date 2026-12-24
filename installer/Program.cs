@@ -198,10 +198,18 @@ namespace PerfSuite.Setup
                 double Loud(float[] x, double from, double to) => Math.Sqrt(x.Skip((int)(from * SoundMaker.Rate)).Take((int)((to - from) * SoundMaker.Rate)).Average(v => (double)v * v));
                 Is(Enumerable.Range(0, SoundMaker.BangCounts[1]).Select(i => maker.Bang(1, i)).All(x => Loud(x, 0, 0.03) > 2.5 * Loud(x, 0.08, 0.11)), spec.Name + ": a pop is one short hit");
                 double Swing(int rpm) { var x = maker.Loop(SoundMaker.Part.ExhaustOff, rpm); double part = 60.0 / rpm / 2; var all = Enumerable.Range(0, (int)(x.Length / part / SoundMaker.Rate)).Select(i => Loud(x, i * part, (i + 1) * part)).ToArray(); return all.Max() / all.Min(); }
-                Is(Swing(speeds[1]) > 1.25 && Swing(speeds[speeds.Length / 2]) < 1.5, spec.Name + ": chops at idle and runs smooth above it (" + Swing(speeds[1]).ToString("0.00") + ", " + Swing(speeds[speeds.Length / 2]).ToString("0.00") + ")");
+                Is(Swing(speeds[1]) > 1.25 && Swing(speeds.First(r => r > spec.Redline / 2)) < 1.5, spec.Name + ": chops at idle and runs smooth above it (" + Swing(speeds[1]).ToString("0.00") + ", " + Swing(speeds.First(r => r > spec.Redline / 2)).ToString("0.00") + ")");
                 // What is left under about 150 Hz at the top of the rev counter.
                 double Bass(int depth) { var deep = spec.Copy(); deep.Depth = depth; double low = 0, low2 = 0; return Math.Sqrt(new SoundMaker(deep).Loop(SoundMaker.Part.ExhaustOn, speeds.Last()).Average(v => { low += 0.021 * (v - low); low2 += 0.021 * (low - low2); return low2 * low2; })); }
                 Is(Bass(100) > 2 * Bass(0), spec.Name + ": depth is heard at the redline too");
+            }
+            for (int i = 0; i < SoundSpec.Idles.Length; i++)
+            {
+                // Two halves of an idle loop: as loud as each other, and not the same sound twice.
+                var x = new SoundMaker(new SoundSpec { Idle = i }).Loop(SoundMaker.Part.ExhaustOff, 750); int half = x.Length / 2;
+                double Sum(Func<int, double> v) => Enumerable.Range(0, half).Sum(v);
+                double a = Math.Sqrt(Sum(k => x[k] * x[k])), b = Math.Sqrt(Sum(k => x[half + k] * x[half + k]));
+                Is(x.Length > 3 * SoundMaker.Rate && Math.Abs(a / b - 1) < 0.15 && Sum(k => x[k] * x[half + k]) / a / b < 0.97 && a / Math.Sqrt(half) > 0.18, SoundSpec.Idles[i] + ": an idle with weight that doesn't repeat");
             }
             Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
             Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");
