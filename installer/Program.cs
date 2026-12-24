@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file>
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page>
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -21,7 +21,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/sound", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -80,6 +80,9 @@ namespace PerfSuite.Setup
                     var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
                     Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
                     return true;
+                case "/sound":
+                    MainWindow.Install(g, SoundSpec.Presets.FirstOrDefault(p => p.Name.Is(Need())) ?? throw new Exception("Sounds: " + string.Join(", ", SoundSpec.Presets.Select(p => p.Name))), ui, default);
+                    return true;
                 case "/set": case "/look": case "/export": case "/import":
                     var o = new Options(g);
                     if (action == "/set") { var at = Need().IndexOf('='); var id = at < 0 ? value : value.Substring(0, at); var opt = Options.All.FirstOrDefault(x => x.Id.Is(id)) ?? throw new Exception("There is no setting " + id + "."); if (at > 0) o.Set(opt, value.Substring(at + 1)); ui.Log(opt.Id + "=" + o.Get(opt)); }
@@ -136,6 +139,22 @@ namespace PerfSuite.Setup
             Is(Options.All.Select(o => o.Id).Distinct().Count() == Options.All.Count && Options.All.All(o => Options.Pages.Contains(o.Page) && (o.Default == null || o.Clean(o.Default) == o.Default) && (o.Kind != Kind.Slider || o.Max > o.Min)), "the list of settings");
             var slide = Options.Find("suite:warp.reduction"); var pick = Options.Find("game:GraphicUpscalingQuality");
             Is(slide.Clean("7") == "1" && slide.Clean("\"x\"") == null && slide.Clean("NaN") == null && pick.Clean("0.66") == null && pick.Clean("0.6666") == "0.667" && Options.Find("ray:gi").Clean("1") == null, "values from outside stay within their limits");
+
+            // engine sounds
+            foreach (var spec in SoundSpec.Presets)
+            {
+                var maker = new SoundMaker(spec); var speeds = maker.Speeds();
+                Is(spec.Clean().Cylinders == spec.Cylinders && spec.Clean().Redline == spec.Redline && speeds.First() < 900 && speeds.Last() > spec.Redline && speeds.Zip(speeds.Skip(1), (a, b) => b > a).All(x => x), spec.Name + ": engine speeds");
+                foreach (var part in SoundMaker.Parts)
+                    foreach (var rpm in new[] { speeds.First(), speeds[speeds.Length / 2], speeds.Last() })
+                    {
+                        var x = maker.Loop(part, rpm); var jump = Enumerable.Range(1, x.Length - 1).Max(i => Math.Abs(x[i] - x[i - 1]));
+                        Is(x.All(v => Math.Abs(v) < 0.99f) && x.Max() > 0.05f && Math.Abs(x[0] - x[x.Length - 1]) <= jump, spec.Name + ": " + part + " at " + rpm + " is a loop without a click");
+                    }
+                Is(SoundMaker.BangCounts.Select((n, k) => maker.Bang(k, n - 1)).All(x => x.Max(v => Math.Abs(v)) < 0.99f && x.Take(400).Max(v => Math.Abs(v)) > 0.2f && Math.Abs(x.Last()) < 0.001f), spec.Name + ": bangs start at once and end in silence");
+            }
+            Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
+            Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length, "every sound has its own folder");
 
             // ini
             var ini = new List<string> { "[A]", "x=1", "", "[B]", "x=2" };

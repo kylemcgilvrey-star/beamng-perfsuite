@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max } or a list of allowed values
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
@@ -41,6 +41,13 @@ local SCHEMA = {
     corner = { 'topright', { 'topleft', 'topright', 'bottomleft', 'bottomright' } },
     rendered = { true }, shown = { true }, frametime = { true }, latency = { true },
     gpu = { true }, vram = { true }, cpu = { true }, graph = { true },
+  },
+  sound = { -- the engine sound made in the hub. Its script reads the same names
+    enabled = { true },
+    volume = { 1, min = 0, max = 2 },
+    pops = { 0.8, min = 0, max = 1 },
+    bangs = { 1, min = 0, max = 2 },
+    diesel = { false },
   },
 }
 M.SCHEMA = SCHEMA

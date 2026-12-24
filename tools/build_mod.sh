@@ -3,8 +3,9 @@
 set -euo pipefail
 sudo apt-get update -qq || true
 sudo apt-get install -y -qq luajit zip > /dev/null
-for f in $(find mod tests -name '*.lua'); do luajit -bl "$f" > /dev/null; done
+for f in $(find mod tests installer/data -name '*.lua'); do luajit -bl "$f" > /dev/null; done
 luajit tests/run_tests.lua mod
+luajit tests/sound_tests.lua
 version=$(tr -d '\r\n' < VERSION)
 mkdir -p out build && cp tools/beamctl.ps1 tools/beamctl.cmd out/ && sed -i 's/\r*$/\r/' out/beamctl.*
 mkdir -p build && cp -r mod build/

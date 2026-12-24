@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'sound', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -286,6 +286,18 @@ MPCoreNetwork = { isMPSession = function() return true end } run(0.05) MPCoreNet
 check(#activated == 0, 'a mod the user had switched off stays off')
 core_modmanager = oldManager tick(3)
 
+-- engine sound
+do
+  local told = {}
+  be = { queueAllObjectLua = function(_, s) assert(loadstring(s)) told[#told + 1] = s end }
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'sound') draw() check(said('no engine sound yet'), 'without a sound the menu says where to make one')
+  pfs_core.set('sound', 'volume', 0.5) check(#told == 0, 'and nothing is sent')
+  files['/art/sound/pfs/sound.json'] = { name = 'Test V8' } draw() check(said('Test V8'), 'the sound is named')
+  slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
+  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 1, 'other settings don\'t')
+  be = nil
+end
+
 -- keys and menu
 pfs_menu.setOpen(false) run(1)
 im_f3 = true pfs_main.onUpdate(0.05, 0.05, 0.05) pfs_main.toggleMenu('key') im_f3 = false
@@ -310,7 +322,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 10, 'all ten parts are loaded')
+check(count == 11, 'all eleven parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'

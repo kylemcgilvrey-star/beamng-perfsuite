@@ -180,7 +180,7 @@ namespace PerfSuite.Setup
         // ---------------------------------------------------------------- the list
 
         public static Option Find(string id) => All.First(o => o.Id == id);
-        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Advanced" };
+        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Sound", "Advanced" };
         public static readonly List<Option> All = Make();
 
         static List<Option> Make()
@@ -284,6 +284,12 @@ namespace PerfSuite.Setup
             Slide("menu.scale", "Size", 0.75, 1.75, 0.05, "", "", "1");
             Slide("menu.opacity", "Opacity", 0.5, 1, 0.02, "", "", "0.94");
 
+            In("Sound", "Engine sound from the Sounds page", "suite");
+            Check("sound.enabled", "Use it", "true", "Off gives every car its own sound back");
+            Slide("sound.volume", "Engine volume", 0, 2, 0.05, "%", "", "1", 100);
+            Slide("sound.pops", "Pops and bangs, how many", 0, 1, 0.05, "%", "Off the pedal, on upshifts and at the limiter", "0.8", 100);
+            Slide("sound.bangs", "Pops and bangs, how loud", 0, 2, 0.05, "%", "", "1", 100);
+            Check("sound.diesel", "Diesels too", "false");
             In("Advanced", "Updates", "suite");
             Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the game starts and installs it after you close the game");
             In("Advanced", "Ray tracing", "ray");

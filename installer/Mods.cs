@@ -112,7 +112,7 @@ namespace PerfSuite.Setup
         {
             string First(string pattern) => names.FirstOrDefault(n => Regex.IsMatch(n, pattern, RegexOptions.IgnoreCase));
             string Read(string n) { var b = n == null ? null : read(n); return b == null ? "" : System.Text.Encoding.UTF8.GetString(b); }
-            var m = new Mod { Kind = First("^levels/[^/]+/") != null ? "Map" : First("^vehicles/[^/]+/") != null ? "Vehicle" : First("^(lua|ui|scripts)/") != null ? "Script" : "Other" };
+            var m = new Mod { Kind = First("^levels/[^/]+/") != null ? "Map" : First("^vehicles/[^/]+/") != null ? "Vehicle" : First("^art/sound/.*sfxBlend2D\\.json$") != null ? "Sound" : First("^(lua|ui|scripts)/") != null ? "Script" : "Other" };
             var info = First("^mod_info/[^/]+/info\\.json$");
             if (info != null)
             {

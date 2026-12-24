@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 21) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 23) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -308,6 +308,21 @@ Invoke-Setup import (@("`"$root\mine.json`"") + $at)
 $ray = Get-Content "$b\BeamRT\active.json" -Raw | ConvertFrom-Json; $s = Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json
 Test-That ($ray.name -eq 'Performance' -and $ray.giRays -eq 3 -and $s.lod.mesh -eq 2 -and $s.lod.preset -eq 'Custom' -and $s.warp.reduction -eq 0.8) 'settings come back from a file'
 Invoke-Setup import (@("`"$root\dl\photos.zip`"") + $at) 1
+
+# An engine sound: made, packed, installed, and replaced by the next one
+Invoke-Setup sound (@('"Street Race V8"') + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'hub_engine_sound  Sound  Engine sound: Street Race V8') 'an engine sound is made and in the mods folder'
+Expand-Archive "$u\mods\hub_engine_sound.zip" "$root\sound"
+$info = Get-Content "$root\sound\art\sound\pfs\sound.json" -Raw | ConvertFrom-Json
+$blend = Get-Content "$root\sound\$($info.exhaust)" -Raw | ConvertFrom-Json
+$wavs = @($blend.samples | ForEach-Object { $_ } | ForEach-Object { $_[0] }) + @($info.bangs.bang) + @($info.bangs.crackle)
+Test-That ($wavs.Count -gt 25 -and -not ($wavs | Where-Object { -not (Test-Path "$root\sound\$_") })) 'every loop and bang it names is in it'
+Test-That (Test-Path "$root\sound\lua\vehicle\extensions\auto\pfsSound.lua") 'with its script'
+Invoke-Setup sound (@('"Rally Four"') + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'Rally Four' -and $text -notmatch 'Street Race') 'the next sound takes its place'
+Invoke-Setup sound (@('"No such engine"') + $at) 1
 
 $env:PERFSUITE_TEST_FEED = "$root\hubfeed"; New-Item -ItemType Directory $env:PERFSUITE_TEST_FEED | Out-Null
 Copy-Item "$root\dl\car.zip" "$root\hubfeed\car.zip"; $sum = (Get-FileHash "$root\dl\car.zip").Hash.ToLower(); $long = (Get-Item "$root\dl\car.zip").Length

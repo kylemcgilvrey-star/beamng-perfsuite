@@ -1,0 +1,249 @@
+-- BeamNG Performance Suite: engine sound. Made by the hub, under Sounds.
+-- Gives the car you sit in the sound from this mod, through the game's own engine sound system, and adds pops and bangs.
+-- The car's files aren't changed: switched off, its own sound is back at once.
+local M = {}
+
+local ROOT = 'art/sound/pfs/'
+local SETTINGS = '/settings/perfsuite/suite.json'
+local set = { enabled = true, volume = 1, pops = 0.8, bangs = 1, diesel = false }
+local LIMITS = { volume = { 0, 2 }, pops = { 0, 1 }, bangs = { 0, 2 } }
+
+local info                  -- sound.json of this mod
+local cars = {}             -- the engines that were changed
+local banks                 -- the bangs, loaded once
+local clock, retune, failed = 0, nil, false
+local last = { gas = 0, gear = 0, rpm = 0, limiter = 0 }
+local heat, crackle, crackleFor, nextPop = 0, 0, 1, 0
+
+local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+local function number(v, other) v = tonumber(v) if not v or v ~= v then return other end return v end
+
+local function take(t)
+  if type(t) ~= 'table' then return end
+  for k, old in pairs(set) do
+    local v = t[k]
+    if type(v) == type(old) and v == v then set[k] = LIMITS[k] and clamp(v, LIMITS[k][1], LIMITS[k][2]) or v end
+  end
+end
+
+-- ---------------------------------------------------------------- the engine
+
+local function copy(t) local r = {} for k, v in pairs(t or {}) do r[k] = v end return r end
+
+local function exhaustEnds(engine)
+  local pairs_, ends = {}, engine.thermals and engine.thermals.exhaustEndNodes
+  for _, n in pairs(ends or {}) do if n.start and n.finish then pairs_[#pairs_ + 1] = { n.start, n.finish } end end
+  if #pairs_ == 0 and engine.engineNodeID then pairs_[1] = { engine.engineNodeID, engine.engineNodeID } end
+  return pairs_
+end
+
+local function decibel(v) return v <= 0.01 and -60 or 20 * math.log(v) / math.log(10) end
+
+-- The car's equaliser was made for the car's own recording, so it is taken out. How far a silencer or a broken pipe muffles stays the car's.
+local function tune(car, which, gain, muffle)
+  local params = car.config[which].params
+  if type(params) ~= 'table' then return end
+  for k, v in pairs(params) do
+    if type(v) == 'number' and type(k) == 'string' and k:find('^eq_.*gain$') then params[k] = 0 end
+  end
+  params.base_gain = gain + decibel(set.volume)
+  if type(params.base_muffled) == 'number' then params.base_muffled = math.min(params.base_muffled, muffle) end
+  if type(params.onLoadGain) == 'number' then params.onLoadGain = 1 end
+  if type(params.offLoadGain) == 'number' then params.offLoadGain = 1 end
+  car.engine:setEngineSoundParameterList(car.config[which].soundID, params, which)
+end
+
+local function blend(car, which, file)
+  local engine, id = car.engine, car.config[which].soundID
+  if which == 'exhaust' then engine:initExhaustSound(id, file, exhaustEnds(engine), 1, 1, which)
+  else engine:initEngineSound(id, file, { engine.engineNodeID }, 1, 1, which) end
+end
+
+local function apply(car)
+  car.on = true   -- first, so an error halfway is undone as well
+  local both = car.config.exhaust ~= nil
+  for which in pairs(car.was) do
+    -- A car with one sound only gets the exhaust: that is the part one hears.
+    local file = (which == 'exhaust' or not both) and info.exhaust or info.engine
+    if car.config[which].blendFile ~= file then blend(car, which, file) end
+    if which == 'exhaust' or not both then tune(car, which, number(info.exhaustGain, 4), 0.04) else tune(car, which, number(info.engineGain, 0), 0.3) end
+  end
+  -- More flames from the game's own afterfire.
+  for k, v in pairs({ instantAfterFireCoef = 1.5, sustainedAfterFireCoef = 1.5 }) do
+    if type(car.fire[k]) == 'number' then car.engine[k] = math.max(car.fire[k], v * set.pops) end
+  end
+end
+
+local function restore(car)
+  if not car.on then return end
+  for which, was in pairs(car.was) do if car.config[which].blendFile ~= was.file then blend(car, which, was.file) end end
+  for which, was in pairs(car.was) do
+    local params = car.config[which].params
+    if type(params) == 'table' then
+      -- Muffling and gain change while driving, so only what was changed here goes back.
+      for k, v in pairs(was.params) do if k == 'base_gain' or k == 'base_muffled' or k == 'onLoadGain' or k == 'offLoadGain' or tostring(k):find('^eq_.*gain$') then params[k] = v end end
+      car.engine:setEngineSoundParameterList(car.config[which].soundID, params, which)
+    end
+  end
+  for k, v in pairs(car.fire) do car.engine[k] = v end
+  car.on = false
+end
+
+local function find()
+  cars = {}
+  for _, engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
+    local config = engine.type == 'combustionEngine' and engine.getSoundConfiguration and engine:getSoundConfiguration()
+    if type(config) == 'table' and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
+      local car = { engine = engine, config = config, was = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
+      for _, which in ipairs({ 'engine', 'exhaust' }) do
+        local c = config[which]
+        if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params) } end
+      end
+      if next(car.was) then cars[#cars + 1] = car end
+    end
+  end
+end
+
+-- ---------------------------------------------------------------- pops and bangs
+
+local function loadBangs()
+  banks = {}
+  local engine = cars[1].engine
+  local ends = exhaustEnds(engine)
+  local count = 0
+  for kind, files in pairs(info.bangs) do
+    local bank = { next = 1 }
+    for _, file in ipairs(files) do
+      count = count + 1
+      local node = ends[(count - 1) % #ends + 1]
+      if node then bank[#bank + 1] = obj:createSFXSource2(file, 'AudioDefault3D', 'pfsBang' .. count, node[2], 0) end
+    end
+    banks[kind] = bank
+  end
+end
+
+local function bang(kind, loud)
+  local bank = banks and banks[kind]
+  if not bank or #bank == 0 or set.bangs <= 0 then return end
+  -- In turn, starting anywhere: the one that ended longest ago, so no tail is cut off.
+  local id = bank[bank.next]
+  bank.next = bank.next % #bank + 1
+  if math.random() < 0.3 then bank.next = bank.next % #bank + 1 end
+  obj:setVolumePitchCT(id, clamp(loud * set.bangs * (0.8 + 0.3 * math.random()), 0, 2), 0.9 + 0.22 * math.random(), 0, 0)
+  obj:cutSFX(id)
+  obj:playSFX(id)
+  M.count = M.count + 1
+end
+M.count = 0
+
+local function pops(dt)
+  local engine = cars[1].engine
+  local e = electrics.values
+  local rpm, gas, gear = number(e.rpm, 0), number(e.throttle, 0), number(e.gearIndex, 0)
+  local top = math.max(1000, number(engine.maxRPM, number(e.maxrpm, 7000)))
+  local speed = rpm / top
+  local much = set.pops
+  local running = rpm > 400 and not engine.isBroken and not engine.isStalled and number(e.ignitionLevel, 2) > 1
+  -- Fuel and heat collect in the pipe with the pedal down.
+  heat = clamp(heat + (gas > 0.5 and speed > 0.35 and speed * dt * 2.2 or -dt * 0.22), 0, 1)
+  if not running or much <= 0 then crackle = 0 last.gas, last.gear, last.rpm = gas, gear, rpm return end
+
+  -- Off the pedal: one bang, then a crackle that thins out.
+  if gas < 0.12 and last.peak and last.peak > 0.45 and speed > 0.38 and heat > 0.12 then
+    bang(speed > 0.6 and math.random() < 0.35 + 0.6 * much and 'bang' or 'pop', 0.65 + 0.35 * speed)
+    crackleFor = (0.6 + 1.6 * much) * (0.4 + 0.6 * heat) * (0.5 + 0.6 * speed)
+    crackle, nextPop, last.peak = crackleFor, 0.05, 0
+  end
+  last.peak = math.max(gas, (last.peak or 0) - dt * 2.5)
+
+  -- An upshift under power.
+  if gear > last.gear and last.gear > 0 and last.rpm / top > 0.5 and heat > 0.15 then bang('shift', 0.7 + 0.3 * speed) end
+
+  -- The limiter.
+  last.limiter = last.limiter - dt
+  if gas > 0.8 and speed > 0.975 and last.limiter <= 0 then
+    bang(math.random() < 0.3 * much and 'bang' or 'pop', 0.7)
+    last.limiter = (0.08 + 0.05 * math.random()) / clamp(much, 0.3, 1)
+  end
+
+  if crackle > 0 then
+    if gas > 0.25 or speed < 0.2 then crackle = 0
+    else
+      crackle, nextPop = crackle - dt, nextPop - dt
+      if nextPop <= 0 then
+        local left = clamp(crackle / crackleFor, 0, 1)
+        local d = math.random()
+        bang(d < 0.1 * much and 'bang' or d < 0.45 and 'pop' or 'crackle', 0.4 + 0.6 * left)
+        -- In bursts, not evenly.
+        nextPop = (math.random() < 0.6 and 0.03 + 0.05 * math.random() or 0.09 + 0.2 * math.random()) * (1.7 - left) / math.max(0.25, much)
+      end
+    end
+  end
+  last.gas, last.gear, last.rpm = gas, gear, rpm
+end
+
+-- ---------------------------------------------------------------- the game's calls
+
+-- An error here never stops the car: it is written down once and the car's own sound stays.
+local function guard(f, ...)
+  if failed then return end
+  local ok, err = pcall(f, ...)
+  if ok then return end
+  failed = true
+  M.error = tostring(err)
+  log('E', 'pfsSound', 'Engine sound stopped: ' .. M.error)
+  for _, car in ipairs(cars) do pcall(restore, car) end
+end
+
+local function refresh()
+  if set.enabled then for _, car in ipairs(cars) do apply(car) end
+  else for _, car in ipairs(cars) do restore(car) end end
+end
+
+local function start()
+  info = jsonReadFile('/' .. ROOT .. 'sound.json') or jsonReadFile(ROOT .. 'sound.json')
+  if type(info) ~= 'table' then error('sound.json is missing') end
+  local saved = jsonReadFile(SETTINGS)
+  take(type(saved) == 'table' and saved.sound)
+  find()
+  if #cars == 0 then return end
+  loadBangs()
+  refresh()
+  log('I', 'pfsSound', 'Engine sound: ' .. tostring(info.name))
+end
+
+-- From the F3 menu, while driving.
+function M.set(values)
+  local diesel = set.diesel
+  take(values)
+  if not info then return end
+  guard(function()
+    if set.diesel ~= diesel then
+      for _, car in ipairs(cars) do restore(car) end
+      find()
+      if #cars > 0 and not banks then loadBangs() end
+    end
+    refresh()
+  end)
+end
+
+function M.updateGFX(dt)
+  if failed or dt <= 0 then return end
+  -- Other cars keep their own sound until somebody sits in them. That also saves memory in traffic.
+  if not info then
+    if playerInfo and playerInfo.anyPlayerSeated then guard(start) if not info then failed = true end end
+    return
+  end
+  if #cars == 0 then return end
+  clock = clock + dt
+  if retune and clock > retune then retune = nil guard(refresh) end
+  if set.enabled then guard(pops, dt) end
+end
+
+-- After a reset the game sets the car's own gains again.
+function M.onReset()
+  heat, crackle, last.peak = 0, 0, 0
+  if info then retune = clock + 0.25 end
+end
+
+return M

@@ -24,7 +24,7 @@ namespace PerfSuite.Setup
         readonly DispatcherTimer saving = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         readonly DispatcherTimer around = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         Grid last;   // the page in the sidebar the user is on; steps like downloads come back to it
-        Grid[] Pages => new[] { start, mods, fresh, options, home, files, mp, busy, dlss, steam, done, ask };
+        Grid[] Pages => new[] { start, mods, fresh, sound, options, home, files, mp, busy, dlss, steam, done, ask };
         bool Installed => sample || (game != null && File.Exists(game.In(Manifest.Name)));
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -39,10 +39,10 @@ namespace PerfSuite.Setup
 
         void Mark()
         {
-            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navFresh, fresh), (navOptions, options), (navMp, mp), (navHome, home) })
+            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navFresh, fresh), (navSound, sound), (navOptions, options), (navMp, mp), (navHome, home) })
             {
                 b.Tag = p == last ? "on" : null;
-                b.IsEnabled = page != busy && (p == home || Installed || p == fresh);
+                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == sound);
             }
         }
 
@@ -50,7 +50,7 @@ namespace PerfSuite.Setup
         {
             if (running != null || !Flush()) return;
             walking = false;
-            Show(o == navStart ? start : o == navMods ? mods : o == navFresh ? fresh : o == navOptions ? options : o == navMp ? mp : home);
+            Show(o == navStart ? start : o == navMods ? mods : o == navFresh ? fresh : o == navSound ? sound : o == navOptions ? options : o == navMp ? mp : home);
         }
 
         // Changes when the game, or anyone else, changed what the pages show. Otherwise coming back to the window leaves them alone.
@@ -60,11 +60,13 @@ namespace PerfSuite.Setup
         async void Show(Grid to)
         {
             last = to;
+            if (to != sound) Quiet();
             stamp = Stamp();
             if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
             else if (to == mods) await ShowMods();
             else if (to == fresh) await ShowFresh();
+            else if (to == sound) ShowSound();
             else if (to == options) ShowOptions();
             else if (to == mp) ShowMp();
             else { Go(home); await Recheck(); }
@@ -604,7 +606,8 @@ namespace PerfSuite.Setup
                 suiteNews = new Found { P = new Project { Repo = Releases.Own }, All = new List<Release> { new Release { Tag = "v" + Util.AppVersion, Title = "BeamNG Performance Suite " + Util.AppVersion, Date = new DateTime(2026, 12, 23), Notes = "- **A mods hub** in place of the installer\n- Settings before the game starts" } }, Notes = true };
                 projects = new List<Found> { new Found { P = new Project { Repo = "someone/trail-truck", Name = "Trail truck", About = "Added by you", Mine = true }, Have = "v1.0", All = new List<Release> { new Release { Tag = "v1.1", Date = new DateTime(2026, 12, 20), Files = new List<Asset> { new Asset { Name = "trail_truck.zip", Size = 90 << 20 } } } } } };
                 Show(fresh); shot("15-new-mods");
-                game = g; foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
+                tone = SoundSpec.Presets[0].Copy(); game = g; Show(sound); shot("17-sounds");
+                foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }
             finally { game = had; set = null; try { Directory.Delete(tmp, true); } catch (Exception) { } }
         }
