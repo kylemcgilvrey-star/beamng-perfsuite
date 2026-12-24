@@ -5,12 +5,12 @@ local M = {}
 
 local ROOT = 'art/sound/pfs/'
 local SETTINGS = '/settings/perfsuite/suite.json'
-local set = { enabled = true, volume = 1, pops = 0.8, bangs = 1, diesel = false }
+local set = { enabled = true, pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
 local LIMITS = { volume = { 0, 2 }, pops = { 0, 1 }, bangs = { 0, 2 } }
 
-local info                  -- sound.json of this mod
+local sounds, info          -- what is in this mod, and the one that plays
 local cars = {}             -- the engines that were changed
-local banks                 -- the bangs, loaded once
+local loaded, banks = {}, nil -- the bangs of every sound that was picked, and of the one that plays
 local clock, retune, failed = 0, nil, false
 local last = { gas = 0, gear = 0, rpm = 0, limiter = 0 }
 local heat, crackle, crackleFor, nextPop = 0, 0, 1, 0
@@ -107,7 +107,10 @@ end
 -- ---------------------------------------------------------------- pops and bangs
 
 local function loadBangs()
+  banks = loaded[info]
+  if banks then return end
   banks = {}
+  loaded[info] = banks
   local engine = cars[1].engine
   local ends = exhaustEnds(engine)
   local count = 0
@@ -116,7 +119,7 @@ local function loadBangs()
     for _, file in ipairs(files) do
       count = count + 1
       local node = ends[(count - 1) % #ends + 1]
-      if node then bank[#bank + 1] = obj:createSFXSource2(file, 'AudioDefault3D', 'pfsBang' .. count, node[2], 0) end
+      if node then bank[#bank + 1] = obj:createSFXSource2(file, 'AudioDefault3D', 'pfsBang' .. info.name .. count, node[2], 0) end
     end
     banks[kind] = bank
   end
@@ -196,19 +199,21 @@ local function guard(f, ...)
 end
 
 local function refresh()
-  if set.enabled then for _, car in ipairs(cars) do apply(car) end
+  info = sounds[math.floor(set.pick)] or sounds[1]
+  if #cars == 0 then return end
+  if set.enabled then loadBangs() for _, car in ipairs(cars) do apply(car) end
   else for _, car in ipairs(cars) do restore(car) end end
 end
 
 local function start()
-  info = jsonReadFile('/' .. ROOT .. 'sound.json') or jsonReadFile(ROOT .. 'sound.json')
-  if type(info) ~= 'table' then error('sound.json is missing') end
+  local list = jsonReadFile('/' .. ROOT .. 'sound.json') or jsonReadFile(ROOT .. 'sound.json')
+  sounds = type(list) == 'table' and list.sounds
+  if type(sounds) ~= 'table' or not sounds[1] then error('sound.json is missing') end
   local saved = jsonReadFile(SETTINGS)
   take(type(saved) == 'table' and saved.sound)
   find()
-  if #cars == 0 then return end
-  loadBangs()
   refresh()
+  if #cars == 0 then return end
   log('I', 'pfsSound', 'Engine sound: ' .. tostring(info.name))
 end
 
@@ -221,7 +226,6 @@ function M.set(values)
     if set.diesel ~= diesel then
       for _, car in ipairs(cars) do restore(car) end
       find()
-      if #cars > 0 and not banks then loadBangs() end
     end
     refresh()
   end)

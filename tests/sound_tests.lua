@@ -5,6 +5,7 @@ local function check(ok, what) if ok then passed = passed + 1 else failed = fail
 
 local INFO = { name = 'Test', engine = 'e.json', exhaust = 'x.json', engineGain = 0, exhaustGain = 4,
   bangs = { crackle = { 'c0', 'c1', 'c2' }, pop = { 'p0', 'p1' }, bang = { 'b0', 'b1' }, shift = { 's0' } } }
+local SECOND = { name = 'Two', engine = 'e2.json', exhaust = 'x2.json', bangs = { pop = { 'q0' } } }
 local errors, played, made, files
 
 -- An engine with the functions the game's combustionEngine has.
@@ -23,7 +24,7 @@ local function newEngine(more)
 end
 
 local function newCar(engines, saved, seated)
-  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = INFO, ['/settings/perfsuite/suite.json'] = saved and { sound = saved } }
+  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = { sounds = { INFO, SECOND } }, ['/settings/perfsuite/suite.json'] = saved and { sound = saved } }
   log = function(l, _, m) if l == 'E' then errors[#errors + 1] = m end end
   jsonReadFile = function(p) return files[p] end
   playerInfo = { anyPlayerSeated = seated ~= false }
@@ -59,6 +60,12 @@ c.exhaust.params.base_gain, c.exhaust.blendFile = 2, 'own_exhaust'
 m.onReset() run(m, 0.5)
 check(c.exhaust.blendFile == 'x.json' and c.exhaust.params.base_gain > 4, 'back after a reset')
 check(#errors == 0, 'no errors: ' .. tostring(errors[1]))
+
+-- another one while driving
+m.set({ pick = 2 }) check(c.exhaust.blendFile == 'x2.json' and c.engine.blendFile == 'e2.json' and #made == 9, 'another sound is picked')
+m.set({ pick = 1 }) check(c.exhaust.blendFile == 'x.json' and #made == 9, 'and the first again, without loading it twice')
+m.set({ pick = 9 }) check(c.exhaust.blendFile == 'x.json', 'one that is gone falls back to the first')
+m.set({ enabled = false }) check(c.exhaust.blendFile == 'own_exhaust', 'off after that is still the car\'s own')
 
 -- pops and bangs
 m = newCar({ newEngine() })

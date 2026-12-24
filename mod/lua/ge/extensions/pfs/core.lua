@@ -44,6 +44,7 @@ local SCHEMA = {
   },
   sound = { -- the engine sound made in the hub. Its script reads the same names
     enabled = { true },
+    pick = { 1, min = 1, max = 20 }, -- its place in the mod's list
     volume = { 1, min = 0, max = 2 },
     pops = { 0.8, min = 0, max = 1 },
     bangs = { 1, min = 0, max = 2 },

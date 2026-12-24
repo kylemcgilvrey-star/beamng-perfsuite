@@ -18,15 +18,16 @@ namespace PerfSuite.Setup
         SoundPlayer player;
         int listening;                  // counts up, so a sound that was still being made when something changed isn't played
 
-        static SoundSpec ReadTone(Game g)
+        // The user's own sound, null while there is none.
+        static SoundSpec ReadOwn(Game g)
         {
             var d = g == null ? null : Json.Sub(new HubNotes(g).All, "sound");
-            if (d == null) return SoundSpec.Presets[0].Copy();
+            if (d == null) return null;
             int N(string key) => (int)Math.Max(-1, Math.Min(99999, Json.Num(d, key)));
             return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom") }.Clean();
         }
 
-        static void WriteTone(Game g, SoundSpec s)
+        static void WriteOwn(Game g, SoundSpec s)
         {
             var n = new HubNotes(g);
             n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom } };
@@ -35,7 +36,11 @@ namespace PerfSuite.Setup
 
         static string Script() { using (var r = new StreamReader(Util.Resource("data/pfsSound.lua"))) return r.ReadToEnd(); }
 
-        // Makes the mod and puts it with the others. An older sound from here makes room.
+        // Where the sound that plays in the game is, from 1. The last place is the user's own.
+        static Option PickOf => Options.Find("suite:sound.pick");
+        static int Picked(Game g) { try { var v = Option.Number(new Options(g).Get(PickOf)); return double.IsNaN(v) ? 1 : (int)v; } catch (Exception) { return 1; } }
+
+        // Makes the mod with every sound, puts it with the others and picks this one. An older one from here makes room.
         internal static void Install(Game g, SoundSpec s, IUi ui, System.Threading.CancellationToken stop)
         {
             var folder = Path.Combine(Path.GetTempPath(), "hub-sound-" + Guid.NewGuid().ToString("N"));
@@ -43,10 +48,15 @@ namespace PerfSuite.Setup
             try
             {
                 var zip = Path.Combine(folder, SoundMod.File_);
-                SoundMod.Build(s, Script(), zip, ui.Step, stop.ThrowIfCancellationRequested);
+                var place = SoundMod.Place(s);
+                var all = SoundMod.All(place == 0 ? s : ReadOwn(g));
+                SoundMod.Build(all, Script(), zip, ui.Step, stop.ThrowIfCancellationRequested);
                 Mods.Add(g, zip);
-                WriteTone(g, s.Clean());
-                ui.Log("Engine sound in the game: " + s.Clean().Name);
+                if (place == 0) { WriteOwn(g, s.Clean()); place = all.Count; }
+                var o = new Options(g);
+                o.Set(PickOf, place.ToString());
+                o.Save();
+                ui.Log(all.Count + " engine sounds in the game, playing: " + all[place - 1].Name);
             }
             finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
         }
@@ -57,11 +67,14 @@ namespace PerfSuite.Setup
         {
             last = sound;
             Go(sound);
-            if (tone == null) tone = ReadTone(game);
+            var own = Program.Testing || game == null ? null : ReadOwn(game);
+            var now = Program.Testing || game == null ? 1 : Picked(game);
+            var playing = now <= SoundSpec.Presets.Length ? SoundSpec.Presets[now - 1] : own ?? SoundSpec.Presets[0];
+            if (tone == null) tone = playing.Copy();
             var open = Game.Running && !Program.Testing;
             soundGo.IsEnabled = Installed && !open;
-            var there = Program.Testing || game == null ? null : File.Exists(game.InUser(@"mods\" + SoundMod.File_)) ? ReadTone(game).Name : null;
-            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Every petrol car you drive has it." : "Pick one, press Listen, change what you like, and put it in the game. Every petrol car you drive then sounds like it.";
+            var there = Program.Testing || game == null ? null : File.Exists(game.InUser(@"mods\" + SoundMod.File_)) ? (playing == own ? SoundMod.Own : playing.Name) : null;
+            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Every petrol car you drive has it. Switch between the sounds with F3 while driving." : "Pick one, press Listen, change what you like, and put it in the game. Every petrol car you drive then sounds like it.";
             soundRows.Children.Clear();
 
             void Changed() { Quiet(); }
@@ -81,7 +94,8 @@ namespace PerfSuite.Setup
             }
 
             soundPresets.Children.Clear();
-            foreach (var p in SoundSpec.Presets) soundPresets.Children.Add(Chip(p.Name, tone.Name == p.Name, () => { tone = p.Copy(); Changed(); soundScroll.ScrollToTop(); ShowSound(); }));
+            foreach (var p in SoundSpec.Presets) soundPresets.Children.Add(Chip(p.Name, SoundMod.Key(tone) == SoundMod.Key(p), () => { tone = p.Copy(); Changed(); soundScroll.ScrollToTop(); ShowSound(); }));
+            if (own != null) soundPresets.Children.Add(Chip(SoundMod.Own, SoundMod.Key(tone) == SoundMod.Key(own), () => { tone = own.Copy(); Changed(); soundScroll.ScrollToTop(); ShowSound(); }, "The one you made last"));
             soundRows.Children.Add(Head("Engine"));
             Choose("Cylinders", null, new[] { 4, 5, 6, 8, 10, 12 }.Select(n => (n.ToString(), tone.Cylinders == n, (Action)(() => tone.Cylinders = n))));
             Choose("Firing", "Uneven is the burble of an old V8 or a boxer", new[] { ("Even", !tone.Uneven, (Action)(() => tone.Uneven = false)), ("Uneven", tone.Uneven, () => tone.Uneven = true) });
@@ -95,7 +109,7 @@ namespace PerfSuite.Setup
             if (Installed && Load())
             {
                 soundRows.Children.Add(Head("In the game, also in the F3 menu"));
-                foreach (var o in Options.All.Where(o => o.Page == "Sound")) soundRows.Children.Add(OptionRow(o, open));
+                foreach (var o in Options.All.Where(o => o.Page == "Sound" && o != PickOf)) soundRows.Children.Add(OptionRow(o, open));
             }
         }
 
@@ -125,7 +139,7 @@ namespace PerfSuite.Setup
             Quiet();
             if (!Flush()) return;
             var spec = tone.Copy();
-            if (await Job("Making the engine sound", c => Install(game, spec, this, c))) Show(sound);
+            if (await Job("Making the engine sounds", c => Install(game, spec, this, c))) { set = null; Show(sound); }
         }
 
         async void SaveSound(object o, RoutedEventArgs e)
@@ -134,7 +148,7 @@ namespace PerfSuite.Setup
             var spec = tone.Copy();
             var d = new Microsoft.Win32.SaveFileDialog { Title = "Save the sound as a mod", Filter = "BeamNG mod|*.zip", FileName = spec.Name + " sound.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (d.ShowDialog(this) != true) return;
-            if (await Job("Making the engine sound", c => SoundMod.Build(spec, Script(), d.FileName, ((IUi)this).Step, c.ThrowIfCancellationRequested))) { Show(sound); soundText.Text = "Saved to " + d.FileName; }
+            if (await Job("Making the engine sound", c => SoundMod.Build(new[] { spec }, Script(), d.FileName, ((IUi)this).Step, c.ThrowIfCancellationRequested))) { Show(sound); soundText.Text = "Saved to " + d.FileName; }
         }
     }
 }

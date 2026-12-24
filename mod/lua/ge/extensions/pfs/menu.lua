@@ -477,11 +477,14 @@ end
 local function tabSound()
   local c = C()
   heading('Engine sound')
-  local info = extensions.pfs_sound.installed()
-  if not info then text('There is no engine sound yet. Close the game, open BeamNG Mods Hub and make one under Sounds.', WARN) return end
-  text(tostring(info.name))
+  local sounds = extensions.pfs_sound.installed()
+  if not sounds then text('There is no engine sound yet. Close the game, open BeamNG Mods Hub and make one under Sounds.', WARN) return end
   local on = check('sndon', 'Use this sound', c.get('sound', 'enabled'), 'Off gives the car its own sound back')
   if on ~= nil then c.set('sound', 'enabled', on) end
+  local names = {}
+  for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
+  local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
+  if p then c.set('sound', 'pick', p) end
   local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 200, '%.0f%%')
   if v then c.set('sound', 'volume', step(v, 5) / 100) end
   heading('Pops and bangs')

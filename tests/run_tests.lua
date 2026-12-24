@@ -292,9 +292,10 @@ do
   be = { queueAllObjectLua = function(_, s) assert(loadstring(s)) told[#told + 1] = s end }
   pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'sound') draw() check(said('no engine sound yet'), 'without a sound the menu says where to make one')
   pfs_core.set('sound', 'volume', 0.5) check(#told == 0, 'and nothing is sent')
-  files['/art/sound/pfs/sound.json'] = { name = 'Test V8' } draw() check(said('Test V8'), 'the sound is named')
+  files['/art/sound/pfs/sound.json'] = { sounds = { { name = 'Test V8' }, { name = 'Test Six' } } }
   slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
-  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 1, 'other settings don\'t')
+  clicks['>'] = true draw() check(#told == 2 and told[2]:find('pick = 2', 1, true), 'another engine is picked')
+  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 2, 'other settings don\'t')
   be = nil
 end
 

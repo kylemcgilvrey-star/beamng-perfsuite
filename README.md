@@ -31,7 +31,7 @@ After installing, the same program is your hub: **BeamNG Mods Hub** in the Start
 - **Play:** start BeamNG or BeamMP, and pick a look (Performance, Balanced, Quality or Cinematic) before you go in.
 - **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
 - **New mods:** finished downloads that are BeamNG mods show up there to install. Follow a mod's GitHub project to see its new releases, read what changed and install or update it. BeamNG's own mod site opens in your browser: the hub doesn't list its mods.
-- **Sounds:** make an engine sound for every petrol car you drive. Pick one of five engines or set it up yourself, listen, and put it in the game. Pops and bangs off the pedal, on upshifts and at the limiter come with it; how many and how loud is also in the F3 menu. Every sound is computed on your PC, nothing is recorded or taken from another game.
+- **Sounds:** make an engine sound for every petrol car you drive. Pick one of five engines or set it up yourself, listen, and put it in the game. All of them are in the game then, and the F3 menu switches between them while you drive. Pops and bangs off the pedal, on upshifts and at the limiter come with it; how many and how loud is also in the F3 menu. Every sound is computed on your PC, nothing is recorded or taken from another game.
 - **Settings:** the settings of the F3 menu, before the game starts. Save them to a file for a friend, or load theirs.
 - **Multiplayer:** start BeamMP, start your own server, and choose which of your mods it hands out.
 

@@ -7,7 +7,7 @@ using System.Text;
 
 namespace PerfSuite.Setup
 {
-    // Packs an engine sound as a BeamNG mod: the loops, the lists that tell the game which loop belongs to which engine speed,
+    // Packs engine sounds as a BeamNG mod: the loops, the lists that tell the game which loop belongs to which engine speed,
     // the bangs, and the script that gives the sound to the car one drives.
     static class SoundMod
     {
@@ -20,13 +20,20 @@ namespace PerfSuite.Setup
             return b.Append('"').ToString();
         }
 
-        public static void Build(SoundSpec spec, string script, string zip, Action<int, string> step = null, Action check = null)
+        // The five that come with the hub, always in the same places, and then the user's own if there is one.
+        public static List<SoundSpec> All(SoundSpec own)
         {
-            var s = spec.Clean();
-            var maker = new SoundMaker(s);
-            var speeds = maker.Speeds();
-            // A new folder name for every sound: the game keeps files it has read under their name.
-            var folder = Root + Key(s) + "/";
+            var all = SoundSpec.Presets.Select(x => x.Copy()).ToList();
+            if (own != null) { own = own.Clean(); own.Name = Own; all.Add(own); }
+            return all;
+        }
+        public const string Own = "Your own";
+
+        // Where a sound is among the ready-made ones, from 1. 0: it was changed, so it's the user's own.
+        public static int Place(SoundSpec s) => Array.FindIndex(SoundSpec.Presets, x => Key(x) == Key(s)) + 1;
+
+        public static void Build(IList<SoundSpec> specs, string script, string zip, Action<int, string> step = null, Action check = null)
+        {
             File.Delete(zip);
             using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
             {
@@ -37,34 +44,49 @@ namespace PerfSuite.Setup
                     using (var o = e.Open()) o.Write(data, 0, data.Length);
                 }
                 void Say(string name, string text) => Put(name, new UTF8Encoding(false).GetBytes(text));
-                string FileOf(SoundMaker.Part p, int rpm) => folder + p.ToString().ToLowerInvariant() + "_" + rpm.ToString("00000") + ".wav";
-                var done = 0;
-                foreach (var p in SoundMaker.Parts)
+                var entries = new List<string>();
+                foreach (var spec in specs)
                 {
                     check?.Invoke();
-                    step?.Invoke(5 + 80 * done++ / 4, "Making the sound of the " + (p.ToString().StartsWith("Exhaust") ? "exhaust" : "engine"));
-                    var wavs = speeds.AsParallel().AsOrdered().Select(r => SoundMaker.Wav(maker.Loop(p, r))).ToArray();
-                    for (int i = 0; i < speeds.Length; i++) Put(FileOf(p, speeds[i]), wavs[i]);
+                    step?.Invoke(5 + 90 * entries.Count / specs.Count, "Making " + spec.Name);
+                    entries.Add(One(spec.Clean(), Put, Say, check));
                 }
-                string List(SoundMaker.Part p) => "[" + string.Join(",", speeds.Select(r => "[" + Quote(FileOf(p, r)) + "," + r + "]")) + "]";
-                string Blend(SoundMaker.Part on, SoundMaker.Part off) => "{\"header\":{\"version\":1},\"eventName\":\"event:>Engine>default\",\"samples\":[" + List(on) + "," + List(off) + "]}";
-                Say(folder + "engine.sfxBlend2D.json", Blend(SoundMaker.Part.EngineOn, SoundMaker.Part.EngineOff));
-                Say(folder + "exhaust.sfxBlend2D.json", Blend(SoundMaker.Part.ExhaustOn, SoundMaker.Part.ExhaustOff));
-                step?.Invoke(88, "Making the pops and bangs");
-                var bangs = new List<string>();
-                for (int k = 0; k < SoundMaker.BangKinds.Length; k++)
-                {
-                    var names = Enumerable.Range(0, SoundMaker.BangCounts[k]).Select(i => folder + SoundMaker.BangKinds[k] + "_" + i + ".wav").ToArray();
-                    for (int i = 0; i < names.Length; i++) Put(names[i], SoundMaker.Wav(maker.Bang(k, i)));
-                    bangs.Add(Quote(SoundMaker.BangKinds[k]) + ":[" + string.Join(",", names.Select(Quote)) + "]");
-                }
-                Say(Root + "sound.json", "{\"name\":" + Quote(s.Name) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
-                    + ",\"engineGain\":0,\"exhaustGain\":4,\"bangs\":{" + string.Join(",", bangs) + "}}");
+                Say(Root + "sound.json", "{\"sounds\":[" + string.Join(",", entries) + "]}");
                 Say("lua/vehicle/extensions/auto/pfsSound.lua", script);
-                Say("mod_info/" + Id + "/info.json", "{\"title\":" + Quote("Engine sound: " + s.Name) + ",\"name\":" + Quote("Engine sound: " + s.Name) + ",\"tagid\":\"" + Id + "\",\"version_string\":\"1.0\",\"username\":\"BeamNG Mods Hub\",\"tag_line\":"
-                    + Quote("Every petrol car you drive sounds like this, with pops and bangs. Change it under Sounds in the hub") + "}");
+                var title = specs.Count == 1 ? "Engine sound: " + specs[0].Name : specs.Count + " engine sounds";
+                Say("mod_info/" + Id + "/info.json", "{\"title\":" + Quote(title) + ",\"name\":" + Quote(title) + ",\"tagid\":\"" + Id + "\",\"version_string\":\"1.0\",\"username\":\"BeamNG Mods Hub\",\"tag_line\":"
+                    + Quote("For every petrol car you drive, with pops and bangs. Change the sound in the F3 menu, or make your own under Sounds in the hub") + "}");
             }
             step?.Invoke(100, "Done");
+        }
+
+        // Puts the files of one sound in the zip. Returns its entry in sound.json.
+        static string One(SoundSpec s, Action<string, byte[]> put, Action<string, string> say, Action check)
+        {
+            var maker = new SoundMaker(s);
+            var speeds = maker.Speeds();
+            // A folder of its own for every sound: the game keeps files it has read under their name.
+            var folder = Root + Key(s) + "/";
+            string FileOf(SoundMaker.Part p, int rpm) => folder + p.ToString().ToLowerInvariant() + "_" + rpm.ToString("00000") + ".wav";
+            foreach (var p in SoundMaker.Parts)
+            {
+                check?.Invoke();
+                var wavs = speeds.AsParallel().AsOrdered().Select(r => SoundMaker.Wav(maker.Loop(p, r))).ToArray();
+                for (int i = 0; i < speeds.Length; i++) put(FileOf(p, speeds[i]), wavs[i]);
+            }
+            string List(SoundMaker.Part p) => "[" + string.Join(",", speeds.Select(r => "[" + Quote(FileOf(p, r)) + "," + r + "]")) + "]";
+            string Blend(SoundMaker.Part on, SoundMaker.Part off) => "{\"header\":{\"version\":1},\"eventName\":\"event:>Engine>default\",\"samples\":[" + List(on) + "," + List(off) + "]}";
+            say(folder + "engine.sfxBlend2D.json", Blend(SoundMaker.Part.EngineOn, SoundMaker.Part.EngineOff));
+            say(folder + "exhaust.sfxBlend2D.json", Blend(SoundMaker.Part.ExhaustOn, SoundMaker.Part.ExhaustOff));
+            var bangs = new List<string>();
+            for (int k = 0; k < SoundMaker.BangKinds.Length; k++)
+            {
+                var names = Enumerable.Range(0, SoundMaker.BangCounts[k]).Select(i => folder + SoundMaker.BangKinds[k] + "_" + i + ".wav").ToArray();
+                for (int i = 0; i < names.Length; i++) put(names[i], SoundMaker.Wav(maker.Bang(k, i)));
+                bangs.Add(Quote(SoundMaker.BangKinds[k]) + ":[" + string.Join(",", names.Select(Quote)) + "]");
+            }
+            return "{\"name\":" + Quote(s.Name) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
+                + ",\"engineGain\":0,\"exhaustGain\":4,\"bangs\":{" + string.Join(",", bangs) + "}}";
         }
 
         // The same sound gets the same name.

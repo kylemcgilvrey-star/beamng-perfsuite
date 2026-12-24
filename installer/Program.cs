@@ -154,7 +154,7 @@ namespace PerfSuite.Setup
                 Is(SoundMaker.BangCounts.Select((n, k) => maker.Bang(k, n - 1)).All(x => x.Max(v => Math.Abs(v)) < 0.99f && x.Take(400).Max(v => Math.Abs(v)) > 0.2f && Math.Abs(x.Last()) < 0.001f), spec.Name + ": bangs start at once and end in silence");
             }
             Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
-            Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length, "every sound has its own folder");
+            Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");
 
             // ini
             var ini = new List<string> { "[A]", "x=1", "", "[B]", "x=2" };

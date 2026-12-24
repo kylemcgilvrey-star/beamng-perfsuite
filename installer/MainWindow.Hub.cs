@@ -268,10 +268,10 @@ namespace PerfSuite.Setup
                 s.ValueChanged += (x, e) => { var v = Math.Max(o.Min, Math.Min(o.Max, Math.Round(s.Value / o.Step) * o.Step)); value.Text = o.Show(v); Change(o, Option.Raw(v)); };
                 right = Side(s, value);
             }
-            else if (o.Choices.Length > 6)
+            else if (o.Choices.Length > 6 || o.Choices.Sum(c => c[1].Length) > 50)
             {
                 var at = Array.FindIndex(o.Choices, c => c[0] == now);
-                var name = new TextBlock { Text = at < 0 ? "?" : o.Choices[at][1], Width = 90, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var name = new TextBlock { Text = at < 0 ? "?" : o.Choices[at][1], Width = o.Choices.Max(c => c[1].Length) > 12 ? 140 : 90, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 void Step(int by) { at = (at + by + o.Choices.Length) % o.Choices.Length; name.Text = o.Choices[at][1]; Change(o, o.Choices[at][0]); }
                 right = Side(Small("\u2039", () => Step(at < 0 ? 1 : -1), "Previous"), name, Small("\u203A", () => Step(1), "Next"));
             }
