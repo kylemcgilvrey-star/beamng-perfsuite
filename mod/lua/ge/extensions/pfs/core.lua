@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max } or a list of allowed values
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
@@ -50,6 +50,15 @@ local SCHEMA = {
     pops = { 0.8, min = 0, max = 1 },
     bangs = { 1, min = 0, max = 2 },
     diesel = { false },
+  },
+  cold = { -- how engines start. pfsCold.lua in the cars reads the same names
+    enabled = { true },
+    hard = { 1, min = 0, max = 2 }, -- how much cold and standing count
+    volume = { 1, min = 0, max = 2 }, -- of the starter
+    battery = { true },
+    keep = { true }, -- a car stays as warm as it was left, over a reset and until the next time
+    off = { true }, -- in free roam a car arrives with its engine off
+    sound = { true }, -- recordings of starters, where a mod brings them
   },
 }
 M.SCHEMA = SCHEMA

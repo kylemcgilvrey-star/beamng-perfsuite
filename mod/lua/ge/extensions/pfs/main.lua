@@ -55,6 +55,7 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('add-on settings', extensions.pfs_remote.tick, dt)
   guard('control tool', extensions.pfs_control.tick, dt)
   guard('lod', extensions.pfs_lod.tick, dt)
+  guard('engine starts', extensions.pfs_cold.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
   if not guest() then guard('overlay', extensions.pfs_overlay.render) end
   guard('menu', extensions.pfs_menu.render, dt)
@@ -81,6 +82,7 @@ end
 
 local function leave()
   guard('save', C().save)
+  guard('engine starts', extensions.pfs_cold.save)
   guard('add-on settings', extensions.pfs_remote.onExit)
   guard('lod', extensions.pfs_lod.restore)
   guard('control tool', extensions.pfs_control.onExit)

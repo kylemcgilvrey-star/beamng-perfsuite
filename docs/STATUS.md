@@ -64,6 +64,15 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Looks are the car's: a V10 in a car that never had one looks like its V8. The car's own exhaust stays, and costs some power.
 - To check in the game: that it starts, idles, shifts and launches well with the automatic gearboxes, engine temperature under long full throttle, and how long a stock block holds with too much boost.
 
+## Engine starts, not released yet
+
+- `mod/lua/vehicle/extensions/auto/pfsCold.lua` runs in every combustion car a player sits in. It sets the starter's torque and speed, holds the engine off until a model of the start says it catches, and then raises the idle, thickens the oil and drops ignitions until it is warm. It works through fields and functions of the game's `combustionEngine`; no car file is changed. After an error in it, that engine gets the game's own start back, and the log has a line with `pfsCold`.
+- The fuel system, size and cylinders come from the names of the car's parts, its starter sound and its engine data. An unknown engine is estimated from its friction.
+- `mod/lua/ge/extensions/pfs/cold.lua` remembers how warm each car was left (`settings/perfsuite/cars.json`, 60 cars) and has the F3 tab's buttons.
+- A mod with `art/sound/pfscold/starter.json` can bring recorded starters: loops at several speeds for a number of cylinders. Without one the game's own starter sound plays, pitched by the cranking speed. There is no recording in this repository.
+- Checked with the Lua of BeamNG 0.41.0.0 outside the game: 1,080 starts of five of the game's engines at 25, 0 and -25 degrees and 30, 60 and 144 frames a second. All started, and none stalled except the first tries that are meant to die. The times are chosen to be plausible, not measured on real cars.
+- To check in the game: how it sounds and feels, the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
+
 ## New in 1.7.0, tested automatically only
 
 - The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.
