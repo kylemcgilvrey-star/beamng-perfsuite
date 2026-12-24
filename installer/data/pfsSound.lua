@@ -78,6 +78,7 @@ local function tune(car, which, gain, muffle)
     end
   end
   params.base_gain = math.min(0, gain + decibel(set.volume))   -- the game takes nothing above 0
+  car.gain = car.gain or {}
   car.gain[which] = params.base_gain
   if type(params.base_muffled) == 'number' then params.base_muffled = muffle end
   if type(params.onLoadGain) == 'number' then params.onLoadGain = 1 end
@@ -146,7 +147,7 @@ local function find()
   for _, engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
     local config = engine.type == 'combustionEngine' and engine.getSoundConfiguration and engine:getSoundConfiguration()
     if type(config) == 'table' and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
-      local car = { engine = engine, config = config, was = {}, gain = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
+      local car = { engine = engine, config = config, was = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
       for _, which in ipairs({ 'engine', 'exhaust' }) do
         local c = config[which]
         if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params), ids = { [c.blendFile] = c.soundID } } end
