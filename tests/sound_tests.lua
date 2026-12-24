@@ -107,5 +107,15 @@ e = newEngine() e.soundConfiguration.exhaust = nil m = newCar({ e }) run(m, 0.1)
 e = newEngine() e.thermals = nil e.initExhaustSound = function(_, _, _, nodes) assert(nodes[1][1] == 3) end m = newCar({ e }) run(m, 0.1) check(#errors == 0, 'a car without an exhaust: ' .. tostring(errors[1]))
 e = newEngine() m = newCar({ e }) e.setEngineSoundParameterList = function() error('changed by an update') end run(m, 1)
 check(#errors == 1 and e.soundConfiguration.engine.blendFile == 'own_engine' and e.soundConfiguration.exhaust.blendFile == 'own_exhaust', 'an error is logged once and the car gets its own sound back')
+
+-- the hub's engines name their sound
+v = { data = { mainEngine = { pfsSound = 'Two', pfsPops = 0 } } }
+e = newEngine() m = newCar({ e }) run(m, 0.1) c = e.soundConfiguration
+check(c.exhaust.blendFile == 'x2.json' and #errors == 0, 'an engine from the hub plays its own sound: ' .. tostring(errors[1]))
+check(e.instantAfterFireCoef == 0.5, 'and its electronics say how much it pops')
+run(m, 1, function() ev(6500, 1) end) played = {} run(m, 2, function(t) ev(6500 - 4000 * t, 0) end) check(#played == 0, 'down to not at all')
+m.set({ match = false }) check(c.exhaust.blendFile == 'x.json' and alone(e), 'the menu can pick for it')
+v.data.mainEngine.pfsSound = 'Gone' m.set({ match = true, pick = 2 }) check(c.exhaust.blendFile == 'x2.json', 'a sound that isn\'t in the mod leaves it to the menu')
+v = nil
 print(passed .. ' passed, ' .. failed .. ' failed')
 os.exit(failed == 0 and 0 or 1)

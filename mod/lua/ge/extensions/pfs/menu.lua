@@ -485,6 +485,8 @@ local function tabSound()
   for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
   local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
   if p then c.set('sound', 'pick', p) end
+  local match = check('sndmatch', 'Engines from the hub play their own', c.get('sound', 'match'), 'A car with one of the hub\'s engines plays that engine\'s sound. Off plays the one above in every car')
+  if match ~= nil then c.set('sound', 'match', match) end
   local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 100, '%.0f%%')
   if v then c.set('sound', 'volume', step(v, 5) / 100) end
   heading('Pops and bangs')

@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page>
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page> | /engines
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -21,7 +21,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/sound", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/sound", "/engines", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -83,6 +83,7 @@ namespace PerfSuite.Setup
                 case "/sound":
                     MainWindow.Install(g, SoundSpec.Presets.FirstOrDefault(p => p.Name.Is(Need())) ?? throw new Exception("Sounds: " + string.Join(", ", SoundSpec.Presets.Select(p => p.Name))), ui, default);
                     return true;
+                case "/engines": MainWindow.InstallEngines(g, ui, default); return true;
                 case "/set": case "/look": case "/export": case "/import":
                     var o = new Options(g);
                     if (action == "/set") { var at = Need().IndexOf('='); var id = at < 0 ? value : value.Substring(0, at); var opt = Options.All.FirstOrDefault(x => x.Id.Is(id)) ?? throw new Exception("There is no setting " + id + "."); if (at > 0) o.Set(opt, value.Substring(at + 1)); ui.Log(opt.Id + "=" + o.Get(opt)); }
@@ -107,6 +108,48 @@ namespace PerfSuite.Setup
 
     static class SelfTest
     {
+        // One engine bay with a V8 that has an intake of its own, a turbo for it, and electronics, written as loosely as the game's own files are.
+        const string Car = @"{
+""car_engine_v8"": { ""information"":{""name"":""V8"",""value"":1000}, ""slotType"":""car_engine"", // comment
+  ""slots"":[ [""type"",""default"",""description""], [""car_intake"",""car_intake_v8"",""Intake"",{""coreSlot"":true}] [""car_ecu"",""car_ecu_stock"",""ECU""], [""car_gearbox"",""car_gearbox_5"",""Transmission""], ],
+  ""powertrain"":[ [""type"",""name"",""inputName"",""inputIndex""], [""combustionEngine"",""mainEngine"",""dummy"",0], ],
+  ""mainEngine"":{ ""torque"":[[""rpm"",""torque""],[0,0],[1000,200],[5000,300],], ""requiredEnergyType"":""gasoline"", ""maxRPM"":5500, ""inertia"":0.2, ""friction"":20, ""soundConfig"":""soundConfig"", ""torqueReactionNodes:"":[""e1"",""e2"",""e3""], },
+  ""soundConfig"":{ ""fundamentalFrequencyCylinderCount"":8 },
+  ""nodes"":[ [""id"",""posX"",""posY"",""posZ""], {""nodeWeight"":50}, [""e1"",0.1,-1,0.5], [""e2"",-0.1,-1,0.5], [""e3"",0,-1.2,0.8], {""nodeWeight"":3}, ],
+},
+/* its parts */
+""car_intake_v8"": { ""slotType"":""car_intake"", ""mainEngine"":{ ""torqueModIntake"":[[""rpm"",""torque""],[0,0],[5000,10]] }, ""flexbodies"":[[""mesh"",""[group]:""],[""car_intake"",[""car_engine""]]] },
+""car_intake_turbo"": { ""slotType"":""car_intake"", ""mainEngine"":{ ""turbocharger"":""turbocharger"" }, ""turbocharger"":{ ""wastegateStart"":7, ""bovSoundFileName"":""bov"" }, ""flexbodies"":[[""mesh"",""[group]:""],[""car_turbo"",[""car_engine""]]] },
+""car_ecu_stock"": { ""slotType"":""car_ecu"", ""mainEngine"":{ ""revLimiterRPM"":5400 } }
+}";
+
+        static void Engines(string folder, Action<bool, string> Is)
+        {
+            Is(EngineSpec.All.Select(s => s.Sound).SequenceEqual(SoundSpec.Presets.Select(p => p.Name)) && EngineSpec.All.All(s => SoundSpec.Presets.First(p => p.Name == s.Sound).Cylinders == s.Cylinders), "an engine for every sound");
+            foreach (var s in EngineSpec.All) Is(EngineMod.Power(s, false) is int hp && hp > 250 && hp < 700 && EngineMod.Power(s, true) is int most && most > 1.8 * hp && most < 2000, s.Name + ": " + EngineMod.Power(s, false) + " to " + EngineMod.Power(s, true) + " hp");
+            var cars = Directory.CreateDirectory(Path.Combine(folder, "vehicles")).FullName; var zip = Path.Combine(folder, EngineMod.File_);
+            using (var z = System.IO.Compression.ZipFile.Open(Path.Combine(cars, "car.zip"), System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (var f in new[] { new[] { "vehicles/car/engine.jbeam", Car }, new[] { "vehicles/car/broken.jbeam", "{ \"mainEngine\"" } })
+                    using (var w = new StreamWriter(z.CreateEntry(f[0]).Open())) w.Write(f[1]);
+            }
+            Is(EngineMod.Build(cars, zip) == 1, "the engines fit the car");
+            var all = new Dictionary<string, JMap>();
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(".jbeam")))
+                    using (var r = new StreamReader(e.Open())) foreach (var p in JBeam.Parse(r.ReadToEnd()).Items) all.Add(p.Key, (JMap)p.Value);
+            foreach (var s in EngineSpec.All)
+            {
+                var part = all["hub_" + s.Key + "_car_engine"]; var engine = part.Map("mainEngine");
+                Is(engine.Str("pfsSound") == s.Sound && engine.Num("maxRPM") == s.MaxRpm && engine.List("torqueReactionNodes:").Count == 3 && part.Str("slotType") == "car_engine", s.Name + " sits where the car's own does");
+                var slots = part.List("slots").Skip(1).Cast<List<object>>().ToList();
+                Is(slots.Any(r => (string)r[0] == "car_gearbox") && !slots.Any(r => (string)r[0] == "car_ecu" || (string)r[0] == "car_intake"), s.Name + " keeps the gearbox and brings its own electronics");
+                Is(slots.Where(r => (string)r[0] != "car_gearbox").All(r => all.TryGetValue((string)r[1], out var d) && d.Str("slotType") == (string)r[0] && all.Values.Count(p => p.Str("slotType") == (string)r[0]) >= 3), s.Name + ": something to choose in every slot");
+                foreach (var f in s.Feeds) Is(all["hub_" + s.Key + "_car_engine_intake_" + f.Id] is JMap i && i.Has("turbocharger") == (f.Kind == FeedSpec.How.Turbo) && i.Has("supercharger") == (f.Kind == FeedSpec.How.Roots || f.Kind == FeedSpec.How.Centrifugal), s.Name + ": " + f.Name);
+            }
+            Is(all["hub_ts6_car_engine_intake_stock"].Map("turbocharger").Str("bovSoundFileName") == "bov", "a turbo looks and hisses like the car's own");
+        }
+
         public static void Run(IUi ui)
         {
             int passed = 0;
@@ -162,6 +205,10 @@ namespace PerfSuite.Setup
             }
             Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
             Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");
+
+            // engines, for a car made up here
+            var trial = Path.Combine(Path.GetTempPath(), "hub-engines-" + Guid.NewGuid().ToString("N"));
+            try { Engines(trial, Is); } finally { try { Directory.Delete(trial, true); } catch (IOException) { } }
 
             // ini
             var ini = new List<string> { "[A]", "x=1", "", "[B]", "x=2" };

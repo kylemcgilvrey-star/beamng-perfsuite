@@ -14,8 +14,8 @@ local function push()
   if not M.installed() then return end
   local s = C().get('sound')
   -- Only cars whose sound is from the mod know this name.
-  be:queueAllObjectLua(string.format("local s = rawget(_G, 'pfsSound') if s then s.set({ enabled = %s, pick = %d, volume = %.3f, pops = %.3f, bangs = %.3f, diesel = %s }) end",
-    tostring(s.enabled), s.pick, s.volume, s.pops, s.bangs, tostring(s.diesel)))
+  be:queueAllObjectLua(string.format("local s = rawget(_G, 'pfsSound') if s then s.set({ enabled = %s, match = %s, pick = %d, volume = %.3f, pops = %.3f, bangs = %.3f, diesel = %s }) end",
+    tostring(s.enabled), tostring(s.match), s.pick, s.volume, s.pops, s.bangs, tostring(s.diesel)))
 end
 
 function M.onExtensionLoaded()

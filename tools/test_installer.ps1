@@ -326,6 +326,19 @@ Invoke-Setup mods $at
 Test-That (@([regex]::Matches($text, 'hub_engine_sound')).Count -eq 1 -and (Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json).sound.pick -eq 4) 'another one is picked, and the mod is there once'
 Invoke-Setup sound (@('"No such engine"') + $at) 1
 
+# Engines, made from the cars of the game. The sounds come along when they aren't there
+Invoke-Setup engines $at 1
+Test-That (-not (Test-Path "$u\mods\hub_engines.zip")) 'without the game''s cars nothing is made'
+New-Mod "$g\content\vehicles\car.zip" @{ 'vehicles\car\engine.jbeam' = '{"car_engine_i4":{"information":{"name":"I4"}, "slotType":"car_engine", "slots":[["type","default","description"],["car_intake","car_intake_i4","Intake"]], "powertrain":[["type","name","inputName","inputIndex"],["combustionEngine","mainEngine","dummy",0]], "mainEngine":{"torque":[["rpm","torque"],[0,0],[5000,150]],"requiredEnergyType":"gasoline","maxRPM":6000}, "nodes":[["id","posX","posY","posZ"],["e1",0,0,0,{"nodeWeight":90}]]}, "car_intake_i4":{"slotType":"car_intake","mainEngine":{}}}' }
+Remove-Item "$u\mods\hub_engine_sound.zip"
+Invoke-Setup engines $at
+Test-That ($text -match '5 engines for 1 kinds of engine bay' -and (Test-Path "$u\mods\hub_engine_sound.zip")) 'the engines are made for the car, with their sounds'
+Invoke-Setup mods $at
+Test-That ($text -match 'hub_engines  Vehicle  5 engines with upgrades') 'and are with the mods'
+Expand-Archive "$u\mods\hub_engines.zip" "$root\engines"
+$part = (Get-Content "$root\engines\vehicles\car\hub_engines\hub_v10_car_engine.jbeam" -Raw | ConvertFrom-Json).hub_v10_car_engine
+Test-That ($part.slotType -eq 'car_engine' -and $part.mainEngine.pfsSound -eq 'Screaming V10' -and $part.nodes[1][4].nodeWeight -gt 90) 'an engine sits in the car''s own place and weighs what it should'
+
 $env:PERFSUITE_TEST_FEED = "$root\hubfeed"; New-Item -ItemType Directory $env:PERFSUITE_TEST_FEED | Out-Null
 Copy-Item "$root\dl\car.zip" "$root\hubfeed\car.zip"; $sum = (Get-FileHash "$root\dl\car.zip").Hash.ToLower(); $long = (Get-Item "$root\dl\car.zip").Length
 function Set-Feed($hash) { Set-File "$root\hubfeed\releases-someone-car.json" "[{`"tag_name`":`"v3`",`"prerelease`":true,`"assets`":[]},{`"tag_name`":`"v2`",`"assets`":[{`"name`":`"car.zip`",`"size`":$long,`"browser_download_url`":`"https://x`",`"digest`":`"sha256:$hash`"}]}]" }

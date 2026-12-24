@@ -56,6 +56,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
 - To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
 
+## Engines, not released yet
+
+- The hub's Engines page makes `mods/hub_engines.zip` from the installed game's own cars (`installer/Engines.cs`; `installer/JBeam.cs` reads their loosely written files). For every engine bay it copies the car's own petrol engine that is most like the new one, so nodes, mounts, looks and gearbox fit, and puts in its own torque, weight, limits and upgrade slots. Nothing of the game is in this repository or in the installer. After a game update the engines should be made again; the page says so.
+- An engine names its sound (`mainEngine.pfsSound`) and how much it pops (`pfsPops`, from its ECU). `pfsSound.lua` plays that sound unless "Engines from the hub play their own" is off in F3.
+- Checked with the Lua of BeamNG 0.41.0.0 outside the game: every engine, as it comes and with every intake on top of the race parts, was loaded in all 34 cars by the game's own part loader without a message the car doesn't give by itself, and the power was read from the game's own engine, turbo and supercharger code.
+- Looks are the car's: a V10 in a car that never had one looks like its V8. The car's own exhaust stays, and costs some power.
+- To check in the game: that it starts, idles, shifts and launches well with the automatic gearboxes, engine temperature under long full throttle, and how long a stock block holds with too much boost.
+
 ## New in 1.7.0, tested automatically only
 
 - The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.

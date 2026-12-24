@@ -5,7 +5,7 @@ local M = {}
 
 local ROOT = 'art/sound/pfs/'
 local SETTINGS = '/settings/perfsuite/suite.json'
-local set = { enabled = true, pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
+local set = { enabled = true, match = true, pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
 local LIMITS = { volume = { 0, 1 }, pops = { 0, 1 }, bangs = { 0, 2 } }
 
 local sounds, info          -- what is in this mod, and the one that plays
@@ -91,7 +91,7 @@ local function apply(car)
   end
   -- More flames from the game's own afterfire.
   for k, v in pairs({ instantAfterFireCoef = 1.5, sustainedAfterFireCoef = 1.5 }) do
-    if type(car.fire[k]) == 'number' then car.engine[k] = math.max(car.fire[k], v * set.pops) end
+    if type(car.fire[k]) == 'number' then car.engine[k] = math.max(car.fire[k], v * set.pops * car.pops) end
   end
 end
 
@@ -110,12 +110,18 @@ local function restore(car)
   car.on = false
 end
 
+-- The engines made by the hub say in their parts which sound is theirs, and how much they pop: that comes with their electronics.
+local function part(engine, key)
+  local data = v and v.data and v.data[engine.name]
+  return type(data) == 'table' and data[key] or nil
+end
+
 local function find()
   cars = {}
   for _, engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
     local config = engine.type == 'combustionEngine' and engine.getSoundConfiguration and engine:getSoundConfiguration()
     if type(config) == 'table' and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
-      local car = { engine = engine, config = config, was = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
+      local car = { engine = engine, config = config, was = {}, sound = part(engine, 'pfsSound'), pops = clamp(number(part(engine, 'pfsPops'), 1), 0, 1.5), fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
       for _, which in ipairs({ 'engine', 'exhaust' }) do
         local c = config[which]
         if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params), ids = { [c.blendFile] = c.soundID } } end
@@ -166,7 +172,7 @@ local function pops(dt)
   local rpm, gas, gear = number(e.rpm, 0), number(e.throttle, 0), number(e.gearIndex, 0)
   local top = math.max(1000, number(engine.maxRPM, number(e.maxrpm, 7000)))
   local speed = rpm / top
-  local much = set.pops
+  local much = set.pops * cars[1].pops
   local running = rpm > 400 and not engine.isBroken and not engine.isStalled and number(e.ignitionLevel, 2) > 1
   -- Fuel and heat collect in the pipe with the pedal down.
   heat = clamp(heat + (gas > 0.5 and speed > 0.35 and speed * dt * 2.2 or -dt * 0.22), 0, 1)
@@ -223,6 +229,9 @@ end
 local function refresh()
   info = sounds[math.floor(set.pick)] or sounds[1]
   if #cars == 0 then return end
+  if set.match and cars[1].sound then
+    for _, s in ipairs(sounds) do if s.name == cars[1].sound then info = s end end
+  end
   if set.enabled then loadBangs() for _, car in ipairs(cars) do apply(car) end
   else for _, car in ipairs(cars) do restore(car) end end
 end

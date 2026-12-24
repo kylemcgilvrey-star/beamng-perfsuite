@@ -220,6 +220,7 @@
           <Button x:Name="navMods" Style="{StaticResource Nav}" Content="My mods" Click="Navigate"/>
           <Button x:Name="navFresh" Style="{StaticResource Nav}" Content="New mods" Click="Navigate"/>
           <Button x:Name="navSound" Style="{StaticResource Nav}" Content="Sounds" Click="Navigate"/>
+          <Button x:Name="navEngines" Style="{StaticResource Nav}" Content="Engines" Click="Navigate"/>
           <Button x:Name="navOptions" Style="{StaticResource Nav}" Content="Settings" Click="Navigate"/>
           <Button x:Name="navMp" Style="{StaticResource Nav}" Content="Multiplayer" Click="Navigate"/>
           <Button x:Name="navHome" Style="{StaticResource Nav}" Content="Setup and updates" Click="Navigate"/>
@@ -306,6 +307,16 @@
           <Button x:Name="soundGo" Style="{StaticResource Main}" Content="Put it in the game" Click="UseSound"/>
           <Button x:Name="soundListen" Style="{StaticResource Plain}" Height="48" MinWidth="130" Margin="12,0,0,0" Content="Listen" Click="Listen"/>
           <Button Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="48" Content="Save as a mod" Click="SaveSound"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- engines to drive with -->
+      <Grid x:Name="engines" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel><TextBlock Style="{StaticResource H1}" Text="Engines"/><TextBlock x:Name="enginesText" Style="{StaticResource Sub}"/></StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,6,0,12" Focusable="False"><StackPanel x:Name="enginesRows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="enginesGo" Style="{StaticResource Main}" Content="Put them in the game" Click="UseEngines"/>
         </DockPanel>
       </Grid>
 
