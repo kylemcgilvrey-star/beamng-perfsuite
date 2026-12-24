@@ -12,9 +12,10 @@ namespace PerfSuite.Setup
         public string Name = "Street Race V8";
         public int Cylinders = 8, Redline = 8600;
         public bool Uneven;      // cross-plane V8, or unequal headers on the others: the burble
-        public int Aggression = 85, Growl = 60, Rasp = 65, Whine = 45, Boom = 80, Depth = 80, Chop = 75, Idle = 1;   // Boom: how big the bangs are. Depth: the bass one feels, at every engine speed. Chop: the lope of a race cam at idle. Idle: which of the styles below
+        public int Aggression = 85, Growl = 60, Rasp = 65, Whine = 45, Boom = 80, Depth = 80, Chop = 75, Idle = 1, Size = 5000, Exhaust = 3;   // Boom: how big the bangs are. Depth: the bass one feels, at every engine speed. Chop: the lope of a race cam at idle. Idle, Exhaust: which of those below. Size: in cc
 
         public static readonly string[] Idles = { "Deep", "Big cam", "Open pipe" };
+        public static readonly string[] Exhausts = { "Stock", "Sport", "Long pipe", "Race", "Short pipe" };
 
         public SoundSpec Copy() => (SoundSpec)MemberwiseClone();
 
@@ -22,10 +23,10 @@ namespace PerfSuite.Setup
         public static readonly SoundSpec[] Presets =
         {
             new SoundSpec(),
-            new SoundSpec { Name = "Big Block V8", Uneven = true, Redline = 6800, Aggression = 75, Growl = 95, Rasp = 40, Whine = 5, Boom = 90, Depth = 100, Chop = 100 },
-            new SoundSpec { Name = "Tuner Straight Six", Cylinders = 6, Redline = 8200, Aggression = 80, Growl = 45, Rasp = 75, Whine = 30, Boom = 85, Depth = 80, Chop = 60 },
-            new SoundSpec { Name = "Rally Four", Cylinders = 4, Uneven = true, Redline = 7600, Aggression = 90, Growl = 70, Rasp = 80, Whine = 35, Boom = 100, Depth = 85, Chop = 75 },
-            new SoundSpec { Name = "Screaming V10", Cylinders = 10, Redline = 9400, Aggression = 80, Growl = 35, Rasp = 60, Whine = 35, Boom = 65, Depth = 70, Chop = 50 },
+            new SoundSpec { Name = "Big Block V8", Size = 8200, Exhaust = 1, Uneven = true, Redline = 6800, Aggression = 75, Growl = 95, Rasp = 40, Whine = 5, Boom = 90, Depth = 100, Chop = 100 },
+            new SoundSpec { Name = "Tuner Straight Six", Size = 3000, Exhaust = 2, Cylinders = 6, Redline = 8200, Aggression = 80, Growl = 45, Rasp = 75, Whine = 30, Boom = 85, Depth = 80, Chop = 60 },
+            new SoundSpec { Name = "Rally Four", Size = 2000, Exhaust = 4, Cylinders = 4, Uneven = true, Redline = 7600, Aggression = 90, Growl = 70, Rasp = 80, Whine = 35, Boom = 100, Depth = 85, Chop = 75 },
+            new SoundSpec { Name = "Screaming V10", Size = 5200, Exhaust = 4, Cylinders = 10, Redline = 9400, Aggression = 80, Growl = 35, Rasp = 60, Whine = 35, Boom = 65, Depth = 70, Chop = 50 },
         };
 
         static int Limit(double v, int lo, int hi) => double.IsNaN(v) ? lo : (int)Math.Round(Math.Max(lo, Math.Min(hi, v)));
@@ -37,7 +38,7 @@ namespace PerfSuite.Setup
             if (s.Name.Length > 40) s.Name = s.Name.Substring(0, 40);
             s.Cylinders = new[] { 4, 5, 6, 8, 10, 12 }.OrderBy(c => Math.Abs(c - Cylinders)).First();
             s.Redline = Limit(Redline, 5000, 11000);
-            s.Aggression = Limit(Aggression, 0, 100); s.Growl = Limit(Growl, 0, 100); s.Rasp = Limit(Rasp, 0, 100); s.Whine = Limit(Whine, 0, 100); s.Boom = Limit(Boom, 0, 100); s.Depth = Limit(Depth, 0, 100); s.Chop = Limit(Chop, 0, 100); s.Idle = Limit(Idle, 0, Idles.Length - 1);
+            s.Aggression = Limit(Aggression, 0, 100); s.Growl = Limit(Growl, 0, 100); s.Rasp = Limit(Rasp, 0, 100); s.Whine = Limit(Whine, 0, 100); s.Boom = Limit(Boom, 0, 100); s.Depth = Limit(Depth, 0, 100); s.Chop = Limit(Chop, 0, 100); s.Idle = Limit(Idle, 0, Idles.Length - 1); s.Size = Limit(Size, 1000, 9000); s.Exhaust = Limit(Exhaust, 0, Exhausts.Length - 1);
             return s;
         }
     }
@@ -52,11 +53,22 @@ namespace PerfSuite.Setup
 
         readonly SoundSpec s;
         readonly double aggression, growl, rasp, whine, boom, depth, chop;
+        // The tone: what a bigger or smaller engine does to every pitch in it, and what its exhaust does. 1 is a five litre V8 with a race exhaust.
+        readonly double pitch, bass, length, ring, open, hollow;
         public SoundMaker(SoundSpec spec)
         {
             s = spec.Clean();
             aggression = s.Aggression / 100.0; growl = s.Growl / 100.0; rasp = s.Rasp / 100.0; whine = s.Whine / 100.0; boom = s.Boom / 100.0; depth = s.Depth / 100.0; chop = s.Chop / 100.0;
+            // Big cylinders empty slowly and big engines have wide pipes and boxes: all of it sounds lower.
+            pitch = Math.Pow(625.0 * s.Cylinders / s.Size, 0.40) * Math.Pow(5000.0 / s.Size, 0.32);
+            bass = Math.Pow(pitch, 0.75);
+            var pipe = Pipes[s.Exhaust]; length = pipe[0]; ring = pipe[1]; open = pipe[2]; hollow = pipe[3];
         }
+
+        // Of each exhaust: how long its pipe is, how much it rings, how far its top end reaches, and the decibels of its own note.
+        static readonly double[][] Pipes = { new[] { 1.30, 0.70, 0.55, 1.0 }, new[] { 1.15, 1.00, 0.80, 3 }, new[] { 1.55, 1.45, 1.00, 10 }, new[] { 0.90, 1.00, 1.15, 4 }, new[] { 0.55, 0.85, 1.70, 7 } };
+        // That note: a pipe open at one end sounds at three quarters of a wave, and that is the one that gives it a voice.
+        double Note => Math.Min(900, 215 / length * Math.Sqrt(pitch));
 
         // The same numbers on every PC and .NET version, unlike Random.
         class Dice
@@ -179,10 +191,10 @@ namespace PerfSuite.Setup
             int n = bank[0].Length;
             double[] low = new double[n], chord = new double[n];
             for (int i = 0; i < n; i++) low[i] = bank[0][i] + 0.72 * bank[1][i];
-            Around(low, Filter.High(30), Filter.Low(105 + 75 * speed), Filter.Low(170 + 90 * speed), Filter.Peak(62, 1.0, 5), Filter.Peak(118, 1.2, 3));
+            Around(low, Filter.High(30), Filter.Low((105 + 75 * speed) * bass), Filter.Low((170 + 90 * speed) * bass), Filter.Peak(62 * bass, 1.0, 5), Filter.Peak(118 * bass, 1.2, 3));
             for (int k = 1; k <= 2 * s.Cylinders; k++)
             {
-                double hz = k * Rate / cycle, off = Math.Log(hz / 88, 2) / 0.75;
+                double hz = k * Rate / cycle, off = Math.Log(hz / (88 * bass), 2) / 0.75;
                 if (hz < 34 || hz > 330) continue;
                 var part = k % s.Cylinders == 0 ? 1.0 : 2 * k % s.Cylinders == 0 ? 0.9 : 4 * k % s.Cylinders == 0 ? 0.6 : s.Uneven ? 0.3 : 0.16;
                 var loud = part * Math.Exp(-off * off); var turn = 2 * Math.PI * k * cycles / n;
@@ -253,7 +265,7 @@ namespace PerfSuite.Setup
                     force = Math.Max(0.12, force);
                     var at = turn * cycle + late[f] + 0.006 * early * gap + 0.12 * stray * gap + 0.008 * lope * Math.Sin(2 * Math.PI * turn) * cycle;
                     // The valve opens on what pressure is left, and then the piston pushes the rest out.
-                    double rise = (1.1 + 0.6 / (0.4 + force)) * ms, fall = (3.4 + 1.4 * growl) * fallOf[f] * ms, push = 0.17 * cycle;
+                    double rise = (1.1 + 0.6 / (0.4 + force)) / pitch * ms, fall = (3.4 + 1.4 * growl) / pitch * fallOf[f] * ms, push = 0.17 * cycle;
                     var to = pipes[(int)fire[f][1]];
                     int first = (int)Math.Ceiling(at), last = first + (int)(push * 1.15);
                     for (int i = first; i < last; i++)
@@ -275,12 +287,12 @@ namespace PerfSuite.Setup
                 for (int b = 0; b < 2; b++)
                 {
                     // Down the pipe and back, upside down and duller each time.
-                    int delay = (int)(Rate * (0.0094 + 0.0027 * b)); var line = new double[delay]; double back = 0; int at = 0;
+                    int delay = (int)(Rate * (0.0094 + 0.0027 * b) * length / Math.Sqrt(pitch)); var line = new double[delay]; double back = 0; int at = 0;
                     for (int pass = 0; pass < 2; pass++)
                         for (int i = 0; i < n; i++)
                         {
                             back += 0.16 * (line[at] - back);
-                            var y = pipes[b][i] - (0.46 + 0.14 * growl) * back;
+                            var y = pipes[b][i] - Math.Min(0.86, (0.46 + 0.14 * growl) * ring) * back;
                             line[at] = y; at = (at + 1) % delay;
                             if (pass == 1) x[i] += y * (b == 0 ? 1 : 0.8);
                         }
@@ -288,15 +300,16 @@ namespace PerfSuite.Setup
                 // Measured on real tailpipes at idle: nearly all of it is between 50 and 250 Hz, and 1 kHz is 30 to 40 dB below that. Every hit is a
                 // round swell. So the air is only a breath behind it, and hardly anything is driven: flat tops and hiss are what sounds digital.
                 Around(rush, Filter.High(300), Filter.Low(900 + 700 * rasp), Filter.Low(2600));
-                Around(x, Filter.High(42), Filter.Peak(82, 0.9, 2 + 3 * depth), Filter.Peak(150, 1.0, 3 + 3 * growl), Filter.Low(300 + 90 * aggression, 0.6), Filter.Peak(520, 0.9, 5 + 3 * rasp));
-                Under(x, rush, (0.022 + 0.03 * rasp) * air);
+                Around(x, Filter.High(42), Filter.Peak(82 * bass, 0.9, 2 + 3 * depth), Filter.Peak(150 * pitch, 1.0, 3 + 3 * growl), Filter.Low((300 + 90 * aggression) * pitch * Math.Sqrt(open), 0.6),
+                    Filter.Peak(Note, 2.2, hollow), Filter.Peak(520 * pitch * Math.Sqrt(open), 0.9, 2 + 3 * rasp + 5 * open));
+                Under(x, rush, (0.022 + 0.03 * rasp) * air * open);
                 Drive(x, 0.55 * hard, 0.12);
-                Around(x, Filter.High(36), Filter.Low(2600 + 1800 * rasp));
+                Around(x, Filter.High(36), Filter.Low((2600 + 1800 * rasp) * open));
             }
             else
             {
                 for (int i = 0; i < n; i++) x[i] = pipes[0][i] + pipes[1][i];
-                Around(x, Filter.High(55), Filter.Low(420), Filter.Peak(260, 0.9, 7), Filter.Peak(105, 1.0, 4 * depth));
+                Around(x, Filter.High(55), Filter.Low(420 * pitch), Filter.Peak(260 * pitch, 0.9, 7), Filter.Peak(105 * bass, 1.0, 4 * depth));
                 Around(rush, Filter.High(300), Filter.Peak(900, 0.8, 6), Filter.Low(4200));
                 Under(x, rush, 0.05);
                 // Valve gear: every valve has a sound of its own, and it comes back every cycle.
@@ -339,9 +352,9 @@ namespace PerfSuite.Setup
             for (int b = 0; b < 2; b++)
             {
                 // The pipe: what reaches the open end comes back upside down.
-                int delay = (int)(Rate * (0.0083 + 0.0031 * b + (s.Uneven ? 0.0022 : 0)));
+                int delay = (int)(Rate * (0.0083 + 0.0031 * b + (s.Uneven ? 0.0022 : 0)) * length / Math.Sqrt(pitch));
                 var line = new double[delay];
-                double soft = 0, back = 0.42 + 0.16 * growl;
+                double soft = 0, back = Math.Min(0.84, (0.42 + 0.16 * growl) * ring);
                 int at = 0;
                 for (int pass = 0; pass < 3; pass++)
                     for (int i = 0; i < n; i++)
@@ -354,13 +367,13 @@ namespace PerfSuite.Setup
             }
             // Idle is round. The edge comes with the revs.
             double edge = Math.Max(0, Math.Min(1, (120.0 * Rate / cycle - 700) / 2300));
-            var noise = (0.05 + 0.32 * rasp) * (on ? 1 : 0.8) * (0.25 + 0.75 * edge);
+            var noise = (0.05 + 0.32 * rasp) * (on ? 1 : 0.8) * (0.25 + 0.75 * edge) * Math.Sqrt(open);
             for (int i = 0; i < n; i++) x[i] += noise * hiss[i];
-            Around(x, Filter.High(38), Filter.Peak(95 + 35 * speed, 0.9, 7 * growl), Filter.Peak(430, 1.1, 3 + 3 * aggression), Filter.Peak(3000, 0.5, 2 + 4 * aggression));
+            Around(x, Filter.High(38), Filter.Peak((95 + 35 * speed) * bass, 0.9, 7 * growl), Filter.Peak(Note, 2.0, hollow), Filter.Peak(430 * pitch, 1.1, 3 + 3 * aggression), Filter.Peak(3000, 0.5, 2 + 4 * aggression));
             Drive(x, ((on ? 1.2 : 0.8) + 4.2 * aggression * (on ? 1 : 0.55)) * (0.4 + 0.6 * edge), 0.22);
             // The silencer that isn't there: a bark around 1 kHz, a rasp above it.
-            Around(x, Filter.High(42), Filter.Peak(240, 0.9, 2 + 3 * growl + 2 * depth), Filter.Peak(1050 + 350 * speed, 1.2, 2 + 5 * aggression), Filter.Peak(3100, 0.7, (on ? 3 : 1) + (on ? 5 : 4) * rasp),
-                Filter.Low(((on ? 6200 : 4200) + 5000 * (0.5 * rasp + 0.5 * aggression)) * (0.35 + 0.65 * edge)));
+            Around(x, Filter.High(42), Filter.Peak(240 * pitch, 0.9, 2 + 3 * growl + 2 * depth), Filter.Peak(Note, 2.0, 0.6 * hollow), Filter.Peak((1050 + 350 * speed) * pitch, 1.2, (2 + 5 * aggression) * Math.Sqrt(open)), Filter.Peak(3100, 0.7, (on ? 3 : 1) + (on ? 5 : 4) * rasp),
+                Filter.Low(((on ? 6200 : 4200) + 5000 * (0.5 * rasp + 0.5 * aggression)) * (0.35 + 0.65 * edge) * open));
             Room(x, 0.3 + 0.4 * depth);
             Under(x, Deep(bank, speed, cycles, cycle), (on ? 0.85 : 0.8) * depth);
             return x;
@@ -372,7 +385,7 @@ namespace PerfSuite.Setup
             var intake = new double[n];
             for (int i = 0; i < n; i++) intake[i] = bank[0][i] + bank[1][i] + 0.12 * hiss[i];
             var honk = (double[])intake.Clone(); var bite = (double[])intake.Clone();
-            Around(honk, Filter.Band(310 + 120 * speed, 1.6)); Around(bite, Filter.Band(820 + 260 * speed, 1.8));
+            Around(honk, Filter.Band((310 + 120 * speed) * pitch, 1.6)); Around(bite, Filter.Band((820 + 260 * speed) * pitch, 1.8));
             // Valve gear: a tick for every valve.
             var tick = new double[n];
             int ticks = cycles * s.Cylinders * 2;
@@ -433,7 +446,7 @@ namespace PerfSuite.Setup
                 double ms = Rate / 1000.0, vary = 0.88 + 0.24 * dice.Next();
                 double push = (1.7 + 2.2 * size) * vary * ms;                                     // how long the blast pushes before it sucks back
                 double hold = (3 + 4 * size) * vary * ms, fall = (8 + 10 * size) * vary * ms;      // the burning gas
-                double deep = (98 - 36 * size) * vary, chest = (20 + 26 * size) * ms;              // the thump
+                double deep = (98 - 36 * size) * bass * vary, chest = (20 + 26 * size) * ms;              // the thump
                 double turn = 0, gas = 0, gas2 = 0;
                 for (int i = from; i < n; i++)
                 {
@@ -452,7 +465,7 @@ namespace PerfSuite.Setup
             if (kind == 2 && dice.Next() < 0.4) Shot(0.085 + 0.04 * dice.Next(), 0.5);
             if (kind == 3) Shot(0.062 + 0.02 * dice.Next(), 0.85);
             // The pipe rings for a moment, upside down as it comes back from the open end.
-            int pipe = (int)((0.0040 + 0.0012 * size) * Rate); double back = 0;
+            int pipe = (int)((0.0040 + 0.0012 * size) * length / Math.Sqrt(pitch) * Rate); double back = 0;
             for (int i = pipe; i < n; i++) { back += 0.22 * (x[i - pipe] - back); x[i] -= 0.42 * back; }
             // Squeezed hard: that is the punch, and its overtones carry the bass to small speakers.
             for (int i = 0; i < n; i++) x[i] = Math.Tanh((1.0 + 0.6 * aggression) * x[i]);
@@ -470,7 +483,7 @@ namespace PerfSuite.Setup
                 air += 0.16 * (dice.Both() - air); air2 += 0.16 * (air - air2);
                 x[i] += (0.18 + 0.25 * size) * air2 * (1 - Math.Exp(-i / (0.012 * Rate))) * Math.Exp(-i / last);
             }
-            foreach (var f in new[] { Filter.High(38), Filter.Peak(125, 0.8, 1 + 3 * boom), Filter.Peak(950, 0.9, 3), Filter.Low(6800 - 2200 * size) }) for (int i = 0; i < n; i++) x[i] = f.Run(x[i]);
+            foreach (var f in new[] { Filter.High(38), Filter.Peak(125, 0.8, 1 + 3 * boom), Filter.Peak(950, 0.9, 3), Filter.Low((6800 - 2200 * size) * Math.Sqrt(open)) }) for (int i = 0; i < n; i++) x[i] = f.Run(x[i]);
             var peak = x.Max(v => Math.Abs(v)) + 1e-9; var top = new[] { 0.72, 0.92, 0.98, 0.97 }[kind];
             int end = (int)(0.06 * Rate);
             // The highest peaks bend over, so the rest of the shot comes out louder.

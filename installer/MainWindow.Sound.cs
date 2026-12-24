@@ -24,13 +24,13 @@ namespace PerfSuite.Setup
             var d = g == null ? null : Json.Sub(new HubNotes(g).All, "sound");
             if (d == null) return null;
             int N(string key) => (int)Math.Max(-1, Math.Min(99999, Json.Num(d, key)));
-            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop, Idle = d.ContainsKey("idle") ? N("idle") : new SoundSpec().Idle }.Clean();
+            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop, Idle = d.ContainsKey("idle") ? N("idle") : new SoundSpec().Idle, Size = d.ContainsKey("size") ? N("size") : new SoundSpec().Size, Exhaust = d.ContainsKey("exhaust") ? N("exhaust") : new SoundSpec().Exhaust }.Clean();
         }
 
         static void WriteOwn(Game g, SoundSpec s)
         {
             var n = new HubNotes(g);
-            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop }, { "idle", s.Idle } };
+            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop }, { "idle", s.Idle }, { "size", s.Size }, { "exhaust", s.Exhaust } };
             n.Save();
         }
 
@@ -98,6 +98,8 @@ namespace PerfSuite.Setup
             if (own != null) soundPresets.Children.Add(Chip(SoundMod.Own, SoundMod.Key(tone) == SoundMod.Key(own), () => { tone = own.Copy(); Changed(); soundScroll.ScrollToTop(); ShowSound(); }, "The one you made last"));
             soundRows.Children.Add(Head("Engine"));
             Choose("Cylinders", null, new[] { 4, 5, 6, 8, 10, 12 }.Select(n => (n.ToString(), tone.Cylinders == n, (Action)(() => tone.Cylinders = n))));
+            Slide("Engine size", "Bigger sounds lower and slower, smaller higher and quicker", tone.Size, 1000, 9000, 100, " cc", v => tone.Size = v);
+            Choose("Exhaust", "Its length and how open it is give the engine its voice", SoundSpec.Exhausts.Select((name, i) => (name, tone.Exhaust == i, (Action)(() => tone.Exhaust = i))));
             Choose("Firing", "Uneven is the burble of an old V8 or a boxer", new[] { ("Even", !tone.Uneven, (Action)(() => tone.Uneven = false)), ("Uneven", tone.Uneven, () => tone.Uneven = true) });
             Slide("Highest engine speed", "What the sound is made up to. Cars keep their own limit", tone.Redline, 5000, 11000, 100, " rpm", v => tone.Redline = v);
             soundRows.Children.Add(Head("Character"));

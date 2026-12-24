@@ -76,6 +76,22 @@ m.onReset() run(m, 0.5)
 check(c.exhaust.blendFile == 'x.json' and c.exhaust.params.base_gain == 0, 'back after a reset')
 check(#errors == 0, 'no errors: ' .. tostring(errors[1]))
 
+-- the car's own exhaust and size are heard
+e = newEngine()
+sounds = { hzToFMODHz = function(hz) return hz end }
+local function pipe(open, change) for _, n in ipairs(e.thermals.exhaustEndNodes) do n.exhaustAudioOpennessCoef, n.exhaustAudioGainChange = open, change end end
+e.soundConfiguration.exhaust.params.eq_a_gain, e.soundConfiguration.exhaust.params.eq_a_freq, e.soundConfiguration.exhaust.params.eq_b_freq = 2, 80, 900
+pipe(0.2, -5) INFO.litres = 5 pfsCold = { identify = function() return { litres = 2.5 } end }
+m = newCar({ e }) run(m, 0.1)
+local x = e.soundConfiguration.exhaust.params
+check(#errors == 0 and x.base_gain == -3 and math.abs(x.base_muffled - 0.28) < 1e-6 and x.eq_a_gain == -3 and x.eq_b_gain == -1 and x.eq_b_freq == 1500, 'a silenced small engine is quieter, darker and thinner: ' .. table.concat({ x.base_gain, x.base_muffled, x.eq_a_gain, x.eq_b_gain, x.eq_b_freq }, ' '))
+pipe(1, 0) x.base_gain = -2 pfsCold = { identify = function() return { litres = 10 } end } run(m, 1.5)
+check(x.base_gain == 0 and math.abs(x.base_muffled - 0.04) < 1e-6 and x.eq_a_gain == 3 and x.eq_b_gain == -3, 'another pipe on the way, and a big one is deeper')
+pfsCold = { identify = function() error('no') end } m.set({ pops = 1 }) check(x.eq_a_gain == 0 and #errors == 0, 'without a size it is left out')
+m.set({ enabled = false }) check(x.eq_a_gain == 2 and x.eq_a_freq == 80 and x.eq_b_gain == -4 and x.eq_b_freq == 900 and x.base_muffled == 0.3, 'and off gives it all back')
+pfsCold, sounds, INFO.litres = nil, nil, nil
+e = newEngine() m = newCar({ e }) run(m, 0.1) c = e.soundConfiguration
+
 -- another one while driving
 m.set({ pick = 2 }) check(c.exhaust.blendFile == 'x2.json' and c.engine.blendFile == 'e2.json' and #made == 9, 'another sound is picked')
 m.set({ pick = 1 }) check(c.exhaust.blendFile == 'x.json' and #made == 9, 'and the first again, without loading it twice')
@@ -84,7 +100,7 @@ m.set({ enabled = false }) check(c.exhaust.blendFile == 'own_exhaust', 'off afte
 
 m.set({ enabled = true })
 for i = 1, 6 do m.set({ pick = i % 2 + 1 }) check(alone(e), 'one engine at a time') end
-check(#e.blends == 5, 'and each is loaded once, apart from the one the reset took away: ' .. #e.blends)
+check(#e.blends == 4, 'and each is loaded once: ' .. #e.blends)
 
 -- pops and bangs
 m = newCar({ newEngine() })
