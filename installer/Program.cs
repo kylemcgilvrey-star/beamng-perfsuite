@@ -152,6 +152,11 @@ namespace PerfSuite.Setup
                         Is(x.All(v => Math.Abs(v) < 0.99f) && x.Max() > 0.05f && Math.Abs(x[0] - x[x.Length - 1]) <= jump, spec.Name + ": " + part + " at " + rpm + " is a loop without a click");
                     }
                 Is(SoundMaker.BangCounts.Select((n, k) => maker.Bang(k, n - 1)).All(x => x.Max(v => Math.Abs(v)) < 0.99f && x.Take(400).Max(v => Math.Abs(v)) > 0.2f && Math.Abs(x.Last()) < 0.001f), spec.Name + ": bangs start at once and end in silence");
+                double Loud(float[] x, double from, double to) => Math.Sqrt(x.Skip((int)(from * SoundMaker.Rate)).Take((int)((to - from) * SoundMaker.Rate)).Average(v => (double)v * v));
+                Is(Enumerable.Range(0, SoundMaker.BangCounts[1]).Select(i => maker.Bang(1, i)).All(x => Loud(x, 0, 0.01) > 2.5 * Loud(x, 0.04, 0.06)), spec.Name + ": a pop is a crack, not a drum");
+                // What is left under about 150 Hz at the top of the rev counter.
+                double Bass(int depth) { var deep = spec.Copy(); deep.Depth = depth; double low = 0, low2 = 0; return Math.Sqrt(new SoundMaker(deep).Loop(SoundMaker.Part.ExhaustOn, speeds.Last()).Average(v => { low += 0.021 * (v - low); low2 += 0.021 * (low - low2); return low2 * low2; })); }
+                Is(Bass(100) > 2 * Bass(0), spec.Name + ": depth is heard at the redline too");
             }
             Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
             Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");

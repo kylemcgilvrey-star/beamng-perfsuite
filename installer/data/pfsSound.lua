@@ -176,9 +176,9 @@ local function pops(dt)
       if nextPop <= 0 then
         local left = clamp(crackle / crackleFor, 0, 1)
         local d = math.random()
-        bang(d < 0.1 * much and 'bang' or d < 0.45 and 'pop' or 'crackle', 0.4 + 0.6 * left)
-        -- In bursts, not evenly.
-        nextPop = (math.random() < 0.6 and 0.03 + 0.05 * math.random() or 0.09 + 0.2 * math.random()) * (1.7 - left) / math.max(0.25, much)
+        bang(d < 0.14 * much and 'bang' or d < 0.6 and 'pop' or 'crackle', 0.4 + 0.6 * left)
+        -- In bursts, not evenly, and far enough apart that each one is a shot of its own.
+        nextPop = (math.random() < 0.55 and 0.05 + 0.05 * math.random() or 0.13 + 0.22 * math.random()) * (1.7 - left) / math.max(0.25, much)
       end
     end
   end
