@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public string Name = "Street Race V8";
         public int Cylinders = 8, Redline = 8600;
         public bool Uneven;      // cross-plane V8, or unequal headers on the others: the burble
-        public int Aggression = 85, Growl = 60, Rasp = 65, Whine = 45, Boom = 80, Depth = 80;   // Boom: how big the bangs are. Depth: the bass one feels, at every engine speed
+        public int Aggression = 85, Growl = 60, Rasp = 65, Whine = 45, Boom = 80, Depth = 80, Chop = 75;   // Boom: how big the bangs are. Depth: the bass one feels, at every engine speed. Chop: the lope of a race cam at idle
 
         public SoundSpec Copy() => (SoundSpec)MemberwiseClone();
 
@@ -20,10 +20,10 @@ namespace PerfSuite.Setup
         public static readonly SoundSpec[] Presets =
         {
             new SoundSpec(),
-            new SoundSpec { Name = "Big Block V8", Uneven = true, Redline = 6800, Aggression = 75, Growl = 95, Rasp = 40, Whine = 5, Boom = 90, Depth = 100 },
-            new SoundSpec { Name = "Tuner Straight Six", Cylinders = 6, Redline = 8200, Aggression = 80, Growl = 45, Rasp = 75, Whine = 30, Boom = 85, Depth = 75 },
-            new SoundSpec { Name = "Rally Four", Cylinders = 4, Uneven = true, Redline = 7600, Aggression = 90, Growl = 70, Rasp = 80, Whine = 35, Boom = 100, Depth = 85 },
-            new SoundSpec { Name = "Screaming V10", Cylinders = 10, Redline = 9400, Aggression = 80, Growl = 35, Rasp = 60, Whine = 35, Boom = 65, Depth = 70 },
+            new SoundSpec { Name = "Big Block V8", Uneven = true, Redline = 6800, Aggression = 75, Growl = 95, Rasp = 40, Whine = 5, Boom = 90, Depth = 100, Chop = 100 },
+            new SoundSpec { Name = "Tuner Straight Six", Cylinders = 6, Redline = 8200, Aggression = 80, Growl = 45, Rasp = 75, Whine = 30, Boom = 85, Depth = 80, Chop = 60 },
+            new SoundSpec { Name = "Rally Four", Cylinders = 4, Uneven = true, Redline = 7600, Aggression = 90, Growl = 70, Rasp = 80, Whine = 35, Boom = 100, Depth = 85, Chop = 75 },
+            new SoundSpec { Name = "Screaming V10", Cylinders = 10, Redline = 9400, Aggression = 80, Growl = 35, Rasp = 60, Whine = 35, Boom = 65, Depth = 70, Chop = 50 },
         };
 
         static int Limit(double v, int lo, int hi) => double.IsNaN(v) ? lo : (int)Math.Round(Math.Max(lo, Math.Min(hi, v)));
@@ -35,7 +35,7 @@ namespace PerfSuite.Setup
             if (s.Name.Length > 40) s.Name = s.Name.Substring(0, 40);
             s.Cylinders = new[] { 4, 5, 6, 8, 10, 12 }.OrderBy(c => Math.Abs(c - Cylinders)).First();
             s.Redline = Limit(Redline, 5000, 11000);
-            s.Aggression = Limit(Aggression, 0, 100); s.Growl = Limit(Growl, 0, 100); s.Rasp = Limit(Rasp, 0, 100); s.Whine = Limit(Whine, 0, 100); s.Boom = Limit(Boom, 0, 100); s.Depth = Limit(Depth, 0, 100);
+            s.Aggression = Limit(Aggression, 0, 100); s.Growl = Limit(Growl, 0, 100); s.Rasp = Limit(Rasp, 0, 100); s.Whine = Limit(Whine, 0, 100); s.Boom = Limit(Boom, 0, 100); s.Depth = Limit(Depth, 0, 100); s.Chop = Limit(Chop, 0, 100);
             return s;
         }
     }
@@ -49,11 +49,11 @@ namespace PerfSuite.Setup
         public static readonly Part[] Parts = { Part.EngineOn, Part.EngineOff, Part.ExhaustOn, Part.ExhaustOff };
 
         readonly SoundSpec s;
-        readonly double aggression, growl, rasp, whine, boom, depth;
+        readonly double aggression, growl, rasp, whine, boom, depth, chop;
         public SoundMaker(SoundSpec spec)
         {
             s = spec.Clean();
-            aggression = s.Aggression / 100.0; growl = s.Growl / 100.0; rasp = s.Rasp / 100.0; whine = s.Whine / 100.0; boom = s.Boom / 100.0; depth = s.Depth / 100.0;
+            aggression = s.Aggression / 100.0; growl = s.Growl / 100.0; rasp = s.Rasp / 100.0; whine = s.Whine / 100.0; boom = s.Boom / 100.0; depth = s.Depth / 100.0; chop = s.Chop / 100.0;
         }
 
         // The same numbers on every PC and .NET version, unlike Random.
@@ -93,7 +93,8 @@ namespace PerfSuite.Setup
         public int[] Speeds()
         {
             var all = new List<int>();
-            for (double r = 750; r < s.Redline * 0.97; r *= r < 2000 ? 1.32 : r < 5000 ? 1.22 : 1.15) all.Add((int)Math.Round(r / 10) * 10);
+            // Close together, as the game's own engines have them: two loops far apart warble where one fades into the other.
+            for (double r = 600; r < s.Redline; r *= r < 1500 ? 1.16 : 1.10) all.Add((int)Math.Round(r / 10) * 10);
             all.Add((int)Math.Round(s.Redline * 1.06 / 10) * 10);
             return all.ToArray();
         }
@@ -112,26 +113,30 @@ namespace PerfSuite.Setup
             bool on = part == Part.EngineOn || part == Part.ExhaustOn, exhaust = part == Part.ExhaustOn || part == Part.ExhaustOff;
             var dice = new Dice(rpm * 4 + (int)part + s.Cylinders * 100003);
             double cycle = 120.0 / rpm * Rate, speed = Math.Min(1, rpm / (double)s.Redline);
-            int cycles = Math.Max(8, (int)Math.Round(1.5 * Rate / cycle)), length = (int)Math.Round(cycles * cycle);
+            int cycles = Math.Max(8, (int)Math.Round(1.0 * Rate / cycle)), length;
+            cycles += cycles % 2;   // the chop at idle takes two, and in every loop it has to be at the same place
+            length = (int)Math.Round(cycles * cycle);
             cycle = (double)length / cycles;
             var fire = Firing();
             var bank = new[] { new double[length], new double[length] };
             var hiss = new double[length];
             // Headers of different lengths: the pulses arrive a little early or late. That is the burble of a boxer or an old V8.
-            var header = fire.Select((f, i) => (s.Uneven ? 0.0011 : 0.00012) * Rate * (0.5 + 0.5 * Math.Sin(i * 2.4 + 1))).ToArray();
+            var header = fire.Select((f, i) => (s.Uneven ? 0.0011 * (1 - 0.6 * speed) : 0.00012) * Rate * (0.5 + 0.5 * Math.Sin(i * 2.4 + 1))).ToArray();
             // No two cylinders alike: what makes it rough. The same ones at every engine speed, or the bass would change its tune on the way up.
             var build = new Dice(s.Cylinders * 100003 + (exhaust ? 1 : 2));
-            var own = fire.Select(f => 1 + (0.10 + 0.12 * aggression) * build.Both()).ToArray();
+            var own = fire.Select(f => 1 + (0.05 + 0.08 * aggression) * (1 - 0.6 * speed) * build.Both()).ToArray();
             double sharp = (on ? 0.00026 : 0.00052) * (1.5 - 0.75 * aggression) * Rate;          // rise of a pulse
             double wide = Math.Min((on ? 0.0034 : 0.0024) * Rate, cycle / s.Cylinders * 0.55);     // its length
+            double lope = chop * Math.Max(0, Math.Min(1, (2300 - rpm) / 1300.0));                  // gone once it pulls
             for (int c = 0; c < cycles; c++)
             {
-                var breath = 1 + (on ? 0.05 : 0.12) * dice.Both();
+                // Hardly any chance in it: what changes from one turn to the next is heard as stutter.
+                var breath = 1 + (on ? 0.012 : 0.025) * dice.Both();
                 for (int f = 0; f < fire.Length; f++)
                 {
-                    var at = (c + fire[f][0]) * cycle + header[f] + dice.Both() * (on ? 0.0015 : 0.005) * cycle / s.Cylinders;
-                    var size = own[f] * breath * (1 + (on ? 0.08 : 0.3) * dice.Both());
-                    if (!on && dice.Next() < 0.06 + 0.1 * aggression) size *= 1.9;                 // unburnt fuel going off
+                    var at = (c + fire[f][0]) * cycle + header[f] + dice.Both() * (on ? 0.001 : 0.002) * cycle / s.Cylinders
+                        + 0.28 * lope * Math.Sin(Math.PI * (c + fire[f][0])) * cycle / s.Cylinders;   // it slows down and catches itself
+                    var size = own[f] * breath * (1 + (on ? 0.025 : 0.06) * dice.Both());
                     var to = bank[(int)fire[f][1]];
                     int first = (int)Math.Ceiling(at), last = first + (int)(wide * 3);
                     for (int i = first; i < last; i++)
@@ -145,31 +150,46 @@ namespace PerfSuite.Setup
                     }
                 }
             }
-            var x = exhaust ? Exhaust(bank, hiss, on, speed) : Engine(bank, hiss, on, speed, cycles, cycle, dice);
+            var x = exhaust ? Exhaust(bank, hiss, on, speed, cycles, cycle) : Engine(bank, hiss, on, speed, cycles, cycle, dice);
+            // A race cam at idle: strong, weak, strong, weak, in one smooth swing over two cycles.
+            if (lope > 0) for (int i = 0; i < length; i++) x[i] *= 1 - 0.72 * lope * Math.Pow(0.5 - 0.5 * Math.Cos(Math.PI * i / cycle), 1.4);
             // Louder towards the redline, and a foot off the pedal is quieter.
             var level = 0.17 + 0.15 * Math.Pow(speed, 0.8);
             if (!on) level *= exhaust ? 0.62 : 0.55;
             return Level(x, level);
         }
 
-        // The bass under it all. High up, the firing itself is far above the bass, and only what differs from one cylinder to the next is left there.
-        // So it is made apart, as loud as the rest wants it, and it doesn't go through the overdrive, which would flatten it.
-        double[] Deep(double[][] bank, double speed)
+        // The bass under it all. High up, the firing itself is far above the bass and nothing would be left there. So it is made apart, as loud as the rest
+        // wants it, and it doesn't go through the overdrive, which would flatten it. Low down it comes from the pulses. High up it is a chord of
+        // whole parts of the firing rate that is always the same: bass that changed from turn to turn would stutter.
+        double[] Deep(double[][] bank, double speed, int cycles, double cycle)
         {
             int n = bank[0].Length;
-            var low = new double[n];
+            double[] low = new double[n], chord = new double[n];
             for (int i = 0; i < n; i++) low[i] = bank[0][i] + 0.72 * bank[1][i];
             Around(low, Filter.High(30), Filter.Low(105 + 75 * speed), Filter.Low(170 + 90 * speed), Filter.Peak(62, 1.0, 5), Filter.Peak(118, 1.2, 3));
+            for (int k = 1; k <= 2 * s.Cylinders; k++)
+            {
+                double hz = k * Rate / cycle, off = Math.Log(hz / 88, 2) / 0.75;
+                if (hz < 34 || hz > 330) continue;
+                var part = k % s.Cylinders == 0 ? 1.0 : 2 * k % s.Cylinders == 0 ? 0.9 : 4 * k % s.Cylinders == 0 ? 0.6 : s.Uneven ? 0.3 : 0.16;
+                var loud = part * Math.Exp(-off * off); var turn = 2 * Math.PI * k * cycles / n;
+                for (int i = 0; i < n; i++) chord[i] += loud * Math.Sin(turn * i + k * 1.7);
+            }
+            var up = Math.Max(0, Math.Min(1, (120.0 * Rate / cycle - 1500) / 2000)); up = up * up * (3 - 2 * up);
+            double a = Loud(low), b = Loud(chord);
+            for (int i = 0; i < n; i++) low[i] = Math.Sqrt(1 - up) * low[i] / a + Math.Sqrt(up) * chord[i] / b;
             // Bent over a little: the overtones let small speakers have it too.
             Drive(low, 1.7, 0.25);
             Around(low, Filter.High(30), Filter.Low(420));
             return low;
         }
 
+        static double Loud(double[] v) => Math.Sqrt(v.Sum(x => x * x) / v.Length) + 1e-9;
+
         // Adds b to a, at a share of a's own loudness.
         static void Under(double[] a, double[] b, double share)
         {
-            double Loud(double[] v) => Math.Sqrt(v.Sum(x => x * x) / v.Length) + 1e-9;
             var gain = share * Loud(a) / Loud(b);
             for (int i = 0; i < a.Length; i++) a[i] += gain * b[i];
         }
@@ -187,7 +207,7 @@ namespace PerfSuite.Setup
             }
         }
 
-        double[] Exhaust(double[][] bank, double[] hiss, bool on, double speed)
+        double[] Exhaust(double[][] bank, double[] hiss, bool on, double speed, int cycles, double cycle)
         {
             int n = hiss.Length;
             var x = new double[n];
@@ -208,15 +228,17 @@ namespace PerfSuite.Setup
                         if (pass == 2) x[i] += y * (b == 0 ? 1 : 0.68);   // one tailpipe is closer
                     }
             }
-            var noise = (0.10 + 0.55 * rasp) * (on ? 1 : 0.8);
+            // Idle is round. The edge comes with the revs.
+            double edge = Math.Max(0, Math.Min(1, (120.0 * Rate / cycle - 700) / 2300));
+            var noise = (0.10 + 0.55 * rasp) * (on ? 1 : 0.8) * (0.25 + 0.75 * edge);
             for (int i = 0; i < n; i++) x[i] += noise * hiss[i];
             Around(x, Filter.High(38), Filter.Peak(95 + 35 * speed, 0.9, 7 * growl), Filter.Peak(430, 1.1, 3 + 3 * aggression), Filter.Peak(3000, 0.5, 5 + 7 * aggression));
-            Drive(x, (on ? 1.2 : 0.8) + 4.2 * aggression * (on ? 1 : 0.55), 0.22);
+            Drive(x, ((on ? 1.2 : 0.8) + 4.2 * aggression * (on ? 1 : 0.55)) * (0.4 + 0.6 * edge), 0.22);
             // The silencer that isn't there: a bark around 1 kHz, a rasp above it.
             Around(x, Filter.High(42), Filter.Peak(240, 0.9, 2 + 3 * growl + 2 * depth), Filter.Peak(1050 + 350 * speed, 1.2, 2 + 5 * aggression), Filter.Peak(3100, 0.7, (on ? 6 : 3) + (on ? 7 : 5) * rasp),
-                Filter.Low((on ? 6200 : 4200) + 5000 * (0.5 * rasp + 0.5 * aggression)));
+                Filter.Low(((on ? 6200 : 4200) + 5000 * (0.5 * rasp + 0.5 * aggression)) * (0.35 + 0.65 * edge)));
             Room(x, 0.3 + 0.4 * depth);
-            Under(x, Deep(bank, speed), (on ? 0.85 : 0.8) * depth);
+            Under(x, Deep(bank, speed, cycles, cycle), (on ? 0.85 : 0.8) * depth);
             return x;
         }
 
@@ -248,7 +270,7 @@ namespace PerfSuite.Setup
                 for (int i = 0; i < n; i++) x[i] += loud * tooth[1] * Math.Sin(turn * i + start + 0.35 * Math.Sin(2 * Math.PI * cycles * i / n));
             }
             Around(x, Filter.High(70), Filter.Peak(170, 0.8, 3 * growl), Filter.Peak(2300, 0.6, 5 + 5 * aggression), Filter.Low(on ? 8500 : 6000));
-            Under(x, Deep(bank, speed), 0.55 * depth);
+            Under(x, Deep(bank, speed, cycles, cycle), 0.55 * depth);
             return x;
         }
 
@@ -276,40 +298,44 @@ namespace PerfSuite.Setup
         public float[] Bang(int kind, int number)
         {
             var dice = new Dice(7919 * (kind + 1) + number * 104729);
-            // Shots, from a small pistol to a shotgun: a crack that is there at once, a blast of gas right behind it, a thump in the chest, and then the street answers.
+            // Unburnt fuel going off in a wide pipe, as on a tuned Supra or GT-R: one hard push of air, low and short, with the ring of the pipe on it.
+            // Hardly any hiss: that is what makes a bang sound small.
             double size = new[] { 0.22, 0.5, 1.0, 0.8 }[kind] * (0.65 + 0.4 * boom);
-            int n = (int)(Rate * new[] { 0.34, 0.6, 1.25, 1.0 }[kind]);
+            int n = (int)(Rate * new[] { 0.32, 0.5, 0.95, 0.85 }[kind]);
             var x = new double[n];
             void Shot(double at, double loud)
             {
                 int from = (int)(at * Rate);
                 double ms = Rate / 1000.0, vary = 0.88 + 0.24 * dice.Next();
-                double push = (1.0 + 1.7 * size) * vary * ms;                                     // how long the blast pushes before it sucks back
-                double hold = (2 + 3.5 * size) * vary * ms, fall = (7 + 13 * size) * vary * ms;      // the burning gas
-                double deep = (118 - 38 * size) * vary, chest = (13 + 20 * size) * ms;              // the thump
+                double push = (1.7 + 2.2 * size) * vary * ms;                                     // how long the blast pushes before it sucks back
+                double hold = (3 + 4 * size) * vary * ms, fall = (8 + 10 * size) * vary * ms;      // the burning gas
+                double deep = (98 - 36 * size) * vary, chest = (20 + 26 * size) * ms;              // the thump
                 double turn = 0, gas = 0, gas2 = 0;
                 for (int i = from; i < n; i++)
                 {
                     double t = i - from, fade = t < hold ? 1 : Math.Exp(-(t - hold) / fall), rise = Math.Min(1, (t + 1) / 5);
-                    var crack = dice.Both() * 1.5 * Math.Exp(-t / (1.6 * ms));
-                    var blast = t < 12 * push ? 1.5 * (1 - t / push) * Math.Exp(-t / push) : 0;
+                    var crack = dice.Both() * 1.5 * Math.Exp(-t / (1.1 * ms));
+                    var blast = t < 12 * push ? 2.4 * (1 - t / push) * Math.Exp(-t / push) : 0;
                     // The gas is bright while it burns and dull as it cools.
-                    var open = 0.07 + (0.5 + 0.25 * rasp) * Math.Exp(-t / (fall * 0.7));
+                    var open = 0.035 + (0.14 + 0.12 * rasp) * Math.Exp(-t / (fall * 0.6));
                     gas += open * (dice.Both() - gas); gas2 += Math.Min(1, open * 1.6) * (gas - gas2);
-                    turn += 2 * Math.PI * deep * (1 + 1.9 * Math.Exp(-t / (6 * ms))) / Rate;
-                    var thump = Math.Sin(turn) * Math.Exp(-t / chest) * (0.35 + 0.35 * size);
-                    x[i] += loud * rise * (2.6 * crack + blast + (3.2 + 1.2 * aggression) * gas2 * fade + thump);
+                    turn += 2 * Math.PI * deep * (1 + 2.4 * Math.Exp(-t / (8 * ms))) / Rate;
+                    var thump = Math.Sin(turn) * Math.Exp(-t / chest) * (1.0 + 0.5 * size);
+                    x[i] += loud * rise * (crack + blast + (3.0 + 1.2 * aggression) * gas2 * fade + thump);
                 }
             }
             Shot(0, 1);
             if (kind == 2 && dice.Next() < 0.4) Shot(0.085 + 0.04 * dice.Next(), 0.5);
             if (kind == 3) Shot(0.062 + 0.02 * dice.Next(), 0.85);
-            // Squeezed hard, as a microphone too close to a gun does. That is the punch.
-            for (int i = 0; i < n; i++) x[i] = Math.Tanh((0.9 + 0.6 * aggression) * x[i]);
+            // The pipe rings for a moment, upside down as it comes back from the open end.
+            int pipe = (int)((0.0040 + 0.0012 * size) * Rate); double back = 0;
+            for (int i = pipe; i < n; i++) { back += 0.22 * (x[i - pipe] - back); x[i] -= 0.42 * back; }
+            // Squeezed hard: that is the punch, and its overtones carry the bass to small speakers.
+            for (int i = 0; i < n; i++) x[i] = Math.Tanh((1.0 + 0.6 * aggression) * x[i]);
             // The answer of the street: a few walls, and a dull tail behind them.
             var dry = (double[])x.Clone();
             double wide = 0.8 + 0.5 * dice.Next();
-            foreach (var (ms, gain) in new[] { (19.0, 0.20), (37.0, 0.17), (61.0, 0.13), (97.0, 0.09) })
+            foreach (var (ms, gain) in new[] { (23.0, 0.10), (41.0, 0.10), (67.0, 0.08), (103.0, 0.06) })
             {
                 int late = (int)(ms * wide * Rate / 1000); double soft = 0;
                 for (int i = late; i < n; i++) { soft += 0.2 * (dry[i - late] - soft); x[i] += gain * (0.5 + size) * soft; }
@@ -318,10 +344,10 @@ namespace PerfSuite.Setup
             for (int i = 0; i < n; i++)
             {
                 air += 0.16 * (dice.Both() - air); air2 += 0.16 * (air - air2);
-                x[i] += (0.35 + 0.35 * size) * air2 * (1 - Math.Exp(-i / (0.012 * Rate))) * Math.Exp(-i / last);
+                x[i] += (0.18 + 0.25 * size) * air2 * (1 - Math.Exp(-i / (0.012 * Rate))) * Math.Exp(-i / last);
             }
-            foreach (var f in new[] { Filter.High(48), Filter.Peak(190, 0.8, 1 + 3 * boom), Filter.Peak(2600, 0.7, 3 + 3 * rasp), Filter.Low(14500) }) for (int i = 0; i < n; i++) x[i] = f.Run(x[i]);
-            var peak = x.Max(v => Math.Abs(v)) + 1e-9; var top = new[] { 0.62, 0.88, 0.98, 0.97 }[kind];
+            foreach (var f in new[] { Filter.High(38), Filter.Peak(125, 0.8, 1 + 3 * boom), Filter.Peak(950, 0.9, 3), Filter.Low(6800 - 2200 * size) }) for (int i = 0; i < n; i++) x[i] = f.Run(x[i]);
+            var peak = x.Max(v => Math.Abs(v)) + 1e-9; var top = new[] { 0.72, 0.92, 0.98, 0.97 }[kind];
             int end = (int)(0.06 * Rate);
             // The highest peaks bend over, so the rest of the shot comes out louder.
             return x.Select((v, i) => (float)(Math.Tanh(1.5 * v / peak) / Math.Tanh(1.5) * top * Math.Min(1, (n - 1 - i) / (double)end))).ToArray();
@@ -384,7 +410,7 @@ namespace PerfSuite.Setup
             var dice = new Dice(4242);
             var rpm = new List<double>(); var gas = new List<double>(); var run = new Run();
             double now = 950, top = s.Redline;
-            void Hit(int kind, double loud) => run.Bangs.Add(Tuple.Create(rpm.Count, kind, (int)(dice.Next() * 97), loud * (0.75 + 0.35 * dice.Next()), 0.9 + 0.22 * dice.Next()));
+            void Hit(int kind, double loud) => run.Bangs.Add(Tuple.Create(rpm.Count, kind, (int)(dice.Next() * 97), loud * (0.75 + 0.35 * dice.Next()), 0.93 + 0.12 * dice.Next()));
             void Go(double seconds, double to, double throttle, double curve = 1)
             {
                 double from = now; int n = (int)(seconds * Rate);
@@ -394,7 +420,7 @@ namespace PerfSuite.Setup
             {
                 // Off the pedal: thick at first, then thinner.
                 Hit(2, 0.8 * much);
-                double from = now, wait = 0.05; int n = (int)(seconds * Rate);
+                double from = now, wait = 0.16; int n = (int)(seconds * Rate), row = 2;
                 for (int i = 0; i < n; i++)
                 {
                     var t = i / (double)n; now = from + (to - from) * Math.Pow(t, 0.8);
@@ -402,11 +428,12 @@ namespace PerfSuite.Setup
                     wait -= 1.0 / Rate;
                     if (wait > 0 || t > 0.85) continue;
                     var d = dice.Next();
-                    Hit(d < 0.14 * pops ? 2 : d < 0.6 ? 1 : 0, much * (1 - 0.6 * t));
-                    wait = (dice.Next() < 0.55 ? 0.05 + 0.05 * dice.Next() : 0.13 + 0.22 * dice.Next()) * (0.7 + t) / Math.Max(0.25, pops);
+                    Hit(d < 0.14 * pops ? 2 : d < 0.8 ? 1 : 0, much * (1 - 0.5 * t));
+                    row = row > 0 ? row - 1 : (int)(1 + 3 * dice.Next());
+                    wait = (row > 0 ? 0.095 + 0.015 * dice.Next() : 0.26 + 0.3 * dice.Next()) * (0.85 + 0.4 * t) / Math.Max(0.4, pops);
                 }
             }
-            Go(1.3, 950, 0);
+            Go(3.0, 950, 0);
             Go(0.28, top * 0.62, 1, 0.8); Crackle(0.75, 1300, 0.7); Go(0.3, 1000, 0);
             Go(0.36, top * 0.86, 1, 0.8); Crackle(1.1, 1300, 0.9); Go(0.3, 1000, 0);
             Go(0.35, top * 0.45, 0.8);

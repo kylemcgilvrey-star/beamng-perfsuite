@@ -53,7 +53,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The hub's Sounds page computes loops for idle to redline, on and off the pedal, for the engine and the exhaust (`installer/Sound.cs`), packs them as `mods/hub_engine_sound.zip` (`installer/SoundMod.cs`) and installs that like any other mod.
 - `installer/data/pfsSound.lua` runs in the car and swaps the sound through the functions the game's combustion engine has for that (`initEngineSound`, `initExhaustSound`, `setEngineSoundParameterList`). No car file is changed. If one of them is different in the installed BeamNG, the car keeps its own sound and the log has a line with `pfsSound`.
 - Checked against the Lua of BeamNG 0.41.0.0 on the user's PC: the names and arguments of those functions, the names of the gains, that nothing plays above 0 dB, and that a list of loops has those off the pedal first.
-- The first version played well in the game on the user's PC. The bass at every engine speed (`Depth`) and the bangs as gunshots came after that and have only been measured, not heard in the game.
+- The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
 - To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
 
 ## New in 1.7.0, tested automatically only

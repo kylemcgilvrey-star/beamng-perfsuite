@@ -153,7 +153,9 @@ namespace PerfSuite.Setup
                     }
                 Is(SoundMaker.BangCounts.Select((n, k) => maker.Bang(k, n - 1)).All(x => x.Max(v => Math.Abs(v)) < 0.99f && x.Take(400).Max(v => Math.Abs(v)) > 0.2f && Math.Abs(x.Last()) < 0.001f), spec.Name + ": bangs start at once and end in silence");
                 double Loud(float[] x, double from, double to) => Math.Sqrt(x.Skip((int)(from * SoundMaker.Rate)).Take((int)((to - from) * SoundMaker.Rate)).Average(v => (double)v * v));
-                Is(Enumerable.Range(0, SoundMaker.BangCounts[1]).Select(i => maker.Bang(1, i)).All(x => Loud(x, 0, 0.01) > 2.5 * Loud(x, 0.04, 0.06)), spec.Name + ": a pop is a crack, not a drum");
+                Is(Enumerable.Range(0, SoundMaker.BangCounts[1]).Select(i => maker.Bang(1, i)).All(x => Loud(x, 0, 0.03) > 2.5 * Loud(x, 0.08, 0.11)), spec.Name + ": a pop is one short hit");
+                double Swing(int rpm) { var x = maker.Loop(SoundMaker.Part.ExhaustOff, rpm); double part = 60.0 / rpm / 2; var all = Enumerable.Range(0, (int)(x.Length / part / SoundMaker.Rate)).Select(i => Loud(x, i * part, (i + 1) * part)).ToArray(); return all.Max() / all.Min(); }
+                Is(Swing(speeds[1]) > 1.25 && Swing(speeds[speeds.Length / 2]) < 1.5, spec.Name + ": chops at idle and runs smooth above it (" + Swing(speeds[1]).ToString("0.00") + ", " + Swing(speeds[speeds.Length / 2]).ToString("0.00") + ")");
                 // What is left under about 150 Hz at the top of the rev counter.
                 double Bass(int depth) { var deep = spec.Copy(); deep.Depth = depth; double low = 0, low2 = 0; return Math.Sqrt(new SoundMaker(deep).Loop(SoundMaker.Part.ExhaustOn, speeds.Last()).Average(v => { low += 0.021 * (v - low); low2 += 0.021 * (low - low2); return low2 * low2; })); }
                 Is(Bass(100) > 2 * Bass(0), spec.Name + ": depth is heard at the redline too");

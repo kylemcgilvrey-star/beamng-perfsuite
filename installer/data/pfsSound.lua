@@ -13,7 +13,7 @@ local cars = {}             -- the engines that were changed
 local loaded, banks = {}, nil -- the bangs of every sound that was picked, and of the one that plays
 local clock, retune, failed = 0, nil, false
 local last = { gas = 0, gear = 0, rpm = 0, limiter = 0 }
-local heat, crackle, crackleFor, nextPop = 0, 0, 1, 0
+local heat, crackle, crackleFor, nextPop, row = 0, 0, 1, 0, 0
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function number(v, other) v = tonumber(v) if not v or v ~= v then return other end return v end
@@ -53,8 +53,29 @@ local function tune(car, which, gain, muffle)
   car.engine:setEngineSoundParameterList(car.config[which].soundID, params, which)
 end
 
+-- Every sound of a car has a number of its own, and the game sends the engine speed only to the number in the engine. A sound that is replaced
+-- under the same number plays on at the speed it last had: an idle that never goes away. So each one gets its own number, and the old one is silenced.
+local FIELD = { engine = 'engineSoundID', exhaust = 'engineSoundIDExhaust' }
+
+local function silence(car, which, id)
+  local params = copy(car.config[which].params)
+  params.base_gain, params.main_gain = -60, -60
+  pcall(function() car.engine:setEngineSoundParameterList(id, params, which) end)
+  pcall(function() obj:setEngineSound(id, 0, 0, 0, 0) end)
+end
+
 local function blend(car, which, file)
-  local engine, id = car.engine, car.config[which].soundID
+  local engine, config = car.engine, car.config[which]
+  local old, ids = config.soundID, car.was[which].ids
+  local id = ids[file]
+  if not id and powertrain.getEngineSoundID and engine[FIELD[which]] == old then id = powertrain.getEngineSoundID() end
+  if id and id ~= old then
+    local first = not ids[file]
+    ids[file], engine[FIELD[which]], config.soundID, config.blendFile = id, id, id, file
+    silence(car, which, old)
+    if not first then return end
+  end
+  id = id or old
   if which == 'exhaust' then engine:initExhaustSound(id, file, exhaustEnds(engine), 1, 1, which)
   else engine:initEngineSound(id, file, { engine.engineNodeID }, 1, 1, which) end
 end
@@ -97,7 +118,7 @@ local function find()
       local car = { engine = engine, config = config, was = {}, fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
       for _, which in ipairs({ 'engine', 'exhaust' }) do
         local c = config[which]
-        if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params) } end
+        if c and c.blendFile and c.soundID then car.was[which] = { file = c.blendFile, params = copy(c.params), ids = { [c.blendFile] = c.soundID } } end
       end
       if next(car.was) then cars[#cars + 1] = car end
     end
@@ -132,7 +153,7 @@ local function bang(kind, loud)
   local id = bank[bank.next]
   bank.next = bank.next % #bank + 1
   if math.random() < 0.3 then bank.next = bank.next % #bank + 1 end
-  obj:setVolumePitchCT(id, clamp(loud * set.bangs * (0.8 + 0.3 * math.random()), 0, 2), 0.9 + 0.22 * math.random(), 1, 0)   -- 1: not muffled
+  obj:setVolumePitchCT(id, clamp(loud * set.bangs * (0.8 + 0.3 * math.random()), 0, 2), 0.93 + 0.12 * math.random(), 1, 0)   -- 1: not muffled
   obj:cutSFX(id)
   obj:playSFX(id)
   M.count = M.count + 1
@@ -154,8 +175,8 @@ local function pops(dt)
   -- Off the pedal: one bang, then a crackle that thins out.
   if gas < 0.12 and last.peak and last.peak > 0.45 and speed > 0.38 and heat > 0.12 then
     bang(speed > 0.6 and math.random() < 0.35 + 0.6 * much and 'bang' or 'pop', 0.65 + 0.35 * speed)
-    crackleFor = (0.6 + 1.6 * much) * (0.4 + 0.6 * heat) * (0.5 + 0.6 * speed)
-    crackle, nextPop, last.peak = crackleFor, 0.05, 0
+    crackleFor = (0.6 + 1.1 * much) * (0.4 + 0.6 * heat) * (0.5 + 0.6 * speed)
+    crackle, nextPop, row, last.peak = crackleFor, 0.16, 2, 0
   end
   last.peak = math.max(gas, (last.peak or 0) - dt * 2.5)
 
@@ -166,7 +187,7 @@ local function pops(dt)
   last.limiter = last.limiter - dt
   if gas > 0.8 and speed > 0.975 and last.limiter <= 0 then
     bang(math.random() < 0.3 * much and 'bang' or 'pop', 0.7)
-    last.limiter = (0.08 + 0.05 * math.random()) / clamp(much, 0.3, 1)
+    last.limiter = (0.11 + 0.04 * math.random()) / clamp(much, 0.4, 1)
   end
 
   if crackle > 0 then
@@ -176,9 +197,10 @@ local function pops(dt)
       if nextPop <= 0 then
         local left = clamp(crackle / crackleFor, 0, 1)
         local d = math.random()
-        bang(d < 0.14 * much and 'bang' or d < 0.6 and 'pop' or 'crackle', 0.4 + 0.6 * left)
-        -- In bursts, not evenly, and far enough apart that each one is a shot of its own.
-        nextPop = (math.random() < 0.55 and 0.05 + 0.05 * math.random() or 0.13 + 0.22 * math.random()) * (1.7 - left) / math.max(0.25, much)
+        bang(d < 0.14 * much and 'bang' or d < 0.8 and 'pop' or 'crackle', 0.5 + 0.5 * left)
+        -- In rows with an even beat, bap-bap-bap, and then a breath.
+        row = row > 0 and row - 1 or math.random(1, 3)
+        nextPop = (row > 0 and 0.095 + 0.015 * math.random() or 0.26 + 0.3 * math.random()) * (1.25 - 0.4 * left) / math.max(0.4, much)
       end
     end
   end

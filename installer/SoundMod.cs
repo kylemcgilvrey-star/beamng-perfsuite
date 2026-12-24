@@ -91,13 +91,13 @@ namespace PerfSuite.Setup
         }
 
         // The same sound gets the same name. Counted up when the maker itself sounds different, so the game doesn't play files it still remembers.
-        const string Make = "2|";
+        const string Make = "3|";
         public static string Key(SoundSpec s)
         {
             uint h = 2166136261;
             foreach (var c in Make + Text(s)) h = (h ^ c) * 16777619;
             return "s" + h.ToString("x8");
         }
-        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth);
+        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth, s.Chop);
     }
 }
