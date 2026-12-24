@@ -12,6 +12,7 @@ local sounds, info          -- what is in this mod, and the one that plays
 local cars = {}             -- the engines that were changed
 local loaded, banks = {}, nil -- the bangs of every sound that was picked, and of the one that plays
 local clock, retune, failed = 0, nil, false
+local playing             -- as it is in the log
 local last = { gas = 0, gear = 0, rpm = 0, limiter = 0 }
 local heat, crackle, crackleFor, nextPop, row = 0, 0, 1, 0, 0
 
@@ -57,11 +58,10 @@ end
 -- under the same number plays on at the speed it last had: an idle that never goes away. So each one gets its own number, and the old one is silenced.
 local FIELD = { engine = 'engineSoundID', exhaust = 'engineSoundIDExhaust' }
 
-local function silence(car, which, id)
-  local params = copy(car.config[which].params)
-  params.base_gain, params.main_gain = -60, -60
-  pcall(function() car.engine:setEngineSoundParameterList(id, params, which) end)
-  pcall(function() obj:setEngineSound(id, 0, 0, 0, 0) end)
+-- Not through the engine's own function: that one would make this number the engine's again.
+local function silence(id)
+  obj:setEngineSound(id, 0, 0, 0, 0)
+  obj:queueGameEngineLua(string.format('core_sounds.setEngineSoundParameterList(%d,%d,{main_gain=-60})', obj:getID(), id))
 end
 
 local function blend(car, which, file)
@@ -72,7 +72,7 @@ local function blend(car, which, file)
   if id and id ~= old then
     local first = not ids[file]
     ids[file], engine[FIELD[which]], config.soundID, config.blendFile = id, id, id, file
-    silence(car, which, old)
+    silence(old)
     if not first then return end
   end
   id = id or old
@@ -223,6 +223,8 @@ end
 local function refresh()
   info = sounds[math.floor(set.pick)] or sounds[1]
   if #cars == 0 then return end
+  local now = set.enabled and tostring(info.name) or 'the car\'s own'
+  if now ~= playing then playing = now log('I', 'pfsSound', 'Engine sound: ' .. now) end
   if set.enabled then loadBangs() for _, car in ipairs(cars) do apply(car) end
   else for _, car in ipairs(cars) do restore(car) end end
 end
@@ -235,8 +237,6 @@ local function start()
   take(type(saved) == 'table' and saved.sound)
   find()
   refresh()
-  if #cars == 0 then return end
-  log('I', 'pfsSound', 'Engine sound: ' .. tostring(info.name))
 end
 
 -- From the F3 menu, while driving.

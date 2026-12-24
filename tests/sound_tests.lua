@@ -18,7 +18,8 @@ local function newEngine(more)
   function e:getSoundConfiguration() return self.soundConfiguration end
   function e:initEngineSound(id, file, nodes, _, _, which) assert(type(nodes[1]) == 'number') self.soundConfiguration[which].blendFile = file self.blends[#self.blends + 1] = id .. file end
   function e:initExhaustSound(id, file, nodes, _, _, which) assert(#nodes == 2 and nodes[1][2] == 11) self.soundConfiguration[which].blendFile = file self.blends[#self.blends + 1] = id .. file end
-  function e:setEngineSoundParameterList(id, params, which) assert(params.base_gain <= 0) self.sent[which] = { id = id, gain = params.base_gain } self.loud[id] = params.base_gain end
+  -- As in the game, this makes the number the engine's.
+  function e:setEngineSoundParameterList(id, params, which) assert(params.base_gain <= 0) self.soundConfiguration[which].soundID = id self.sent[which] = { id = id, gain = params.base_gain } self.loud[id] = params.base_gain end
   for k, v in pairs(more or {}) do e[k] = v end
   return e
 end
@@ -31,7 +32,12 @@ local function newCar(engines, saved, seated)
   local lastID = 1
   powertrain = { getEngineSoundID = function() lastID = lastID + 1 return lastID end, getDevicesByCategory = function(c) assert(c == 'engine') return engines end }
   electrics = { values = { rpm = 900, throttle = 0, gearIndex = 1, ignitionLevel = 2 } }
-  obj = { setEngineSound = function(_, id, rpm, load, hz, volume) assert(id and rpm == 0 and load == 0 and hz == 0 and volume == 0) end, createSFXSource2 = function(_, file, kind, _, node) assert(kind == 'AudioDefault3D' and node) made[#made + 1] = file return #made - 1 end,
+  obj = { setEngineSound = function(_, id, rpm, load, hz, volume) assert(id and rpm == 0 and load == 0 and hz == 0 and volume == 0) end, getID = function() return 7 end,
+    queueGameEngineLua = function(_, code)
+      local car, id, gain = code:match('^core_sounds%.setEngineSoundParameterList%((%d+),(%d+),{main_gain=(%-%d+)}%)$')
+      assert(car == '7', code) for _, e in ipairs(engines) do e.loud[tonumber(id)] = tonumber(gain) end
+    end,
+    createSFXSource2 = function(_, file, kind, _, node) assert(kind == 'AudioDefault3D' and node) made[#made + 1] = file return #made - 1 end,
     setVolumePitchCT = function(_, id, v, p) assert(made[id + 1] and v >= 0 and v <= 2 and p > 0.8 and p < 1.2) end,
     cutSFX = function() end, playSFX = function(_, id) played[#played + 1] = made[id + 1] end }
   return assert(loadfile(root .. '/installer/data/pfsSound.lua'))()
