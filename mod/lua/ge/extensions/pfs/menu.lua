@@ -485,7 +485,7 @@ local function tabSound()
   for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
   local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
   if p then c.set('sound', 'pick', p) end
-  local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 200, '%.0f%%')
+  local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 100, '%.0f%%')
   if v then c.set('sound', 'volume', step(v, 5) / 100) end
   heading('Pops and bangs')
   v = slider('sndpops', 'How many', c.get('sound', 'pops') * 100, 0, 100, '%.0f%%', 'Off the pedal, on upshifts and at the limiter. 0 is none')

@@ -3,7 +3,7 @@ local root = (arg[0]:match('^(.*)[/\\]tests[/\\]') or '.')
 local failed, passed = 0, 0
 local function check(ok, what) if ok then passed = passed + 1 else failed = failed + 1; print('FAIL: ' .. what) end end
 
-local INFO = { name = 'Test', engine = 'e.json', exhaust = 'x.json', engineGain = 0, exhaustGain = 4,
+local INFO = { name = 'Test', engine = 'e.json', exhaust = 'x.json', engineGain = -5, exhaustGain = 0,
   bangs = { crackle = { 'c0', 'c1', 'c2' }, pop = { 'p0', 'p1' }, bang = { 'b0', 'b1' }, shift = { 's0' } } }
 local SECOND = { name = 'Two', engine = 'e2.json', exhaust = 'x2.json', bangs = { pop = { 'q0' } } }
 local errors, played, made, files
@@ -14,11 +14,11 @@ local function newEngine(more)
     thermals = { exhaustEndNodes = { { start = 10, finish = 11 }, { start = 20, finish = 21 } } }, blends = {}, sent = {} }
   e.soundConfiguration = {
     engine = { blendFile = 'own_engine', soundID = 0, params = { base_gain = -3, base_muffled = 0.5, eq_a_gain = 5, eq_a_freq = 100, onLoadGain = 0.7, offLoadGain = 0.4, mufflingOffset = 0.1 } },
-    exhaust = { blendFile = 'own_exhaust', soundID = 1, params = { base_gain = 2, base_muffled = 0.3, eq_b_gain = -4 } } }
+    exhaust = { blendFile = 'own_exhaust', soundID = 1, params = { base_gain = -2, base_muffled = 0.3, eq_b_gain = -4 } } }
   function e:getSoundConfiguration() return self.soundConfiguration end
   function e:initEngineSound(id, file, nodes, _, _, which) assert(type(nodes[1]) == 'number') self.soundConfiguration[which].blendFile = file self.blends[#self.blends + 1] = id .. file end
   function e:initExhaustSound(id, file, nodes, _, _, which) assert(#nodes == 2 and nodes[1][2] == 11) self.soundConfiguration[which].blendFile = file self.blends[#self.blends + 1] = id .. file end
-  function e:setEngineSoundParameterList(id, params, which) self.sent[which] = { id = id, gain = params.base_gain } end
+  function e:setEngineSoundParameterList(id, params, which) assert(params.base_gain <= 0) self.sent[which] = { id = id, gain = params.base_gain } end
   for k, v in pairs(more or {}) do e[k] = v end
   return e
 end
@@ -46,19 +46,19 @@ local m = newCar({ e })
 run(m, 0.1)
 local c = e.soundConfiguration
 check(c.engine.blendFile == 'e.json' and c.exhaust.blendFile == 'x.json' and e.blends[1] and #e.blends == 2, 'both sounds are replaced once')
-check(c.engine.params.eq_a_gain == 0 and c.engine.params.eq_a_freq == 100 and c.exhaust.params.base_gain == 4 and c.exhaust.params.base_muffled == 0.04 and c.engine.params.mufflingOffset == 0.1, 'and tuned')
+check(c.engine.params.eq_a_gain == 0 and c.engine.params.eq_a_freq == 100 and c.exhaust.params.base_gain == 0 and c.engine.params.base_gain == -5 and c.exhaust.params.base_muffled == 0.04 and c.engine.params.mufflingOffset == 0.1, 'and tuned')
 check(e.sent.exhaust.id == 1 and e.sent.engine.id == 0, 'the game is told')
 check(e.instantAfterFireCoef > 1 and e.sustainedAfterFireCoef == 2, 'more flames, never fewer')
 check(#made == 8, 'the bangs are loaded')
 m.set({ enabled = false })
-check(c.engine.blendFile == 'own_engine' and c.exhaust.blendFile == 'own_exhaust' and c.engine.params.eq_a_gain == 5 and c.exhaust.params.base_gain == 2 and c.exhaust.params.base_muffled == 0.3 and e.instantAfterFireCoef == 0.5, 'off gives the car its own back')
+check(c.engine.blendFile == 'own_engine' and c.exhaust.blendFile == 'own_exhaust' and c.engine.params.eq_a_gain == 5 and c.exhaust.params.base_gain == -2 and c.exhaust.params.base_muffled == 0.3 and e.instantAfterFireCoef == 0.5, 'off gives the car its own back')
 m.set({ enabled = true, volume = 0.5 })
-check(c.exhaust.blendFile == 'x.json' and math.abs(c.exhaust.params.base_gain - (4 - 6.02)) < 0.01, 'on again, quieter')
+check(c.exhaust.blendFile == 'x.json' and math.abs(c.exhaust.params.base_gain - (0 - 6.02)) < 0.01, 'on again, quieter')
 m.set({ volume = 99, pops = 'x', bangs = 0 / 0 })
-check(c.exhaust.params.base_gain < 10.1, 'values stay within their limits')
-c.exhaust.params.base_gain, c.exhaust.blendFile = 2, 'own_exhaust'
+check(c.exhaust.params.base_gain == 0, 'values stay within their limits')
+c.exhaust.params.base_gain, c.exhaust.blendFile = -2, 'own_exhaust'
 m.onReset() run(m, 0.5)
-check(c.exhaust.blendFile == 'x.json' and c.exhaust.params.base_gain > 4, 'back after a reset')
+check(c.exhaust.blendFile == 'x.json' and c.exhaust.params.base_gain == 0, 'back after a reset')
 check(#errors == 0, 'no errors: ' .. tostring(errors[1]))
 
 -- another one while driving

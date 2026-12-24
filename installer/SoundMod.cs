@@ -75,7 +75,8 @@ namespace PerfSuite.Setup
                 for (int i = 0; i < speeds.Length; i++) put(FileOf(p, speeds[i]), wavs[i]);
             }
             string List(SoundMaker.Part p) => "[" + string.Join(",", speeds.Select(r => "[" + Quote(FileOf(p, r)) + "," + r + "]")) + "]";
-            string Blend(SoundMaker.Part on, SoundMaker.Part off) => "{\"header\":{\"version\":1},\"eventName\":\"event:>Engine>default\",\"samples\":[" + List(on) + "," + List(off) + "]}";
+            // Off the pedal first, then on it: the order of the game's own lists (000_ and 100_ in B4.sfxBlend2D.json).
+            string Blend(SoundMaker.Part on, SoundMaker.Part off) => "{\"header\":{\"version\":1},\"eventName\":\"event:>Engine>default\",\"samples\":[" + List(off) + "," + List(on) + "]}";
             say(folder + "engine.sfxBlend2D.json", Blend(SoundMaker.Part.EngineOn, SoundMaker.Part.EngineOff));
             say(folder + "exhaust.sfxBlend2D.json", Blend(SoundMaker.Part.ExhaustOn, SoundMaker.Part.ExhaustOff));
             var bangs = new List<string>();
@@ -86,7 +87,7 @@ namespace PerfSuite.Setup
                 bangs.Add(Quote(SoundMaker.BangKinds[k]) + ":[" + string.Join(",", names.Select(Quote)) + "]");
             }
             return "{\"name\":" + Quote(s.Name) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
-                + ",\"engineGain\":0,\"exhaustGain\":4,\"bangs\":{" + string.Join(",", bangs) + "}}";
+                + ",\"engineGain\":-5,\"exhaustGain\":0,\"bangs\":{" + string.Join(",", bangs) + "}}";
         }
 
         // The same sound gets the same name.

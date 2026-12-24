@@ -6,7 +6,7 @@ local M = {}
 local ROOT = 'art/sound/pfs/'
 local SETTINGS = '/settings/perfsuite/suite.json'
 local set = { enabled = true, pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
-local LIMITS = { volume = { 0, 2 }, pops = { 0, 1 }, bangs = { 0, 2 } }
+local LIMITS = { volume = { 0, 1 }, pops = { 0, 1 }, bangs = { 0, 2 } }
 
 local sounds, info          -- what is in this mod, and the one that plays
 local cars = {}             -- the engines that were changed
@@ -46,7 +46,7 @@ local function tune(car, which, gain, muffle)
   for k, v in pairs(params) do
     if type(v) == 'number' and type(k) == 'string' and k:find('^eq_.*gain$') then params[k] = 0 end
   end
-  params.base_gain = gain + decibel(set.volume)
+  params.base_gain = math.min(0, gain + decibel(set.volume))   -- the game takes nothing above 0
   if type(params.base_muffled) == 'number' then params.base_muffled = math.min(params.base_muffled, muffle) end
   if type(params.onLoadGain) == 'number' then params.onLoadGain = 1 end
   if type(params.offLoadGain) == 'number' then params.offLoadGain = 1 end
@@ -66,7 +66,7 @@ local function apply(car)
     -- A car with one sound only gets the exhaust: that is the part one hears.
     local file = (which == 'exhaust' or not both) and info.exhaust or info.engine
     if car.config[which].blendFile ~= file then blend(car, which, file) end
-    if which == 'exhaust' or not both then tune(car, which, number(info.exhaustGain, 4), 0.04) else tune(car, which, number(info.engineGain, 0), 0.3) end
+    if which == 'exhaust' or not both then tune(car, which, number(info.exhaustGain, 0), 0.04) else tune(car, which, number(info.engineGain, -5), 0.3) end
   end
   -- More flames from the game's own afterfire.
   for k, v in pairs({ instantAfterFireCoef = 1.5, sustainedAfterFireCoef = 1.5 }) do
@@ -132,7 +132,7 @@ local function bang(kind, loud)
   local id = bank[bank.next]
   bank.next = bank.next % #bank + 1
   if math.random() < 0.3 then bank.next = bank.next % #bank + 1 end
-  obj:setVolumePitchCT(id, clamp(loud * set.bangs * (0.8 + 0.3 * math.random()), 0, 2), 0.9 + 0.22 * math.random(), 0, 0)
+  obj:setVolumePitchCT(id, clamp(loud * set.bangs * (0.8 + 0.3 * math.random()), 0, 2), 0.9 + 0.22 * math.random(), 1, 0)   -- 1: not muffled
   obj:cutSFX(id)
   obj:playSFX(id)
   M.count = M.count + 1

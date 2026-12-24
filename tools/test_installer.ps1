@@ -320,6 +320,7 @@ $blend = Get-Content "$root\sound\$($info.exhaust)" -Raw | ConvertFrom-Json
 $wavs = @($blend.samples | ForEach-Object { $_ } | ForEach-Object { $_[0] }) + @($info.bangs.bang) + @($info.bangs.crackle)
 Test-That ($wavs.Count -gt 25 -and -not ($wavs | Where-Object { -not (Test-Path "$root\sound\$_") })) 'every loop and bang it names is in it'
 Test-That (Test-Path "$root\sound\lua\vehicle\extensions\auto\pfsSound.lua") 'with its script'
+Test-That ($blend.samples[0][0][0] -match 'exhaustoff_' -and $blend.samples[1][0][0] -match 'exhauston_') 'off the pedal first, as in the game''s own lists'
 Invoke-Setup sound (@('"Rally Four"') + $at)
 Invoke-Setup mods $at
 Test-That (@([regex]::Matches($text, 'hub_engine_sound')).Count -eq 1 -and (Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json).sound.pick -eq 4) 'another one is picked, and the mod is there once'

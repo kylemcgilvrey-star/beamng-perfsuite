@@ -145,7 +145,7 @@ namespace PerfSuite.Setup
             }
             var x = exhaust ? Exhaust(bank, hiss, on, speed) : Engine(bank, hiss, on, speed, cycles, cycle, dice);
             // Louder towards the redline, and a foot off the pedal is quieter.
-            var level = 0.105 + 0.105 * Math.Pow(speed, 0.8);
+            var level = 0.14 + 0.15 * Math.Pow(speed, 0.8);
             if (!on) level *= exhaust ? 0.62 : 0.55;
             return Level(x, level);
         }
