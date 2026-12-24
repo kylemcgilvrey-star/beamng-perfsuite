@@ -91,7 +91,7 @@ namespace PerfSuite.Setup
         }
 
         // The same sound gets the same name. Counted up when the maker itself sounds different, so the game doesn't play files it still remembers.
-        const string Make = "4|";
+        const string Make = "5|";
         public static string Key(SoundSpec s)
         {
             uint h = 2166136261;

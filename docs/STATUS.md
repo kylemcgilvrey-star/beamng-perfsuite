@@ -55,6 +55,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Checked against the Lua of BeamNG 0.41.0.0 on the user's PC: the names and arguments of those functions, the names of the gains, that nothing plays above 0 dB, and that a list of loops has those off the pedal first.
 - The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
 - Idle, up to about 2,000 rpm, is made apart (`SoundMaker.Idle`), in three styles: Deep, Big cam and Open pipe. Its loops are 24 engine cycles long and share the same cycles, so neighbours fade into each other in step.
+- The idle was fitted to measurements of real, openly licensed tailpipe recordings (1982 Z28, 1968 Galaxie, 1975 Firebird, two rally cars): nearly all energy at 50 to 250 Hz, 1 kHz 30 to 40 dB lower, neighbouring cycles 97 % alike in a smooth engine and their level within 3 to 6 %. The recordings are not in the mod or the repository.
 - To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
 
 ## Engines, not released yet
