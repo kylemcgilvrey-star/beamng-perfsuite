@@ -32,7 +32,8 @@ local function newCar(engines, saved, seated)
   local lastID = 1
   powertrain = { getEngineSoundID = function() lastID = lastID + 1 return lastID end, getDevicesByCategory = function(c) assert(c == 'engine') return engines end }
   electrics = { values = { rpm = 900, throttle = 0, gearIndex = 1, ignitionLevel = 2 } }
-  obj = { setEngineSound = function(_, id, rpm, load, hz, volume) assert(id and rpm == 0 and load == 0 and hz == 0 and volume == 0) end, getID = function() return 7 end,
+  objectId = 7
+  obj = { setEngineSound = function(_, id, rpm, load, hz, volume) assert(id and rpm == 0 and load == 0 and hz == 0 and volume == 0) end,
     queueGameEngineLua = function(_, code)
       local car, id, gain = code:match('^core_sounds%.setEngineSoundParameterList%((%d+),(%d+),{main_gain=(%-%d+)}%)$')
       assert(car == '7', code) for _, e in ipairs(engines) do e.loud[tonumber(id)] = tonumber(gain) end

@@ -61,7 +61,7 @@ local FIELD = { engine = 'engineSoundID', exhaust = 'engineSoundIDExhaust' }
 -- Not through the engine's own function: that one would make this number the engine's again.
 local function silence(id)
   obj:setEngineSound(id, 0, 0, 0, 0)
-  obj:queueGameEngineLua(string.format('core_sounds.setEngineSoundParameterList(%d,%d,{main_gain=-60})', obj:getID(), id))
+  obj:queueGameEngineLua(string.format('core_sounds.setEngineSoundParameterList(%d,%d,{main_gain=-60})', objectId, id))
 end
 
 local function blend(car, which, file)
