@@ -520,6 +520,7 @@ local function tabCold()
     muted(string.format('Engine %.0f C, oil %.0f C, outside %.0f C, battery %.0f%%', i.block, i.oil, i.outside, i.charge * 100))
     if i.running then muted('It is running.')
     else muted(string.format('%s. The next start takes about %.1f seconds at %.0f rpm.', stoodFor(i.rest), i.need, i.rpm)) end
+    if type(i.recorded) == 'string' and i.recorded ~= '' then muted('Starter recorded from: ' .. i.recorded:gsub('%%', '')) end
   else muted('Sit in a car with a combustion engine to see how it would start.') end
 
   heading('Let it stand')
@@ -548,7 +549,7 @@ local function tabCold()
   b = check('coldbat', 'The battery gets weaker', c.get('cold', 'battery'), 'From cranking and standing. It never gets too weak to start the engine')
   if b ~= nil then c.set('cold', 'battery', b) end
   if cold.recorded() then
-    b = check('coldrec', 'Recorded starter for straight sixes', c.get('cold', 'sound'), 'Off plays the game\'s own')
+    b = check('coldrec', 'Recorded starters', c.get('cold', 'sound'), 'Off plays the game\'s own')
     if b ~= nil then c.set('cold', 'sound', b) end
   end
   muted('The key has to be held until it runs. A diesel likes to wait for its glow plugs. Pumping the pedal floods a carburettor: hold it down to clear it.')

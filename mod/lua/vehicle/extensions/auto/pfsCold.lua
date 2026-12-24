@@ -106,7 +106,7 @@ function M.identify(engine)
   local data = v and v.data and v.data[engine.name] or {}
   local params = engine.soundConfiguration and engine.soundConfiguration.engine and engine.soundConfiguration.engine.params or {}
   local sample = tostring(data.starterSample or ''):lower()
-  local e = { cylinders = math.floor(number(params.fundamentalFrequencyRPMCoef, 0) * 120 + 0.5), old = false, kind = 'injection' }
+  local e = { hub = data.pfsSound, cylinders = math.floor(number(params.fundamentalFrequencyRPMCoef, 0) * 120 + 0.5), old = false, kind = 'injection' }
   local names, main = parts(), nil
   for _, p in ipairs(names) do
     if p.slot:find('engine$') and (not main or p.depth < main.depth) then main = p end
@@ -163,13 +163,24 @@ local function gainOf(car, which)
   return number(c and c.params and c.params.main_gain, 0)
 end
 
+-- The recording made for this engine of the hub, or else the one of an engine with as many cylinders in the same layout that is closest in size.
+function M.recording(list, e)
+  if not list or e.kind == 'diesel' then return end
+  local best, far
+  for _, p in ipairs(list) do
+    if e.hub and p.engine == e.hub then return p end
+    if p.cylinders == e.cylinders and (p.inline ~= false) == e.inline then
+      local d = math.abs(math.log(clamp(number(p.litres, e.litres), 0.1, 40) / e.litres))
+      if not far or d < far then best, far = p, d end
+    end
+  end
+  return best
+end
+
 local function choosePack(car)
   local misc = car.engine.engineMiscSounds
   if not misc or car.crank then return end
-  local use
-  if set.sound and packs and car.e.kind ~= 'diesel' and car.e.inline then
-    for _, p in ipairs(packs) do if p.cylinders == car.e.cylinders then use = p end end
-  end
+  local use = set.sound and M.recording(packs, car.e) or nil
   if not use then
     if car.pack then misc.starterSoundEngine, car.pack, car.take = car.was.sound, nil, nil end
     return
@@ -509,8 +520,8 @@ function M.tell()   -- for the menu
   local car = cars[1]
   if not car then toGame('told', 'nil') return end
   local e, T = car.e, block(car)
-  toGame('told', string.format('{ cylinders = %d, inline = %s, litres = %.1f, kind = %q, block = %.1f, oil = %.1f, outside = %.1f, rest = %.4f, charge = %.3f, running = %s, need = %.2f, rpm = %.0f, recorded = %s }',
-    e.cylinders, tostring(e.inline), e.litres, e.kind, T, oil(car), outside(), car.rest, car.charge, tostring(running(car)), M.need(e, T, car.rest), M.speed(e, oil(car), outside(), car.charge), tostring(car.pack ~= nil)))
+  toGame('told', string.format('{ cylinders = %d, inline = %s, litres = %.1f, kind = %q, block = %.1f, oil = %.1f, outside = %.1f, rest = %.4f, charge = %.3f, running = %s, need = %.2f, rpm = %.0f, recorded = %q }',
+    e.cylinders, tostring(e.inline), e.litres, e.kind, T, oil(car), outside(), car.rest, car.charge, tostring(running(car)), M.need(e, T, car.rest), M.speed(e, oil(car), outside(), car.charge), car.pack and tostring(car.pack.name or 'yes') or ''))
 end
 
 local function frame(car, dt)

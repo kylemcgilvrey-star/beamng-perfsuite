@@ -310,8 +310,8 @@ do
   be = { queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end, getPlayerVehicle = function() return vehicle end, getObjectByID = function(_, i) return i == 7 and vehicle or nil end }
   core_gamestate = { state = { state = 'freeroam' } }
   pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'cold') draw() check(said('Sit in a car') and told[#told]:find('c.tell()', 1, true), 'the menu asks the car')
-  pfs_cold.told(7, { litres = 3, cylinders = 6, inline = true, kind = 'injection', block = -10, oil = -10, outside = -10, charge = 0.98, running = false, rest = 10, need = 2.4, rpm = 140 })
-  draw() check(said('3.0 L, 6 cylinders in line, petrol injection') and said('2.4 seconds at 140 rpm') and said('stood for 10 hours'), 'and shows its next start')
+  pfs_cold.told(7, { litres = 3, cylinders = 6, inline = true, kind = 'injection', block = -10, oil = -10, outside = -10, charge = 0.98, running = false, rest = 10, need = 2.4, rpm = 140, recorded = 'BMW straight six' })
+  draw() check(said('3.0 L, 6 cylinders in line, petrol injection') and said('2.4 seconds at 140 rpm') and said('stood for 10 hours') and said('recorded from: BMW straight six'), 'and shows its next start')
   clicks['Overnight'] = true draw() check(told[#told]:find('c.stand(10', 1, true) or told[#told - 1]:find('c.stand(10', 1, true), 'let it stand')
   slides.coldair, im_mouse = -20, true draw() check(warm == 15, 'the air waits for the mouse') im_mouse = false draw() check(near(warm, -20), 'then it is as cold as asked')
   clicks['The map\'s own temperature'] = true draw() check(near(warm, 15), 'and back')

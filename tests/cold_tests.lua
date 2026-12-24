@@ -180,6 +180,26 @@ c.m.set({ sound = false }) c.run(1) check(c.e.engineMiscSounds.starterSoundEngin
 pack.sounds[1].ids = nil c = newCar({ pack = pack, part = 'test_engine_v6_3.0' }) c.run(0.1) check(c.e.engineMiscSounds.starterSoundEngine == 1, 'not for a V6')
 pack.sounds[1].ids = nil c = newCar({ pack = pack, fuel = 'diesel' }) c.run(0.1) check(c.e.engineMiscSounds.starterSoundEngine == 1, 'nor for a diesel')
 
+-- several recordings: the hub's engines get their own, the others the closest in size
+do
+  local many = { sounds = {} }
+  for _, p in ipairs({ { 'Tuner Straight Six', 6, true, 3 }, { 'Street Race V8', 8, false, 5 }, { 'Big Block V8', 8, false, 7.5 }, { 'Rally Four', 4, true, 1.6 }, { 'Screaming V10', 10, false, 5.2 } }) do
+    many.sounds[#many.sounds + 1] = { name = p[1], engine = p[1], cylinders = p[2], inline = p[3], litres = p[4], files = { { file = p[1] .. '.wav', rpm = 180 } } }
+  end
+  local function plays(o)
+    for _, p in ipairs(many.sounds) do p.ids, p.tailId = nil, nil end
+    o.pack = many c = newCar(o) c.run(0.1)
+    local i = c.e.engineMiscSounds.starterSoundEngine
+    c.m.tell() check(toGame[#toGame]:find('recorded = "' .. (i > 1 and sfx[i].file:gsub('.wav', '') or '') .. '"', 1, true), 'the menu knows which')
+    return i > 1 and sfx[i].file or 'own'
+  end
+  for _, p in ipairs(many.sounds) do check(plays({ hub = p.engine, cylinders = p.cylinders, part = 'hub_engine' }) == p.engine .. '.wav', p.engine .. ' has its own') end
+  check(plays({ hub = 'Big Block V8', cylinders = 8, friction = 20 }) == 'Big Block V8.wav', 'by name, not by size')
+  check(plays({ part = 'pickup_engine_v8_5.5', cylinders = 8 }) == 'Street Race V8.wav' and plays({ part = 'moonhawk_engine_v8_448', cylinders = 8 }) == 'Big Block V8.wav', 'other V8s by size')
+  check(plays({ part = 'covet_engine_i4_1.8', cylinders = 4 }) == 'Rally Four.wav' and plays({ part = 'sunburst_engine_f4_2.0', cylinders = 4 }) == 'own', 'a four in line, not a flat one')
+  check(plays({ part = 'x_engine_v6_3.0', cylinders = 6 }) == 'own' and plays({ part = 'x_engine_v8_6.0', cylinders = 8, fuel = 'diesel' }) == 'own', 'nothing for a V6 or a diesel')
+end
+
 -- no stalls that weren't meant
 local stalls = 0
 for _, t in ipairs({ -25, -5, 15 }) do air = t
