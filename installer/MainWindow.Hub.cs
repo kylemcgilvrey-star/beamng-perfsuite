@@ -359,6 +359,7 @@ namespace PerfSuite.Setup
             }
             if (own.Count > 0)
             {
+                modSets.Children.Add(new TextBlock { Text = "Switch on", FontSize = 13, Foreground = (Brush)Resources["Muted"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 12, 6) });
                 Set("Only the suite", () => new string[0], "Switches your other mods off. Good for finding out which mod causes a problem");
                 Set("All on", () => own.Select(m => m.Key), "Switches every mod on");
                 var sets = game != null ? new HubNotes(game).Part("sets") : new Dictionary<string, object> { { "Offroad with friends", new object[0] } };

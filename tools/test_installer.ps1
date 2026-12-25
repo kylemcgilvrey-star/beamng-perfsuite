@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 21) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 22) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',

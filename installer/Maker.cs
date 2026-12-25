@@ -25,7 +25,7 @@ namespace PerfSuite.Setup
     static class Maker
     {
         public const string Account = "kylemcgilvrey-star";
-        public static string Name = Account;   // hub/catalog.json can change it
+        public static string Name = "kylemcgilvrey";   // hub/catalog.json can change it
         static string CacheFile(Game g) => g.InUser(@"settings\perfsuite\maker.json");
 
         public static string Pretty(string repo)
