@@ -1,0 +1,77 @@
+{
+"kyle_gokart_brake_R": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Single Rear Disc Brake",
+        "value": 130
+    },
+    "slotType": "kyle_gokart_brake_R",
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_brake_R", "range", "Nm", "Brakes", 185, 20, 370, "Brake Torque", "Strength of the brakes at this end, sets the brake balance", {"stepDis": 5, "subCategory": "Rear"}],
+        ["$kg_park", "range", "Nm", "Brakes", 260, 50, 600, "Parking Brake Torque", "Strength of the parking brake", {"stepDis": 10, "subCategory": "Rear"}]
+    ],
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["brakepad_R", ["brakepad_R"], [], "brakepad_R", "Rear Brake Pads", {"coreSlot": true}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"brakeTorque": "$=$brakestrength*$kg_brake_R"},
+        {"brakeInputSplit": 1},
+        {"brakeSplitCoef": 1},
+        {"parkingTorque": "$kg_park"},
+        {"brakeSpring": 30},
+        {"enableBrakeThermals": true},
+        {"brakeDiameter": 0.2},
+        {"brakeMass": 0.7},
+        {"brakeType": "disc"},
+        {"rotorMaterial": "steel"},
+        {"brakeVentingCoef": 1.0},
+        {"squealCoefNatural": 0.3, "squealCoefLowSpeed": 0.3}
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_disc_R", ["wheel_RR", "kyle_gokart_wheelhub_RR"], []],
+        ["kyle_gokart_caliper_R", ["kyle_gokart_swingarm"], []]
+    ]
+},
+"kyle_gokart_brake_F": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Front Disc Brake Kit",
+        "value": 130
+    },
+    "slotType": "kyle_gokart_brake_F",
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_brake_F", "range", "Nm", "Brakes", 110, 20, 220, "Brake Torque", "Strength of the brakes at this end, sets the brake balance", {"stepDis": 5, "subCategory": "Front"}]
+    ],
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["brakepad_F", ["brakepad_F"], [], "brakepad_F", "Front Brake Pads", {"coreSlot": true}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"brakeTorque": "$=$brakestrength*$kg_brake_F"},
+        {"brakeInputSplit": 1},
+        {"brakeSplitCoef": 1},
+        {"parkingTorque": 0},
+        {"brakeSpring": 30},
+        {"enableBrakeThermals": true},
+        {"brakeDiameter": 0.18},
+        {"brakeMass": 0.6},
+        {"brakeType": "disc"},
+        {"rotorMaterial": "steel"},
+        {"brakeVentingCoef": 1.0},
+        {"squealCoefNatural": 0.3, "squealCoefLowSpeed": 0.3}
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_disc_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_disc_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_caliper_FL", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_caliper_FR", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
+    ]
+}
+}

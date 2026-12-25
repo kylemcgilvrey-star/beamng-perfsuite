@@ -1,0 +1,44 @@
+# Putting a mod in everyone's hub
+
+The hub's page **From the maker** shows the mods of the GitHub account `kylemcgilvrey-star`. No list has to be edited.
+
+## The karts
+
+The karts live in this repository, under `karts/`. `python tools/publish_kart.py add kyle_gokart.zip 11.0 --notes "- What changed"` puts
+a new version in. Commit it; it goes out to everyone once it is on `main`. Mods with a repository of their own work as below.
+
+## A new mod
+
+1. Make a **public** repository. Either start its name with `beamng-` (like `beamng-trail-truck`), or give it any name and add the
+   topic `beamng-mod` (the gear next to *About* on its GitHub page). Its description is the text in the hub.
+2. In the repository, open **Releases**, then **Draft a new release**. Type a tag like `v1.0`, write what the mod does, and drop
+   the mod's `.zip` into the files. Drop a `.png` or `.jpg` in too: the hub shows it as the mod's picture.
+3. **Publish release.**
+
+## An update
+
+Publish another release in the same repository with a higher tag (`v1.1`) and the new zip. Whoever installed the mod from the hub
+gets it by itself while their game is closed, unless they switched that off. Everyone else sees it on the page.
+
+Attach one zip. With several, the hub offers each of them, and updates by itself only if it can tell by the name which one follows.
+Zips with programs in them (`.exe`, `.dll` and so on) are refused. A release marked as *pre-release* isn't offered as an update.
+
+## How fast
+
+Open hubs see a new release within about a minute, and a new repository or kart within about three minutes, a bit longer with many mods.
+A closed hub sees it the next time it opens.
+
+## Names, and mods that aren't on GitHub
+
+`hub/catalog.json` on `main` is optional and can change what the page shows:
+
+```json
+"maker": {
+  "name": "The name above the page",
+  "hide": ["beamng-framewarp"],
+  "mods": [
+    { "repo": "kylemcgilvrey-star/beamng-trail-truck", "name": "Another name", "about": "Another text" },
+    { "link": "https://www.beamng.com/resources/...", "name": "A mod on BeamNG's site", "about": "Opens in the browser" }
+  ]
+}
+```

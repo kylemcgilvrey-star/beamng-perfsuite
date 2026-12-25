@@ -74,7 +74,7 @@ namespace PerfSuite.Setup
             var open = Game.Running && !Program.Testing;
             soundGo.IsEnabled = Installed && !open;
             var there = Program.Testing || game == null ? null : File.Exists(game.InUser(@"mods\" + SoundMod.File_)) ? (playing == own ? SoundMod.Own : playing.Name) : null;
-            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Every petrol car you drive has it. Switch between the sounds with F3 while driving." : "Pick one, press Listen, change what you like, and put it in the game. Every petrol car you drive then sounds like it.";
+            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Cars keep their own sound until you press F3 in one and tick Use it in this car, under Sound." : "Pick one, press Listen, change what you like, and put it in the game. There, press F3 in a car and tick Use it in this car, under Sound.";
             soundRows.Children.Clear();
 
             void Changed() { Quiet(); }

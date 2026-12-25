@@ -1,4 +1,4 @@
-# Status, December 21, 2026
+# Status, December 25, 2026
 
 Measured on the target PC: RTX 5070, driver 621.47, 2560x1440, BeamNG 0.41, D3D12, Zip's DLSS 5 mod installed.
 
@@ -56,6 +56,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
 - Idle, up to about 2,000 rpm, is made apart (`SoundMaker.Idle`), in three styles: Deep, Big cam and Open pipe. Its loops are 24 engine cycles long and share the same cycles, so neighbours fade into each other in step.
 - The idle was fitted to measurements of real, openly licensed tailpipe recordings (1982 Z28, 1968 Galaxie, 1975 Firebird, two rally cars): nearly all energy at 50 to 250 Hz, 1 kHz 30 to 40 dB lower, neighbouring cycles 97 % alike in a smooth engine and their level within 3 to 6 %. The recordings are not in the mod or the repository.
+- A car keeps its own sound unless its model was switched on in the F3 menu (`sound.cars`), or all petrol cars were (`sound.every`). Before December 25 every petrol car got the sound. Without saved settings the script leaves all cars alone, so a sound mod that outlives the hub's page does nothing.
 - To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
 
 ## Engines, not released yet
@@ -75,6 +76,35 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Checked with the Lua of BeamNG 0.41.0.0 outside the game: 1,080 starts of five of the game's engines at 25, 0 and -25 degrees and 30, 60 and 144 frames a second. All started, and none stalled except the first tries that are meant to die. The times are chosen to be plausible, not measured on real cars.
 - Has run in the game on the user's PC: a warm 3.0L six caught after 0.8 s, a 1.2L four that had stood for 12 hours at -19 degrees after 2.8 s, without an error in the log.
 - To check in the game: the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
+
+## New in 1.9.0, tested automatically only
+
+- The karts (below) are cards on this page now, no longer under New mods. The page's switch counts for them too.
+- Hub, From the maker: every public GitHub project of the maker with the topic `beamng-mod`, or a name starting with `beamng-`, and its releases. See `docs/PUBLISHING.md`.
+- There is no push service. The open hub asks github.com every minute which release is the newest, and GitHub's API (60 questions an hour for each connection) for the full list and the karts every 3 minutes, or less often with many mods. So a new release of a project shows within about a minute, a new project or kart within about 3 minutes or more, and with the hub closed at its next start.
+- Installed ones update while the game is closed: by the hub while it's open, else by the updater that starts with the game. Both can be switched off.
+- Not tried against real releases yet: the maker had no mod releases that qualify when this was written.
+
+## New in 1.8.1, tested automatically only
+
+- BeamRT 0.4.2: no flickering shadows on plants. The user saw it in 1.8.0; it was reproduced in the self-test. See `beamrt/CHANGELOG.md`.
+- **Frame generation in split screen did not work in the game** in 1.8.0 (user's report, cause not known yet). F3, DLSS now names more causes and has a button that copies a report with what the add-on saw.
+
+## New in 1.8.0, tested automatically only
+
+- Split screen, upscaling: the game copies the upscaler to the players' views only when it builds them. The F3 mod keeps them in step with the main view (`mod/lua/ge/extensions/pfs/split.lua`), on every renderer.
+- Split screen, frame generation: Streamline gets one viewport per player on the same back buffer, each with the depth and motion of its own DLSS call, its own camera and its place in the window (`native/framewarp/src/split.cpp`). The viewport of Zip's mod rests meanwhile and gets its options back afterwards. It feeds the frame generation that is loaded and adds none. Which DLSS call draws which player is found by comparing small pictures.
+- Not known until it runs in the game: whether Zip's mod still announces frames to Streamline while the main view isn't drawn, how many views NVIDIA's part takes, whether the game lets each view run DLSS, and how the HUD looks in generated frames (no HUD-less picture is handed over in split screen). `ReShade.log` has a line for each, starting with "split screen".
+- The names of the game's functions come from a copy of its split screen script from 0.40. 0.41 may differ.
+- Frame Warp and BeamRT (0.4.1) rest in split screen: both follow one camera.
+- Vulkan: upscaling in split screen follows as above. Frame generation doesn't exist there: Zip's mod and ReShade as installed here are DirectX only. NVIDIA's part supports Vulkan, but has to be there before the game creates its Vulkan device, which means changing how the game starts. Not attempted without a PC to try it on.
+
+## Karts, new in 1.7.1
+
+- One release, `karts`, holds the karts' zips; its text says which version is out. `installer/Karts.cs` reads them. Publishing needs no new version of the hub.
+- To change a kart: `tools/publish_kart.py add <zip> <version> --notes <text>` and a pull request. Merging it publishes it (`karts.yml`), and every hub with that kart updates it.
+- The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
+- An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
 ## New in 1.7.0, tested automatically only
 

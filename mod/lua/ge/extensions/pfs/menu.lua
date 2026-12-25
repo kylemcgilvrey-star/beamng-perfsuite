@@ -134,7 +134,14 @@ local function frameGen()
   local p = choice('fg', { { 0, 'Off' }, { 2, '2x' }, { 3, '3x' }, { 4, '4x' }, { 5, '5x' }, { 6, '6x' } }, fg)
   if p then c.setZip('fg', p) end
   if fg >= 2 then
-    if s.fg.state == 'working' then
+    local split, good = extensions.pfs_split.report()
+    if split then
+      text(split, good and GOOD or good == false and WARN or MUTED)
+      if im.Button('Copy split screen report##split') then
+        say(pcall(im.SetClipboardText, extensions.pfs_split.details()) and 'Copied. Paste it where you want to send it.' or 'Couldn\'t copy it.')
+      end
+      if c.hdrOn() and not good and im.Button('Turn off HDR##hdr') then c.setGame('GraphicHDREnabled', false) end
+    elseif s.fg.state == 'working' then
       text(string.format('Working: %dx asked, %.1fx made. %.0f fps rendered, %.0f shown.', fg, s.fg.multiplier or fg,
         extensions.pfs_overlay.fps, extensions.pfs_overlay.shownFps() or 0), GOOD)
     else
@@ -227,6 +234,11 @@ local function tabDlss()
     if ptrs.pendingRes and not im.IsMouseDown(0) then
       c.setGame('GraphicUpscalingQuality', math.floor(ptrs.pendingRes + 0.5) / 100)
       ptrs.pendingRes = nil
+    end
+    local n = extensions.pfs_split.views
+    local up = extensions.pfs_split.upscaled
+    if n > 0 and up then
+      text(up == n and string.format('Split screen: each of %d players is upscaled.', n) or string.format('Split screen: %d of %d players are upscaled.', up, n), up == n and GOOD or WARN)
     end
     local s = slider('dlsssharp', 'Sharpness', tonumber(c.game('GraphicUpscalingSharpness')) or 0, 0, 1, '%.2f')
     if s then c.setGame('GraphicUpscalingSharpness', step(s, 0.05)) end
@@ -479,13 +491,18 @@ local function tabSound()
   heading('Engine sound')
   local sounds = extensions.pfs_sound.installed()
   if not sounds then text('There is no engine sound yet. Close the game, open BeamNG Mods Hub and make one under Sounds.', WARN) return end
-  local on = check('sndon', 'Use this sound', c.get('sound', 'enabled'), 'Off gives the car its own sound back')
+  local on = check('sndon', 'Sounds from the hub', c.get('sound', 'enabled'), 'Off gives every car its own sound back')
   if on ~= nil then c.set('sound', 'enabled', on) end
+  local model, every = extensions.pfs_sound.model(), c.get('sound', 'every')
+  if model and not every then
+    local this = check('sndthis', 'Use it in this car', extensions.pfs_sound.has(model), 'For every car of this model: ' .. model)
+    if this ~= nil then extensions.pfs_sound.give(model, this) end
+  end
   local names = {}
   for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
   local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
   if p then c.set('sound', 'pick', p) end
-  local match = check('sndmatch', 'Engines from the hub play their own', c.get('sound', 'match'), 'A car with one of the hub\'s engines plays that engine\'s sound. Off plays the one above in every car')
+  local match = check('sndmatch', 'Engines from the hub play their own', c.get('sound', 'match'), 'A car with one of the hub\'s engines plays that engine\'s sound. Off treats it like any other car')
   if match ~= nil then c.set('sound', 'match', match) end
   local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 100, '%.0f%%')
   if v then c.set('sound', 'volume', step(v, 5) / 100) end
@@ -495,9 +512,11 @@ local function tabSound()
   v = slider('sndbangs', 'How loud', c.get('sound', 'bangs') * 100, 0, 200, '%.0f%%')
   if v then c.set('sound', 'bangs', step(v, 5) / 100) end
   heading('Cars')
+  every = check('sndevery', 'In every petrol car', every, 'Off leaves every car its own sound, except those you switch on')
+  if every ~= nil then c.set('sound', 'every', every) end
   local d = check('snddiesel', 'Diesels too', c.get('sound', 'diesel'))
   if d ~= nil then c.set('sound', 'diesel', d) end
-  muted('Every petrol car you sit in gets it. Electric cars and traffic keep their own sound.')
+  muted('Other cars, except those with an engine from the hub, electric cars and traffic keep their own sound.')
 end
 
 local FUEL = { injection = 'petrol injection', carburettor = 'carburettor', diesel = 'diesel' }

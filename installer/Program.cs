@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub> | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page> | /engines
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page> | /engines
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -21,7 +21,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/set", "/look", "/export", "/import", "/sound", "/engines", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/update-mods", "/set", "/look", "/export", "/import", "/sound", "/engines", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -76,6 +76,7 @@ namespace PerfSuite.Setup
                 case "/remove-mod": Mods.Remove(One()); return true;
                 case "/mod-on": case "/mod-off": Mods.Switch(g, new Dictionary<string, bool> { { One().Key, action == "/mod-on" } }); return true;
                 case "/get":
+                    if (Need().StartsWith("kart:")) { Karts.Install(g, Karts.Online().FirstOrDefault(k => k.Id == value.Substring(5)) ?? throw new Exception("There is no such kart."), ui, default); return true; }
                     var repo = Releases.RepoFrom(Need()) ?? throw new Exception("That isn't a GitHub project.");
                     var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
                     Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
@@ -84,6 +85,10 @@ namespace PerfSuite.Setup
                     MainWindow.Install(g, SoundSpec.Presets.FirstOrDefault(p => p.Name.Is(Need())) ?? throw new Exception("Sounds: " + string.Join(", ", SoundSpec.Presets.Select(p => p.Name))), ui, default);
                     return true;
                 case "/engines": MainWindow.InstallEngines(g, ui, default); return true;
+                case "/maker":
+                    try { foreach (var k in Karts.Online()) ui.Log("kart  " + k.Name + "  " + k.Version); } catch (Exception) { }
+                    foreach (var m in Maker.All(g)) ui.Log((m.Outdated ? "update  " : m.Have != null ? "have  " : "new  ") + m.Name + "  " + (m.New?.Tag ?? "-") + "  " + (m.Repo ?? m.Link) + "  " + m.About); return true;
+                case "/update-mods": foreach (var m in Maker.Update(g, Maker.All(g), ui, default)) ui.Log("Updated " + m); return true;
                 case "/set": case "/look": case "/export": case "/import":
                     var o = new Options(g);
                     if (action == "/set") { var at = Need().IndexOf('='); var id = at < 0 ? value : value.Substring(0, at); var opt = Options.All.FirstOrDefault(x => x.Id.Is(id)) ?? throw new Exception("There is no setting " + id + "."); if (at > 0) o.Set(opt, value.Substring(at + 1)); ui.Log(opt.Id + "=" + o.Get(opt)); }
@@ -175,9 +180,16 @@ namespace PerfSuite.Setup
             Is(BeamMp.Activate("{\"a\":{\"active\":true}}", "a", false) == "{\"a\":{\"active\":false}}", "a mod is switched off");
             Is(Mods.KeyOf(@"repo\Big_Truck.ZIP") == "big_truck" && Mods.KeyOf(@"unpacked\Thing") == "thing" && Mods.KeyOf("a.b.zip") == "a.b", "the game's names for mods");
             Is(Releases.RepoFrom("https://github.com/some-one/a.mod/releases/tag/v1") == "some-one/a.mod" && Releases.RepoFrom("a/b.git") == "a/b" && Releases.RepoFrom("https://evil.com/a/b") == null && Releases.RepoFrom("a/..") == null && Releases.RepoFrom("nothing") == null, "GitHub links");
+            Is(Releases.TagFrom("https://github.com/a/b/releases/tag/v1.0%2B2") == "v1.0+2" && Releases.TagFrom("https://github.com/a/b/releases") == null, "the newest release's name");
+            var shop = Maker.Pick("[{\"full_name\":\"k/beamng-big_truck\",\"name\":\"beamng-big_truck\",\"description\":\"T\"},{\"full_name\":\"k/hill\",\"name\":\"hill\",\"topics\":[\"beamng-mod\"]},{\"full_name\":\"k/other\",\"name\":\"other\",\"topics\":[]},{\"full_name\":\"k/beamng-fork\",\"name\":\"beamng-fork\",\"fork\":true},{\"full_name\":\"" + Releases.Own + "\",\"name\":\"beamng-perfsuite\"},{\"full_name\":\"k/beamng-framewarp\",\"name\":\"beamng-framewarp\"}]", "{\"maker\":{\"mods\":[{\"repo\":\"k/hill\",\"name\":\"The hill\"},{\"link\":\"https://www.beamng.com/x\",\"name\":\"Old one\"},{\"link\":\"file://x\"}]}}");
+            Is(string.Join("|", shop.Select(m => m.Name)) == "Big truck|The hill|Old one" && shop[2].Repo == null && Maker.Pick(null, null).Count == 0, "which projects are the maker's mods");
             Is(MainWindow.Plain("# A\r\n\r\n- **b** [c](https://d)\n![x](y)") == "A\n\n\u2022 b c", "release notes");
             var rel = Releases.Read("[{\"tag_name\":\"v2\",\"draft\":true},{\"tag_name\":\"v1\",\"name\":\"\",\"published_at\":\"2026-12-20T10:00:00Z\",\"assets\":[{\"name\":\"m.zip\",\"size\":5,\"browser_download_url\":\"https://x\",\"digest\":\"sha256:ab\"}]}]");
             Is(rel.Count == 1 && rel[0].Title == "v1" && rel[0].Files[0].Sha == "ab" && rel[0].Files[0].Size == 5 && rel[0].Date.Year == 2026, "releases are read");
+            string KartFeed(string karts) => "{\"tag_name\":\"karts\",\"prerelease\":true,\"body\":" + Json.Text("Hello\n<!-- karts:" + karts + "-->") + ",\"assets\":[{\"name\":\"a-2.0.zip\",\"size\":5,\"digest\":\"sha256:ab\"},{\"name\":\"nosum.zip\"}]}";
+            var kart = Karts.Read(KartFeed("[{\"id\":\"a_b\",\"name\":\"A\",\"version\":\"2.0\",\"file\":\"a-2.0.zip\"},{\"id\":\"../x\",\"version\":\"1.0\",\"file\":\"a-2.0.zip\"},{\"id\":\"b\",\"version\":\"1.0\",\"file\":\"nosum.zip\"},{\"id\":\"c\",\"version\":\"new\",\"file\":\"a-2.0.zip\"}]"));
+            Is(kart.Count == 1 && kart[0].Id == "a_b" && kart[0].File.Size == 5 && Karts.Read("{\"message\":\"Not Found\"}").Count == 0, "karts are read, and only whole ones");
+            Is(Karts.Older(new Mod { Version = "1.10" }, kart[0]) && !Karts.Older(new Mod { Version = "2.0" }, kart[0]) && !Karts.Older(new Mod { Version = "3.0" }, kart[0]) && !Karts.Older(new Mod { Version = "" }, kart[0]) && !Karts.Older(new Mod { Version = "1.0", Folder = true }, kart[0]) && !Karts.Older(null, kart[0]), "only an older kart with a number is updated");
             Is(Releases.News("{\"appnews\":{\"newsitems\":[{\"title\":\"T\",\"url\":\"https://s\",\"date\":1766000000},{\"title\":\"bad\",\"url\":\"file://x\"}]}}").Count == 1, "news are read, and only web addresses");
             Is(Options.All.Select(o => o.Id).Distinct().Count() == Options.All.Count && Options.All.All(o => Options.Pages.Contains(o.Page) && (o.Default == null || o.Clean(o.Default) == o.Default) && (o.Kind != Kind.Slider || o.Max > o.Min)), "the list of settings");
             var slide = Options.Find("suite:warp.reduction"); var pick = Options.Find("game:GraphicUpscalingQuality");

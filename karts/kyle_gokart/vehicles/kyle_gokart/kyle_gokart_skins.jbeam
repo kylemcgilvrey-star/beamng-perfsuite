@@ -1,0 +1,20 @@
+{
+"kyle_gokart_skin_rust": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Bare Rusty Steel",
+        "value": 10
+    },
+    "slotType": "paint_design",
+    "globalSkin": "rust"
+},
+"kyle_gokart_skin_patina": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Worn Paint over Rust (Keeps Your Color)",
+        "value": 10
+    },
+    "slotType": "paint_design",
+    "globalSkin": "patina"
+}
+}

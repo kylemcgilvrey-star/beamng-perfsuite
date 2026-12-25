@@ -25,6 +25,7 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT noisy light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT removed light"}, {DXGI_FORMAT_R16_FLOAT, L"BeamRT hit distance"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"},
+    {DXGI_FORMAT_R8_UNORM, L"BeamRT foliage"},
 };
 constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};
 
@@ -251,7 +252,8 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
     w_ = h_ = 0;   // until everything is there
     if (size) for (int i = 0; ok && i < BRT_T_COUNT; ++i) {
         if (i == BRT_T_OUTPUT || (i == BRT_T_SKY && tex_[i].res)) continue;
-        ok = i == BRT_T_SKY ? texture(tex_[i], BRT_SKY, BRT_SKY + 1, kFormats[i].format, kFormats[i].name) : texture(tex_[i], in.width, in.height, kFormats[i].format, kFormats[i].name);
+        const UINT part = i == BRT_T_FRAY ? 8 : 1;
+        ok = i == BRT_T_SKY ? texture(tex_[i], BRT_SKY, BRT_SKY + 1, kFormats[i].format, kFormats[i].name) : texture(tex_[i], (in.width + part - 1) / part, (in.height + part - 1) / part, kFormats[i].format, kFormats[i].name);
     }
     if (size) light_scale_ = 0;
     if (size) ok = ok && texture(denoised_, in.width, in.height, DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT denoised light");
@@ -520,12 +522,13 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     // The sky average of the last frame is read while this frame's guides are written.
     srv({BRT_T_SKY}); uav({BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV, BRT_B_PROBE});
     run(l, kPrepareMain, gx, gy);
-    srv({BRT_T_LIGHT_OLD, BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV}); uav({BRT_T_SKY, BRT_B_VERTEX, BRT_B_INDEX, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT});
+    srv({BRT_T_LIGHT_OLD, BRT_T_HDR, BRT_T_LINEAR, BRT_T_NORMAL, BRT_T_DIFFUSE, BRT_T_SPECULAR, BRT_T_MASK, BRT_T_MV}); uav({BRT_T_SKY, BRT_T_FRAY, BRT_B_VERTEX, BRT_B_INDEX, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT});
     run(l, kProbeMain, 1, 1, 0, judging ? 1 : 0);
     run(l, kSkyCollect, BRT_SKY / 8, BRT_SKY / 8);
     const uint32_t mx = in.width / step_, my = in.height / step_;
     run(l, kMeshVertices, (mx + 8) / 8, (my + 8) / 8);
     run(l, kMeshIndices, (mx + 7) / 8, (my + 7) / 8);
+    run(l, kMeshFray, (gx + 7) / 8, (gy + 7) / 8);
     // A fresh buffer holds anything, so the first pass over it only clears.
     if (!first_ && !in.reset) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
     uav({BRT_T_SKY, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT, BRT_B_AABB});
@@ -535,7 +538,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     build(l, world, clear);
     world_built_ = true;
 
-    srv({BRT_T_SKY}); uav({BRT_B_GEOM, BRT_B_LIGHT, BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI});
+    srv({BRT_T_SKY, BRT_T_FRAY}); uav({BRT_B_GEOM, BRT_B_LIGHT, BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_GI});
     run(l, kTraceShadows, gx, gy);
     const auto part = [](uint32_t n, uint32_t s) { return ((n + s - 1) / s + 7) / 8; };
     srv({BRT_T_SHADOW});

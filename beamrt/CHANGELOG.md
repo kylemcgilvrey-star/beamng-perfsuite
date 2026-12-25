@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2
+
+- Flickering shadows on trees, grass and bushes. The sun and lamp shadows are traced against triangles made from the picture, and between leaves these are different ones every frame. Places where the picture is broken up like that now keep the game's own shadows; solid things keep the traced ones. In a test scene with plants in the wind the change from frame to frame went from 0.024 to 0.0003. Tested automatically only.
+
+## 0.4.1
+
+- Rests in BeamNG's split screen and says so. Until now it would have used the wrong camera there. Tested automatically only.
+
 ## 0.4.0
 
 - Sun shadows are traced against the screen's triangles alone, without the shader in between, and car lookups stop at the last car in view. Less work per ray with the same picture; what it saves on an RTX card hasn't been measured.

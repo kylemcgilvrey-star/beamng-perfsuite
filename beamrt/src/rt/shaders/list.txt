@@ -1,6 +1,7 @@
 prepare main
 mesh vertices
 mesh indices
+mesh fray
 cache insert
 cache maintain
 sky collect
