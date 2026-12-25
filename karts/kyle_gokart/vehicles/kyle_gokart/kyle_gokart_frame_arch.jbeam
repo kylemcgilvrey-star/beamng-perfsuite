@@ -6,8 +6,12 @@
         "value": 900
     },
     "slotType": "kyle_gokart_frame",
+    "components": {
+        "kgF": {"name": "arch"}
+    },
     "slots2": [
         ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_gokart_travel", ["kyle_gokart_travel"], [], "kyle_gokart_travel_std", "Suspension Travel", {"coreSlot": true}],
         ["kyle_gokart_cage_arch", ["kyle_gokart_cage_arch"], [], "kyle_gokart_cage_arch", "Roll Cage"],
         ["kyle_gokart_lights_arch", ["kyle_gokart_lights_arch"], [], "", "Headlights"],
         ["kyle_gokart_wing", ["kyle_gokart_wing"], [], "kyle_gokart_wing", "Rear Wing"],
