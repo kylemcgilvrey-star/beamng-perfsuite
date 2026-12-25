@@ -61,7 +61,7 @@ namespace PerfSuite.Setup
             finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
         }
 
-        void Quiet() { listening++; player?.Stop(); player?.Dispose(); player = null; soundListen.Content = "Listen"; }
+        void Hush() { listening++; player?.Stop(); player?.Dispose(); player = null; soundListen.Content = "Listen"; }
 
         void ShowSound()
         {
@@ -77,7 +77,7 @@ namespace PerfSuite.Setup
             soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Cars keep their own sound until you press F3 in one and tick Use it in this car, under Sound." : "Pick one, press Listen, change what you like, and put it in the game. There, press F3 in a car and tick Use it in this car, under Sound.";
             soundRows.Children.Clear();
 
-            void Changed() { Quiet(); }
+            void Changed() { Hush(); }
             void Slide(string label, string hint, int now, int min, int max, int step, string unit, Action<int> put)
             {
                 var value = new TextBlock { Text = now + unit, Width = 76, TextAlignment = TextAlignment.Right, FontFamily = (FontFamily)Resources["Display"], FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
@@ -120,8 +120,8 @@ namespace PerfSuite.Setup
 
         async void Listen(object o, RoutedEventArgs e)
         {
-            if (player != null || (string)soundListen.Content != "Listen") { Quiet(); return; }
-            Quiet();
+            if (player != null || (string)soundListen.Content != "Listen") { Hush(); return; }
+            Hush();
             var mine = listening; var spec = tone.Copy();
             var pops = 0.8;
             if (Installed && Load()) { var v = Option.Number(set.Get(Options.Find("suite:sound.pops"))); if (!double.IsNaN(v)) pops = v; }
@@ -134,14 +134,14 @@ namespace PerfSuite.Setup
                 player.Play();
                 soundListen.Content = "Stop";
                 await Task.Delay(wav.Length / (SoundMaker.Rate * 2 / 1000) + 200);
-                if (mine == listening) Quiet();
+                if (mine == listening) Hush();
             }
-            catch (Exception x) { if (mine == listening) { Quiet(); soundText.Text = "It can't be played: " + x.Message; } }
+            catch (Exception x) { if (mine == listening) { Hush(); soundText.Text = "It can't be played: " + x.Message; } }
         }
 
         async void UseSound(object o, RoutedEventArgs e)
         {
-            Quiet();
+            Hush();
             if (!Flush()) return;
             var spec = tone.Copy();
             if (await Job("Making the engine sounds", c => Install(game, spec, this, c))) { set = null; Show(sound); }
@@ -149,7 +149,7 @@ namespace PerfSuite.Setup
 
         async void SaveSound(object o, RoutedEventArgs e)
         {
-            Quiet();
+            Hush();
             var spec = tone.Copy();
             var d = new Microsoft.Win32.SaveFileDialog { Title = "Save the sound as a mod", Filter = "BeamNG mod|*.zip", FileName = spec.Name + " sound.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (d.ShowDialog(this) != true) return;
