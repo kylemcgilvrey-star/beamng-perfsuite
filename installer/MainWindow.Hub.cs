@@ -61,7 +61,7 @@ namespace PerfSuite.Setup
         async void Show(Grid to)
         {
             last = to;
-            if (to != sound) Quiet();
+            if (to != sound) Hush();
             stamp = Stamp();
             if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
