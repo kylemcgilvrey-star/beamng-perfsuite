@@ -48,6 +48,17 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Engine sounds, not released yet
+
+- The hub's Sounds page computes loops for idle to redline, on and off the pedal, for the engine and the exhaust (`installer/Sound.cs`), packs them as `mods/hub_engine_sound.zip` (`installer/SoundMod.cs`) and installs that like any other mod.
+- `installer/data/pfsSound.lua` runs in the car and swaps the sound through the functions the game's combustion engine has for that (`initEngineSound`, `initExhaustSound`, `setEngineSoundParameterList`). No car file is changed. If one of them is different in the installed BeamNG, the car keeps its own sound and the log has a line with `pfsSound`.
+- Checked against the Lua of BeamNG 0.41.0.0 on the user's PC: the names and arguments of those functions, the names of the gains, that nothing plays above 0 dB, and that a list of loops has those off the pedal first.
+- The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
+- Idle, up to about 2,000 rpm, is made apart (`SoundMaker.Idle`), in three styles: Deep, Big cam and Open pipe. Its loops are 24 engine cycles long and share the same cycles, so neighbours fade into each other in step.
+- The idle was fitted to measurements of real, openly licensed tailpipe recordings (1982 Z28, 1968 Galaxie, 1975 Firebird, two rally cars): nearly all energy at 50 to 250 Hz, 1 kHz 30 to 40 dB lower, neighbouring cycles 97 % alike in a smooth engine and their level within 3 to 6 %. The recordings are not in the mod or the repository.
+- A car keeps its own sound unless its model was switched on in the F3 menu (`sound.cars`), or all petrol cars were (`sound.every`). Before December 25 every petrol car got the sound. Without saved settings the script leaves all cars alone, so a sound mod that outlives the hub's page does nothing.
+- To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
+
 ## New in 1.9.0, tested automatically only
 
 - The karts (below) are cards on this page now, no longer under New mods. The page's switch counts for them too.

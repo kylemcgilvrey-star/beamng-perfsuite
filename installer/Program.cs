@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file>
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page>
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -21,7 +21,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/update-mods", "/set", "/look", "/export", "/import", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/update-mods", "/set", "/look", "/export", "/import", "/sound", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -80,6 +80,9 @@ namespace PerfSuite.Setup
                     var repo = Releases.RepoFrom(Need()) ?? throw new Exception("That isn't a GitHub project.");
                     var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
                     Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
+                    return true;
+                case "/sound":
+                    MainWindow.Install(g, SoundSpec.Presets.FirstOrDefault(p => p.Name.Is(Need())) ?? throw new Exception("Sounds: " + string.Join(", ", SoundSpec.Presets.Select(p => p.Name))), ui, default);
                     return true;
                 case "/maker":
                     try { foreach (var k in Karts.Online()) ui.Log("kart  " + k.Name + "  " + k.Version); } catch (Exception) { }
@@ -148,6 +151,51 @@ namespace PerfSuite.Setup
             Is(Options.All.Select(o => o.Id).Distinct().Count() == Options.All.Count && Options.All.All(o => Options.Pages.Contains(o.Page) && (o.Default == null || o.Clean(o.Default) == o.Default) && (o.Kind != Kind.Slider || o.Max > o.Min)), "the list of settings");
             var slide = Options.Find("suite:warp.reduction"); var pick = Options.Find("game:GraphicUpscalingQuality");
             Is(slide.Clean("7") == "1" && slide.Clean("\"x\"") == null && slide.Clean("NaN") == null && pick.Clean("0.66") == null && pick.Clean("0.6666") == "0.667" && Options.Find("ray:gi").Clean("1") == null, "values from outside stay within their limits");
+
+            // engine sounds
+            foreach (var spec in SoundSpec.Presets)
+            {
+                var maker = new SoundMaker(spec); var speeds = maker.Speeds();
+                Is(spec.Clean().Cylinders == spec.Cylinders && spec.Clean().Redline == spec.Redline && speeds.First() < 900 && speeds.Last() > spec.Redline && speeds.Zip(speeds.Skip(1), (a, b) => b > a).All(x => x), spec.Name + ": engine speeds");
+                foreach (var part in SoundMaker.Parts)
+                    foreach (var rpm in new[] { speeds.First(), speeds[speeds.Length / 2], speeds.Last() })
+                    {
+                        var x = maker.Loop(part, rpm); var jump = Enumerable.Range(1, x.Length - 1).Max(i => Math.Abs(x[i] - x[i - 1]));
+                        Is(x.All(v => Math.Abs(v) < 0.99f) && x.Max() > 0.05f && Math.Abs(x[0] - x[x.Length - 1]) <= jump, spec.Name + ": " + part + " at " + rpm + " is a loop without a click");
+                    }
+                Is(SoundMaker.BangCounts.Select((n, k) => maker.Bang(k, n - 1)).All(x => x.Max(v => Math.Abs(v)) < 0.99f && x.Take(400).Max(v => Math.Abs(v)) > 0.2f && Math.Abs(x.Last()) < 0.001f), spec.Name + ": bangs start at once and end in silence");
+                double Loud(float[] x, double from, double to) => Math.Sqrt(x.Skip((int)(from * SoundMaker.Rate)).Take((int)((to - from) * SoundMaker.Rate)).Average(v => (double)v * v));
+                Is(Enumerable.Range(0, SoundMaker.BangCounts[1]).Select(i => maker.Bang(1, i)).All(x => Loud(x, 0, 0.03) > 2.5 * Loud(x, 0.08, 0.11)), spec.Name + ": a pop is one short hit");
+                double Swing(int rpm, double cycles) { var x = maker.Loop(SoundMaker.Part.ExhaustOff, rpm); double part = 120.0 / rpm * cycles; var all = Enumerable.Range(0, (int)(x.Length / part / SoundMaker.Rate)).Select(i => Loud(x, i * part, (i + 1) * part)).ToArray(); return all.Max() / all.Min(); }
+                Is(Swing(speeds[1], 0.25) > 1.25 && Swing(speeds.First(r => r > spec.Redline / 2), 1) < 1.15, spec.Name + ": chops at idle and runs smooth above it (" + Swing(speeds[1], 0.25).ToString("0.00") + ", " + Swing(speeds.First(r => r > spec.Redline / 2), 1).ToString("0.00") + ")");
+                // What is left under about 150 Hz at the top of the rev counter.
+                double Bass(int depth) { var deep = spec.Copy(); deep.Depth = depth; double low = 0, low2 = 0; return Math.Sqrt(new SoundMaker(deep).Loop(SoundMaker.Part.ExhaustOn, speeds.Last()).Average(v => { low += 0.021 * (v - low); low2 += 0.021 * (low - low2); return low2 * low2; })); }
+                Is(Bass(100) > 2 * Bass(0), spec.Name + ": depth is heard at the redline too");
+            }
+            for (int i = 0; i < SoundSpec.Idles.Length; i++)
+            {
+                // Two halves of an idle loop: as loud as each other, and not the same sound twice.
+                var x = new SoundMaker(new SoundSpec { Idle = i }).Loop(SoundMaker.Part.ExhaustOff, 750); int half = x.Length / 2;
+                double Sum(Func<int, double> v) => Enumerable.Range(0, half).Sum(v);
+                double a = Math.Sqrt(Sum(k => x[k] * x[k])), b = Math.Sqrt(Sum(k => x[half + k] * x[half + k]));
+                Is(x.Length > 3 * SoundMaker.Rate && Math.Abs(a / b - 1) < 0.15 && Sum(k => x[k] * x[half + k]) / a / b < 0.97 && a / Math.Sqrt(half) > 0.18, SoundSpec.Idles[i] + ": an idle with weight that doesn't repeat");
+            }
+            // The middle of the sound, where half of the energy between 20 Hz and 1 kHz lies below: by size and by exhaust.
+            double Middle(int size, int exhaust)
+            {
+                var x = new SoundMaker(new SoundSpec { Size = size, Exhaust = exhaust }).Loop(SoundMaker.Part.ExhaustOff, 750).Take(SoundMaker.Rate).ToArray(); double sum = 0, all = 0;
+                for (int hz = 25; hz < 1000; hz += 5)
+                {
+                    double c = 0, s = 0, turn = 2 * Math.PI * hz / SoundMaker.Rate;
+                    for (int i = 0; i < x.Length; i += 4) { c += x[i] * Math.Cos(turn * i); s += x[i] * Math.Sin(turn * i); }
+                    var e = Math.Sqrt(c * c + s * s); sum += hz * e; all += e;
+                }
+                return sum / all;
+            }
+            Is(Middle(8500, 3) * 1.15 < Middle(5000, 3) && Middle(5000, 3) * 1.15 < Middle(2000, 3), "a bigger engine sounds lower");
+            Is(Middle(5000, 0) * 1.1 < Middle(5000, 4), "a short open exhaust sounds brighter than the stock one");
+            Is(new SoundSpec { Name = " ", Cylinders = 7, Redline = 1, Rasp = -5, Boom = 900 }.Clean() is SoundSpec odd && odd.Name.Length > 0 && (odd.Cylinders == 6 || odd.Cylinders == 8) && odd.Redline == 5000 && odd.Rasp == 0 && odd.Boom == 100, "a sound from outside stays within its limits");
+            Is(SoundSpec.Presets.Select(SoundMod.Key).Distinct().Count() == SoundSpec.Presets.Length && SoundMod.Place(SoundSpec.Presets[3]) == 4 && SoundMod.Place(new SoundSpec { Growl = 5 }) == 0 && SoundMod.All(new SoundSpec { Growl = 5 }).Last().Name == SoundMod.Own, "every sound has its own folder and place");
 
             // ini
             var ini = new List<string> { "[A]", "x=1", "", "[B]", "x=2" };

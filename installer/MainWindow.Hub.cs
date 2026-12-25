@@ -24,7 +24,7 @@ namespace PerfSuite.Setup
         readonly DispatcherTimer saving = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         readonly DispatcherTimer around = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         Grid last;   // the page in the sidebar the user is on; steps like downloads come back to it
-        Grid[] Pages => new[] { start, mods, maker, fresh, options, home, files, mp, busy, dlss, steam, done, ask };
+        Grid[] Pages => new[] { start, mods, maker, fresh, sound, options, home, files, mp, busy, dlss, steam, done, ask };
         bool Installed => sample || (game != null && File.Exists(game.In(Manifest.Name)));
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -39,10 +39,10 @@ namespace PerfSuite.Setup
 
         void Mark()
         {
-            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navMaker, maker), (navFresh, fresh), (navOptions, options), (navMp, mp), (navHome, home) })
+            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navMaker, maker), (navFresh, fresh), (navSound, sound), (navOptions, options), (navMp, mp), (navHome, home) })
             {
                 b.Tag = p == last ? "on" : null;
-                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == maker);
+                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == maker || p == sound);
             }
         }
 
@@ -51,7 +51,7 @@ namespace PerfSuite.Setup
             if (running != null || !Flush()) return;
             if (o != navMaker) madeSaid = null;
             walking = false;
-            Show(o == navStart ? start : o == navMods ? mods : o == navMaker ? maker : o == navFresh ? fresh : o == navOptions ? options : o == navMp ? mp : home);
+            Show(o == navStart ? start : o == navMods ? mods : o == navMaker ? maker : o == navFresh ? fresh : o == navSound ? sound : o == navOptions ? options : o == navMp ? mp : home);
         }
 
         // Changes when the game, or anyone else, changed what the pages show. Otherwise coming back to the window leaves them alone.
@@ -61,12 +61,14 @@ namespace PerfSuite.Setup
         async void Show(Grid to)
         {
             last = to;
+            if (to != sound) Hush();
             stamp = Stamp();
             if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
             else if (to == mods) await ShowMods();
             else if (to == maker) ShowMaker();
             else if (to == fresh) await ShowFresh();
+            else if (to == sound) ShowSound();
             else if (to == options) ShowOptions();
             else if (to == mp) ShowMp();
             else { Go(home); await Recheck(); }
@@ -271,10 +273,10 @@ namespace PerfSuite.Setup
                 s.ValueChanged += (x, e) => { var v = Math.Max(o.Min, Math.Min(o.Max, Math.Round(s.Value / o.Step) * o.Step)); value.Text = o.Show(v); Change(o, Option.Raw(v)); };
                 right = Side(s, value);
             }
-            else if (o.Choices.Length > 6)
+            else if (o.Choices.Length > 6 || o.Choices.Sum(c => c[1].Length) > 50)
             {
                 var at = Array.FindIndex(o.Choices, c => c[0] == now);
-                var name = new TextBlock { Text = at < 0 ? "?" : o.Choices[at][1], Width = 90, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var name = new TextBlock { Text = at < 0 ? "?" : o.Choices[at][1], Width = o.Choices.Max(c => c[1].Length) > 12 ? 140 : 90, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 void Step(int by) { at = (at + by + o.Choices.Length) % o.Choices.Length; name.Text = o.Choices[at][1]; Change(o, o.Choices[at][0]); }
                 right = Side(Small("\u2039", () => Step(at < 0 ? 1 : -1), "Previous"), name, Small("\u203A", () => Step(1), "Next"));
             }
@@ -627,7 +629,8 @@ namespace PerfSuite.Setup
                 made = new List<MakerMod> { K("Canyon trails", "A rocky map with slow, steep trails", "v1.2", 0, null, 48), K("Trail truck", "A light crawler with long arms", "v2.0", 3, "v1.4", 312), K("Workshop lights", "Work lights to put next to the car", "v1.0", 40, "v1.0", 95) };
                 fresher = new HashSet<string> { made[0].Mark }; notesOpen.Add(made[0].Repo); madeAt = DateTime.Today.AddHours(12); MadeChanged();
                 Show(maker); shot("17-maker"); made = null; karts.Clear(); fresher.Clear(); notesOpen.Clear(); MadeChanged();
-                game = g; foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
+                tone = SoundSpec.Presets[0].Copy(); game = g; Show(sound); shot("18-sounds");
+                foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }
             finally { game = had; set = null; try { Directory.Delete(tmp, true); } catch (Exception) { } }
         }

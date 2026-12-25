@@ -225,6 +225,7 @@
             </StackPanel>
           </Button>
           <Button x:Name="navFresh" Style="{StaticResource Nav}" Content="New mods" Click="Navigate"/>
+          <Button x:Name="navSound" Style="{StaticResource Nav}" Content="Sounds" Click="Navigate"/>
           <Button x:Name="navOptions" Style="{StaticResource Nav}" Content="Settings" Click="Navigate"/>
           <Button x:Name="navMp" Style="{StaticResource Nav}" Content="Multiplayer" Click="Navigate"/>
           <Button x:Name="navHome" Style="{StaticResource Nav}" Content="Setup and updates" Click="Navigate"/>
@@ -314,6 +315,19 @@
         <DockPanel Grid.Row="2">
           <Button Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="34" Margin="8,0,0,0" Content="Follow" Click="Follow"/>
           <TextBox x:Name="followName" Style="{StaticResource Field}" Tag="Link to a mod's GitHub project, or owner/name. Follow only projects you trust"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- engine sounds -->
+      <Grid x:Name="sound" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel><TextBlock Style="{StaticResource H1}" Text="Engine sound"/><TextBlock x:Name="soundText" Style="{StaticResource Sub}"/></StackPanel>
+        <WrapPanel x:Name="soundPresets" Grid.Row="1" Margin="0,14,0,0"/>
+        <ScrollViewer x:Name="soundScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,6,0,12" Focusable="False"><StackPanel x:Name="soundRows"/></ScrollViewer>
+        <DockPanel Grid.Row="3" LastChildFill="False">
+          <Button x:Name="soundGo" Style="{StaticResource Main}" Content="Put it in the game" Click="UseSound"/>
+          <Button x:Name="soundListen" Style="{StaticResource Plain}" Height="48" MinWidth="130" Margin="12,0,0,0" Content="Listen" Click="Listen"/>
+          <Button Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="48" Content="Save as a mod" Click="SaveSound"/>
         </DockPanel>
       </Grid>
 

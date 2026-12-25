@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -345,6 +345,26 @@ MPCoreNetwork = { isMPSession = function() return true end } run(0.05) MPCoreNet
 check(#activated == 0, 'a mod the user had switched off stays off')
 core_modmanager = oldManager tick(3)
 
+-- engine sound
+do
+  local told = {}
+  be = { queueAllObjectLua = function(_, s) assert(loadstring(s)) told[#told + 1] = s end }
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'sound') draw() check(said('no engine sound yet'), 'without a sound the menu says where to make one')
+  pfs_core.set('sound', 'volume', 0.5) check(#told == 0, 'and nothing is sent')
+  files['/art/sound/pfs/sound.json'] = { sounds = { { name = 'Test V8' }, { name = 'Test Six' } } }
+  slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
+  clicks['>'] = true draw() check(#told == 2 and told[2]:find('pick = 2', 1, true), 'another engine is picked')
+  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 2, 'other settings don\'t')
+  check(told[2]:find('every = false, cars = ""', 1, true), 'cars keep their own sound at first')
+  be.getPlayerVehicle = function() return { getJBeamFilename = function() return 'etk800' end } end
+  pfs_sound.give('pickup', true) pfs_sound.give('etk800', true) pfs_sound.give('etk800', true)
+  check(pfs_core.get('sound', 'cars') == '|pickup|etk800|' and pfs_sound.has('etk800') and not pfs_sound.has('etk'), 'a car is switched on once')
+  check(pfs_sound.model() == 'etk800' and told[#told]:find('|pickup|etk800|', 1, true), 'and told') draw() check(said('Use it in this car') or said('Other cars'), 'the menu has it')
+  pfs_sound.give('pickup', false) pfs_sound.give('etk800', false) check(pfs_core.get('sound', 'cars') == '', 'and off again')
+  pfs_core.set('sound', 'cars', 'x" os.exit()') check(pfs_core.get('sound', 'cars') == '', 'nothing but names gets through')
+  be = nil
+end
+
 -- keys and menu
 pfs_menu.setOpen(false) run(1)
 im_f3 = true pfs_main.onUpdate(0.05, 0.05, 0.05) pfs_main.toggleMenu('key') im_f3 = false
@@ -369,7 +389,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 11, 'all eleven parts are loaded')
+check(count == 12, 'all twelve parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'

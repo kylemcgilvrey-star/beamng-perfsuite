@@ -486,6 +486,37 @@ local function tabOverlay()
   muted('Rendered counts the frames the game draws. Shown adds the generated ones.')
 end
 
+local function tabSound()
+  local c = C()
+  heading('Engine sound')
+  local sounds = extensions.pfs_sound.installed()
+  if not sounds then text('There is no engine sound yet. Close the game, open BeamNG Mods Hub and make one under Sounds.', WARN) return end
+  local on = check('sndon', 'Sounds from the hub', c.get('sound', 'enabled'), 'Off gives every car its own sound back')
+  if on ~= nil then c.set('sound', 'enabled', on) end
+  local model, every = extensions.pfs_sound.model(), c.get('sound', 'every')
+  if model and not every then
+    local this = check('sndthis', 'Use it in this car', extensions.pfs_sound.has(model), 'For every car of this model: ' .. model)
+    if this ~= nil then extensions.pfs_sound.give(model, this) end
+  end
+  local names = {}
+  for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
+  local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
+  if p then c.set('sound', 'pick', p) end
+  local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 100, '%.0f%%')
+  if v then c.set('sound', 'volume', step(v, 5) / 100) end
+  heading('Pops and bangs')
+  v = slider('sndpops', 'How many', c.get('sound', 'pops') * 100, 0, 100, '%.0f%%', 'Off the pedal, on upshifts and at the limiter. 0 is none')
+  if v then c.set('sound', 'pops', step(v, 5) / 100) end
+  v = slider('sndbangs', 'How loud', c.get('sound', 'bangs') * 100, 0, 200, '%.0f%%')
+  if v then c.set('sound', 'bangs', step(v, 5) / 100) end
+  heading('Cars')
+  every = check('sndevery', 'In every petrol car', every, 'Off leaves every car its own sound, except those you switch on')
+  if every ~= nil then c.set('sound', 'every', every) end
+  local d = check('snddiesel', 'Diesels too', c.get('sound', 'diesel'))
+  if d ~= nil then c.set('sound', 'diesel', d) end
+  muted('Other cars, electric cars and traffic keep their own sound.')
+end
+
 local function tabHelp()
   local c, s = C(), S()
   heading('Setup check')
@@ -518,7 +549,7 @@ local function tabHelp()
 end
 
 local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'rt', 'Ray tracing', nil, tabRt }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
-  { 'overlay', 'Stats', nil, tabOverlay }, { 'help', 'Help', nil, tabHelp } }
+  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'help', 'Help', nil, tabHelp } }
 M.TABS = TABS
 
 function M.render(dt)
@@ -542,7 +573,7 @@ function M.render(dt)
       im.SameLine(im.GetWindowWidth() - 78 * scale)
       if im.Button('Close##pfsclose') then open = false end
       local tab = C().get('menu', 'tab')
-      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3] }, tab), choice('tabs2', { TABS[4], TABS[5], TABS[6] }, tab)
+      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3] }, tab), choice('tabs2', { TABS[4], TABS[5], TABS[6], TABS[7] }, tab)
       p = p or q
       if p then C().set('menu', 'tab', p); tab = p end
       for _, t in ipairs(TABS) do if t[1] == tab then t[4]() end end
