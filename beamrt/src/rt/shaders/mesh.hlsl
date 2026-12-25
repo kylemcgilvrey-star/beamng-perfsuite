@@ -38,3 +38,23 @@ void indices(uint2 g : SV_DispatchThreadID) {
     b_BRT_B_INDEX[at + 0] = a; b_BRT_B_INDEX[at + 1] = one ? c : a; b_BRT_B_INDEX[at + 2] = one ? b : a;
     b_BRT_B_INDEX[at + 3] = two ? b : a; b_BRT_B_INDEX[at + 4] = two ? c : a; b_BRT_B_INDEX[at + 5] = two ? d : a;
 }
+
+// How broken up the picture is. Between leaves the mesh above catches another leaf every frame, so shadows from there flicker.
+// On a flat surface 1/distance has no second difference; an edge of something solid is one line of pixels, foliage is edges all over.
+[numthreads(8, 8, 1)]
+void fray(uint2 tile : SV_DispatchThreadID) {
+    if (any(tile * 8 >= F.size.xy)) return;
+    SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK); UAV2(float, BRT_T_FRAY);
+    int2 last = int2(F.size.xy) - 1;
+    uint broken = 0;
+    for (uint i = 0; i < 32; ++i) {   // every other pixel, like a chessboard
+        int2 p = clamp(int2(tile * 8 + uint2((i % 4) * 2 + (i / 4 & 1), i / 4)), 1, last - 1);
+        uint m = t_BRT_T_MASK.Load(int3(p, 0));
+        if (m >= 1 && m <= BRT_VEHICLES) continue;
+        float c = 1 / t_BRT_T_LINEAR.Load(int3(p, 0));
+        float2 d = float2(1 / t_BRT_T_LINEAR.Load(int3(p - int2(1, 0), 0)) + 1 / t_BRT_T_LINEAR.Load(int3(p + int2(1, 0), 0)),
+                          1 / t_BRT_T_LINEAR.Load(int3(p - int2(0, 1), 0)) + 1 / t_BRT_T_LINEAR.Load(int3(p + int2(0, 1), 0)));
+        broken += any(abs(d - 2 * c) > 0.012 * c) ? 1 : 0;
+    }
+    u_BRT_T_FRAY[tile] = smoothstep(0.25, 0.5, broken / 32.0);
+}

@@ -66,4 +66,9 @@ struct Status {
 };
 Status status();
 
+// For the report: what came by since the split screen began, and the last lines of the log.
+enum class Seen { upscaled, present, marker, present_marker, tag, constants, options, count };
+void seen(Seen what);
+std::string facts();
+
 }  // namespace r2w::split

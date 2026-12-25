@@ -281,6 +281,9 @@ int main(int argc, char** argv) {
         split::on_present_start(uint32_t(1000 + n));
         split::on_present(queue, back);
         check(!runs(A) && !runs(B) && seen[theirs].options.mode == sl::DLSSGMode::eOn && !split::active(), "afterwards the mod has its frame generation back");
+        const std::string facts = split::facts();
+        check(facts.find("functions found") != std::string::npos && facts.find("DLSS 0.0") == std::string::npos && facts.find("split screen: frame generation for 2 views") != std::string::npos, "the report holds the counts and the log");
+        std::printf("%s\n", facts.substr(0, facts.find('\n')).c_str());
         check(!split::on_options(sl::ViewportHandle(theirs), mod, instead), "and its options pass again");
     }
     refuse = 5;

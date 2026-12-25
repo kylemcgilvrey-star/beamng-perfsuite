@@ -4,7 +4,7 @@ struct Box { float4 centre, half_size, colour, moved; };   // half_size.w: 1 for
 cbuffer C : register(b0) {
     float4 size, jitter;                     // width, height, near, far; jitter x, y
     float4 pos, right, up, fwd, ppos, pright, pup, pfwd, sun;   // right.w, up.w: tangents
-    float4 mode;                             // x: box count, y: motion sign, z: 1 at night, w: 1 with a mountain
+    float4 mode;                             // x: box count, y: motion sign, z: 1 at night, w: 1 with a mountain, 2 with trees and grass in the wind
     Box box[8];
 };
 RWTexture2D<float4> colour : register(u0);
@@ -17,6 +17,18 @@ float3 sky(float3 d) { return mode.z > 0 ? float3(0.004, 0.005, 0.01) : lerp(flo
 float ground(float2 p) {
     float k = saturate((p.y - 60) / 40);
     return max(p.y - 60, 0) * 0.45 + k * (9 * sin(p.x * 0.045) * sin(p.y * 0.05 + 1) + 3 * abs(sin(p.x * 0.21 + p.y * 0.13)) + 1.5 * abs(sin(p.x * 0.63 - p.y * 0.71)) + 0.4 * sin(p.x * 2.1 + p.y * 1.7));
+}
+
+// Leaves and blades: upright cards one behind the other with holes in them, swaying. As in most games the wind isn't in the motion vectors.
+uint mix_(uint a) { a ^= a >> 16; a *= 0x7feb352du; a ^= a >> 15; a *= 0x846ca68bu; return a ^ (a >> 16); }
+bool leaf(float2 q, uint card) {
+    if (q.y < 0 || q.y > 5) return false;
+    bool grass = q.y < 0.5, tree = q.y > 1.8 && abs(frac(q.x / 7 + 0.37 * card) - 0.5) < 0.36;
+    if (!grass && !tree) return false;
+    q.x += 0.05 * q.y * sin(0.7 * jitter.z + card);
+    int2 c = int2(floor(q / (grass ? float2(0.03, 0.5) : float2(0.09, 0.07))));
+    uint h = mix_(uint(c.x * 73856093) ^ uint(c.y * 19349663) ^ (card * 83492791));
+    return grass ? h % 3 == 0 && q.y < 0.15 + 0.35 * ((h >> 8) % 100) / 100 : h % 5 < 2;
 }
 
 [numthreads(8, 8, 1)]
@@ -35,7 +47,12 @@ void main(uint2 p : SV_DispatchThreadID) {
             n = near == lo.x ? float3(-sign(d.x), 0, 0) : near == lo.y ? float3(0, -sign(d.y), 0) : float3(0, 0, -sign(d.z));
         }
     }
-    if (mode.w > 0) {
+    if (mode.w == 2 && d.y > 1e-4) for (uint k = 0; k < 14; ++k) {
+        float at_ = (5 + 0.7 * k - pos.y) / d.y;
+        float3 q = pos.xyz + d * at_;
+        if (at_ > 0 && at_ < t && leaf(q.xz, k)) { t = at_; n = normalize(float3(0, -0.6, 0.8)); alb = float3(0.08, 0.16, 0.05); moved = 0; gloss = 0; }
+    }
+    if (mode.w == 1) {
         float a = 2, b = 2;
         for (uint k = 0; k < 400 && b < 1500; ++k) { float3 q = pos.xyz + d * b; if (q.z < ground(q.xy)) break; a = b; b += max(0.15, 0.4 * (q.z - ground(q.xy))) + b * 0.001; }
         float3 e = pos.xyz + d * b;
@@ -56,7 +73,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float w = dot(e, pfwd.xyz);
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
     float lit = 1;   // the mountain's own shadow, as the game would draw it
-    if (mode.w > 0 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
+    if (mode.w == 1 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
     float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z);
     if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
     float3 c = alb * light;

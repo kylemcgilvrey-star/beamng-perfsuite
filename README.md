@@ -60,8 +60,8 @@ every player's view is upscaled and gets generated frames, and why not when some
 - Frame Warp and ray tracing rest in split screen, because both follow a single camera.
 - Vulkan has no frame generation: Zip's mod and the suite's add-ons only work on DirectX 12.
 
-This is new and hasn't run in the real game yet. If it doesn't start, F3, Help, *Run diagnostics* and `ReShade.log` in `Bin64` say
-where it stopped.
+Frame generation in split screen doesn't work in the real game yet; upscaling is separate from it. F3, DLSS has a button that copies a
+report saying where it stopped.
 
 ## Which cards
 

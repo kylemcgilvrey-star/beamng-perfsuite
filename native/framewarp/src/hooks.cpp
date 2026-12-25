@@ -1078,11 +1078,13 @@ bool for_split(const void* viewport) {
 }
 
 int hk_set_tag(const void* viewport, const void* tags, uint32_t count, void* cmd) {
+    split::seen(split::Seen::tag);
     if (for_split(viewport)) return g_set_tag_orig(viewport, tags, count, cmd);
     handle_tags(viewport, tags, count, cmd, false, 0, true);
     return g_set_tag_orig(viewport, tags, count, cmd);
 }
 int hk_set_tag_for_frame(const void* frame, const void* viewport, const void* tags, uint32_t count, void* cmd) {
+    split::seen(split::Seen::tag);
     if (for_split(viewport)) return g_set_tag_frame_orig(frame, viewport, tags, count, cmd);
     uint32_t index = 0;
     const bool has_index = token_index(frame, index);
@@ -1399,6 +1401,7 @@ void handle_constants(const void* values, const void* frame, const void* viewpor
 }
 
 int hk_set_constants(const void* values, const void* frame, const void* viewport) {
+    split::seen(split::Seen::constants);
     if (!for_split(viewport)) handle_constants(values, frame, viewport);
     return g_set_constants_orig(values, frame, viewport);
 }
@@ -1432,6 +1435,8 @@ int hk_set_options(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& o
 }
 // The start of a present, with its frame number and on its thread: the moment to hand over the views.
 void frame_marker(uint32_t marker, const void* frame) {
+    split::seen(split::Seen::marker);
+    if (marker == 4) split::seen(split::Seen::present_marker);
     uint32_t index = 0;
     if (marker == 4 /* ePresentStart */ && token_index(frame, index)) split::on_present_start(index);
 }

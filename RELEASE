@@ -5,11 +5,12 @@ Split screen: upscaling and frame generation for every player. For BeamNG.drive 
 
 - **Upscaling:** every player's view follows the upscaler, quality and sharpness you pick, also when you change them during split screen
 - **Frame generation:** every player's view gets its own, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
-- **F3, DLSS tab:** says whether it runs in split screen, and why not when it doesn't
+- **F3, DLSS tab:** says whether it runs in split screen, and why not when it doesn't, with a report to copy
+- **Ray tracing:** shadows on trees and grass no longer flicker
 
 **Good to know**
 
-- Frame generation in split screen has not run in the real game yet. It was tested with stand-ins for the game and for NVIDIA's part.
+- Frame generation in split screen doesn't work in the real game yet. If you try it, please send the report from F3, DLSS.
 - Frame Warp and ray tracing rest in split screen: both follow a single camera.
 - On Vulkan, upscaling follows in split screen too. There is no frame generation on Vulkan.
 - The program isn't signed yet, so Chrome and Windows warn about it: in Chrome pick Keep, in Windows More info, then Run anyway. Compare it with `SHA256.txt` if in doubt.

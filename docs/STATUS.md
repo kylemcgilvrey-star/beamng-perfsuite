@@ -48,6 +48,11 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.8.1, tested automatically only
+
+- BeamRT 0.4.2: no flickering shadows on plants. The user saw it in 1.8.0; it was reproduced in the self-test. See `beamrt/CHANGELOG.md`.
+- **Frame generation in split screen did not work in the game** in 1.8.0 (user's report, cause not known yet). F3, DLSS now names more causes and has a button that copies a report with what the add-on saw.
+
 ## New in 1.8.0, tested automatically only
 
 - Split screen, upscaling: the game copies the upscaler to the players' views only when it builds them. The F3 mod keeps them in step with the main view (`mod/lua/ge/extensions/pfs/split.lua`), on every renderer.

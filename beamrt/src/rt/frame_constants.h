@@ -96,15 +96,16 @@ struct FrameConstants {
 #define BRT_T_OUTPUT 14
 #define BRT_T_LIGHT_NEW 15   // indirect light averaged over time, at GI resolution, w: distance. Only bounces read it
 #define BRT_T_LIGHT_OLD 16   // the same from the last frame
-#define BRT_T_COUNT 17
-#define BRT_B_VERTEX 17
-#define BRT_B_INDEX 18
-#define BRT_B_KEYS 19
-#define BRT_B_GEOM 20
-#define BRT_B_LIGHT 21
-#define BRT_B_AABB 22
-#define BRT_B_PROBE 23
-#define BRT_B_COUNT 24
+#define BRT_T_FRAY 17       // per 8 x 8 pixels: 1 where leaves, grass or wire break the picture up, 0 on solid things
+#define BRT_T_COUNT 18
+#define BRT_B_VERTEX 18
+#define BRT_B_INDEX 19
+#define BRT_B_KEYS 20
+#define BRT_B_GEOM 21
+#define BRT_B_LIGHT 22
+#define BRT_B_AABB 23
+#define BRT_B_PROBE 24
+#define BRT_B_COUNT 25
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

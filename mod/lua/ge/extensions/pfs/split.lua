@@ -179,10 +179,26 @@ function M.report()
   if M.pictures() == 0 then return 'Split screen: frame generation is off.', nil end
   if M.views > MAX then return 'Split screen: frame generation takes up to ' .. MAX .. ' players.', false end
   if not s.warp then return 'Split screen: frame generation needs the Frame Warp add-on, and it isn\'t running. It needs Direct3D 12.', false end
+  if M.error then return 'Split screen: the game\'s views can\'t be read. Copy the report and send it.', false end
   local sp = s.warp.split
   if type(sp) ~= 'table' then return 'Split screen: frame generation needs a newer Frame Warp add-on. Run the installer again.', false end
   if sp.running then return string.format('Split screen: %dx for each of %d players.', (tonumber(sp.pictures) or 0) + 1, M.views), true end
   return 'Split screen: ' .. tostring(sp.state ~= '' and sp.state or 'starting') .. '.', false
+end
+
+-- Everything needed to find out why it doesn't run, as text for the clipboard.
+function M.details()
+  local c, s = C(), extensions.pfs_status
+  local sp = s.warp and s.warp.split or {}
+  local g = game()
+  local out = { string.format('Suite %s, BeamNG %s, Frame Warp %s, renderer %s', tostring(c.VERSION), tostring(beamng_versionb or beamng_version), tostring(s.warp and s.warp.version), tostring(s.suite and s.suite.api)),
+    string.format('Views %d, upscaled %s, frame generation %s, upscaler %s, HDR %s', M.views, tostring(M.upscaled), tostring(c.zip('fg')), tostring(c.game('GraphicAntialiasType')), tostring(c.hdrOn())),
+    'Menu: ' .. tostring(M.report()), 'State: ' .. tostring(sp.state), 'Facts: ' .. tostring(sp.facts), 'Script error: ' .. tostring(M.error) }
+  local shared
+  pcall(function() shared = g.isSharedView and g.isSharedView() end)
+  out[#out + 1] = string.format('Game: script %s, shared view %s', tostring(g ~= nil), tostring(shared))
+  if s.zip then for _, k in ipairs({ 'version', 'generated', 'presents', 'outputFps' }) do out[#out + 1] = 'Mod ' .. k .. ': ' .. tostring(s.zip[k]) end end
+  return table.concat(out, '\n')
 end
 
 return M

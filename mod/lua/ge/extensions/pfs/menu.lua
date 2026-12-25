@@ -137,6 +137,9 @@ local function frameGen()
     local split, good = extensions.pfs_split.report()
     if split then
       text(split, good and GOOD or good == false and WARN or MUTED)
+      if im.Button('Copy split screen report##split') then
+        say(pcall(im.SetClipboardText, extensions.pfs_split.details()) and 'Copied. Paste it where you want to send it.' or 'Couldn\'t copy it.')
+      end
       if c.hdrOn() and not good and im.Button('Turn off HDR##hdr') then c.setGame('GraphicHDREnabled', false) end
     elseif s.fg.state == 'working' then
       text(string.format('Working: %dx asked, %.1fx made. %.0f fps rendered, %.0f shown.', fg, s.fg.multiplier or fg,

@@ -7,6 +7,7 @@
 #include <sl_dlss_g.h>
 
 #include <atomic>
+#include <cstdarg>
 #include <mutex>
 #include <vector>
 
@@ -108,10 +109,30 @@ struct Theirs { bool seen = false, known = false; uint32_t viewport = 0; sl::DLS
 std::atomic<uint32_t> g_their_viewport{~0u};
 int64_t g_marker_at = 0;
 
+// What happened lately, for the report the player can copy (F3, DLSS).
+std::mutex g_lines_mutex;
+std::vector<std::string> g_lines;
+void note(Log level, const char* format, ...) {
+    char b[512];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(b, sizeof(b), format, args);
+    va_end(args);
+    logf(level, "%s", b);
+    std::lock_guard<std::mutex> lock(g_lines_mutex);
+    if (g_lines.size() >= 24) g_lines.erase(g_lines.begin());
+    g_lines.push_back(b);
+}
+
+// How often each thing the frame generation needs has happened since the split screen began.
+std::atomic<uint32_t> g_counts[int(Seen::count)];
+std::atomic<int64_t> g_since{0};
+struct Refused { unsigned size = 0, buffers = 0, width = 0, height = 0; } g_refused;
+
 void say(const std::string& s) {
     if (g_status.state == s) return;
     g_status.state = s;
-    logf(Log::info, "split screen: %s", s.empty() ? "over" : s.c_str());
+    note(Log::info, "split screen: %s", s.empty() ? "over" : s.c_str());
 }
 
 template <class T> void drop(T*& p) { if (p) p->Release(); p = nullptr; }
@@ -132,7 +153,7 @@ bool compile(ID3D12Device* dev, const char* entry, ID3D12PipelineState** out) {
     if (!fn) return false;
     ID3DBlob *code = nullptr, *errors = nullptr;
     const HRESULT hr = fn(kShader, sizeof(kShader) - 1, "split", nullptr, nullptr, entry, "cs_5_1", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
-    if (FAILED(hr)) logf(Log::error, "split screen: shader %s: %s", entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no compiler");
+    if (FAILED(hr)) note(Log::error, "split screen: shader %s: %s", entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no compiler");
     if (errors) errors->Release();
     if (FAILED(hr)) return false;
     D3D12_COMPUTE_PIPELINE_STATE_DESC d{};
@@ -356,7 +377,7 @@ void judge() {
     }
     g_known = true;
     for (Fed& f : g_last) f.valid = false;
-    logf(Log::info, "split screen:%s; %s", text.c_str(), ways == 1 ? "only one way fits the sizes" : margin < 0.15f ? "the views look alike, this is the best guess" : "found by comparing the pictures");
+    note(Log::info, "split screen:%s; %s", text.c_str(), ways == 1 ? "only one way fits the sizes" : margin < 0.15f ? "the views look alike, this is the best guess" : "found by comparing the pictures");
 }
 
 sl::DLSSGOptions wanted(int pictures) {
@@ -386,7 +407,7 @@ void stop() {
         if (!g_theirs.known) { back.mode = g_packet.pictures ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff; back.numFramesToGenerate = uint32_t(std::max(1, g_packet.pictures)); }
         g_api.options(sl::ViewportHandle(g_theirs.viewport), back);
     }
-    logf(Log::info, "split screen: frame generation for %d views ended", g_fed_views);
+    note(Log::info, "split screen: frame generation for %d views ended", g_fed_views);
     g_feeding = false;
     g_fed_views = 0;
     g_told = -1;
@@ -477,7 +498,7 @@ void feed(uint32_t index) {
     if (!g_have_api) { say("frame generation isn't loaded; it needs Zip's DLSS mod, DirectX 12 and frame generation on when the game starts"); return; }
     const std::string key = layout_of(p);
     if (key != g_layout_key || p.hold) {   // the views or the window are being rebuilt
-        if (key != g_layout_key) { logf(Log::info, "split screen: %d views in %s", p.count, key.c_str()); forget(); }
+        if (key != g_layout_key) { note(Log::info, "split screen: %d views in %s", p.count, key.c_str()); forget(); }
         g_layout_key = key;
         g_quiet_until = qpc_now() + qpc_freq();
         stop();
@@ -497,7 +518,9 @@ void feed(uint32_t index) {
     const int n = live(slots);
     if (n < count) {
         if (ms_since(g_fed_at) > 500) stop();
-        say(n ? "waiting for DLSS in every view" : "no view runs DLSS; pick DLSS or DLAA as the upscaler");
+        const std::string size = std::to_string(g_refused.width) + "x" + std::to_string(g_refused.height);
+        say(n ? "DLSS runs in " + std::to_string(n) + " of " + std::to_string(count) + " views" : g_refused.buffers ? "DLSS runs, but its depth or motion can't be read" :
+            g_refused.size ? "DLSS runs at " + size + ", which is no view's size" : "no view runs DLSS; pick DLSS or DLAA as the upscaler");
         return;
     }
     if (!g_known) { say("finding out which picture belongs to which player"); return; }
@@ -518,7 +541,7 @@ void feed(uint32_t index) {
         if (g_theirs.seen) { sl::DLSSGOptions off{}; g_api.options(sl::ViewportHandle(g_theirs.viewport), off); }
         for (int i = 0; i < count; ++i)
             if (const int r = g_api.options(sl::ViewportHandle(kFirstViewport + uint32_t(i)), o)) {
-                logf(Log::warning, "split screen: Streamline refused frame generation for view %d (%d)", views[i] + 1, r);
+                note(Log::warning, "split screen: Streamline refused frame generation for view %d (%d)", views[i] + 1, r);
                 g_feeding = true; g_fed_views = i;
                 stop();
                 g_quiet_until = qpc_now() + 5 * qpc_freq();
@@ -528,12 +551,12 @@ void feed(uint32_t index) {
         g_feeding = true;
         g_fed_views = count;
         g_told = int(o.mode) * 100 + int(o.numFramesToGenerate);
-        logf(Log::info, "split screen: frame generation for %d views, mode %d, %u pictures between two", count, int(o.mode), o.numFramesToGenerate);
+        note(Log::info, "split screen: frame generation for %d views, mode %d, %u pictures between two", count, int(o.mode), o.numFramesToGenerate);
     }
     int bad = 0;
     for (int i = 0; i < count && !bad; ++i) bad = feed_view(i, *token, p, views[i], *pick[i]);
     if (bad) {
-        if (++g_fail == 1 || g_fail == 100) logf(Log::warning, "split screen: Streamline refused %s of a view (%d), %d times", bad < 2000 ? "the buffers" : "the camera", bad % 1000, g_fail);
+        if (++g_fail == 1 || g_fail == 100) note(Log::warning, "split screen: Streamline refused %s of a view (%d), %d times", bad < 2000 ? "the buffers" : "the camera", bad % 1000, g_fail);
         if (g_fail > 100) { stop(); g_quiet_until = qpc_now() + 10 * qpc_freq(); g_fail = 0; }
         return;
     }
@@ -560,10 +583,11 @@ void set_api(const Api& api) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_api = api;
     g_have_api = api.new_token && (api.tag_for_frame || api.tag) && api.constants && api.options;
-    if (g_have_api) logf(Log::info, "split screen: Streamline's frame generation found, up to %u views (0: it doesn't say)", api.max_viewports);
+    if (g_have_api) note(Log::info, "split screen: Streamline's frame generation found, up to %u views (0: it doesn't say)", api.max_viewports);
 }
 bool has_api() { return g_have_api; }
 bool own_call() { return t_own; }
+void seen(Seen what) { if (!t_own && g_on) ++g_counts[int(what)]; }
 void note_viewport(uint32_t id) { if (!t_own) g_their_viewport = id; }
 bool active() { return g_on.load() && ms_since(g_packet_at.load()) < 500; }
 
@@ -571,18 +595,29 @@ void on_packet(const pfs::SplitPacket& packet) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_packet = packet;
     g_packet_at = qpc_now();
-    g_on = packet.on && packet.count > 0;
+    const bool on = packet.on && packet.count > 0;
+    if (on && !g_on) { for (auto& c : g_counts) c = 0; g_since = qpc_now(); g_refused = {}; }
+    g_on = on;
 }
 
 void on_upscaled(ID3D12GraphicsCommandList* list, const Upscaled& u) {
     if (!active() || !list || !u.handle) return;
+    seen(Seen::upscaled);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_packet.pictures || !g_have_api) return;
     const auto type = list->GetType();
     if (type != D3D12_COMMAND_LIST_TYPE_DIRECT && type != D3D12_COMMAND_LIST_TYPE_COMPUTE) return;
     bool any = false;
     for (int i = 0; i < g_packet.count; ++i) any = any || (std::abs(g_packet.view[i].w - int(u.out_width)) <= 2 && std::abs(g_packet.view[i].h - int(u.out_height)) <= 2 && shown(g_packet.view[i]));
-    if (!any || !usable(u.depth, u.depth_x, u.depth_y, u.width, u.height) || !usable(u.motion, u.motion_x, u.motion_y, u.motion_width, u.motion_height)) return;
+    if (!any) { ++g_refused.size; g_refused.width = u.out_width; g_refused.height = u.out_height; return; }
+    if (!usable(u.depth, u.depth_x, u.depth_y, u.width, u.height) || !usable(u.motion, u.motion_x, u.motion_y, u.motion_width, u.motion_height)) {
+        if (!g_refused.buffers++) {
+            const auto d = desc_of(u.depth), m = desc_of(u.motion);
+            note(Log::warning, "split screen: can't read the upscaler's buffers: depth %llux%u format %d flags 0x%x samples %u, motion %llux%u format %d flags 0x%x, drawn %ux%u", static_cast<unsigned long long>(d.Width), d.Height,
+                 int(d.Format), unsigned(d.Flags), d.SampleDesc.Count, static_cast<unsigned long long>(m.Width), m.Height, int(m.Format), unsigned(m.Flags), u.width, u.height);
+        }
+        return;
+    }
     ID3D12Device* dev = nullptr;
     if (FAILED(list->GetDevice(IID_PPV_ARGS(&dev)))) return;
     dev->Release();   // the list keeps it alive
@@ -648,6 +683,7 @@ void on_present_start(uint32_t index) {
 
 bool on_options(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options, sl::DLSSGOptions& instead) {
     if (t_own) return false;
+    seen(Seen::options);
     std::lock_guard<std::mutex> lock(g_mutex);
     // Only the fields its version has; the rest keeps our defaults.
     sl::DLSSGOptions o{};
@@ -662,7 +698,7 @@ bool on_options(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& opti
     if (options.structVersion >= 5) o.dynamicTargetFrameRate = options.dynamicTargetFrameRate;
     const uint32_t id = viewport;
     if (!g_theirs.known || g_theirs.viewport != id || g_theirs.options.mode != o.mode || g_theirs.options.numFramesToGenerate != o.numFramesToGenerate)
-        logf(Log::info, "Streamline: frame generation of viewport %u is set to mode %d, %u pictures between two", id, int(o.mode), o.numFramesToGenerate);
+        note(Log::info, "Streamline: frame generation of viewport %u is set to mode %d, %u pictures between two", id, int(o.mode), o.numFramesToGenerate);
     g_theirs = {true, true, id, o};
     if (!g_feeding) return false;
     instead = o;
@@ -671,6 +707,7 @@ bool on_options(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& opti
 }
 
 void on_present(ID3D12CommandQueue* queue, ID3D12Resource* back) {
+    seen(Seen::present);
     if (!g_on.load() && !g_device) return;
     // Streamline can present on a thread of its own while feed() is inside Streamline: never wait for it here.
     const std::unique_lock<std::mutex> lock(g_mutex, std::try_to_lock);
@@ -769,6 +806,24 @@ Status status() {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!fresh(g_packet) && !g_feeding) g_status = {};
     return g_status;
+}
+
+std::string facts() {
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const double s = g_since ? std::max(ms_since(g_since.load()) / 1000.0, 1.0) : 1;
+        const auto per = [&](Seen k) { return double(g_counts[int(k)].load()) / s; };
+        char b[640];
+        std::snprintf(b, sizeof(b), "%.0f s; a second: DLSS %.1f, presents %.1f, markers %.1f, present markers %.1f, tags %.1f, cameras %.1f, options %.1f; refused: size %u (%ux%u), buffers %u; "
+                      "functions %s, views allowed %u, mod's viewport %s, mode %d, pictures %u; screen %ux%u; layout %s", s, per(Seen::upscaled), per(Seen::present), per(Seen::marker), per(Seen::present_marker), per(Seen::tag),
+                      per(Seen::constants), per(Seen::options), g_refused.size, g_refused.width, g_refused.height, g_refused.buffers, g_have_api ? "found" : "missing", g_api.max_viewports, g_theirs.known ? "known" : g_theirs.seen ? "seen" : "unknown",
+                      g_theirs.known ? int(g_theirs.options.mode) : -1, g_theirs.known ? g_theirs.options.numFramesToGenerate : 0, g_screen_width, g_screen_height, layout_of(g_packet).c_str());
+        text = b;
+    }
+    std::lock_guard<std::mutex> lock(g_lines_mutex);
+    for (const auto& l : g_lines) text += "\n" + l;
+    return text;
 }
 
 }  // namespace r2w::split

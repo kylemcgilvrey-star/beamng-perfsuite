@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..11]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..12]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -366,6 +366,60 @@ int main(int argc, char** argv) {
         }
         n.release();
         g.sun = noon;
+        g.day();
+    }
+    // --- 12. Trees and grass in the wind. Their real shadows are in the game's shadow maps; the screen mesh catches other leaves
+    // every frame, and what it adds must not flicker. Blocks of 8 x 8 pixels over 4 frames are about what a denoiser averages.
+    if (part(12)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        g.boxes = {{{-3, 3.6f, 0.8f, 0}, {0.3f, 0.3f, 0.8f, 0}, {0.5f, 0.5f, 0.5f, 0}, {}}};   // a post on open ground keeps its shadow
+        g.plants = true; g.still = std::getenv("BRT_STILL") != nullptr;
+        const float3 noon = g.sun;
+        g.sun = {0.6f, -0.35f, 0.72f};
+        const Preset q = quality();
+        g.look(0, {0, -2, 1.7f}); g.prev = g.cam;
+        for (int i = 0; i < 12; ++i) step(n, q);
+        save(average(g, n, q, BRT_T_HDR, 1), out + "/I_plants_game.bmp");
+        save(average(g, n, q, BRT_T_OUTPUT, 1, 10), out + "/I_plants_shadows.bmp");
+        // How much the picture's brightness against the game's own of the same frame changes from one group of frames to the next.
+        const auto flicker = [&](int view, const Preset& pp) {
+            std::vector<std::vector<double>> t;
+            for (int i = 0; i < 8; ++i) {
+                std::vector<double> ours, theirs;
+                for (int k = 0; k < 4; ++k) {
+                    g.draw();
+                    FrameInputs in = g.inputs();
+                    in.debug_view = view;
+                    std::string e;
+                    if (!n.record(list, in, pp, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    g.next();
+                    size_t at = 0;
+                    for (int y = 0; y + 8 <= a.h * 3 / 4; y += 8) for (int x = 0; x + 8 <= a.w; x += 8, ++at) {
+                        if (ours.size() <= at) { ours.push_back(0); theirs.push_back(0); }
+                        for (int v = 0; v < 64; ++v) { ours[at] += a.at(x + v % 8, y + v / 8)[1]; theirs[at] += view ? 1 : b.at(x + v % 8, y + v / 8)[1]; }
+                    }
+                }
+                for (size_t k = 0; k < ours.size(); ++k) ours[k] /= theirs[k];
+                t.push_back(ours);
+            }
+            double sum = 0;
+            for (size_t k = 0; k < t[0].size(); ++k) {
+                double a = 0, b = 0;
+                for (const auto& i : t) { a += i[k]; b += i[k] * i[k]; }
+                a /= double(t.size());
+                sum += std::sqrt(std::max(b / double(t.size()) - a * a, 0.));
+            }
+            return sum / double(t[0].size());
+        };
+        const double sun = flicker(10, q), all = flicker(0, q);
+        check(sun < 0.005, "shadows on plants in the wind hold still: change of their brightness", sun, 0.005);
+        check(all < 0.016, "and so does the picture against the game's own", all, 0.016);
+        const f4 post = near_point(average(g, n, q, BRT_T_OUTPUT, 8, 10), g.cam, {-3.6f, 3.6f, 0}, 0.006f);
+        check(post.x < 0.3f, "a post on open ground keeps its shadow", post.x, 0.3);
+        n.release();
+        g.sun = noon; g.plants = false;
         g.day();
     }
     UINT64 hz = 0;

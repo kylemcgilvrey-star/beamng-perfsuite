@@ -307,6 +307,8 @@ do
   check(said('4x for each of 2 players') and said('each of 2 players is upscaled'), 'the menu says so')
   files[FWS].split = { on = true, running = false, state = 'no view runs DLSS; pick DLSS or DLAA as the upscaler' } tick(2) draw()
   check(pfs_status.fg.state == 'split' and said('no view runs DLSS'), 'and why not, when it doesn\'t')
+  files[FWS].split.facts = 'markers 0.0' tick(2) local d = pfs_split.details() check(d:find('no view runs DLSS') and d:find('markers 0.0') and said('Copy split screen report') ~= nil, 'a report to copy: ' .. d)
+  local get = core_camera.getForwardXYZ core_camera.getForwardXYZ = nil pfs_split.onPreRender() check(pfs_split.report():find('can\'t be read') and pfs_split.details():find('Script error: [^n]'), 'trouble in the game\'s script is named') core_camera.getForwardXYZ = get pfs_split.error = nil errors[#errors] = nil
   files[FWS].split = nil tick(2) check(pfs_split.report():find('newer Frame Warp') ~= nil, 'an older add-on is named')
   views[1].rv.upscaleMode, views[2].rv.upscaleMode, main.upscaleMode = nil, nil, nil tick(1) draw() check(pfs_split.upscaled == nil and not said('is upscaled'), 'nothing is claimed when the game doesn\'t say')
   for i = 3, 9 do views[i] = view(i - 1) end tick(1) pfs_split.onPreRender()
