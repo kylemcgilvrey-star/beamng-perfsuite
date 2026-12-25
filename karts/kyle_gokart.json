@@ -2,6 +2,6 @@
   "name": "Two-Seat Gokart",
   "about": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
   "author": "Kyle",
-  "version": "13.1",
-  "notes": "- Front shocks now show with the Long Travel Kit"
+  "version": "14.0",
+  "notes": "- The two engines can sit side by side: Twin Engine Layout, under the second engine, on both karts\n- New ready-made kart: Arch - Side by Side Twin\n- Front shocks now show with the Long Travel Kit"
 }

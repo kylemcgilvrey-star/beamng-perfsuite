@@ -369,6 +369,7 @@
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
         ["kyle_gokart_swingarm", ["kyle_gokart_swingarm", "kyle_gokart_mounts_R"], []],
+        ["$=(($components.kgB or {}).side or 0)>0 and 'kyle_gokart_chain_side' or 'kyle_gokart_chain_single'", ["kyle_gokart_swingarm", "kyle_gokart_mounts_R"], []],
         ["kyle_gokart_axle", ["kyle_gokart_swingarm"], []]
     ],
     "nodes": [
