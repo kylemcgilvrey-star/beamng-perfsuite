@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Side by Side Twin",
+  "Config Type": "Custom",
+  "Description": "The arched kart with two 6 hp engines next to each other behind the seats. Both turn one cross shaft that drives the belt drive.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 12,
+  "PowerPeakRPM": "3000",
+  "Torque": 29,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 16.2,
+  "Weight": 220,
+  "Value": 3200,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Side by Side Twin",
+    "paint1": "Teal",
+    "paint2": "Polished Chrome",
+    "paint3": "Seat Black"
+  }
+}

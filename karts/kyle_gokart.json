@@ -2,6 +2,6 @@
   "name": "Two-Seat Gokart",
   "about": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
   "author": "Kyle",
-  "version": "13.0",
-  "notes": "- The second engine takes every upgrade the main engine has: turbo, intakes, exhausts, governor, billet internals and fuel tank, also for the 212 and the 2-stroke\n- Long travel suspension for both karts, with taller shock towers and longer arms\n- The cockpit camera looks down a little, so the front wheels are in view\n- Two new ready-made karts: Long Travel Twin Turbo and Hood Loop Long Travel"
+  "version": "14.0",
+  "notes": "- The two engines can sit side by side: Twin Engine Layout, under the second engine, on both karts\n- New ready-made kart: Arch - Side by Side Twin\n- Front shocks now show with the Long Travel Kit"
 }
