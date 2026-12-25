@@ -77,6 +77,7 @@ settings. When Zip releases a new version, download it and open the installer: i
 | `native/suite/` | ReShade add-on: Reflex, PC latency, GPU, VRAM (C++) |
 | `native/framewarp/` | Frame Warp, a fork of [Reflex2Warp](https://github.com/JeanueOW/reflex2warp) by JeanueOW (MIT) |
 | `installer/` | The installer (.NET Framework 4.8) |
+| `karts/` | The hub's karts. A new version goes in with `tools/publish_kart.py` and out to every hub once it is on main |
 | `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. The installer includes it; its settings are in the F3 menu |
 | `tests/`, `native/tests/`, `tools/` | Tests and build scripts |
 

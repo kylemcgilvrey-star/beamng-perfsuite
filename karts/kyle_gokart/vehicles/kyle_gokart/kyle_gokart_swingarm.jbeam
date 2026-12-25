@@ -1,0 +1,644 @@
+{
+"kyle_gokart_coilover_R": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Red Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_yellow": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Yellow Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_gold": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Gold Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_silver": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Silver Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_black": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Black Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_blue": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Blue Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_orange": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Orange Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_green": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Green Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_purple": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Purple Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_coilover_R_white": {
+    "information": {
+        "authors": "Kyle",
+        "name": "White Rear Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_coilover_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_coilover_R_L", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}],
+        ["kyle_gokart_coilover_R_R", ["kyle_gokart_shock_R"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 17000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.037, 0, 0.08, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 1250, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 2800, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 22000, "beamStrength": 40000},
+        {"beamSpring": "$kg_spring_R", "beamDamp": 15},
+        ["ssl", "u1l", {"name": "spring_RL", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        ["ssr", "u1r", {"name": "spring_RR", "precompressionRange": "$kg_height_R", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0, "beamLimitDamp": 0},
+        {"beamSpring": 0, "beamDamp": "$kg_bump_R"},
+        ["u1l", "ssl", {"name": "shock_RL", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        ["u1r", "ssr", {"name": "shock_RR", "beamDampRebound": "$kg_rebound_R", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_R*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_R*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_gokart_swingarm": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Tube Swingarm with Solid Axle",
+        "value": 380
+    },
+    "slotType": "kyle_gokart_swingarm",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_gokart_coilover_R", ["kyle_gokart_coilover_R"], [], "kyle_gokart_coilover_R", "Rear Coilovers"],
+        ["kyle_gokart_brake_R", ["kyle_gokart_brake_R"], [], "kyle_gokart_brake_R", "Rear Brake"],
+        ["kyle_gokart_wheel_R", ["kyle_gokart_wheel_R"], [], "kyle_gokart_wheel_R_silver", "Rear Wheels"],
+        ["kyle_gokart_wheeldata_R", ["kyle_gokart_wheeldata_R"], [], "kyle_gokart_wheeldata_R", "Rear Axle Hubs", {"coreSlot": true}],
+        ["kyle_gokart_rearaxle", ["kyle_gokart_rearaxle"], [], "kyle_gokart_rearaxle_live", "Rear Axle", {"coreSlot": true}],
+        ["kyle_gokart_finaldrive", ["kyle_gokart_finaldrive"], [], "kyle_gokart_finaldrive_52", "Chain Drive Sprockets", {"coreSlot": true}],
+        ["kyle_gokart_engine", ["kyle_gokart_engine"], [], "kyle_gokart_engine_200", "Engine", {"coreSlot": true}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_swingarm", ["kyle_gokart_swingarm", "kyle_gokart_mounts_R"], []],
+        ["kyle_gokart_axle", ["kyle_gokart_swingarm"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"collision": true},
+        {"selfCollision": false},
+        {"nodeWeight": 2.4},
+        ["axl", 0.3, 1.035, 0.28, {"group": ["kyle_gokart_swingarm", "kyle_gokart_axle"]}],
+        ["axr", -0.3, 1.035, 0.28, {"group": ["kyle_gokart_swingarm", "kyle_gokart_axle"]}],
+        {"nodeWeight": 0.9},
+        ["ssl", 0.365, 0.985, 0.42, {"group": ["kyle_gokart_swingarm", "kyle_gokart_shock_R"]}],
+        ["ssr", -0.365, 0.985, 0.42, {"group": ["kyle_gokart_swingarm", "kyle_gokart_shock_R"]}],
+        {"nodeWeight": 1.1},
+        ["ckl", 0.36, 1.2, 0.43, {"group": ["kyle_gokart_swingarm"]}],
+        ["ckr", -0.36, 1.2, 0.43, {"group": ["kyle_gokart_swingarm"]}],
+        {"nodeWeight": 1.0},
+        ["cbl", 0.34, 1.36, 0.47, {"group": ["kyle_gokart_swingarm"]}],
+        ["cbr", -0.34, 1.36, 0.47, {"group": ["kyle_gokart_swingarm"]}],
+        {"nodeWeight": 1.4},
+        ["rw1l", 0.475, 1.035, 0.28, {"group": "kyle_gokart_wheelhub_RL", "staticCollision": false}],
+        ["rw1r", -0.475, 1.035, 0.28, {"group": "kyle_gokart_wheelhub_RR", "staticCollision": false}],
+        {"nodeWeight": 1.2},
+        ["rw2l", 0.735, 1.035, 0.28, {"group": "kyle_gokart_wheelhub_RL"}],
+        ["rw2r", -0.735, 1.035, 0.28, {"group": "kyle_gokart_wheelhub_RR"}],
+        {"group": ""}
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"deformLimitExpansion": 1.2},
+        {"beamSpring": 620000, "beamDamp": 70},
+        {"beamDeform": 11000, "beamStrength": 70000},
+        ["pvl", "axl"],
+        ["pvr", "axr"],
+        ["pvl", "axr"],
+        ["pvr", "axl"],
+        ["axl", "axr"],
+        ["pvl", "ssl"],
+        ["pvr", "ssr"],
+        ["pvl", "ssr"],
+        ["pvr", "ssl"],
+        ["ssl", "axl"],
+        ["ssr", "axr"],
+        ["ssl", "axr"],
+        ["ssr", "axl"],
+        ["ssl", "ssr"],
+        ["ckl", "axl"],
+        ["ckr", "axr"],
+        ["ckl", "axr"],
+        ["ckr", "axl"],
+        ["ckl", "ssl"],
+        ["ckr", "ssr"],
+        ["ckl", "ssr"],
+        ["ckr", "ssl"],
+        ["ckl", "ckr"],
+        ["cbl", "ckl"],
+        ["cbr", "ckr"],
+        ["cbl", "ckr"],
+        ["cbr", "ckl"],
+        ["cbl", "cbr"],
+        ["cbl", "axl"],
+        ["cbr", "axr"],
+        ["cbl", "ssl"],
+        ["cbr", "ssr"],
+        ["pvl", "pvr"],
+        {"beamType": "|BOUNDED", "beamSpring": 0, "beamDamp": 0},
+        {"beamDeform": 20000, "beamStrength": 45000},
+        {"beamLimitSpring": 90000, "beamLimitDamp": 500},
+        ["ssl", "u1l", {"longBoundRange": 0.032, "shortBoundRange": 0.075, "boundZone": 0.014, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        ["ssr", "u1r", {"longBoundRange": 0.032, "shortBoundRange": 0.075, "boundZone": 0.014, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 780000, "beamDamp": 50},
+        {"beamDeform": 20000, "beamStrength": 42000},
+        {"optional": true},
+        {"breakGroup": "wheel_RL"},
+        ["rw1l", "axl", {"name": "axle_RL"}],
+        ["rw1l", "ssl"],
+        ["rw1l", "ckl"],
+        ["rw1l", "pvl"],
+        ["rw1l", "axr"],
+        ["rw1l", "ssr"],
+        ["rw2l", "axl"],
+        ["rw2l", "ssl"],
+        ["rw2l", "ckl"],
+        ["rw2l", "pvl"],
+        ["rw2l", "ssr"],
+        {"breakGroup": "wheel_RR"},
+        ["rw1r", "axr", {"name": "axle_RR"}],
+        ["rw1r", "ssr"],
+        ["rw1r", "ckr"],
+        ["rw1r", "pvr"],
+        ["rw1r", "axl"],
+        ["rw1r", "ssl"],
+        ["rw2r", "axr"],
+        ["rw2r", "ssr"],
+        ["rw2r", "ckr"],
+        ["rw2r", "pvr"],
+        ["rw2r", "ssl"],
+        {"breakGroup": ""},
+        {"optional": false},
+        ["rw1l", "rw2l"],
+        ["rw1r", "rw2r"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"deformLimitExpansion": ""}
+    ],
+    "triangles": [
+        ["id1:", "id2:", "id3:"],
+        {"groundModel": "metal"},
+        {"dragCoef": 2},
+        ["cbl", "cbr", "ckr"],
+        ["cbl", "ckr", "ckl"]
+    ]
+},
+"kyle_gokart_finaldrive_36": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 36T CVT Input Sprocket (3.6:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 3.6
+    }
+},
+"kyle_gokart_finaldrive_40": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 40T CVT Input Sprocket (4.0:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 4.0
+    }
+},
+"kyle_gokart_finaldrive_45": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 45T CVT Input Sprocket (4.5:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 4.5
+    }
+},
+"kyle_gokart_finaldrive_48": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 48T CVT Input Sprocket (4.8:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 4.8
+    }
+},
+"kyle_gokart_finaldrive_52": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 52T CVT Input Sprocket (5.2:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 5.2
+    }
+},
+"kyle_gokart_finaldrive_56": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 56T CVT Input Sprocket (5.6:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 5.6
+    }
+},
+"kyle_gokart_finaldrive_60": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 60T CVT Input Sprocket (6.0:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 6.0
+    }
+},
+"kyle_gokart_finaldrive_66": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 66T CVT Input Sprocket (6.6:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 6.6
+    }
+},
+"kyle_gokart_finaldrive_72": {
+    "information": {
+        "authors": "Kyle",
+        "name": "10T Engine, 72T CVT Input Sprocket (7.2:1)",
+        "value": 35
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "jackshaft": {
+        "gearRatio": 7.2
+    }
+},
+"kyle_gokart_finaldrive_custom": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Custom Sprockets (Adjustable)",
+        "value": 45
+    },
+    "slotType": "kyle_gokart_finaldrive",
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_teeth_e", "range", "teeth", "Drivetrain", 10, 8, 16, "Engine Sprocket", "Teeth on the engine sprocket", {"stepDis": 1, "subCategory": "Chain"}],
+        ["$kg_teeth_c", "range", "teeth", "Drivetrain", 52, 24, 84, "CVT Input Sprocket", "Teeth on the CVT input sprocket", {"stepDis": 1, "subCategory": "Chain"}]
+    ],
+    "jackshaft": {
+        "gearRatio": "$=$kg_teeth_c/$kg_teeth_e"
+    }
+},
+"kyle_gokart_rearaxle_diff": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Chain Differential Axle",
+        "value": 160
+    },
+    "slotType": "kyle_gokart_rearaxle",
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_diffpre", "range", "Nm", "Drivetrain", 14, 0, 120, "Differential Preload", "Torque that always holds the rear wheels together", {"stepDis": 2, "subCategory": "Differential"}],
+        ["$kg_difflock", "range", "", "Drivetrain", 0.12, 0, 0.6, "Power Lock Rate", "How much the axle locks under power", {"minDis": 0, "maxDis": 60, "subCategory": "Differential"}],
+        ["$kg_diffrev", "range", "", "Drivetrain", 0.08, 0, 0.6, "Coast Lock Rate", "How much the axle locks off the throttle", {"minDis": 0, "maxDis": 60, "subCategory": "Differential"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_sprocket", ["wheel_RL", "kyle_gokart_wheelhub_RL"], []]
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["differential", "rearAxle", "gearbox", 1, {"diffType": "lsd", "lsdPreload": "$kg_diffpre", "lsdLockCoef": "$kg_difflock", "lsdRevLockCoef": "$kg_diffrev", "uiName": "Rear Differential", "friction": 0.35, "dynamicFriction": 0.0006, "torqueLossCoef": 0.0, "defaultVirtualInertia": 0.05}],
+        ["shaft", "axleRL", "rearAxle", 1, {"connectedWheel": "RL", "breakTriggerBeam": "axle_RL", "uiName": "Rear Left Axle", "friction": 0.25, "dynamicFriction": 0.0005}],
+        ["shaft", "axleRR", "rearAxle", 2, {"connectedWheel": "RR", "breakTriggerBeam": "axle_RR", "uiName": "Rear Right Axle", "friction": 0.25, "dynamicFriction": 0.0005}]
+    ]
+},
+"kyle_gokart_rearaxle_live": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Solid Live Axle (Both Wheels Locked)",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_rearaxle",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_sprocket", ["wheel_RL", "kyle_gokart_wheelhub_RL"], []]
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["differential", "rearAxle", "gearbox", 1, {"diffType": "locked", "lockTorque": 2000, "uiName": "Live Rear Axle", "friction": 0.35, "dynamicFriction": 0.0006, "torqueLossCoef": 0.0, "defaultVirtualInertia": 0.05}],
+        ["shaft", "axleRL", "rearAxle", 1, {"connectedWheel": "RL", "breakTriggerBeam": "axle_RL", "uiName": "Rear Left Axle", "friction": 0.25, "dynamicFriction": 0.0005}],
+        ["shaft", "axleRR", "rearAxle", 2, {"connectedWheel": "RR", "breakTriggerBeam": "axle_RR", "uiName": "Rear Right Axle", "friction": 0.25, "dynamicFriction": 0.0005}]
+    ]
+}
+}

@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Rusty Orange",
+  "Config Type": "Factory",
+  "Description": "Arched-cage two-seat buggy kart with a pull-start 6 hp engine, belt drive torque converter and full suspension. Rusty orange frame, black cage and seats, black springs and wheels.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 6,
+  "PowerPeakRPM": "3000",
+  "Torque": 14,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 15.6,
+  "Weight": 204,
+  "Value": 2400,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Rusty Orange",
+    "paint1": "Rusty Orange",
+    "paint2": "Flat Black",
+    "paint3": "Seat Black"
+  }
+}

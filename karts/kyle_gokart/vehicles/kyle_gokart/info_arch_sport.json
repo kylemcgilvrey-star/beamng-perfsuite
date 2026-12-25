@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Governor Removed",
+  "Config Type": "Custom",
+  "Description": "The arched kart with a 212cc engine, governor removed, open header, front brakes and headlights. Around 12 horsepower.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 12,
+  "PowerPeakRPM": "5000",
+  "Torque": 19,
+  "TorquePeakRPM": "3500",
+  "Top Speed": 21.9,
+  "Weight": 204,
+  "Value": 3100,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Governor Removed",
+    "paint1": "Race Red",
+    "paint2": "Gloss Black",
+    "paint3": "Seat Grey"
+  }
+}
