@@ -11,7 +11,7 @@ function Get-Source($dir, $url, $commit, $sparse) {
 }
 Get-Source native/deps/nvapi https://github.com/NVIDIA/nvapi.git main
 Get-Source native/framewarp/deps/minhook https://github.com/TsudaKageyu/minhook.git 6c159f4e551edaff1bc00b4dd267fa53bfabca74
-Get-Source native/framewarp/deps/Streamline https://github.com/NVIDIA-RTX/Streamline.git refs/tags/v2.12.0 include external/ngx-sdk/include
+Get-Source native/framewarp/deps/Streamline https://github.com/NVIDIA-RTX/Streamline.git refs/tags/v2.12.0 @('include', 'external/ngx-sdk/include')
 $version = (Get-Content VERSION -Raw).Trim()
 cmake -S native -B build -A x64 "-DPFS_VERSION=$version"
 $PSNativeCommandUseErrorActionPreference = $false
