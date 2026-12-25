@@ -2,6 +2,6 @@
   "name": "Two-Seat Gokart",
   "about": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
   "author": "Kyle",
-  "version": "10.0",
-  "notes": "- Both frames, 15 ready-made setups and 39 paints\n- Tires, 2-stroke, turbo and twin engine in the parts menu\n- Solid rear axle, new steering geometry, calmer dampers and the second overhead roll bar"
+  "version": "12.0",
+  "notes": "- Four winter tire sets for both karts: winter, studded winter, ice racing with long screws, and snow chains\n- Their grip changes on ice and snow\n- The default setup is unchanged"
 }
