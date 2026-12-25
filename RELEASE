@@ -1,19 +1,30 @@
-A page in the hub with every mod by its maker, always up to date. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Engine sounds, engines to build up, and realistic engine starts. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Sounds:** five engine sounds with pops and bangs, or make your own. Put them in the game from the hub, then press F3 in a car and tick *Use it in this car* under Sound. All other cars keep their own sound
+- **Engines:** five engines with upgrades for the game's petrol cars, one for each sound. The hub makes them from your own game; pick one under Engine in the parts selector
+- **Engine starts:** how an engine starts depends on its size, fuel system and temperature, the battery and how long it stood. Under Engine start in F3, where it can be switched off
+
+**New in 1.9.2**
+
+- **Ray tracing, sun shadows:** no more dark, speckled patches inside shadows that move with the camera. The rays now add contact and fine detail; long shadows are the game's own. New slider: *Length of traced sun shadows*
+- **Split screen, frame generation:** the add-on now announces the frames itself when the DLSS mod doesn't, and finds the players' views when the game names them differently. Not confirmed in the real game yet
+- **Split screen report:** after 20 seconds in split screen the hub's Play page has a *Copy report* button if frame generation didn't run
+
+**New in 1.9.0**
 
 - **From the maker:** the Two-Seat Gokart and every mod by the hub's maker, with pictures and notes. The karts moved here from New mods. New ones show up within minutes while the hub is open
 - **Updates by themselves:** mods you installed from there update while the game is closed. There's a switch for it
 - **My mods:** sort by name, newest or largest, and filter by kind. **New mods:** update all at once
 - **Split screen, upscaling:** every player's view follows the upscaler, quality and sharpness you pick, also when you change them during split screen
-- **Split screen, frame generation (still being worked on, see below):** one for every player's view, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
 - **F3, DLSS tab:** says whether it runs in split screen, and why not when it doesn't, with a report to copy
 - **Ray tracing:** shadows on trees and grass no longer flicker
 
 **Good to know**
 
-- Frame generation in split screen doesn't work in the real game yet. If you try it, please send the report from F3, DLSS.
+- Frame generation in split screen isn't confirmed in the real game yet. If it doesn't run, please send the report from the hub's Play page.
 - Frame Warp and ray tracing rest in split screen: both follow a single camera.
 - On Vulkan, upscaling follows in split screen too. There is no frame generation on Vulkan.
 - The program isn't signed yet, so Chrome and Windows warn about it: in Chrome pick Keep, in Windows More info, then Run anyway. Compare it with `SHA256.txt` if in doubt.

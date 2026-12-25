@@ -5,6 +5,7 @@
 #include <sl.h>
 #include <sl_consts.h>
 #include <sl_dlss_g.h>
+#include <sl_reflex.h>
 
 #include <atomic>
 #include <cstdarg>
@@ -108,6 +109,9 @@ Status g_status;
 struct Theirs { bool seen = false, known = false; uint32_t viewport = 0; sl::DLSSGOptions options; } g_theirs;
 std::atomic<uint32_t> g_their_viewport{~0u};
 int64_t g_marker_at = 0;
+sl::FrameToken* g_own_token = nullptr;   // the frame we announced ourselves and that isn't finished yet
+uint64_t g_own_frames = 0;
+int64_t g_poor_since = 0;
 
 // What happened lately, for the report the player can copy (F3, DLSS).
 std::mutex g_lines_mutex;
@@ -411,8 +415,9 @@ void stop() {
     g_feeding = false;
     g_fed_views = 0;
     g_told = -1;
-    g_status.feeding = false;
+    g_status.feeding = g_status.works = false;
     g_status.shown = 0;
+    g_poor_since = 0;
     for (Fed& f : g_last) f = {};
 }
 
@@ -487,7 +492,7 @@ const char* trouble(uint32_t status) {
     return "DLSS reports a problem";
 }
 
-void feed(uint32_t index) {
+void feed(sl::FrameToken* token, uint32_t index) {   // token: null when only the frame's number is known
     const pfs::SplitPacket p = g_packet;
     const bool here = fresh(p);
     g_status.on = here;
@@ -533,8 +538,7 @@ void feed(uint32_t index) {
     }
     if (const uint32_t id = g_their_viewport; !g_theirs.seen && id != ~0u) { g_theirs.seen = true; g_theirs.viewport = id; }
     const Own own;
-    sl::FrameToken* token = nullptr;
-    if (int r = g_api.new_token(token, &index); r || !token) { say("Streamline gives no frame number (" + std::to_string(r) + ")"); return; }
+    if (int r = token ? 0 : g_api.new_token(token, &index); r || !token) { say("Streamline gives no frame number (" + std::to_string(r) + ")"); return; }
     const sl::DLSSGOptions o = wanted(p.pictures);
     if (!g_feeding || g_fed_views != count || g_told != int(o.mode) * 100 + int(o.numFramesToGenerate)) {
         if (g_feeding && g_fed_views != count) stop();
@@ -574,7 +578,43 @@ void feed(uint32_t index) {
         most = std::max(most, int(st.numFramesActuallyPresented));
     }
     g_status.shown = most;
-    say(wrong ? trouble(wrong) : "frame generation runs in every view");
+    if (most > 1 || wrong || !g_api.state) g_poor_since = 0; else if (!g_poor_since) g_poor_since = qpc_now();
+    const bool poor = g_poor_since && ms_since(g_poor_since) > 5000;   // the first pictures take a moment
+    g_status.works = !wrong && !poor;
+    say(wrong ? trouble(wrong) : poor ? "DLSS gets every view, but shows no generated pictures" : "frame generation runs in every view");
+}
+
+// The mod announces its frames to Streamline from the main view, which isn't drawn in split screen. Without announced frames
+// Streamline generates nothing. When none came for a while, this announces them: right after the last view of a frame was upscaled.
+bool alone() { return g_have_api && g_api.marker && ms_since(std::max(g_marker_at, g_since.load())) > 1500; }
+void own_end() {
+    if (g_own_token) { const Own own; g_api.marker(5, *g_own_token); }   // ePresentEnd
+    g_own_token = nullptr;
+}
+void own_frame() {
+    int want = 0, have = 0;
+    for (int i = 0; i < g_packet.count; ++i) want += shown(g_packet.view[i]);
+    for (const Slot& s : g_slots) have += s.handle && s.frame == g_frame;
+    if (!want || have < want) return;
+    const Own own;
+    own_end();
+    if (!g_own_frames++) {
+        note(Log::info, "split screen: nobody announces frames to Streamline, so the add-on does");
+        if (g_api.reflex) {   // frame generation needs it on
+            sl::ReflexOptions o{};
+            o.mode = sl::ReflexMode::eLowLatency;
+            if (const int r = g_api.reflex(o)) note(Log::warning, "split screen: Reflex can't be switched on (%d)", r);
+        }
+    }
+    sl::FrameToken* token = nullptr;
+    if (const int r = g_api.new_token(token, nullptr); r || !token) { ++g_frame; say("Streamline gives no frame number (" + std::to_string(r) + ")"); return; }
+    if (g_api.sleep) g_api.sleep(*token);
+    for (uint32_t m = 0; m < 3; ++m) g_api.marker(m, *token);   // simulation start and end, render start
+    feed(token, 0);
+    ++g_frame;
+    g_api.marker(3, *token);   // render end
+    g_api.marker(4, *token);   // present start
+    g_own_token = token;
 }
 
 }  // namespace
@@ -582,6 +622,7 @@ void feed(uint32_t index) {
 void set_api(const Api& api) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_api = api;
+    g_own_token = nullptr;
     g_have_api = api.new_token && (api.tag_for_frame || api.tag) && api.constants && api.options;
     if (g_have_api) note(Log::info, "split screen: Streamline's frame generation found, up to %u views (0: it doesn't say)", api.max_viewports);
 }
@@ -596,7 +637,8 @@ void on_packet(const pfs::SplitPacket& packet) {
     g_packet = packet;
     g_packet_at = qpc_now();
     const bool on = packet.on && packet.count > 0;
-    if (on && !g_on) { for (auto& c : g_counts) c = 0; g_since = qpc_now(); g_refused = {}; }
+    if (on && !g_on) { for (auto& c : g_counts) c = 0; g_since = qpc_now(); g_refused = {}; g_own_frames = 0; }
+    if (!on && g_own_token) { own_end(); stop(); say(""); }   // nobody else would
     g_on = on;
 }
 
@@ -670,6 +712,7 @@ void on_upscaled(ID3D12GraphicsCommandList* list, const Upscaled& u) {
         p = change(s->picture, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
         list->ResourceBarrier(1, &p);
     }
+    if (alone()) own_frame();
 }
 
 void on_present_start(uint32_t index) {
@@ -677,7 +720,8 @@ void on_present_start(uint32_t index) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_feeding && !fresh(g_packet)) { if (g_status.on) { g_status = {}; } return; }
     g_marker_at = qpc_now();
-    feed(index);
+    own_end();   // the mod is back
+    feed(nullptr, index);
     ++g_frame;
 }
 
@@ -725,7 +769,8 @@ void on_present(ID3D12CommandQueue* queue, ID3D12Resource* back) {
         g_round.open = false;
         return;
     }
-    if (ms_since(g_marker_at) > 1000) {   // nobody announces frames, so feed() doesn't run
+    if (g_own_token && ms_since(g_marker_at) > 1000 && ms_since(g_fed_at) > 1000) stop();   // the views aren't drawn any more
+    if (ms_since(g_marker_at) > 1000 && !alone()) {   // nobody announces frames, so feed() doesn't run
         ++g_frame;
         g_status.on = true;
         g_status.views = g_packet.count;
@@ -797,6 +842,7 @@ void on_present(ID3D12CommandQueue* queue, ID3D12Resource* back) {
 void reset() {
     std::lock_guard<std::mutex> lock(g_mutex);
     release_all();
+    g_own_token = nullptr;
     g_feeding = false;
     g_fed_views = 0;
     g_screen_width = g_screen_height = 0;
@@ -816,8 +862,8 @@ std::string facts() {
         const auto per = [&](Seen k) { return double(g_counts[int(k)].load()) / s; };
         char b[640];
         std::snprintf(b, sizeof(b), "%.0f s; a second: DLSS %.1f, presents %.1f, markers %.1f, present markers %.1f, tags %.1f, cameras %.1f, options %.1f; refused: size %u (%ux%u), buffers %u; "
-                      "functions %s, views allowed %u, mod's viewport %s, mode %d, pictures %u; screen %ux%u; layout %s", s, per(Seen::upscaled), per(Seen::present), per(Seen::marker), per(Seen::present_marker), per(Seen::tag),
-                      per(Seen::constants), per(Seen::options), g_refused.size, g_refused.width, g_refused.height, g_refused.buffers, g_have_api ? "found" : "missing", g_api.max_viewports, g_theirs.known ? "known" : g_theirs.seen ? "seen" : "unknown",
+                      "own frames %llu, functions %s, views allowed %u, mod's viewport %s, mode %d, pictures %u; screen %ux%u; layout %s", s, per(Seen::upscaled), per(Seen::present), per(Seen::marker), per(Seen::present_marker), per(Seen::tag),
+                      per(Seen::constants), per(Seen::options), g_refused.size, g_refused.width, g_refused.height, g_refused.buffers, static_cast<unsigned long long>(g_own_frames), g_have_api ? (g_api.marker ? "found" : "found, no markers") : "missing", g_api.max_viewports, g_theirs.known ? "known" : g_theirs.seen ? "seen" : "unknown",
                       g_theirs.known ? int(g_theirs.options.mode) : -1, g_theirs.known ? g_theirs.options.numFramesToGenerate : 0, g_screen_width, g_screen_height, layout_of(g_packet).c_str());
         text = b;
     }

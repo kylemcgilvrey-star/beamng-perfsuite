@@ -128,7 +128,7 @@ struct Game {
     ScenePacket packet;
     float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
     float sign = 1;
-    bool night = false, mountain = false, plants = false, still = false;
+    bool night = false, mountain = false, plants = false, rough = false, still = false;
     int wheels = 0;
     int frame = 0;
     float jx = 0, jy = 0;
@@ -186,7 +186,7 @@ struct Game {
         c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, still ? 0.f : float(frame), 0};
         c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
         c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
-        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : 0.f};
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : rough ? 3.f : 0.f};
         std::copy(boxes.begin(), boxes.end(), c.box);
         std::memcpy(cb_map, &c, sizeof(c));
         list->SetDescriptorHeaps(1, &heap);
