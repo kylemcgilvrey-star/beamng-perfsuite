@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Rests in BeamNG's split screen and says so. Until now it would have used the wrong camera there. Tested automatically only.
+
 ## 0.4.0
 
 - Sun shadows are traced against the screen's triangles alone, without the shader in between, and car lookups stop at the last car in view. Less work per ray with the same picture; what it saves on an RTX card hasn't been measured.

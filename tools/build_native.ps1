@@ -11,12 +11,12 @@ function Get-Source($dir, $url, $commit, $sparse) {
 }
 Get-Source native/deps/nvapi https://github.com/NVIDIA/nvapi.git main
 Get-Source native/framewarp/deps/minhook https://github.com/TsudaKageyu/minhook.git 6c159f4e551edaff1bc00b4dd267fa53bfabca74
-Get-Source native/framewarp/deps/Streamline https://github.com/NVIDIA-RTX/Streamline.git refs/tags/v2.12.0 external/ngx-sdk/include
+Get-Source native/framewarp/deps/Streamline https://github.com/NVIDIA-RTX/Streamline.git refs/tags/v2.12.0 include external/ngx-sdk/include
 $version = (Get-Content VERSION -Raw).Trim()
 cmake -S native -B build -A x64 "-DPFS_VERSION=$version"
 $PSNativeCommandUseErrorActionPreference = $false
 # Keeps going after an error, and repeats errors as annotations, which can be read without signing in.
-cmake --build build --config Release --parallel --target BNGPerfSuite BNGFrameWarp BNGFrameWarp_input native_tests check_frame_generation check_shaders check_composite 2>&1 | Tee-Object build/log.txt
+cmake --build build --config Release --parallel --target BNGPerfSuite BNGFrameWarp BNGFrameWarp_input native_tests check_frame_generation check_shaders check_composite check_split 2>&1 | Tee-Object build/log.txt
 if ($LASTEXITCODE) {
     $errors = Select-String build/log.txt -Pattern 'error [A-Z]+\d+' | ForEach-Object { $_.Line.Trim() -replace '^.*beamng-perfsuite\\', '' } | Select-Object -Unique -First 40
     "::error::" + ($errors -join '%0A')

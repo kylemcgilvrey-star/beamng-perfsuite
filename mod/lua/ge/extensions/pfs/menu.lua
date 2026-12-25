@@ -134,7 +134,11 @@ local function frameGen()
   local p = choice('fg', { { 0, 'Off' }, { 2, '2x' }, { 3, '3x' }, { 4, '4x' }, { 5, '5x' }, { 6, '6x' } }, fg)
   if p then c.setZip('fg', p) end
   if fg >= 2 then
-    if s.fg.state == 'working' then
+    local split, good = extensions.pfs_split.report()
+    if split then
+      text(split, good and GOOD or good == false and WARN or MUTED)
+      if c.hdrOn() and not good and im.Button('Turn off HDR##hdr') then c.setGame('GraphicHDREnabled', false) end
+    elseif s.fg.state == 'working' then
       text(string.format('Working: %dx asked, %.1fx made. %.0f fps rendered, %.0f shown.', fg, s.fg.multiplier or fg,
         extensions.pfs_overlay.fps, extensions.pfs_overlay.shownFps() or 0), GOOD)
     else
@@ -227,6 +231,11 @@ local function tabDlss()
     if ptrs.pendingRes and not im.IsMouseDown(0) then
       c.setGame('GraphicUpscalingQuality', math.floor(ptrs.pendingRes + 0.5) / 100)
       ptrs.pendingRes = nil
+    end
+    local n = extensions.pfs_split.views
+    local up = extensions.pfs_split.upscaled
+    if n > 0 and up then
+      text(up == n and string.format('Split screen: each of %d players is upscaled.', n) or string.format('Split screen: %d of %d players are upscaled.', up, n), up == n and GOOD or WARN)
     end
     local s = slider('dlsssharp', 'Sharpness', tonumber(c.game('GraphicUpscalingSharpness')) or 0, 0, 1, '%.2f')
     if s then c.setGame('GraphicUpscalingSharpness', step(s, 0.05)) end

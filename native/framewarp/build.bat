@@ -18,7 +18,7 @@ if not exist "%STREAMLINE%\external\ngx-sdk\include\nvsdk_ngx_defs.h" (
     echo Fetching the NGX SDK headers from NVIDIA's Streamline repository ...
     if exist "%STREAMLINE%" rmdir /s /q "%STREAMLINE%"
     git clone --quiet --depth 1 --branch v2.12.0 --filter=blob:none --sparse -c advice.detachedHead=false https://github.com/NVIDIA-RTX/Streamline.git "%STREAMLINE%" || exit /b 1
-    git -C "%STREAMLINE%" sparse-checkout set external/ngx-sdk/include || exit /b 1
+    git -C "%STREAMLINE%" sparse-checkout set include external/ngx-sdk/include || exit /b 1
 )
 
 set "MINHOOK=%DEPS%\minhook"

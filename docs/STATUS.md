@@ -1,4 +1,4 @@
-# Status, December 21, 2026
+# Status, December 25, 2026
 
 Measured on the target PC: RTX 5070, driver 621.47, 2560x1440, BeamNG 0.41, D3D12, Zip's DLSS 5 mod installed.
 
@@ -47,6 +47,15 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - **A rare GPU hang** when frame gen was switched from off to 6x with Frame Warp on: twice in about 40 switches. Not
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
+
+## New in 1.8.0, tested automatically only
+
+- Split screen, upscaling: the game copies the upscaler to the players' views only when it builds them. The F3 mod keeps them in step with the main view (`mod/lua/ge/extensions/pfs/split.lua`), on every renderer.
+- Split screen, frame generation: Streamline gets one viewport per player on the same back buffer, each with the depth and motion of its own DLSS call, its own camera and its place in the window (`native/framewarp/src/split.cpp`). The viewport of Zip's mod rests meanwhile and gets its options back afterwards. It feeds the frame generation that is loaded and adds none. Which DLSS call draws which player is found by comparing small pictures.
+- Not known until it runs in the game: whether Zip's mod still announces frames to Streamline while the main view isn't drawn, how many views NVIDIA's part takes, whether the game lets each view run DLSS, and how the HUD looks in generated frames (no HUD-less picture is handed over in split screen). `ReShade.log` has a line for each, starting with "split screen".
+- The names of the game's functions come from a copy of its split screen script from 0.40. 0.41 may differ.
+- Frame Warp and BeamRT (0.4.1) rest in split screen: both follow one camera.
+- Vulkan: upscaling in split screen follows as above. Frame generation doesn't exist there: Zip's mod and ReShade as installed here are DirectX only. NVIDIA's part supports Vulkan, but has to be there before the game creates its Vulkan device, which means changing how the game starts. Not attempted without a PC to try it on.
 
 ## New in 1.7.0, tested automatically only
 

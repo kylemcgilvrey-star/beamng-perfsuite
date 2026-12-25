@@ -50,6 +50,19 @@ When you join a server, BeamMP switches off every mod the server doesn't hand ou
 After a session, the suite switches its mods on again for single player. If you closed the game while on the server, start it next time from the installer, or switch both on in the Mod Manager.
 None of this has been tried on a real server yet.
 
+## Split screen
+
+Pick DLSS or DLAA in the game and a frame generation multiplier in F3, then start BeamNG's split screen. F3, DLSS says whether
+every player's view is upscaled and gets generated frames, and why not when something is missing.
+
+- Upscaling follows your settings in every view, on DirectX 12 and Vulkan, with any upscaler the game offers.
+- Frame generation needs DirectX 12, Zip's DLSS mod, and DLSS or DLAA as the upscaler. Up to 8 players, or fewer if NVIDIA's part says so.
+- Frame Warp and ray tracing rest in split screen, because both follow a single camera.
+- Vulkan has no frame generation: Zip's mod and the suite's add-ons only work on DirectX 12.
+
+This is new and hasn't run in the real game yet. If it doesn't start, F3, Help, *Run diagnostics* and `ReShade.log` in `Bin64` say
+where it stopped.
+
 ## Which cards
 
 | Card | What works |

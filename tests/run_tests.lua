@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -261,6 +261,63 @@ pfs_core.set('lod', 'enabled', false)
 check(near(vars['$pref::TS::detailAdjust'], 2) and near(objects.grass1.radius, 200), 'off puts everything back')
 pfs_core.set('lod', 'enabled', true)
 
+-- split screen
+do
+  local FWS = '/settings/perfsuite/framewarp_status.json'
+  local on, solo, live = false, nil, true
+  local main = { upscaleMode = 2, upscaleRenderScale = 0.5, upscaleSharpness = 0.25 }
+  local function view(i) return { name = 'splitscreen' .. i, player = i, markerRect = { i * 1280, 0, 1280, 1440 }, rv = { upscaleMode = 0, upscaleRenderScale = 1, upscaleSharpness = 0 } } end
+  local views = { view(0), view(1) }
+  render_splitScreen = { isEnabled = function() return on end, getViews = function() return views end, getSoloView = function() return solo end }
+  RenderViewManagerInstance = { getView = function(_, n) assert(n == 'main') return main end }
+  local half = math.sqrt(0.5)
+  core_camera.getPositionXYZ = function(ctx) if ctx == 'splitscreen0' then return 10, 20, 3 end return -5, 0, 1 end
+  core_camera.getForwardXYZ = function(ctx) if ctx == 'splitscreen0' then return 0, 1, 0 end return -1, 0, 0 end
+  core_camera.getQuatXYZW = function(ctx) if ctx == 'splitscreen0' then return 0, 0, 0, 1 end return 0, 0, half, half end
+  local oldFov = core_camera.getFovRad
+  core_camera.getFovRad = function(ctx) return ctx == 'splitscreen1' and 0.9 or 1.1 end
+  local oldFind = scenetree.findObject
+  scenetree.findObject = function(n) if n == 'Canvas' then return { getWindowClientSizeXY = function() return 2560, 1440 end } end return oldFind(n) end
+  local fg, aa, hdr = game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled
+  game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = 4, 'dlss', false
+  tick(6)
+  local n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.views == 0 and pfs_split.report() == nil, 'nothing without split screen')
+  n = #sent pfs_camera.onPreRender() check(#sent == n + 1, 'then the main camera is sent')
+  on = true run(0.3)
+  check(pfs_split.views == 2 and pfs_split.upscaled == 2 and views[1].rv.upscaleMode == 2 and views[2].rv.upscaleRenderScale == 0.5 and views[2].rv.upscaleSharpness == 0.25, 'every view gets the main view\'s upscaler')
+  main.upscaleRenderScale = 0.667 pfs_split.onSettingsChanged() run(0.05)
+  check(views[1].rv.upscaleRenderScale == 0.667 and views[2].rv.upscaleRenderScale == 0.667, 'and follows a change at once')
+  local fixed = pfs_split.fixed tick(2) check(pfs_split.fixed == fixed, 'and leaves them alone afterwards')
+  n = #sent pfs_camera.onPreRender() check(#sent == n, 'the single camera rests')
+  pfs_split.onPreRender()
+  local p = sent[#sent]
+  check(p:find('^PFV1 %d+ 1 3 %d 2560 1440 0%.1 2 0 0 1280 1440 10 20 3 1 0 0 ') ~= nil, 'the views go to the add-on: ' .. p)
+  local v = {} for x in p:match('1280 0 1280 1440 (.*)$'):gmatch('%S+') do v[#v + 1] = tonumber(x) end
+  check(#v == 13 and v[1] == -5 and near(v[4], 0) and near(v[5], 1) and near(v[9], 1) and near(v[10], -1) and near(v[13], 0.9), 'with each camera\'s own axes')
+  local _, u = pfs_split.axes({ 0, 1, 0 }, { 0, half, 0, half }) check(near(math.abs(u[1]), 1), 'a rolled camera stays rolled')
+  _, u = pfs_split.axes({ 0, 1, 0 }, { 0, 0, half, half }) check(near(u[3], 1), 'a rotation that disagrees is ignored')
+  check(pfs_split.axes({ 0, 0, -1 }, nil) ~= nil, 'looking straight down works')
+  solo = { player = 1 } pfs_split.onPreRender()
+  check(sent[#sent]:find(' 2 0 0 0 0 10 ') and sent[#sent]:find(' 0 0 2560 1440 %-5 '), 'one player in the whole window') solo = nil
+  game.BeamNGNativeFG = 0 pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 1 0 1 ') ~= nil, 'frame generation off, with a pause while it changes')
+  game.BeamNGNativeFG = 4
+  files[FWS].split = { on = true, running = true, views = 2, pictures = 3, state = 'frame generation runs in every view' } tick(2)
+  check(pfs_status.fg.state == 'working' and pfs_status.fg.multiplier == 4, 'frame generation counts as working')
+  pfs_core.set('menu', 'tab', 'dlss') pfs_menu.setOpen(true) draw()
+  check(said('4x for each of 2 players') and said('each of 2 players is upscaled'), 'the menu says so')
+  files[FWS].split = { on = true, running = false, state = 'no view runs DLSS; pick DLSS or DLAA as the upscaler' } tick(2) draw()
+  check(pfs_status.fg.state == 'split' and said('no view runs DLSS'), 'and why not, when it doesn\'t')
+  files[FWS].split = nil tick(2) check(pfs_split.report():find('newer Frame Warp') ~= nil, 'an older add-on is named')
+  views[1].rv.upscaleMode, views[2].rv.upscaleMode, main.upscaleMode = nil, nil, nil tick(1) draw() check(pfs_split.upscaled == nil and not said('is upscaled'), 'nothing is claimed when the game doesn\'t say')
+  for i = 3, 9 do views[i] = view(i - 1) end tick(1) pfs_split.onPreRender()
+  check(sent[#sent]:find('^PFV1 %d+ 1 0 %d 2560 1440 0%.1 8 ') ~= nil and #sent[#sent] < 4000, 'nine players: no frame generation, a packet that fits')
+  on = false pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 0 0 0 1 1 0%.1 0$') ~= nil, 'the end is told')
+  for _ = 1, 9 do pfs_split.onPreRender() end n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.error == nil, 'a few times only')
+  render_splitScreen, RenderViewManagerInstance, core_camera.getFovRad, scenetree.findObject = nil, nil, oldFov, oldFind
+  game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = fg, aa, hdr
+  pfs_menu.setOpen(false) tick(6)
+end
+
 -- multiplayer
 MPCoreNetwork = { isMPSession = function() return true end } tick(3)
 check(files['/settings/perfsuite/framewarp_request.json'].enabled == false and files['/settings/perfsuite/suite_request.json'].reflex == 'off', 'off on a BeamMP server')
@@ -310,7 +367,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 10, 'all ten parts are loaded')
+check(count == 11, 'all eleven parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
