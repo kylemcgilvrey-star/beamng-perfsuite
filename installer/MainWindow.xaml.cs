@@ -61,6 +61,7 @@ namespace PerfSuite.Setup
                 newer = await Task.Run(() => SelfUpdate.Check());
                 if (newer != null && page == home) ShowHome(); else if (page == start) ShowStart();
                 LookForNews();
+                UpdateKarts();
             };
             // After closing the game, starting it once, or changing something in it.
             Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (Replaced()) return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp) Show(page); };

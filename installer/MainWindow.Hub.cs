@@ -458,6 +458,8 @@ namespace PerfSuite.Setup
             LookAround();
             if (projects != null && !again) return;
             var g = game;
+            await LookForKarts();
+            if (page == fresh) FreshRows();
             var got = await Task.Run(() => (g == null ? new List<Project>() : Releases.Projects(g)).Concat(new[] { new Project { Repo = Releases.Own } }).AsParallel().AsOrdered().WithDegreeOfParallelism(6).Select(p =>
             {
                 var f = new Found { P = p };
@@ -488,6 +490,7 @@ namespace PerfSuite.Setup
         {
             freshRows.Children.Clear();
             var ready = Installed;
+            KartRows();
             freshRows.Children.Add(Head("In your Downloads folder"));
             if (downloads.Count == 0) freshRows.Children.Add(Line(null, "Nothing new", "Finished downloads that are BeamNG mods show up here by themselves", null));
             foreach (var f in downloads) freshRows.Children.Add(Line(null, f.Name, Size(f.Length) + "  \u00B7  " + f.LastWriteTime.ToString("g"), ready ? Side(Small("Install", () => AddMods(new[] { f.FullName }))) : null));
@@ -603,6 +606,7 @@ namespace PerfSuite.Setup
                 downloads = new List<FileInfo>();
                 suiteNews = new Found { P = new Project { Repo = Releases.Own }, All = new List<Release> { new Release { Tag = "v" + Util.AppVersion, Title = "BeamNG Performance Suite " + Util.AppVersion, Date = new DateTime(2026, 12, 23), Notes = "- **A mods hub** in place of the installer\n- Settings before the game starts" } }, Notes = true };
                 projects = new List<Found> { new Found { P = new Project { Repo = "someone/trail-truck", Name = "Trail truck", About = "Added by you", Mine = true }, Have = "v1.0", All = new List<Release> { new Release { Tag = "v1.1", Date = new DateTime(2026, 12, 20), Files = new List<Asset> { new Asset { Name = "trail_truck.zip", Size = 90 << 20 } } } } } };
+                karts = new List<KartNow> { new KartNow { Notes = true, Mine = new Mod { Version = "10.0" }, Kart = new Kart { Id = "kart", Name = "Two-Seat Gokart", About = "Home-built off-road karts", Notes = "- New textures", Version = new Version(10, 0), Date = new DateTime(2026, 12, 24), File = new Asset { Name = "kart.zip", Size = 25 << 20 } } } };
                 Show(fresh); shot("15-new-mods");
                 game = g; foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }

@@ -18,7 +18,7 @@ namespace PerfSuite.Setup
         public const string Own = "kylemcgilvrey-star/beamng-perfsuite";
         static string Feed => Program.Testing ? Environment.GetEnvironmentVariable("PERFSUITE_TEST_FEED") : null;
 
-        static string Get(string url, string test)
+        public static string Get(string url, string test)
         {
             if (Program.Testing) return File.ReadAllText(Path.Combine(Feed ?? throw new Exception("No feed"), test));
             using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
@@ -75,7 +75,8 @@ namespace PerfSuite.Setup
             return got != null && Json.List(Json.Get(got, "files")).OfType<string>().Any(f => File.Exists(g.InUser(f))) ? Json.Str(got, "tag") : null;
         }
 
-        public static List<string> Install(Game g, string repo, Release r, Asset a, IUi ui, CancellationToken cancel)
+        // Downloads a release's file and checks it. The caller deletes it.
+        public static string Fetch(Asset a, IUi ui, CancellationToken cancel)
         {
             if (a.Size > 8L << 30) throw new Exception(a.Name + " is larger than 8 GB.");
             var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".zip");
@@ -98,6 +99,16 @@ namespace PerfSuite.Setup
                     }
                 if (a.Size > 0 && new FileInfo(file).Length != a.Size) throw new Exception("The download of " + a.Name + " stopped early. Try again.");
                 if (a.Sha != null && !Util.Sha(file).Is(a.Sha)) throw new Exception(a.Name + " doesn't match GitHub's checksum, so it wasn't added.");
+                return file;
+            }
+            catch (Exception) { File.Delete(file); throw; }
+        }
+
+        public static List<string> Install(Game g, string repo, Release r, Asset a, IUi ui, CancellationToken cancel)
+        {
+            var file = Fetch(a, ui, cancel);
+            try
+            {
                 var added = Mods.Add(g, file, a.Name);
                 var notes = new HubNotes(g);
                 notes.Part("got")[repo.ToLowerInvariant()] = new Dictionary<string, object> { { "tag", r.Tag }, { "files", added.Select(f => f.Substring(g.User.TrimEnd('\\').Length + 1)).ToArray() } };
