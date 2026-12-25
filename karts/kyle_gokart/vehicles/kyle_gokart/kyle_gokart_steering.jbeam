@@ -1,0 +1,221 @@
+{
+"kyle_gokart_steering": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Rack and Pinion Steering",
+        "value": 180
+    },
+    "slotType": "kyle_gokart_steering",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_gokart_steerarms", ["kyle_gokart_steerarms"], [], "kyle_gokart_steerarms_neg", "Steering Arms", {"coreSlot": true}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_rackbar", ["kyle_gokart_steeringrack", "kyle_gokart_column"], []]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$toe_F", "range", "", "Wheel Alignment", 1.0, 0.97, 1.03, "Toe Adjust", "Shorter tie rods point the front wheels inward, longer ones outward", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_steerlock", "range", "deg", "Chassis", 180, 120, 360, "Steering Wheel Lock", "Steering wheel rotation to each side", {"stepDis": 10}],
+        ["$kg_steerangle", "range", "", "Chassis", 1, 0.5, 1, "Steering Angle", "How far the front wheels turn at full lock", {"minDis": 50, "maxDis": 100}]
+    ],
+    "props": [
+        ["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],
+        ["steering", "kyle_gokart_steeringwheel", "sc1", "sc1r", "sc2", {"x": 0, "y": 0, "z": 180}, {"x": 0, "y": 0, "z": 1}, {"x": 0, "y": 0, "z": 0}, -1000, 1000, 0, 1, {"baseTranslation": {"x": 0, "y": 0.5617, "z": 0}}]
+    ],
+    "rails": {
+        "kg_rack": {"links:": ["st2l", "st2r"], "broken:": [], "looped": false, "capped": true}
+    },
+    "slidenodes": [
+        ["id:", "railName", "attached", "fixToRail", "tolerance", "spring", "strength", "capStrength"],
+        ["st1l", "kg_rack", true, true, 0.0, 900000, "FLT_MAX", "FLT_MAX"],
+        ["st1r", "kg_rack", true, true, 0.0, 900000, "FLT_MAX", "FLT_MAX"]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 2200000, "beamDamp": 120},
+        {"beamDeform": 16000, "beamStrength": 40000},
+        ["st1l", "st1r"],
+        {"beamSpring": 2200000, "beamDamp": 130},
+        {"beamDeform": 9000, "beamStrength": 26000},
+        {"beamPrecompression": "$toe_F", "beamPrecompressionTime": 0.5},
+        ["st1l", "fh3l", {"name": "tierod_FL"}],
+        ["st1r", "fh3r", {"name": "tierod_FR"}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamType": "|BOUNDED", "beamSpring": 0, "beamDamp": 45, "beamLimitSpring": 0, "beamLimitDamp": 0, "beamDeform": 20000, "beamStrength": 40000},
+        ["fh4l", "i1l", {"dampCutoffHz": 500}],
+        ["fh4r", "i1r", {"dampCutoffHz": 500}],
+        ["fh3l", "i2l", {"dampCutoffHz": 500}],
+        ["fh3r", "i2r", {"dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ],
+    "hydros": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 700000, "beamDamp": 60, "beamDeform": "FLT_MAX", "beamStrength": 40000},
+        ["st2r", "st1l", {"factor": "$=-0.06*$kg_steerangle", "steeringWheelLock": "$kg_steerlock", "inRate": 1.8, "outRate": 1.8}],
+        ["st2l", "st1r", {"factor": "$=0.06*$kg_steerangle", "steeringWheelLock": "$kg_steerlock", "inRate": 1.8, "outRate": 1.8}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ],
+    "input": {
+        "FFBcoef": "$=$ffbstrength*2.5"
+    }
+},
+"kyle_gokart_steerarms_neg": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_tierod_neg_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_tierod_neg_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_L", ["kyle_gokart_hub_FL"], []],
+        ["kyle_gokart_steerarm_neg_R", ["kyle_gokart_hub_FR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_gokart_rackslide"},
+        {"nodeWeight": 2.0},
+        ["st1l", 0.3035, -0.6, 0.575],
+        ["st1r", -0.3035, -0.6, 0.575],
+        {"collision": true},
+        {"nodeWeight": 1.7},
+        ["fh3l", 0.45, -0.62, 0.5137, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", -0.45, -0.62, 0.5137, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_gokart_steerarms_neg_mild": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Mild Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_tierod_neg_mild_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_tierod_neg_mild_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_mild_L", ["kyle_gokart_hub_FL"], []],
+        ["kyle_gokart_steerarm_neg_mild_R", ["kyle_gokart_hub_FR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_gokart_rackslide"},
+        {"nodeWeight": 2.0},
+        ["st1l", 0.3191, -0.6, 0.575],
+        ["st1r", -0.3191, -0.6, 0.575],
+        {"collision": true},
+        {"nodeWeight": 1.7},
+        ["fh3l", 0.465, -0.62, 0.5139, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", -0.465, -0.62, 0.5139, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_gokart_steerarms_neg_strong": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Strong Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_tierod_neg_strong_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_tierod_neg_strong_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_strong_L", ["kyle_gokart_hub_FL"], []],
+        ["kyle_gokart_steerarm_neg_strong_R", ["kyle_gokart_hub_FR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_gokart_rackslide"},
+        {"nodeWeight": 2.0},
+        ["st1l", 0.288, -0.6, 0.575],
+        ["st1r", -0.288, -0.6, 0.575],
+        {"collision": true},
+        {"nodeWeight": 1.7},
+        ["fh3l", 0.435, -0.62, 0.5134, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", -0.435, -0.62, 0.5134, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_gokart_steerarms_parallel": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Parallel Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_tierod_parallel_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_tierod_parallel_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_parallel_L", ["kyle_gokart_hub_FL"], []],
+        ["kyle_gokart_steerarm_parallel_R", ["kyle_gokart_hub_FR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_gokart_rackslide"},
+        {"nodeWeight": 2.0},
+        ["st1l", 0.3346, -0.6, 0.575],
+        ["st1r", -0.3346, -0.6, 0.575],
+        {"collision": true},
+        {"nodeWeight": 1.7},
+        ["fh3l", 0.48, -0.62, 0.5141, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", -0.48, -0.62, 0.5141, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_gokart_steerarms_pos": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Positive Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_gokart_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_gokart_tierod_pos_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_tierod_pos_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_pos_L", ["kyle_gokart_hub_FL"], []],
+        ["kyle_gokart_steerarm_pos_R", ["kyle_gokart_hub_FR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_gokart_rackslide"},
+        {"nodeWeight": 2.0},
+        ["st1l", 0.3606, -0.6, 0.575],
+        ["st1r", -0.3606, -0.6, 0.575],
+        {"collision": true},
+        {"nodeWeight": 1.7},
+        ["fh3l", 0.505, -0.62, 0.5144, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", -0.505, -0.62, 0.5144, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        {"group": ""}
+    ]
+}
+}

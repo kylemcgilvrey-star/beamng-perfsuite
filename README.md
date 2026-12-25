@@ -31,6 +31,7 @@ After installing, the same program is your hub: **BeamNG Mods Hub** in the Start
 - **Play:** start BeamNG or BeamMP, and pick a look (Performance, Balanced, Quality or Cinematic) before you go in.
 - **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
 - **New mods:** finished downloads that are BeamNG mods show up there to install. Follow a mod's GitHub project to see its new releases, read what changed and install or update it. BeamNG's own mod site opens in your browser: the hub doesn't list its mods.
+- **Karts:** at the top of New mods. The hub installs them, and gets every newer version by itself: it is downloaded while you play and put in place after you close the game. The switch *Automatic updates* in F3, Help counts for them too.
 - **Settings:** the settings of the F3 menu, before the game starts. Save them to a file for a friend, or load theirs.
 - **Multiplayer:** start BeamMP, start your own server, and choose which of your mods it hands out.
 
@@ -76,6 +77,7 @@ settings. When Zip releases a new version, download it and open the installer: i
 | `native/suite/` | ReShade add-on: Reflex, PC latency, GPU, VRAM (C++) |
 | `native/framewarp/` | Frame Warp, a fork of [Reflex2Warp](https://github.com/JeanueOW/reflex2warp) by JeanueOW (MIT) |
 | `installer/` | The installer (.NET Framework 4.8) |
+| `karts/` | The hub's karts. A new version goes in with `tools/publish_kart.py` and out to every hub once it is on main |
 | `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. The installer includes it; its settings are in the F3 menu |
 | `tests/`, `native/tests/`, `tools/` | Tests and build scripts |
 

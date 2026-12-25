@@ -1,17 +1,14 @@
-The installer is now a mods hub. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+The hub now has its own karts. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
-**Already on 1.6.0?** It updates by itself after you close the game. Then open **BeamNG Mods Hub** from the Start menu.
+**Already on 1.6.0 or newer?** It updates by itself after you close the game. Then open **BeamNG Mods Hub** from the Start menu.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
 
-- **Play:** start BeamNG or BeamMP, and pick Performance, Balanced, Quality or Cinematic before you go in
-- **My mods:** switch mods on and off, add them by dropping a zip on the window, remove them, and save sets of mods
-- **New mods:** installs the mods you download, and follows mods on GitHub: new releases, what changed, one button to update
-- **Settings:** the settings of the F3 menu before the game starts. Save them to a file and share them with a friend
-- **Multiplayer:** start BeamMP or your own server, and choose which mods it hands out
+- **Karts:** the home-built Two-Seat Gokart is at the top of New mods. Press Install
+- **Live updates:** an installed kart gets every newer version by itself, after you close the game. The switch is *Automatic updates* in F3, Help
+- Put in a kart by hand before? Press Update next to it once, then it updates by itself too
 
 **Good to know**
 
+- The Karts section was tested automatically, not yet on many PCs.
 - The program isn't signed yet, so Chrome and Windows warn about it: in Chrome pick Keep, in Windows More info, then Run anyway. Compare it with `SHA256.txt` if in doubt.
-- Mods and settings can only be changed in the hub while the game is closed. In the game, use F3.
-- Used on an RTX 5070 only. The hub was tested automatically, not yet with a large mods folder.
 - [Step by step](https://github.com/kylemcgilvrey-star/beamng-perfsuite#install)

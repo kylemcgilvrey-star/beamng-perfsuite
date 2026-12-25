@@ -48,6 +48,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Karts, new in 1.7.1
+
+- One release, `karts`, holds the karts' zips; its text says which version is out. `installer/Karts.cs` reads them. Publishing needs no new version of the hub.
+- To change a kart: `tools/publish_kart.py add <zip> <version> --notes <text>` and a pull request. Merging it publishes it (`karts.yml`), and every hub with that kart updates it.
+- The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
+- An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
+
 ## New in 1.7.0, tested automatically only
 
 - The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.
