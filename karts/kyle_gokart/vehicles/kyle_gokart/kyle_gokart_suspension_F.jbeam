@@ -15,12 +15,12 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_upperarm_L", ["kyle_gokart_upperarm_FL", "kyle_gokart_mounts"], []],
-        ["kyle_gokart_lowerarm_L", ["kyle_gokart_lowerarm_FL", "kyle_gokart_mounts"], []],
-        ["kyle_gokart_spindle_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_upperarm_R", ["kyle_gokart_upperarm_FR", "kyle_gokart_mounts"], []],
-        ["kyle_gokart_lowerarm_R", ["kyle_gokart_lowerarm_FR", "kyle_gokart_mounts"], []],
-        ["kyle_gokart_spindle_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_upperarm_lt_L' or 'kyle_gokart_upperarm_L'", ["kyle_gokart_upperarm_FL", "kyle_gokart_mounts"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_lowerarm_lt_L' or 'kyle_gokart_lowerarm_L'", ["kyle_gokart_lowerarm_FL", "kyle_gokart_mounts"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_upperarm_lt_R' or 'kyle_gokart_upperarm_R'", ["kyle_gokart_upperarm_FR", "kyle_gokart_mounts"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_lowerarm_lt_R' or 'kyle_gokart_lowerarm_R'", ["kyle_gokart_lowerarm_FR", "kyle_gokart_mounts"], []],
+        ["kyle_gokart_spindle_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_spindle_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -33,26 +33,26 @@
         {"collision": true},
         {"selfCollision": false},
         {"nodeWeight": 1.7},
-        ["fh1l", 0.515, -0.505, 0.215, {"group": ["kyle_gokart_lowerarm_FL", "kyle_gokart_hub_FL"]}],
-        ["fh1r", -0.515, -0.505, 0.215, {"group": ["kyle_gokart_lowerarm_FR", "kyle_gokart_hub_FR"]}],
-        ["fh2l", 0.495, -0.492, 0.405, {"group": ["kyle_gokart_upperarm_FL", "kyle_gokart_hub_FL"]}],
-        ["fh2r", -0.495, -0.492, 0.405, {"group": ["kyle_gokart_upperarm_FR", "kyle_gokart_hub_FR"]}],
-        ["fh4l", 0.515, -0.62, 0.29, {"group": ["kyle_gokart_hub_FL"]}],
-        ["fh4r", -0.515, -0.62, 0.29, {"group": ["kyle_gokart_hub_FR"]}],
+        ["fh1l", "$=(($components.kgS or {}).on or 0)>0 and 0.575 or 0.515", -0.505, 0.215, {"group": ["kyle_gokart_lowerarm_FL", "kyle_gokart_hub_FL"]}],
+        ["fh1r", "$=(($components.kgS or {}).on or 0)>0 and -0.575 or -0.515", -0.505, 0.215, {"group": ["kyle_gokart_lowerarm_FR", "kyle_gokart_hub_FR"]}],
+        ["fh2l", "$=(($components.kgS or {}).on or 0)>0 and 0.555 or 0.495", -0.492, 0.405, {"group": ["kyle_gokart_upperarm_FL", "kyle_gokart_hub_FL"]}],
+        ["fh2r", "$=(($components.kgS or {}).on or 0)>0 and -0.555 or -0.495", -0.492, 0.405, {"group": ["kyle_gokart_upperarm_FR", "kyle_gokart_hub_FR"]}],
+        ["fh4l", "$=(($components.kgS or {}).on or 0)>0 and 0.575 or 0.515", -0.62, 0.29, {"group": ["kyle_gokart_hub_FL"]}],
+        ["fh4r", "$=(($components.kgS or {}).on or 0)>0 and -0.575 or -0.515", -0.62, 0.29, {"group": ["kyle_gokart_hub_FR"]}],
         {"nodeWeight": 1.8},
         {"collision": false},
-        ["fs1l", 0.468, -0.5, 0.272, {"group": ["kyle_gokart_lowerarm_FL", "kyle_gokart_shock_F"]}],
-        ["fs1r", -0.468, -0.5, 0.272, {"group": ["kyle_gokart_lowerarm_FR", "kyle_gokart_shock_F"]}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 0.498 or 0.468", -0.5, 0.272, {"group": ["kyle_gokart_lowerarm_FL", "kyle_gokart_shock_F", "kyle_gokart_shocklt_FL"]}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and -0.498 or -0.468", -0.5, 0.272, {"group": ["kyle_gokart_lowerarm_FR", "kyle_gokart_shock_F", "kyle_gokart_shocklt_FR"]}],
         {"group": ""},
         {"nodeWeight": 0.7},
-        ["frgl", 0.44, -0.5, 0.185],
-        ["frgr", -0.44, -0.5, 0.185],
+        ["frgl", "$=(($components.kgS or {}).on or 0)>0 and 0.5 or 0.44", -0.5, 0.185],
+        ["frgr", "$=(($components.kgS or {}).on or 0)>0 and -0.5 or -0.44", -0.5, 0.185],
         {"collision": true},
         {"nodeWeight": 1.1},
-        ["fw1l", 0.53, -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FL", "staticCollision": false}],
-        ["fw1r", -0.53, -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FR", "staticCollision": false}],
-        ["fw2l", 0.75, -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FL"}],
-        ["fw2r", -0.75, -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FR"}],
+        ["fw1l", "$=(($components.kgS or {}).on or 0)>0 and 0.59 or 0.53", -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FL", "staticCollision": false}],
+        ["fw1r", "$=(($components.kgS or {}).on or 0)>0 and -0.59 or -0.53", -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FR", "staticCollision": false}],
+        ["fw2l", "$=(($components.kgS or {}).on or 0)>0 and 0.81 or 0.75", -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FL"}],
+        ["fw2r", "$=(($components.kgS or {}).on or 0)>0 and -0.81 or -0.75", -0.5, 0.28, {"group": "kyle_gokart_wheelhub_FR"}],
         {"group": ""}
     ],
     "beams": [
@@ -104,8 +104,8 @@
         {"beamType": "|BOUNDED", "beamSpring": 0, "beamDamp": 0},
         {"beamDeform": 18000, "beamStrength": 45000},
         {"beamLimitSpring": 400000, "beamLimitDamp": 1500},
-        ["fs1l", "i5l", {"longBoundRange": 0.028, "shortBoundRange": 0.042, "boundZone": 0.008, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
-        ["fs1r", "i5r", {"longBoundRange": 0.028, "shortBoundRange": 0.042, "boundZone": 0.008, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"longBoundRange": "$=(($components.kgS or {}).on or 0)>0 and 0.05 or 0.028", "shortBoundRange": "$=(($components.kgS or {}).on or 0)>0 and 0.066 or 0.042", "boundZone": "$=(($components.kgS or {}).on or 0)>0 and 0.014 or 0.008", "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"longBoundRange": "$=(($components.kgS or {}).on or 0)>0 and 0.05 or 0.028", "shortBoundRange": "$=(($components.kgS or {}).on or 0)>0 and 0.066 or 0.042", "boundZone": "$=(($components.kgS or {}).on or 0)>0 and 0.014 or 0.008", "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"deformLimitExpansion": 1.2},
         {"beamSpring": 900000, "beamDamp": 45},
@@ -153,8 +153,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_red"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -169,13 +169,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -188,8 +188,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_yellow"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -204,13 +204,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -223,8 +223,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_gold"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -239,13 +239,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -258,8 +258,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_silver"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -274,13 +274,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -293,8 +293,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_black"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -309,13 +309,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -328,8 +328,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_blue"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -344,13 +344,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -363,8 +363,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_orange"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -379,13 +379,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -398,8 +398,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_green"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -414,13 +414,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -433,8 +433,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_purple"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -449,13 +449,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 },
@@ -468,8 +468,8 @@
     "slotType": "kyle_gokart_coilover_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_coilover_F_L", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}],
-        ["kyle_gokart_coilover_F_R", ["kyle_gokart_shock_F"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_L' or 'kyle_gokart_coilover_F_L'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_coilover_lt_F_R' or 'kyle_gokart_coilover_F_R'", ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_shocklt_F' or 'kyle_gokart_shock_F'"], [], {"materialOverride": [["kyle_gokart_spring", "kyle_gokart_spring_white"]]}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -484,13 +484,13 @@
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
         {"beamDeform": 22000, "beamStrength": 40000},
         {"beamSpring": "$kg_spring_F", "beamDamp": 15},
-        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
-        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1l", "$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
         {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
         {"beamLimitSpring": 0, "beamLimitDamp": 0},
         {"beamSpring": 0, "beamDamp": "$kg_bump_F"},
-        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
-        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6l' or 'i5l'", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'i6r' or 'i5r'", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ]
 }

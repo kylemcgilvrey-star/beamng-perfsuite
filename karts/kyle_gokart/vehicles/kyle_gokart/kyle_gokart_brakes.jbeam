@@ -68,10 +68,10 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_disc_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], []],
-        ["kyle_gokart_disc_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], []],
-        ["kyle_gokart_caliper_FL", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_caliper_FR", ["kyle_gokart_hub_FR"], []]
+        ["kyle_gokart_disc_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_disc_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_caliper_FL", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_caliper_FR", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ]
 }
 }

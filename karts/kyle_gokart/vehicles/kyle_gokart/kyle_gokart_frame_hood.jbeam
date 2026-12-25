@@ -6,8 +6,12 @@
         "value": 900
     },
     "slotType": "kyle_gokart_frame",
+    "components": {
+        "kgF": {"name": "hood"}
+    },
     "slots2": [
         ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_gokart_travel", ["kyle_gokart_travel"], [], "kyle_gokart_travel_std", "Suspension Travel", {"coreSlot": true}],
         ["kyle_gokart_cage_hood", ["kyle_gokart_cage_hood"], [], "kyle_gokart_cage_hood", "Roll Cage"],
         ["kyle_gokart_lights_hood", ["kyle_gokart_lights_hood"], [], "kyle_gokart_lights_hood", "Headlights"],
         ["kyle_gokart_fenders", ["kyle_gokart_fenders"], [], "kyle_gokart_fenders", "Front Fenders"],
@@ -673,8 +677,8 @@
     "slotType": "kyle_gokart_fenders",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_fender_L", ["kyle_gokart_fender_L"], []],
-        ["kyle_gokart_fender_R", ["kyle_gokart_fender_R"], []]
+        ["kyle_gokart_fender_L", ["kyle_gokart_fender_L"], [], {"pos": {"x": "$=(($components.kgS or {}).on or 0)>0 and 0.05 or 0", "y": 0, "z": "$=(($components.kgS or {}).on or 0)>0 and 0.07 or 0"}}],
+        ["kyle_gokart_fender_R", ["kyle_gokart_fender_R"], [], {"pos": {"x": "$=(($components.kgS or {}).on or 0)>0 and -0.05 or 0", "y": 0, "z": "$=(($components.kgS or {}).on or 0)>0 and 0.07 or 0"}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -685,21 +689,21 @@
         {"group": "kyle_gokart_fenders"},
         {"nodeWeight": 0.3},
         {"group": "kyle_gokart_fender_L"},
-        ["fe1l", 0.55, -0.6, 0.6],
+        ["fe1l", "$=(($components.kgS or {}).on or 0)>0 and 0.6 or 0.55", -0.6, "$=(($components.kgS or {}).on or 0)>0 and 0.67 or 0.6"],
         {"group": "kyle_gokart_fender_R"},
-        ["fe1r", -0.55, -0.6, 0.6],
+        ["fe1r", "$=(($components.kgS or {}).on or 0)>0 and -0.6 or -0.55", -0.6, "$=(($components.kgS or {}).on or 0)>0 and 0.67 or 0.6"],
         {"group": "kyle_gokart_fender_L"},
-        ["fe2l", 0.55, -0.42, 0.605],
+        ["fe2l", "$=(($components.kgS or {}).on or 0)>0 and 0.6 or 0.55", -0.42, "$=(($components.kgS or {}).on or 0)>0 and 0.675 or 0.605"],
         {"group": "kyle_gokart_fender_R"},
-        ["fe2r", -0.55, -0.42, 0.605],
+        ["fe2r", "$=(($components.kgS or {}).on or 0)>0 and -0.6 or -0.55", -0.42, "$=(($components.kgS or {}).on or 0)>0 and 0.675 or 0.605"],
         {"group": "kyle_gokart_fender_L"},
-        ["fe3l", 0.55, -0.2, 0.42],
+        ["fe3l", "$=(($components.kgS or {}).on or 0)>0 and 0.6 or 0.55", -0.2, "$=(($components.kgS or {}).on or 0)>0 and 0.49 or 0.42"],
         {"group": "kyle_gokart_fender_R"},
-        ["fe3r", -0.55, -0.2, 0.42],
+        ["fe3r", "$=(($components.kgS or {}).on or 0)>0 and -0.6 or -0.55", -0.2, "$=(($components.kgS or {}).on or 0)>0 and 0.49 or 0.42"],
         {"group": "kyle_gokart_fender_L"},
-        ["fe4l", 0.4, -0.47, 0.51],
+        ["fe4l", "$=(($components.kgS or {}).on or 0)>0 and 0.45 or 0.4", -0.47, "$=(($components.kgS or {}).on or 0)>0 and 0.58 or 0.51"],
         {"group": "kyle_gokart_fender_R"},
-        ["fe4r", -0.4, -0.47, 0.51],
+        ["fe4r", "$=(($components.kgS or {}).on or 0)>0 and -0.45 or -0.4", -0.47, "$=(($components.kgS or {}).on or 0)>0 and 0.58 or 0.51"],
         {"group": ""}
     ],
     "beams": [

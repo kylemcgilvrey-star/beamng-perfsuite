@@ -72,10 +72,10 @@
     "slotType": "kyle_gokart_steerarms",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tierod_neg_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_tierod_neg_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_steerarm_neg_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_steerarm_neg_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_L' or 'kyle_gokart_tierod_neg_L'", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_R' or 'kyle_gokart_tierod_neg_R'", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_steerarm_neg_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -85,12 +85,12 @@
         {"collision": false},
         {"group": "kyle_gokart_rackslide"},
         {"nodeWeight": 2.0},
-        ["st1l", 0.3035, -0.6, 0.575],
-        ["st1r", -0.3035, -0.6, 0.575],
+        ["st1l", "$=(($components.kgS or {}).on or 0)>0 and 0.3024 or 0.3035", -0.6, 0.575],
+        ["st1r", "$=(($components.kgS or {}).on or 0)>0 and -0.3024 or -0.3035", -0.6, 0.575],
         {"collision": true},
         {"nodeWeight": 1.7},
-        ["fh3l", 0.45, -0.62, 0.5137, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
-        ["fh3r", -0.45, -0.62, 0.5137, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        ["fh3l", "$=(($components.kgS or {}).on or 0)>0 and 0.51 or 0.45", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5137", {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", "$=(($components.kgS or {}).on or 0)>0 and -0.51 or -0.45", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5137", {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
         {"group": ""}
     ]
 },
@@ -103,10 +103,10 @@
     "slotType": "kyle_gokart_steerarms",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tierod_neg_mild_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_tierod_neg_mild_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_steerarm_neg_mild_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_steerarm_neg_mild_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_mild_L' or 'kyle_gokart_tierod_neg_mild_L'", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_mild_R' or 'kyle_gokart_tierod_neg_mild_R'", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_mild_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_steerarm_neg_mild_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -116,12 +116,12 @@
         {"collision": false},
         {"group": "kyle_gokart_rackslide"},
         {"nodeWeight": 2.0},
-        ["st1l", 0.3191, -0.6, 0.575],
-        ["st1r", -0.3191, -0.6, 0.575],
+        ["st1l", "$=(($components.kgS or {}).on or 0)>0 and 0.3175 or 0.3191", -0.6, 0.575],
+        ["st1r", "$=(($components.kgS or {}).on or 0)>0 and -0.3175 or -0.3191", -0.6, 0.575],
         {"collision": true},
         {"nodeWeight": 1.7},
-        ["fh3l", 0.465, -0.62, 0.5139, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
-        ["fh3r", -0.465, -0.62, 0.5139, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        ["fh3l", "$=(($components.kgS or {}).on or 0)>0 and 0.525 or 0.465", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5139", {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", "$=(($components.kgS or {}).on or 0)>0 and -0.525 or -0.465", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5139", {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
         {"group": ""}
     ]
 },
@@ -134,10 +134,10 @@
     "slotType": "kyle_gokart_steerarms",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tierod_neg_strong_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_tierod_neg_strong_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_steerarm_neg_strong_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_steerarm_neg_strong_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_strong_L' or 'kyle_gokart_tierod_neg_strong_L'", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_neg_strong_R' or 'kyle_gokart_tierod_neg_strong_R'", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_neg_strong_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_steerarm_neg_strong_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -147,12 +147,12 @@
         {"collision": false},
         {"group": "kyle_gokart_rackslide"},
         {"nodeWeight": 2.0},
-        ["st1l", 0.288, -0.6, 0.575],
-        ["st1r", -0.288, -0.6, 0.575],
+        ["st1l", "$=(($components.kgS or {}).on or 0)>0 and 0.2873 or 0.288", -0.6, 0.575],
+        ["st1r", "$=(($components.kgS or {}).on or 0)>0 and -0.2873 or -0.288", -0.6, 0.575],
         {"collision": true},
         {"nodeWeight": 1.7},
-        ["fh3l", 0.435, -0.62, 0.5134, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
-        ["fh3r", -0.435, -0.62, 0.5134, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        ["fh3l", "$=(($components.kgS or {}).on or 0)>0 and 0.495 or 0.435", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5134", {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", "$=(($components.kgS or {}).on or 0)>0 and -0.495 or -0.435", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5134", {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
         {"group": ""}
     ]
 },
@@ -165,10 +165,10 @@
     "slotType": "kyle_gokart_steerarms",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tierod_parallel_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_tierod_parallel_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_steerarm_parallel_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_steerarm_parallel_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_parallel_L' or 'kyle_gokart_tierod_parallel_L'", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_parallel_R' or 'kyle_gokart_tierod_parallel_R'", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_parallel_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_steerarm_parallel_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -178,12 +178,12 @@
         {"collision": false},
         {"group": "kyle_gokart_rackslide"},
         {"nodeWeight": 2.0},
-        ["st1l", 0.3346, -0.6, 0.575],
-        ["st1r", -0.3346, -0.6, 0.575],
+        ["st1l", "$=(($components.kgS or {}).on or 0)>0 and 0.3326 or 0.3346", -0.6, 0.575],
+        ["st1r", "$=(($components.kgS or {}).on or 0)>0 and -0.3326 or -0.3346", -0.6, 0.575],
         {"collision": true},
         {"nodeWeight": 1.7},
-        ["fh3l", 0.48, -0.62, 0.5141, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
-        ["fh3r", -0.48, -0.62, 0.5141, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        ["fh3l", "$=(($components.kgS or {}).on or 0)>0 and 0.54 or 0.48", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5141", {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", "$=(($components.kgS or {}).on or 0)>0 and -0.54 or -0.48", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5135 or 0.5141", {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
         {"group": ""}
     ]
 },
@@ -196,10 +196,10 @@
     "slotType": "kyle_gokart_steerarms",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tierod_pos_L", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_tierod_pos_R", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
-        ["kyle_gokart_steerarm_pos_L", ["kyle_gokart_hub_FL"], []],
-        ["kyle_gokart_steerarm_pos_R", ["kyle_gokart_hub_FR"], []]
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_pos_L' or 'kyle_gokart_tierod_pos_L'", ["kyle_gokart_tierod_FL", "kyle_gokart_rackslide", "kyle_gokart_hub_FL", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["$=(($components.kgS or {}).on or 0)>0 and 'kyle_gokart_tierod_lt_pos_R' or 'kyle_gokart_tierod_pos_R'", ["kyle_gokart_tierod_FR", "kyle_gokart_rackslide", "kyle_gokart_hub_FR", "kyle_gokart_column", "kyle_gokart_steeringrack"], []],
+        ["kyle_gokart_steerarm_pos_L", ["kyle_gokart_hub_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)", "y": 0, "z": 0}}],
+        ["kyle_gokart_steerarm_pos_R", ["kyle_gokart_hub_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)", "y": 0, "z": 0}}]
     ],
     "nodes": [
         ["id", "posX", "posY", "posZ"],
@@ -209,12 +209,12 @@
         {"collision": false},
         {"group": "kyle_gokart_rackslide"},
         {"nodeWeight": 2.0},
-        ["st1l", 0.3606, -0.6, 0.575],
-        ["st1r", -0.3606, -0.6, 0.575],
+        ["st1l", "$=(($components.kgS or {}).on or 0)>0 and 0.3578 or 0.3606", -0.6, 0.575],
+        ["st1r", "$=(($components.kgS or {}).on or 0)>0 and -0.3578 or -0.3606", -0.6, 0.575],
         {"collision": true},
         {"nodeWeight": 1.7},
-        ["fh3l", 0.505, -0.62, 0.5144, {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
-        ["fh3r", -0.505, -0.62, 0.5144, {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
+        ["fh3l", "$=(($components.kgS or {}).on or 0)>0 and 0.565 or 0.505", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5134 or 0.5144", {"group": ["kyle_gokart_tierod_FL", "kyle_gokart_hub_FL"]}],
+        ["fh3r", "$=(($components.kgS or {}).on or 0)>0 and -0.565 or -0.505", -0.62, "$=(($components.kgS or {}).on or 0)>0 and 0.5134 or 0.5144", {"group": ["kyle_gokart_tierod_FR", "kyle_gokart_hub_FR"]}],
         {"group": ""}
     ]
 }
