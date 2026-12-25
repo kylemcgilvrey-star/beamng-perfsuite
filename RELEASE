@@ -7,7 +7,7 @@ A page in the hub with every mod by its maker, always up to date. For BeamNG.dri
 - **Updates by themselves:** mods you installed from there update while the game is closed. There's a switch for it
 - **My mods:** sort by name, newest or largest, and filter by kind. **New mods:** update all at once
 - **Split screen, upscaling:** every player's view follows the upscaler, quality and sharpness you pick, also when you change them during split screen
-- **Split screen, frame generation (doesn't work for everyone yet):** every player's view gets its own, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
+- **Split screen, frame generation (still being worked on, see below):** one for every player's view, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
 - **F3, DLSS tab:** says whether it runs in split screen, and why not when it doesn't, with a report to copy
 - **Ray tracing:** shadows on trees and grass no longer flicker
 

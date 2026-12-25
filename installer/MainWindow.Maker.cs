@@ -90,6 +90,7 @@ namespace PerfSuite.Setup
             if (g == null || !Installed || running != null || Game.Running || made == null || !made.Any(m => m.Outdated && !failedUpdates.Contains(m.Mark)) || !Maker.Auto(g)) return;
             quiet = new CancellationTokenSource();
             var token = quiet.Token; var mine = made;
+            if (page == maker) MakerText();
             var done = new List<string>();
             try { done = await Task.Run(() => Maker.Update(g, mine, new QuietUi(this), token, failedUpdates)); }
             finally { quiet = null; }
@@ -121,8 +122,17 @@ namespace PerfSuite.Setup
             var count = (made ?? new List<MakerMod>()).Count(m => m.Outdated || fresher.Contains(m.Mark));
             navMakerNew.Text = count.ToString();
             navMakerDot.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Drawn again only when there is something new to see: it would take the keyboard's place on the page away.
+            var now = string.Join("|", (made ?? new List<MakerMod>()).Select(m => m.Mark + m.Have + m.Outdated + m.Name + m.About + m.Problem + fresher.Contains(m.Mark))) + newer + madeProblem + madeSaid + Game.Running;
+            if (now == madeDrawn) { if (page == maker) MakerText(); return; }
+            madeDrawn = now;
             if (page == maker) MakerRows(); else if (page == start && running == null) ShowStart();
         }
+        string madeDrawn;
+
+        void MakerText() => makerText.Text = quiet != null ? "Updating the mods you have." : madeSaid ?? (madeProblem != null ? "GitHub can't be reached: " + madeProblem.TrimEnd('.') + ". This is what was there the last time."
+            : "New releases and updates show up here by themselves." + (madeAt == default ? "" : " Last look: " + madeAt.ToString("t") + "."));
+
         void Seen(IEnumerable<string> marks) { try { var n = new HubNotes(game); n.All["makerSeen"] = marks.ToArray(); n.Save(); } catch (Exception) { } }
 
         void ShowMaker()
@@ -144,8 +154,7 @@ namespace PerfSuite.Setup
             makerTitle.Text = "Mods by " + Maker.Name;
             var open = Game.Running && !Program.Testing;
             var all = made ?? new List<MakerMod>();
-            makerText.Text = madeSaid ?? (madeProblem != null ? "GitHub can't be reached: " + madeProblem.TrimEnd('.') + ". This is what was there the last time."
-                : "New releases and updates show up here by themselves." + (madeAt == default ? "" : " Last look: " + madeAt.ToString("t") + "."));
+            MakerText();
             makerAuto.IsChecked = game == null || Maker.Auto(game);
             makerAuto.IsEnabled = game != null && Installed;
             var todo = all.Where(m => m.Outdated && game != null && Releases.Zip(game, m.Repo, m.New) != null).ToList();
@@ -166,7 +175,7 @@ namespace PerfSuite.Setup
                 else act.Add(Word("On GitHub", () => Open("https://github.com/" + m.Repo)));
                 if (r != null && r.Notes.Trim().Length > 0) act.Add(Word(notesOpen.Contains(m.Repo) ? "Hide notes" : "What's new", () => { if (!notesOpen.Remove(m.Repo)) notesOpen.Add(m.Repo); MakerRows(); }));
                 var zips = r?.Files.Where(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToList() ?? new List<Asset>();
-                if (Installed && (m.Have == null || m.Outdated))
+                if (Installed && zips.Count > 0 && (m.Have == null || m.Outdated))
                 {
                     var one = game != null ? Releases.Zip(game, m.Repo, r) : zips.FirstOrDefault();
                     foreach (var a in m.Outdated && one != null ? new List<Asset> { one } : zips.Take(3).ToList())
