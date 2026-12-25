@@ -9,7 +9,7 @@ vehicles/. Once that is on main, .github/workflows/karts.yml runs publish: each 
 packed and goes to the release "karts" on GitHub, and the release's text then says it is out (read by installer/Karts.cs). Until
 that last step nobody sees anything new.
 """
-import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
 REPO = 'kylemcgilvrey-star/beamng-perfsuite'
 TAG = 'karts'
@@ -89,9 +89,15 @@ def gh(*args):
     return r.stdout
 
 
-def release():
-    # From the whole list, so that a failed question never looks like a release that isn't there.
-    return next((r for r in json.loads(gh('api', f'repos/{REPO}/releases?per_page=100')) if r['tag_name'] == TAG), None)
+def release(ready=None):
+    # From the whole list, so that a failed question never looks like a release that isn't there. GitHub shows a change after a moment:
+    # with ready, it is asked again until that is true.
+    for _ in range(12):
+        r = next((r for r in json.loads(gh('api', f'repos/{REPO}/releases?per_page=100')) if r['tag_name'] == TAG), None)
+        if not ready or r and ready(r):
+            return r
+        time.sleep(5)
+    sys.exit("GitHub doesn't show the change to the release")
 
 
 def publish(dry):
@@ -104,7 +110,7 @@ def publish(dry):
     now = release()
     if not now:   # never "latest": that is the suite's
         gh('release', 'create', TAG, '--repo', REPO, '--prerelease', '--latest=false', '--title', 'Karts', '--notes', INTRO)
-        now = release()
+        now = release(lambda r: True)
     for kart, said in karts.items():
         all_ = listed(now['body'])
         old = next((k for k in all_ if k['id'] == kart), None)
@@ -114,7 +120,7 @@ def publish(dry):
         file = pack(kart, said, out)
         name = os.path.basename(file)
         gh('release', 'upload', TAG, file, '--repo', REPO, '--clobber')
-        now = release()
+        now = release(lambda r: any(a['name'] == name and a['state'] == 'uploaded' and a['size'] == os.path.getsize(file) for a in r['assets']))
         up = next(a for a in now['assets'] if a['name'] == name)
         if up['state'] != 'uploaded' or up['size'] != os.path.getsize(file) or not (up.get('digest') or '').startswith('sha256:'):
             sys.exit(f'The upload went wrong: {up}')   # the hub needs the checksum
@@ -127,7 +133,7 @@ def publish(dry):
         for a in now['assets']:
             if re.fullmatch(re.escape(kart) + r'-[\d.]+\.zip', a['name']) and a['name'] not in (name, old and old['file']):
                 gh('release', 'delete-asset', TAG, a['name'], '--repo', REPO, '--yes')
-        now = release()
+        now = release(lambda r: any(k['id'] == kart and k['version'] == said['version'] for k in listed(r['body'])))
 
 
 def main():
