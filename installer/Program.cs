@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file>
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /split-report | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file>
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -21,7 +21,7 @@ namespace PerfSuite.Setup
             string Value(string name) { var i = Array.FindIndex(args, a => a.Is(name)); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
-            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/update-mods", "/set", "/look", "/export", "/import", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
+            var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/split-report", "/update-mods", "/set", "/look", "/export", "/import", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
             if (action == null || action == "/pictures")
             {
                 var app = new Application();
@@ -81,6 +81,7 @@ namespace PerfSuite.Setup
                     var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
                     Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
                     return true;
+                case "/split-report": ui.Log(MainWindow.SplitReport(g) ?? "Nothing to report"); return true;
                 case "/maker":
                     try { foreach (var k in Karts.Online()) ui.Log("kart  " + k.Name + "  " + k.Version); } catch (Exception) { }
                     foreach (var m in Maker.All(g)) ui.Log((m.Outdated ? "update  " : m.Have != null ? "have  " : "new  ") + m.Name + "  " + (m.New?.Tag ?? "-") + "  " + (m.Repo ?? m.Link) + "  " + m.About); return true;

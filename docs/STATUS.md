@@ -48,6 +48,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.9.1, tested automatically only
+
+- Split screen, frame generation: made without a report from the game, for the likeliest causes. (1) When nobody announces frames to Streamline for 1.5 s, the add-on does it (`own_frame` in `split.cpp`), with Reflex on. (2) When the game's split screen script has other functions, the views are found by name (`splitscreen0`...) and placed by their `compositeRect`. (3) "Runs" is only said when Streamline shows generated pictures.
+- Still possible causes: NVIDIA's part takes one view only, the views don't run DLSS, or their buffers can't be read. Each is named in the report.
+- The report is kept in `settings/perfsuite/split_report.json` after 20 seconds in split screen, and the hub's Play page copies it.
+
 ## New in 1.9.0, tested automatically only
 
 - The karts (below) are cards on this page now, no longer under New mods. The page's switch counts for them too.

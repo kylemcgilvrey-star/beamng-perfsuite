@@ -157,6 +157,11 @@ namespace PerfSuite.Setup
             var out_ = MakerNews().ToList();
             if (out_.Count > 0) startRows.Children.Add(Notice(Green, string.Join(" ", out_), "Look", () => Show(maker)));
 
+            if (SplitReport(game) is string report) startRows.Children.Add(Notice(Amber, "Frame generation didn't run in your last split screen.", "Copy report", () =>
+            {
+                try { Clipboard.SetText(report); startText.Text = "The report is copied. Paste it where you want to send it."; } catch (Exception) { startText.Text = "Windows didn't let the hub copy the report. Try again."; }
+            }));
+
             if (Installed && Load())
             {
                 startRows.Children.Add(Head("Before you start"));
@@ -174,6 +179,14 @@ namespace PerfSuite.Setup
             if (news.Count > 0) startRows.Children.Add(Head("News from BeamNG"));
             foreach (var n in news) startRows.Children.Add(Line(null, n[0], n[2], Side(Small("Read", () => Open(n[1])))));
             Parts();
+        }
+
+        // Written by the F3 mod (split.lua). Null when it ran, or that was long ago.
+        internal static string SplitReport(Game g)
+        {
+            var file = g?.InUser(@"settings\perfsuite\split_report.json");
+            var r = file != null && File.Exists(file) && File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddDays(-14) ? Json.File_(file) : null;
+            return r != null && Json.Get(r, "works") as bool? == false && Json.Str(r, "text").Length > 0 ? Json.Str(r, "text") : null;
         }
 
         void Parts()
@@ -613,6 +626,7 @@ namespace PerfSuite.Setup
                 File.WriteAllText(g.SettingsFile, "{\"GraphicUpscalingQuality\":0.667,\"GraphicUpscalingSharpness\":0.2,\"GraphicGrassDensity\":1}");
                 game = g;
                 var look = new Options(g); look.Look("Quality"); look.Save();
+                File.WriteAllText(g.InUser(@"settings\perfsuite\split_report.json"), "{\"works\":false,\"text\":\"x\"}");
                 parts = new List<Part>(); ShowStart(); Meter(1, "6 of 6", "parts in place", Green, 0); shot("13-play");
                 game = null;
                 Mod M(string title, string kind, string by, string v, int mb, bool? on) => new Mod { Title = title, Kind = kind, Author = by, Version = v, Size = (long)mb << 20, Active = on, Rel = title + ".zip", File = title + ".zip", Key = title };

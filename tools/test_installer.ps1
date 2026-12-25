@@ -355,6 +355,13 @@ Invoke-Setup update $at
 Invoke-Setup mods $at
 Test-That ($text -match 'my_kart  Vehicle  My kart  2\.1') 'an older one never replaces a newer one'
 
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":false,"text":"Suite x\nState: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'State: y') "the game's split screen report is found"
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":true,"text":"State: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'Nothing to report') 'and not shown when it works'
+
 # the maker's mods: found by themselves, updated only when they are installed
 $repos = '[{"full_name":"kylemcgilvrey-star/beamng-trail-truck","name":"beamng-trail-truck","description":"A crawler"},{"full_name":"kylemcgilvrey-star/hill","name":"hill","topics":["beamng-mod"]},{"full_name":"kylemcgilvrey-star/website","name":"website","topics":[]}]'
 Set-File "$root\hubfeed\maker-repos.json" $repos

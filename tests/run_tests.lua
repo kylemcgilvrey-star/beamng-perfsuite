@@ -315,6 +315,23 @@ do
   check(sent[#sent]:find('^PFV1 %d+ 1 0 %d 2560 1440 0%.1 8 ') ~= nil and #sent[#sent] < 4000, 'nine players: no frame generation, a packet that fits')
   on = false pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 0 0 0 1 1 0%.1 0$') ~= nil, 'the end is told')
   for _ = 1, 9 do pfs_split.onPreRender() end n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.error == nil, 'a few times only')
+  views = { view(0), view(1) }
+  files[FWS].split = { on = true, running = false, state = 'no view runs DLSS' }
+  on = true files['/settings/perfsuite/split_report.json'] = nil tick(25)
+  local r = files['/settings/perfsuite/split_report.json']
+  check(r and r.works == false and r.text:find('no view runs DLSS') and r.text:find('View 2: splitscreen1 at 1280 0 1280 1440'), 'the report is kept in a file')
+  files[FWS].split = { on = true, running = true, views = 2, pictures = 3, state = 'x' } tick(3)
+  check(files['/settings/perfsuite/split_report.json'].works == true, 'and brought up to date')
+  -- another version of the game: other functions, the same names of the views
+  local rvs = { view(0).rv, view(1).rv }
+  for i, rv in ipairs(rvs) do rv.compositeRect = { point = { x = (i - 1) * 1280, y = 0 }, extent = { x = 1280, y = 1440 } } end
+  render_splitScreen = {} RenderViewManagerInstance = { getView = function(_, n) if n == 'main' then return main end return rvs[(tonumber(n:match('%d+$')) or 9) + 1] end }
+  tick(2) check(#pfs_split.list() == 0 and pfs_split.report() == nil, 'one player: no views are looked for')
+  game.multiseat = true tick(2) pfs_split.onPreRender()
+  check(pfs_split.views == 2 and sent[#sent]:find(' 2 0 0 1280 1440 10 20 3 ') and sent[#sent]:find(' 1280 0 1280 1440 %-5 '), 'the views are found by name when the script is another one')
+  rvs = {} tick(2) draw()
+  check(pfs_split.views == 0 and pfs_split.report():find('hides its views') and said('hides its views'), 'and when they aren\'t, there is still a report')
+  game.multiseat = nil tick(2) check(pfs_split.report() == nil, 'and nothing after the split screen') pfs_split.onPreRender()
   render_splitScreen, RenderViewManagerInstance, core_camera.getFovRad, scenetree.findObject = nil, nil, oldFov, oldFind
   game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = fg, aa, hdr
   pfs_menu.setOpen(false) tick(6)

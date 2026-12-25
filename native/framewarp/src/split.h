@@ -17,6 +17,7 @@ struct ResourceTag;
 struct Constants;
 struct DLSSGOptions;
 struct DLSSGState;
+struct ReflexOptions;
 }
 
 namespace r2w::split {
@@ -29,6 +30,10 @@ struct Api {
     int (*constants)(const sl::Constants& values, const sl::FrameToken& frame, const sl::ViewportHandle& viewport) = nullptr;
     int (*options)(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) = nullptr;   // past our own hook
     int (*state)(const sl::ViewportHandle& viewport, sl::DLSSGState& state, const sl::DLSSGOptions* options) = nullptr;
+    // Only for frames nobody else announces (see own_frame in split.cpp).
+    int (*marker)(uint32_t marker, const sl::FrameToken& frame) = nullptr;                          // past our own hook
+    int (*sleep)(const sl::FrameToken& frame) = nullptr;
+    int (*reflex)(const sl::ReflexOptions& options) = nullptr;
     unsigned max_viewports = 0;  // 0: unknown
 };
 void set_api(const Api& api);
@@ -60,7 +65,7 @@ void on_present(ID3D12CommandQueue* queue, ID3D12Resource* back_buffer);
 void reset();  // the device is going away
 
 struct Status {
-    bool on = false, feeding = false;
+    bool on = false, feeding = false, works = false;   // works: feeding, and Streamline shows generated pictures without complaint
     int views = 0, pictures = 0, shown = 0;  // shown: pictures per game frame Streamline reports
     std::string state;
 };
