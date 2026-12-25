@@ -515,7 +515,7 @@ namespace PerfSuite.Setup
             freshRows.Children.Add(Head("Releases"));
             if (suiteNews != null || projects != null) freshRows.Children.Add(ProjectRow(suiteNews, true));
             else freshRows.Children.Add(Line(null, "Looking for new releases", "", null));
-            var todo = ready && game != null ? (projects ?? new List<Found>()).Where(p => p.Have != null && Newest(p.All) is Release r && Releases.Outdated(game, p.P.Repo, r)).Select(p => (p.P.Repo, p.P.Name, Newest(p.All), Releases.Zip(game, p.P.Repo, Newest(p.All)))).Where(x => x.Item4 != null).ToList() : new List<(string, string, Release, Asset)>();
+            var todo = ready && game != null ? (projects ?? new List<Found>()).Where(p => p.Have != null && Newest(p.All) is Release r && Releases.Outdated(game, p.P.Repo, r)).Select(p => Todo(p.P.Repo, p.P.Name, Newest(p.All))).Where(x => x.Item2 != null).ToList() : new List<(string, Action<CancellationToken>)>();
             if (todo.Count > 1) freshRows.Children.Add(Notice(Green, todo.Count + " mods have updates.", "Update all", async () => await GetAll(todo, fresh)));
             foreach (var p in projects ?? new List<Found>()) freshRows.Children.Add(ProjectRow(p, false));
         }
@@ -623,9 +623,10 @@ namespace PerfSuite.Setup
                 projects = new List<Found> { new Found { P = new Project { Repo = "someone/trail-truck", Name = "Trail truck", About = "Added by you", Mine = true }, Have = "v1.0", All = new List<Release> { new Release { Tag = "v1.1", Date = new DateTime(2026, 12, 20), Files = new List<Asset> { new Asset { Name = "trail_truck.zip", Size = 90 << 20 } } } } } };
                 Show(fresh); shot("15-new-mods");
                 MakerMod K(string name, string about, string tag, int days, string have, int got) => new MakerMod { Repo = "k/" + name, Name = name, About = about, Have = have, Outdated = have != null && have != tag, All = new List<Release> { new Release { Tag = tag, Title = tag, Notes = "- A second trail with a river crossing\n- Fewer pop-ins on the long climb", Date = DateTime.Now.AddDays(-days), Files = new List<Asset> { new Asset { Name = name + ".zip", Size = 90 << 20, Downloads = got } } } } };
+                karts = new List<KartNow> { new KartNow { Notes = true, Mine = new Mod { Version = "9.0" }, Kart = new Kart { Id = "kart", Name = "Two-Seat Gokart", About = "Home-built off-road karts", Notes = "- New textures", Version = new Version(10, 0), Date = new DateTime(2026, 12, 24), File = new Asset { Name = "kart.zip", Size = 25 << 20 } } } };
                 made = new List<MakerMod> { K("Canyon trails", "A rocky map with slow, steep trails", "v1.2", 0, null, 48), K("Trail truck", "A light crawler with long arms", "v2.0", 3, "v1.4", 312), K("Workshop lights", "Work lights to put next to the car", "v1.0", 40, "v1.0", 95) };
                 fresher = new HashSet<string> { made[0].Mark }; notesOpen.Add(made[0].Repo); madeAt = DateTime.Today.AddHours(12); MadeChanged();
-                Show(maker); shot("17-maker"); made = null; fresher.Clear(); notesOpen.Clear(); MadeChanged();
+                Show(maker); shot("17-maker"); made = null; karts.Clear(); fresher.Clear(); notesOpen.Clear(); MadeChanged();
                 game = g; foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }
             finally { game = had; set = null; try { Directory.Delete(tmp, true); } catch (Exception) { } }

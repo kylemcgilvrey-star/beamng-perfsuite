@@ -319,6 +319,42 @@ Set-Feed $sum
 Invoke-Setup get (@('https://github.com/someone/car') + $at)
 Test-That ((Test-Path "$u\mods\car.zip") -and (Get-Content "$u\settings\perfsuite\hub.json" -Raw) -match '"v2"') 'a release from GitHub is installed and remembered'
 
+# The hub's own karts: installed from its release, updated by the updater, and never replaced without being asked when they have no number
+function Set-Kart($version, $hash) {
+    New-Mod "$feed\my_kart-$version.zip" @{ 'vehicles\my_kart\info.json' = '{"Name":"Kart"}'; 'mod_info\MYKART\info.json' = "{`"title`":`"My kart`",`"version_string`":`"$version`"}" }
+    $f = Get-Item "$feed\my_kart-$version.zip"; if (-not $hash) { $hash = (Get-FileHash $f).Hash.ToLower() }
+    Set-File "$feed\karts.json" (ConvertTo-Json -Depth 5 @{ tag_name = 'karts'; prerelease = $true; assets = @(@{ name = $f.Name; size = $f.Length; browser_download_url = 'https://x'; digest = "sha256:$hash" })
+        body = "Karts`n<!-- karts:[{`"id`":`"my_kart`",`"name`":`"My kart`",`"version`":`"$version`",`"file`":`"$($f.Name)`",`"notes`":`"- New`"}]-->" })
+}
+$feed = $env:PERFSUITE_TEST_FEED
+Set-Kart '2.0'
+Invoke-Setup update $at
+Test-That (-not (Test-Path "$u\mods\my_kart.zip")) "a kart nobody installed isn't added"
+New-Mod "$u\mods\my_kart.zip" @{ 'vehicles\my_kart\info.json' = '{"Name":"Kart by hand"}' }
+Invoke-Setup update $at
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  Kart by hand') "a kart without a number isn't replaced by itself"
+Invoke-Setup get (@('kart:my_kart') + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  My kart  2\.0' -and @(Get-ChildItem "$u\mods" -Filter 'my_kart*').Count -eq 1) 'a kart is installed, in the place of that one'
+Set-File "$u\mods\db.json" '{"mods":{"my_kart":{"active":false},"beamng_perfsuite":{"active":true}}}'
+Set-Kart '2.1' ('0' * 64)
+Invoke-Setup update $at
+Test-That ($text -match "wasn't downloaded.*checksum") 'a kart with the wrong checksum is refused'
+Set-Kart '2.1'
+Set-File "$u\settings\perfsuite\suite_request.json" '{"updates":false}'
+Invoke-Setup update $at
+Test-That ($text -match 'updates are off') 'switched off, karts stay as they are'
+Remove-Item "$u\settings\perfsuite\suite_request.json"
+Invoke-Setup update $at
+Test-That ($text -match 'My kart is now version 2\.1') 'a newer kart installs itself'
+Invoke-Setup mods $at
+Test-That ($text -match 'off  my_kart  Vehicle  My kart  2\.1') 'and stays switched off when it was'
+Set-Kart '2.0'
+Invoke-Setup update $at
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  My kart  2\.1') 'an older one never replaces a newer one'
+
 # the maker's mods: found by themselves, updated only when they are installed
 $repos = '[{"full_name":"kylemcgilvrey-star/beamng-trail-truck","name":"beamng-trail-truck","description":"A crawler"},{"full_name":"kylemcgilvrey-star/hill","name":"hill","topics":["beamng-mod"]},{"full_name":"kylemcgilvrey-star/website","name":"website","topics":[]}]'
 Set-File "$root\hubfeed\maker-repos.json" $repos
@@ -344,10 +380,10 @@ Test-That ($text -notmatch 'Updated') 'and then there is nothing left to do'
 Set-Made 'beamng-trail-truck' v4 trail_truck_v1.zip
 Invoke-Setup update $at
 Test-That ($text -match 'Updated Trail truck v4') 'the updater that starts with the game does it too'
-Set-Made 'beamng-trail-truck' v5 trail_truck_v2.zip
+Set-Made 'beamng-trail-truck' v5 trail_truck_v2.zip; Set-Kart '2.2'
 $notes = Get-Content "$u\settings\perfsuite\hub.json" -Raw | ConvertFrom-Json; $notes | Add-Member askBeforeUpdating $true; Set-File "$u\settings\perfsuite\hub.json" ($notes | ConvertTo-Json -Depth 9)
 Invoke-Setup update $at
-Test-That ($text -notmatch 'Updated') 'unless the user switched that off'
+Test-That ($text -notmatch 'Updated|is ready|is now version') 'unless the user switched that off, for karts too'
 $env:PERFSUITE_TEST_FEED = $null
 Invoke-Setup uninstall $at
 Test-That ((Test-Path "$u\mods\car.zip") -and (Test-Path "$u\mods\big_truck.zip") -and -not (Test-Path "$u\mods\beamng_perfsuite.zip") -and -not (Test-Path "$u\perfsuite")) "uninstall leaves the user's own mods"

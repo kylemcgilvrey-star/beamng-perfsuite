@@ -1,0 +1,52 @@
+{
+ "header": {
+  "version": 1
+ },
+ "eventName": "event:>Engine>default",
+ "samples": [
+  [
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_off_00900.wav",
+    900
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_off_01700.wav",
+    1700
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_off_02800.wav",
+    2800
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_off_04300.wav",
+    4300
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_off_06500.wav",
+    6500
+   ]
+  ],
+  [
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_on_00900.wav",
+    900
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_on_01700.wav",
+    1700
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_on_02800.wav",
+    2800
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_on_04300.wav",
+    4300
+   ],
+   [
+    "vehicles/kyle_gokart/sounds/kyle_gokart_twin_engine_on_06500.wav",
+    6500
+   ]
+  ]
+ ]
+}

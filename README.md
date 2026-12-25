@@ -30,7 +30,7 @@ After installing, the same program is your hub: **BeamNG Mods Hub** in the Start
 
 - **Play:** start BeamNG or BeamMP, and pick a look (Performance, Balanced, Quality or Cinematic) before you go in.
 - **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, sort and filter them, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
-- **From the maker:** all mods by the hub's maker, with pictures, notes and an Install button. The hub looks for new releases every minute while it's open, and at the next start otherwise. Mods you installed from there update themselves while the game is closed. The switch at the bottom of the page turns that off.
+- **From the maker:** all karts and mods by the hub's maker, with pictures, notes and an Install button. The hub looks for new ones every few minutes while it's open, and at the next start otherwise. Mods you installed from there update themselves while the game is closed. The switch at the bottom of the page turns that off, and so does *Automatic updates* in F3, Help.
 - **New mods:** finished downloads that are BeamNG mods show up there to install. Follow a mod's GitHub project to see its new releases, read what changed and install or update it. BeamNG's own mod site opens in your browser: the hub doesn't list its mods.
 - **Settings:** the settings of the F3 menu, before the game starts. Save them to a file for a friend, or load theirs.
 - **Multiplayer:** start BeamMP, start your own server, and choose which of your mods it hands out.
@@ -92,6 +92,7 @@ To add a mod to everyone's hub, see [docs/PUBLISHING.md](docs/PUBLISHING.md).
 | `native/suite/` | ReShade add-on: Reflex, PC latency, GPU, VRAM (C++) |
 | `native/framewarp/` | Frame Warp, a fork of [Reflex2Warp](https://github.com/JeanueOW/reflex2warp) by JeanueOW (MIT) |
 | `installer/` | The installer (.NET Framework 4.8) |
+| `karts/` | The hub's karts. A new version goes in with `tools/publish_kart.py` and out to every hub once it is on main |
 | `beamrt/` | [BeamRT](beamrt/README.md): hardware ray tracing and the DLSS 4.5 model. The installer includes it; its settings are in the F3 menu |
 | `tests/`, `native/tests/`, `tools/` | Tests and build scripts |
 

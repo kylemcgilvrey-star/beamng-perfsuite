@@ -134,7 +134,7 @@ namespace PerfSuite.Setup
         public static List<string> Update(Game g, IEnumerable<MakerMod> mods, IUi ui, CancellationToken cancel, HashSet<string> failed = null)
         {
             var done = new List<string>();
-            using (var one = new Mutex(false, "BeamNGModsHubUpdating"))   // the hub, and the updater that waits for the game to close
+            using (var one = new Mutex(false, "BeamNGHubKarts"))   // the same one as for the karts: the hub, and the updater that waits for the game to close
             {
                 bool mine;
                 try { mine = one.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }

@@ -50,8 +50,9 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 
 ## New in 1.9.0, tested automatically only
 
+- The karts (below) are cards on this page now, no longer under New mods. The page's switch counts for them too.
 - Hub, From the maker: every public GitHub project of the maker with the topic `beamng-mod`, or a name starting with `beamng-`, and its releases. See `docs/PUBLISHING.md`.
-- There is no push service. The open hub asks github.com every minute which release is the newest, and GitHub's API (60 questions an hour for each connection) for the full list every 5 minutes or less often. So a new release shows within about a minute, a new project within about 5 minutes or more with many mods, and with the hub closed at its next start.
+- There is no push service. The open hub asks github.com every minute which release is the newest, and GitHub's API (60 questions an hour for each connection) for the full list and the karts every 3 minutes, or less often with many mods. So a new release of a project shows within about a minute, a new project or kart within about 3 minutes or more, and with the hub closed at its next start.
 - Installed ones update while the game is closed: by the hub while it's open, else by the updater that starts with the game. Both can be switched off.
 - Not tried against real releases yet: the maker had no mod releases that qualify when this was written.
 
@@ -68,6 +69,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The names of the game's functions come from a copy of its split screen script from 0.40. 0.41 may differ.
 - Frame Warp and BeamRT (0.4.1) rest in split screen: both follow one camera.
 - Vulkan: upscaling in split screen follows as above. Frame generation doesn't exist there: Zip's mod and ReShade as installed here are DirectX only. NVIDIA's part supports Vulkan, but has to be there before the game creates its Vulkan device, which means changing how the game starts. Not attempted without a PC to try it on.
+
+## Karts, new in 1.7.1
+
+- One release, `karts`, holds the karts' zips; its text says which version is out. `installer/Karts.cs` reads them. Publishing needs no new version of the hub.
+- To change a kart: `tools/publish_kart.py add <zip> <version> --notes <text>` and a pull request. Merging it publishes it (`karts.yml`), and every hub with that kart updates it.
+- The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
+- An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
 ## New in 1.7.0, tested automatically only
 

@@ -26,7 +26,7 @@ namespace PerfSuite.Setup
             catch (Exception) { }   // only the menu's text
         }
 
-        static bool Wanted(Game g)
+        public static bool Wanted(Game g)
         {
             try { return FlatJson.Get(File.ReadAllText(g.InUser(@"settings\perfsuite\suite_request.json")), "updates") != "false"; }
             catch (Exception) { return true; }
@@ -51,9 +51,25 @@ namespace PerfSuite.Setup
         {
             foreach (var old in Directory.Exists(Folder(g)) ? Directory.GetFiles(Folder(g), "Setup-*.exe") : new string[0]) try { File.Delete(old); } catch (Exception) { }
             if (!Wanted(g)) { ui.Log("Automatic updates are off"); return; }
+            var auto = Maker.Auto(g);   // the switch on the page with the maker's mods
+            var karts = auto ? Karts.Fetch(g, ui) : new System.Collections.Generic.List<Waiting>();
+            Action after = null;
+            try { after = Suite(g, ui); }
+            finally
+            {
+                if (karts.Count > 0) { WaitForGame(); Karts.Put(g, karts, ui); }
+                if (auto && Maker.AnyInstalled(g)) UpdateMods(g, ui);
+            }
+            if (after == null) return;
+            WaitForGame();
+            after();
+        });
+
+        // Downloads a newer suite. Returns what's left to do when the game is closed.
+        static Action Suite(Game g, IUi ui)
+        {
             var v = SelfUpdate.Check();
-            var mods = Maker.Auto(g) && Maker.AnyInstalled(g);
-            if (v == null) { ui.Log("Nothing newer"); if (File.Exists(Note(g)) && !File.ReadAllText(Note(g)).Contains("\"installed\"")) File.Delete(Note(g)); UpdateMods(g, ui, mods); return; }
+            if (v == null) { ui.Log("Nothing newer"); if (File.Exists(Note(g)) && !File.ReadAllText(Note(g)).Contains("\"installed\"")) File.Delete(Note(g)); return null; }
             var file = Path.Combine(Folder(g), "Setup-" + v + ".exe");
             try
             {
@@ -63,21 +79,21 @@ namespace PerfSuite.Setup
             }
             catch (Exception e) { Say(g, "failed", v, (e.InnerException ?? e).Message); throw; }
             // Asking for administrator rights out of nowhere would be rude, so the user is told instead.
-            if (!g.Writable()) { File.Delete(file); Say(g, "manual", v); ui.Log("The game folder needs administrator rights"); UpdateMods(g, ui, mods); return; }
+            if (!g.Writable()) { File.Delete(file); Say(g, "manual", v); ui.Log("The game folder needs administrator rights"); return null; }
             Say(g, "ready", v);
             ui.Log("Version " + v + " is ready");
-            UpdateMods(g, ui, mods);
-            WaitForGame();
-            if (!Wanted(g)) { File.Delete(file); File.Delete(Note(g)); return; }
-            var log = Path.Combine(Folder(g), "update.log");
-            File.Delete(log);
-            Process.Start(new ProcessStartInfo(file, "/finish-update /game \"" + g.Bin64 + "\" /user \"" + g.User + "\" /log \"" + log + "\"" + (Program.Testing ? " /test" : "")) { UseShellExecute = false, CreateNoWindow = true });
-        });
+            return () =>
+            {
+                if (!Wanted(g)) { File.Delete(file); File.Delete(Note(g)); return; }
+                var log = Path.Combine(Folder(g), "update.log");
+                File.Delete(log);
+                Process.Start(new ProcessStartInfo(file, "/finish-update /game \"" + g.Bin64 + "\" /user \"" + g.User + "\" /log \"" + log + "\"" + (Program.Testing ? " /test" : "")) { UseShellExecute = false, CreateNoWindow = true });
+            };
+        }
 
         // The installed mods of the hub's maker, asked for when the game has closed: by then even the newest release is there.
-        static void UpdateMods(Game g, IUi ui, bool wanted)
+        static void UpdateMods(Game g, IUi ui)
         {
-            if (!wanted) return;
             WaitForGame();
             if (!Wanted(g) || !Maker.Auto(g)) return;
             try { foreach (var m in Maker.Update(g, Maker.All(g), ui, default)) ui.Log("Updated " + m); }

@@ -1,0 +1,563 @@
+{
+  "Name": "Two-Seat Gokart",
+  "Brand": "Homebuilt",
+  "Author": "Kyle",
+  "Country": "United States",
+  "Description": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
+  "Body Style": "Buggy",
+  "Type": "Car",
+  "Population": 100,
+  "InsuranceClass": "dailyDriver",
+  "default_pc": "blue_gold",
+  "defaultPaintName1": "Kart Blue",
+  "defaultPaintName2": "Hammered Silver",
+  "defaultPaintName3": "Seat Gold",
+  "Years": {
+    "min": 2013,
+    "max": 2026
+  },
+  "paints": {
+    "Kart Blue": {
+      "baseColor": [
+        0.272,
+        0.437,
+        0.809,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.45,
+      "roughness": 0.42
+    },
+    "Hammered Silver": {
+      "baseColor": [
+        0.68,
+        0.687,
+        0.735,
+        2
+      ],
+      "clearcoat": 0.5,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.85,
+      "roughness": 0.42
+    },
+    "Gold": {
+      "baseColor": [
+        0.809,
+        0.618,
+        0.19,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.55,
+      "roughness": 0.38
+    },
+    "Gloss Black": {
+      "baseColor": [
+        0.112,
+        0.112,
+        0.118,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.35
+    },
+    "Seat Gold": {
+      "baseColor": [
+        0.865,
+        0.634,
+        0.152,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    "Seat Grey": {
+      "baseColor": [
+        0.61,
+        0.61,
+        0.618,
+        2
+      ],
+      "clearcoat": 0.1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.55
+    },
+    "Seat Orange": {
+      "baseColor": [
+        0.916,
+        0.496,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    "Burnt Orange": {
+      "baseColor": [
+        0.798,
+        0.449,
+        0.128,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.35,
+      "roughness": 0.38
+    },
+    "Bare Steel": {
+      "baseColor": [
+        0.665,
+        0.658,
+        0.65,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.9,
+      "roughness": 0.42
+    },
+    "Kart Orange": {
+      "baseColor": [
+        0.876,
+        0.373,
+        0.112,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.35
+    },
+    "Seat Black": {
+      "baseColor": [
+        0.16,
+        0.16,
+        0.168,
+        2
+      ],
+      "clearcoat": 0.2,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.5
+    },
+    "Race Red": {
+      "baseColor": [
+        0.767,
+        0.128,
+        0.128,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.35
+    },
+    "White": {
+      "baseColor": [
+        0.906,
+        0.906,
+        0.906,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.4
+    },
+    "Green": {
+      "baseColor": [
+        0.248,
+        0.601,
+        0.248,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.3,
+      "roughness": 0.4
+    },
+    "Rusty Orange": {
+      "baseColor": [
+        0.68,
+        0.373,
+        0.16,
+        2
+      ],
+      "clearcoat": 0.12,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.25,
+      "roughness": 0.62
+    },
+    "Rusty Orange Gloss": {
+      "baseColor": [
+        0.708,
+        0.389,
+        0.143,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.45,
+      "roughness": 0.4
+    },
+    "Candy Red": {
+      "baseColor": [
+        0.68,
+        0.051,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.85,
+      "roughness": 0.3
+    },
+    "Tangerine": {
+      "baseColor": [
+        0.964,
+        0.547,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.32
+    },
+    "Sunburst Yellow": {
+      "baseColor": [
+        0.955,
+        0.767,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.32
+    },
+    "Toxic Green": {
+      "baseColor": [
+        0.506,
+        0.906,
+        0.152,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.32
+    },
+    "Lime Metallic": {
+      "baseColor": [
+        0.485,
+        0.722,
+        0.19,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.65,
+      "roughness": 0.35
+    },
+    "Teal": {
+      "baseColor": [
+        0.1,
+        0.618,
+        0.61,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.35,
+      "roughness": 0.36
+    },
+    "Electric Blue": {
+      "baseColor": [
+        0.061,
+        0.506,
+        0.978,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.45,
+      "roughness": 0.3
+    },
+    "Midnight Blue": {
+      "baseColor": [
+        0.086,
+        0.16,
+        0.366,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.6,
+      "roughness": 0.34
+    },
+    "Sky Blue": {
+      "baseColor": [
+        0.437,
+        0.735,
+        0.916,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.35
+    },
+    "Midnight Purple": {
+      "baseColor": [
+        0.304,
+        0.112,
+        0.449,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.75,
+      "roughness": 0.3
+    },
+    "Grape Purple": {
+      "baseColor": [
+        0.506,
+        0.19,
+        0.701,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.4,
+      "roughness": 0.34
+    },
+    "Hot Pink": {
+      "baseColor": [
+        0.945,
+        0.19,
+        0.601,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.15,
+      "roughness": 0.32
+    },
+    "Maroon": {
+      "baseColor": [
+        0.437,
+        0.086,
+        0.143,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.5,
+      "roughness": 0.34
+    },
+    "Copper": {
+      "baseColor": [
+        0.798,
+        0.527,
+        0.366,
+        2
+      ],
+      "clearcoat": 0.6,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.95,
+      "roughness": 0.34
+    },
+    "Bronze": {
+      "baseColor": [
+        0.584,
+        0.449,
+        0.293,
+        2
+      ],
+      "clearcoat": 0.5,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.9,
+      "roughness": 0.38
+    },
+    "Polished Chrome": {
+      "baseColor": [
+        0.896,
+        0.896,
+        0.906,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 1,
+      "roughness": 0.08
+    },
+    "Gunmetal": {
+      "baseColor": [
+        0.349,
+        0.357,
+        0.373,
+        2
+      ],
+      "clearcoat": 0.5,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.85,
+      "roughness": 0.4
+    },
+    "Flat Black": {
+      "baseColor": [
+        0.123,
+        0.123,
+        0.128,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    "Flat Army Green": {
+      "baseColor": [
+        0.323,
+        0.357,
+        0.235,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.78
+    },
+    "Desert Tan": {
+      "baseColor": [
+        0.715,
+        0.618,
+        0.473,
+        2
+      ],
+      "clearcoat": 0.1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.65
+    },
+    "Primer Grey": {
+      "baseColor": [
+        0.496,
+        0.496,
+        0.496,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    "Pearl White": {
+      "baseColor": [
+        0.906,
+        0.901,
+        0.886,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.35,
+      "roughness": 0.28
+    },
+    "Safety Orange": {
+      "baseColor": [
+        0.991,
+        0.396,
+        0.061,
+        2
+      ],
+      "clearcoat": 0.4,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.45
+    }
+  },
+  "multiPaintSetups": [
+    {
+      "name": "Rusty Orange and Black",
+      "paint1": "Rusty Orange",
+      "paint2": "Flat Black",
+      "paint3": "Seat Black"
+    },
+    {
+      "name": "Rusty Orange and Copper",
+      "paint1": "Rusty Orange Gloss",
+      "paint2": "Copper",
+      "paint3": "Seat Grey"
+    },
+    {
+      "name": "Candy Red and Gunmetal",
+      "paint1": "Candy Red",
+      "paint2": "Gunmetal",
+      "paint3": "Seat Black"
+    },
+    {
+      "name": "Toxic Green and Black",
+      "paint1": "Toxic Green",
+      "paint2": "Flat Black",
+      "paint3": "Seat Black"
+    },
+    {
+      "name": "Electric Blue and Chrome",
+      "paint1": "Electric Blue",
+      "paint2": "Polished Chrome",
+      "paint3": "Seat Black"
+    },
+    {
+      "name": "Midnight Purple and Gold",
+      "paint1": "Midnight Purple",
+      "paint2": "Gold",
+      "paint3": "Seat Gold"
+    },
+    {
+      "name": "Hot Pink and White",
+      "paint1": "Hot Pink",
+      "paint2": "Pearl White",
+      "paint3": "White"
+    },
+    {
+      "name": "Teal and Tangerine",
+      "paint1": "Teal",
+      "paint2": "Tangerine",
+      "paint3": "Tangerine"
+    },
+    {
+      "name": "Army Green and Tan",
+      "paint1": "Flat Army Green",
+      "paint2": "Desert Tan",
+      "paint3": "Desert Tan"
+    },
+    {
+      "name": "Sunburst and Black",
+      "paint1": "Sunburst Yellow",
+      "paint2": "Gloss Black",
+      "paint3": "Seat Black"
+    },
+    {
+      "name": "Blue and Gold",
+      "paint1": "Kart Blue",
+      "paint2": "Hammered Silver",
+      "paint3": "Seat Gold"
+    },
+    {
+      "name": "All Flat Black",
+      "paint1": "Flat Black",
+      "paint2": "Flat Black",
+      "paint3": "Seat Black"
+    }
+  ]
+}

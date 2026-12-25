@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Street Turbo",
+  "Config Type": "Custom",
+  "Description": "The arched kart with a turbo on the 6 hp engine, governor removed, billet rod, road tires and front brakes.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "Propulsion": "ICE",
+  "Power": 11,
+  "PowerPeakRPM": "4300",
+  "Torque": 20,
+  "TorquePeakRPM": "3000",
+  "Top Speed": 21.0,
+  "Weight": 204,
+  "Value": 3900,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Street Turbo",
+    "paint1": "Midnight Purple",
+    "paint2": "Polished Chrome",
+    "paint3": "Seat Black"
+  }
+}

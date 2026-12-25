@@ -117,7 +117,8 @@ namespace PerfSuite.Setup
             return sha != null && had.Length > 0 && !had.Is(sha);
         }
 
-        public static List<string> Install(Game g, string repo, Release r, Asset a, IUi ui, CancellationToken cancel)
+        // Downloads a release's file and checks it. The caller deletes it.
+        public static string Fetch(Asset a, IUi ui, CancellationToken cancel)
         {
             if (a.Size > 8L << 30) throw new Exception(a.Name + " is larger than 8 GB.");
             var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".zip");
@@ -140,6 +141,16 @@ namespace PerfSuite.Setup
                     }
                 if (a.Size > 0 && new FileInfo(file).Length != a.Size) throw new Exception("The download of " + a.Name + " stopped early. Try again.");
                 if (a.Sha != null && !Util.Sha(file).Is(a.Sha)) throw new Exception(a.Name + " doesn't match GitHub's checksum, so it wasn't added.");
+                return file;
+            }
+            catch (Exception) { File.Delete(file); throw; }
+        }
+
+        public static List<string> Install(Game g, string repo, Release r, Asset a, IUi ui, CancellationToken cancel)
+        {
+            var file = Fetch(a, ui, cancel);
+            try
+            {
                 // Under the name the last version has: file names often carry the version, and the game would see a second mod.
                 var last = Json.List(Json.Get(Got(g, repo), "files")).OfType<string>().Where(f => File.Exists(g.InUser(f))).ToList();
                 var added = Mods.Add(g, file, last.Count == 1 ? Path.GetFileName(last[0]) : a.Name);

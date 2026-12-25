@@ -1,0 +1,35 @@
+{
+"kyle_gokart": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Two-Seat Gokart"
+    },
+    "slotType": "main",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["paint_design", ["paint_design"], [], "", "Paint Design (Rust and Patina)"],
+        ["kyle_gokart_frame", ["kyle_gokart_frame"], [], "kyle_gokart_frame_arch", "Frame", {"coreSlot": true}],
+        ["kyle_gokart_mod", ["kyle_gokart_mod"], [], "", "Additional Modification"]
+    ],
+    "scaledragCoef": 1,
+    "sounds": {
+        "cabinFilterCoef": 0.0
+    },
+    "controller": [
+        ["fileName"],
+        ["vehicleController", {}]
+    ],
+    "occupantSystem": {
+        "enabled": true,
+        "version": 1
+    },
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$brakestrength", "range", "", "Brakes", 1, 0.5, 1.5, "Brake Force Multiplier", "Scales the overall brake torque", {"minDis": 50, "maxDis": 150}],
+        ["$ffbstrength", "range", "", "Chassis", 1, 0.5, 1.5, "Setup-Specific Force Feedback Multiplier", "Scales the force feedback strength for this setup only", {"minDis": 50, "maxDis": 150}]
+    ],
+    "glowMap": {
+        "kyle_gokart_headlight_lens": {"simpleFunction": {"lowhighbeam": 0.5, "highbeam": 0.5}, "off": "kyle_gokart_lens", "on": "kyle_gokart_lens_on", "on_intense": "kyle_gokart_lens_on"}
+    }
+}
+}

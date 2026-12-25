@@ -1,5 +1,5 @@
 name: Unpack upload
-# A push to inbox/ carries src.zip: it replaces the repository's files (except workflows), and message.txt is the commit message.
+# A push to inbox/ carries src.zip: it replaces the repository's files (except workflows and karts), and message.txt is the commit message.
 on:
   push:
     branches: [main]
@@ -15,8 +15,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir /tmp/new && unzip -q inbox/src.zip -d /tmp/new
-          rm -rf /tmp/new/.github /tmp/new/.git
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          rm -rf /tmp/new/.github /tmp/new/.git /tmp/new/karts
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name karts -exec rm -rf {} +
           cp -r /tmp/new/. .
           msg=/tmp/message.txt; mv message.txt $msg
           git config user.name 'github-actions[bot]'

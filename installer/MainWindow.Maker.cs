@@ -40,11 +40,12 @@ namespace PerfSuite.Setup
                     var had = made;
                     var now = await Task.Run(() => everything ? Maker.All(g) : Maker.Changed(g, had));
                     if (g == game) made = now;
+                    if (everything) await LookForKarts();
                     if (everything)
                     {
                         madeProblem = null;
-                        // GitHub allows 60 of these questions an hour. This stays well below, however many mods there are.
-                        madeNext = DateTime.UtcNow.AddMinutes(Math.Max(5, (made.Count + 1) * 2));
+                        // GitHub allows 60 of these questions an hour. This makes about 40, however many mods there are.
+                        madeNext = DateTime.UtcNow.AddMinutes((made.Count + 2) * 1.5);
                     }
                     madeAt = DateTime.Now;
                 }
@@ -57,6 +58,7 @@ namespace PerfSuite.Setup
                 MadeChanged();
                 Pictures();
                 await UpdateQuietly(g);
+                await UpdateKarts();
             }
             catch (Exception e) { ((IUi)this).Log("Looking for new releases: " + e.Message); }
             finally { asking = false; }
@@ -64,7 +66,7 @@ namespace PerfSuite.Setup
 
         async void Pictures()
         {
-            foreach (var a in (made ?? new List<MakerMod>()).Select(Picture).Where(a => a != null && !pictures.ContainsKey(a.Url)).ToList())
+            foreach (var a in (made ?? new List<MakerMod>()).Select(Picture).Where(a => a != null).Concat(karts.Select(k => new Asset { Url = Picture(k.Kart) })).Where(a => !pictures.ContainsKey(a.Url)).ToList())
             {
                 pictures[a.Url] = null;
                 try
@@ -84,6 +86,8 @@ namespace PerfSuite.Setup
         // A picture attached to the release.
         static Asset Picture(MakerMod m) => m.New?.Files.FirstOrDefault(a => a.Size < 8 << 20 && a.Url.StartsWith("https://github.com/") && new[] { ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(a.Name).ToLowerInvariant()));
 
+        static string Picture(Kart k) => "https://raw.githubusercontent.com/" + Releases.Own + "/main/karts/" + k.Id + "/vehicles/" + k.Id + "/default.jpg";
+
         // Installed ones only, only while the game is closed, and never while the user is doing something else here.
         async Task UpdateQuietly(Game g)
         {
@@ -92,25 +96,16 @@ namespace PerfSuite.Setup
             var token = quiet.Token; var mine = made;
             if (page == maker) MakerText();
             var done = new List<string>();
-            try { done = await Task.Run(() => Maker.Update(g, mine, new QuietUi(this), token, failedUpdates)); }
+            try { done = await Task.Run(() => Maker.Update(g, mine, new Quiet(this), token, failedUpdates)); }
             finally { quiet = null; }
             if (closing) { Close(); return; }
             if (done.Count > 0) madeSaid = "Updated by itself: " + string.Join(", ", done);
             MadeChanged();
             if (page == mods && running == null) await ShowMods();
         }
-        class QuietUi : IUi
-        {
-            readonly IUi to;
-            public QuietUi(IUi to) { this.to = to; }
-            public void Step(int percent, string text) { }
-            public void Log(string text) => to.Log(text);
-            public void ShowQr(bool[,] qr) { }
-        }
-
         void MadeChanged()
         {
-            var all = (made ?? new List<MakerMod>()).Where(m => m.New != null || m.Link != null).Select(m => m.Mark).ToList();
+            var all = (made ?? new List<MakerMod>()).Where(m => m.New != null || m.Link != null).Select(m => m.Mark).Concat(karts.Select(k => k.Mark)).ToList();
             if (game != null && Installed && !Program.Testing && all.Count > 0)
             {
                 var n = new HubNotes(game);
@@ -119,11 +114,11 @@ namespace PerfSuite.Setup
                 else fresher = new HashSet<string>(all.Except(n.Names("makerSeen")));
                 madeKnown = true;
             }
-            var count = (made ?? new List<MakerMod>()).Count(m => m.Outdated || fresher.Contains(m.Mark));
+            var count = (made ?? new List<MakerMod>()).Count(m => m.Outdated || fresher.Contains(m.Mark)) + karts.Count(k => Karts.Older(k.Mine, k.Kart) || fresher.Contains(k.Mark));
             navMakerNew.Text = count.ToString();
             navMakerDot.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Drawn again only when there is something new to see: it would take the keyboard's place on the page away.
-            var now = string.Join("|", (made ?? new List<MakerMod>()).Select(m => m.Mark + m.Have + m.Outdated + m.Name + m.About + m.Problem + fresher.Contains(m.Mark))) + newer + madeProblem + madeSaid + Game.Running;
+            var now = string.Join("|", (made ?? new List<MakerMod>()).Select(m => m.Mark + m.Have + m.Outdated + m.Name + m.About + m.Problem + fresher.Contains(m.Mark)).Concat(karts.Select(k => k.Mark + k.Mine?.Version + k.Mine?.Folder + fresher.Contains(k.Mark)))) + newer + madeProblem + madeSaid + Game.Running;
             if (now == madeDrawn) { if (page == maker) MakerText(); return; }
             madeDrawn = now;
             if (page == maker) MakerRows(); else if (page == start && running == null) ShowStart();
@@ -141,12 +136,13 @@ namespace PerfSuite.Setup
             Go(maker);
             if (game != null) foreach (var m in made ?? new List<MakerMod>()) Maker.Look(m, game);
             MakerRows();
-            if (game != null && Installed && !Program.Testing && made?.Count > 0) Seen(made.Select(m => m.Mark));   // the marks stay on the page until the next look
+            KartsAgain();
+            if (game != null && Installed && !Program.Testing && (made?.Count > 0 || karts.Count > 0)) Seen((made ?? new List<MakerMod>()).Select(m => m.Mark).Concat(karts.Select(k => k.Mark)));   // the marks stay on the page until the next look
             if (made == null || (DateTime.Now - madeAt).TotalSeconds > 20) Live();
         }
 
         // Every line under the start page's title about these mods.
-        IEnumerable<string> MakerNews() => (made ?? new List<MakerMod>()).Where(m => fresher.Contains(m.Mark) && m.Have == null).Take(2).Select(m => m.Name + (m.New != null ? " " + m.New.Tag : "") + " is out.");
+        IEnumerable<string> MakerNews() => (made ?? new List<MakerMod>()).Where(m => fresher.Contains(m.Mark) && m.Have == null).Select(m => m.Name + (m.New != null ? " " + m.New.Tag : "") + " is out.").Concat(karts.Where(k => fresher.Contains(k.Mark) && k.Mine == null).Select(k => k.Kart.Name + " " + k.Kart.Version + " is out.")).Take(2);
 
         void MakerRows()
         {
@@ -157,7 +153,7 @@ namespace PerfSuite.Setup
             MakerText();
             makerAuto.IsChecked = game == null || Maker.Auto(game);
             makerAuto.IsEnabled = game != null && Installed;
-            var todo = all.Where(m => m.Outdated && game != null && Releases.Zip(game, m.Repo, m.New) != null).ToList();
+            var todo = MadeTodo();
             makerAll.Visibility = todo.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             makerAll.Content = "Update all (" + todo.Count + ")";
             makerAll.IsEnabled = !open;
@@ -167,6 +163,7 @@ namespace PerfSuite.Setup
             if (newer != null) suite.Add(Small("Update", () => UpdateSelf()));
             makerRows.Children.Add(MakerCard("BeamNG Performance Suite", "Ray tracing, DLSS, Frame Warp, the F3 menu and this hub", newer != null ? "Version " + newer + " is out. You have " + Util.AppVersion : "Version " + Util.AppVersion + ". Installed", null, newer != null ? "Update" : null, suite, null));
 
+            foreach (var k in karts) makerRows.Children.Add(KartCard(k));
             foreach (var m in all)
             {
                 var r = m.New;
@@ -192,7 +189,7 @@ namespace PerfSuite.Setup
                 if (Picture(m) is Asset p) pictures.TryGetValue(p.Url, out image);
                 makerRows.Children.Add(MakerCard(m.Name, m.About, state, image, m.Outdated ? "Update" : fresher.Contains(m.Mark) ? "New" : null, act, m.Repo != null && notesOpen.Contains(m.Repo) ? m.All.Where(x => !x.Early || x == r).Take(5).ToList() : null));
             }
-            if (all.Count == 0) makerRows.Children.Add(Text(made == null || (madeAt == default && madeProblem == null && !Program.Testing) ? "Looking for mods" : "More mods show up here as soon as they are out.", 13.5, (Brush)Resources["Muted"]));
+            if (all.Count + karts.Count == 0) makerRows.Children.Add(Text(made == null || (madeAt == default && madeProblem == null && !Program.Testing) ? "Looking for mods" : "More mods show up here as soon as they are out.", 13.5, (Brush)Resources["Muted"]));
         }
 
         static string Ago(DateTime d)
@@ -238,7 +235,15 @@ namespace PerfSuite.Setup
         }
 
         // Several at once: what works is installed, and the rest is named.
-        async Task GetAll(List<(string repo, string name, Release r, Asset a)> all, Grid back)
+        (string, Action<CancellationToken>) Todo(string repo, string name, Release r)
+        {
+            var a = r == null ? null : Releases.Zip(game, repo, r);
+            return (name, a == null ? (Action<CancellationToken>)null : c => Releases.Install(game, repo, r, a, this, c));
+        }
+        List<(string, Action<CancellationToken>)> MadeTodo() => game == null ? new List<(string, Action<CancellationToken>)>() : (made ?? new List<MakerMod>()).Where(m => m.Outdated).Select(m => Todo(m.Repo, m.Name, m.New)).Where(x => x.Item2 != null)
+            .Concat(karts.Where(k => Karts.Older(k.Mine, k.Kart)).Select(k => (k.Kart.Name, (Action<CancellationToken>)(c => Karts.Install(game, k.Kart, this, c))))).ToList();
+
+        async Task GetAll(List<(string name, Action<CancellationToken> put)> all, Grid back)
         {
             if (quiet != null || all.Count == 0) return;
             var bad = new List<string>();
@@ -247,7 +252,7 @@ namespace PerfSuite.Setup
                 foreach (var x in all)
                 {
                     c.ThrowIfCancellationRequested();
-                    try { Releases.Install(game, x.repo, x.r, x.a, this, c); }
+                    try { x.put(c); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception e) { bad.Add(x.name + ": " + ((e as AggregateException)?.InnerException ?? e).Message); }
                 }
@@ -259,7 +264,7 @@ namespace PerfSuite.Setup
             else Show(back);
         }
 
-        async void UpdateMade(object o, RoutedEventArgs e) => await GetAll((made ?? new List<MakerMod>()).Where(m => m.Outdated).Select(m => (m.Repo, m.Name, m.New, Releases.Zip(game, m.Repo, m.New))).Where(x => x.Item4 != null).ToList(), maker);
+        async void UpdateMade(object o, RoutedEventArgs e) => await GetAll(MadeTodo(), maker);
         void SwitchMaker(object o, RoutedEventArgs e) { if (game == null) return; try { Maker.SetAuto(game, makerAuto.IsChecked == true); } catch (Exception x) { ((IUi)this).Log("Failed: " + x.Message); } if (makerAuto.IsChecked == true) Live(); }
     }
 }

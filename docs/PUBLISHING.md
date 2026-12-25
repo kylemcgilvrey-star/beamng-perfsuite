@@ -2,6 +2,11 @@
 
 The hub's page **From the maker** shows the mods of the GitHub account `kylemcgilvrey-star`. No list has to be edited.
 
+## The karts
+
+The karts live in this repository, under `karts/`. `python tools/publish_kart.py add kyle_gokart.zip 11.0 --notes "- What changed"` puts
+a new version in. Commit it; it goes out to everyone once it is on `main`. Mods with a repository of their own work as below.
+
 ## A new mod
 
 1. Make a **public** repository. Either start its name with `beamng-` (like `beamng-trail-truck`), or give it any name and add the
@@ -20,7 +25,7 @@ Zips with programs in them (`.exe`, `.dll` and so on) are refused. A release mar
 
 ## How fast
 
-Open hubs see a new release within about a minute, and a new repository within about five minutes, a bit longer with many mods.
+Open hubs see a new release within about a minute, and a new repository or kart within about three minutes, a bit longer with many mods.
 A closed hub sees it the next time it opens.
 
 ## Names, and mods that aren't on GitHub

@@ -1,0 +1,1215 @@
+{
+  "kyle_gokart_frame": {
+    "name": "kyle_gokart_frame",
+    "mapTo": "kyle_gokart_frame",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint1_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_hammer_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_cage": {
+    "name": "kyle_gokart_cage",
+    "mapTo": "kyle_gokart_cage",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint2_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_hammer_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_seat": {
+    "name": "kyle_gokart_seat",
+    "mapTo": "kyle_gokart_seat",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint3_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_flat_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_paint": {
+    "name": "kyle_gokart_rim_paint",
+    "mapTo": "kyle_gokart_rim_paint",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint3_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_flat_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_paint1": {
+    "name": "kyle_gokart_rim_paint1",
+    "mapTo": "kyle_gokart_rim_paint1",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint1_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_flat_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_paint2": {
+    "name": "kyle_gokart_rim_paint2",
+    "mapTo": "kyle_gokart_rim_paint2",
+    "class": "Material",
+    "Stages": [
+      {
+        "clearCoatFactor": 1,
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_paint2_p.color.png",
+        "metallicFactor": 1,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_flat_nm.normal.png",
+        "normalMapStrength": 1
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_seatside": {
+    "name": "kyle_gokart_seatside",
+    "mapTo": "kyle_gokart_seatside",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.055,
+          0.055,
+          0.06,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.55,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_grain_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_black": {
+    "name": "kyle_gokart_black",
+    "mapTo": "kyle_gokart_black",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.012,
+          0.012,
+          0.013,
+          1
+        ],
+        "metallicFactor": 0.1,
+        "roughnessFactor": 0.42,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_hammer_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_gloss_black": {
+    "name": "kyle_gokart_gloss_black",
+    "mapTo": "kyle_gokart_gloss_black",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.008,
+          0.008,
+          0.009,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25,
+        "clearCoatFactor": 1,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim": {
+    "name": "kyle_gokart_rim",
+    "mapTo": "kyle_gokart_rim",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.42,
+          0.43,
+          0.46,
+          1
+        ],
+        "metallicFactor": 0.95,
+        "roughnessFactor": 0.33,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_silver": {
+    "name": "kyle_gokart_rim_silver",
+    "mapTo": "kyle_gokart_rim_silver",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.42,
+          0.43,
+          0.46,
+          1
+        ],
+        "metallicFactor": 0.95,
+        "roughnessFactor": 0.33,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_gold": {
+    "name": "kyle_gokart_rim_gold",
+    "mapTo": "kyle_gokart_rim_gold",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.6,
+          0.34,
+          0.05,
+          1
+        ],
+        "metallicFactor": 0.9,
+        "roughnessFactor": 0.3,
+        "clearCoatFactor": 0.5,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rim_black": {
+    "name": "kyle_gokart_rim_black",
+    "mapTo": "kyle_gokart_rim_black",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.012,
+          0.012,
+          0.013,
+          1
+        ],
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.3,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_steel": {
+    "name": "kyle_gokart_steel",
+    "mapTo": "kyle_gokart_steel",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.33,
+          0.33,
+          0.34,
+          1
+        ],
+        "metallicFactor": 1,
+        "roughnessFactor": 0.42,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_alu": {
+    "name": "kyle_gokart_alu",
+    "mapTo": "kyle_gokart_alu",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.46,
+          0.46,
+          0.45,
+          1
+        ],
+        "metallicFactor": 0.9,
+        "roughnessFactor": 0.5,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_tank": {
+    "name": "kyle_gokart_tank",
+    "mapTo": "kyle_gokart_tank",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.78,
+          0.36,
+          0.01,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.28,
+        "clearCoatFactor": 1,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_filter": {
+    "name": "kyle_gokart_filter",
+    "mapTo": "kyle_gokart_filter",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.03,
+          0.065,
+          0.1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.45,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring": {
+    "name": "kyle_gokart_spring",
+    "mapTo": "kyle_gokart_spring",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.5,
+          0.01,
+          0.012,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_red": {
+    "name": "kyle_gokart_spring_red",
+    "mapTo": "kyle_gokart_spring_red",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.5,
+          0.01,
+          0.012,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_yellow": {
+    "name": "kyle_gokart_spring_yellow",
+    "mapTo": "kyle_gokart_spring_yellow",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.72,
+          0.62,
+          0.02,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_gold": {
+    "name": "kyle_gokart_spring_gold",
+    "mapTo": "kyle_gokart_spring_gold",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.55,
+          0.28,
+          0.02,
+          1
+        ],
+        "metallicFactor": 0.6,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_silver": {
+    "name": "kyle_gokart_spring_silver",
+    "mapTo": "kyle_gokart_spring_silver",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.45,
+          0.45,
+          0.47,
+          1
+        ],
+        "metallicFactor": 0.9,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_black": {
+    "name": "kyle_gokart_spring_black",
+    "mapTo": "kyle_gokart_spring_black",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.012,
+          0.012,
+          0.012,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_blue": {
+    "name": "kyle_gokart_spring_blue",
+    "mapTo": "kyle_gokart_spring_blue",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.02,
+          0.1,
+          0.6,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_orange": {
+    "name": "kyle_gokart_spring_orange",
+    "mapTo": "kyle_gokart_spring_orange",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.75,
+          0.15,
+          0.01,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_green": {
+    "name": "kyle_gokart_spring_green",
+    "mapTo": "kyle_gokart_spring_green",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.1,
+          0.5,
+          0.03,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_purple": {
+    "name": "kyle_gokart_spring_purple",
+    "mapTo": "kyle_gokart_spring_purple",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.22,
+          0.03,
+          0.45,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_spring_white": {
+    "name": "kyle_gokart_spring_white",
+    "mapTo": "kyle_gokart_spring_white",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.75,
+          0.75,
+          0.75,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35,
+        "clearCoatFactor": 0.6,
+        "clearCoatRoughnessFactor": 0.05
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_rubber": {
+    "name": "kyle_gokart_rubber",
+    "mapTo": "kyle_gokart_rubber",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.014,
+          0.014,
+          0.014,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.75,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_grain_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_muffler": {
+    "name": "kyle_gokart_muffler",
+    "mapTo": "kyle_gokart_muffler",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.16,
+          0.15,
+          0.145,
+          1
+        ],
+        "metallicFactor": 1,
+        "roughnessFactor": 0.55,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_zinc": {
+    "name": "kyle_gokart_zinc",
+    "mapTo": "kyle_gokart_zinc",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.62,
+          0.47,
+          0.14,
+          1
+        ],
+        "metallicFactor": 0.9,
+        "roughnessFactor": 0.38
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_chrome": {
+    "name": "kyle_gokart_chrome",
+    "mapTo": "kyle_gokart_chrome",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.75,
+          0.75,
+          0.76,
+          1
+        ],
+        "metallicFactor": 1,
+        "roughnessFactor": 0.14
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_disc": {
+    "name": "kyle_gokart_disc",
+    "mapTo": "kyle_gokart_disc",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.36,
+          0.36,
+          0.37,
+          1
+        ],
+        "metallicFactor": 1,
+        "roughnessFactor": 0.3,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_chain": {
+    "name": "kyle_gokart_chain",
+    "mapTo": "kyle_gokart_chain",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.17,
+          0.16,
+          0.15,
+          1
+        ],
+        "metallicFactor": 1,
+        "roughnessFactor": 0.48
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_caliper": {
+    "name": "kyle_gokart_caliper",
+    "mapTo": "kyle_gokart_caliper",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.42,
+          0.015,
+          0.015,
+          1
+        ],
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.4
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_red": {
+    "name": "kyle_gokart_red",
+    "mapTo": "kyle_gokart_red",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.55,
+          0.01,
+          0.01,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_white": {
+    "name": "kyle_gokart_white",
+    "mapTo": "kyle_gokart_white",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.75,
+          0.75,
+          0.73,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_roofpanel": {
+    "name": "kyle_gokart_roofpanel",
+    "mapTo": "kyle_gokart_roofpanel",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_white_b.color.png",
+        "baseColorFactor": [
+          0.05,
+          0.05,
+          0.058,
+          1
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.5,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_metal_nm.normal.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_tire": {
+    "name": "kyle_gokart_tire",
+    "mapTo": "kyle_gokart_tire",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_tire_b.color.png",
+        "metallicFactor": 0,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_tire_nm.normal.png",
+        "roughnessMap": "/vehicles/kyle_gokart/kyle_gokart_tire_r.data.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_headlight_lens": {
+    "name": "kyle_gokart_headlight_lens",
+    "mapTo": "kyle_gokart_headlight_lens",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_lens_b.color.png",
+        "metallicFactor": 0.6,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_lens_nm.normal.png",
+        "roughnessFactor": 0.08,
+        "clearCoatFactor": 1,
+        "clearCoatRoughnessFactor": 0.02
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_lens": {
+    "name": "kyle_gokart_lens",
+    "mapTo": "kyle_gokart_lens",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_lens_b.color.png",
+        "metallicFactor": 0.6,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_lens_nm.normal.png",
+        "roughnessFactor": 0.08,
+        "clearCoatFactor": 1,
+        "clearCoatRoughnessFactor": 0.02
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_lens_on": {
+    "name": "kyle_gokart_lens_on",
+    "mapTo": "kyle_gokart_lens_on",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_lens_b.color.png",
+        "metallicFactor": 0.6,
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_lens_nm.normal.png",
+        "roughnessFactor": 0.08,
+        "clearCoatFactor": 1,
+        "clearCoatRoughnessFactor": 0.02,
+        "emissiveFactor": [
+          1,
+          0.95,
+          0.85
+        ],
+        "emissiveIntensityNits": 20000,
+        "emissiveMap": "/vehicles/kyle_gokart/kyle_gokart_lens_b.color.png",
+        "glow": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_lens_broken": {
+    "name": "kyle_gokart_lens_broken",
+    "mapTo": "kyle_gokart_lens_broken",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_lens_broken_b.color.png",
+        "metallicFactor": 0.4,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_frame.skin.rust": {
+    "name": "kyle_gokart_frame.skin.rust",
+    "mapTo": "kyle_gokart_frame.skin.rust",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_rust_b.color.png",
+        "metallicFactor": 1,
+        "metallicMap": "/vehicles/kyle_gokart/kyle_gokart_rust_m.data.png",
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_rust_nm.normal.png",
+        "roughnessMap": "/vehicles/kyle_gokart/kyle_gokart_rust_r.data.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_frame.skin.patina": {
+    "name": "kyle_gokart_frame.skin.patina",
+    "mapTo": "kyle_gokart_frame.skin.patina",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_rust_b.color.png",
+        "metallicFactor": 1,
+        "metallicMap": "/vehicles/kyle_gokart/kyle_gokart_rust_m.data.png",
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_rust_nm.normal.png",
+        "roughnessMap": "/vehicles/kyle_gokart/kyle_gokart_rust_r.data.png",
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_patina1_p.color.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_cage.skin.rust": {
+    "name": "kyle_gokart_cage.skin.rust",
+    "mapTo": "kyle_gokart_cage.skin.rust",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_rust_b.color.png",
+        "metallicFactor": 1,
+        "metallicMap": "/vehicles/kyle_gokart/kyle_gokart_rust_m.data.png",
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_rust_nm.normal.png",
+        "roughnessMap": "/vehicles/kyle_gokart/kyle_gokart_rust_r.data.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  },
+  "kyle_gokart_cage.skin.patina": {
+    "name": "kyle_gokart_cage.skin.patina",
+    "mapTo": "kyle_gokart_cage.skin.patina",
+    "class": "Material",
+    "Stages": [
+      {
+        "baseColorMap": "/vehicles/kyle_gokart/kyle_gokart_rust_b.color.png",
+        "metallicFactor": 1,
+        "metallicMap": "/vehicles/kyle_gokart/kyle_gokart_rust_m.data.png",
+        "normalMap": "/vehicles/kyle_gokart/kyle_gokart_rust_nm.normal.png",
+        "roughnessMap": "/vehicles/kyle_gokart/kyle_gokart_rust_r.data.png",
+        "colorPaletteMap": "/vehicles/kyle_gokart/kyle_gokart_patina2_p.color.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "activeLayers": 1,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  }
+}
