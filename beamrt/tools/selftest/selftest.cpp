@@ -459,10 +459,10 @@ int main(int argc, char** argv) {
                     const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
                     if (!i && !k) { save(b, out + "/K_rough_" + (low ? "low" : "high") + "_game.bmp"); save(a, out + "/K_rough_" + (low ? "low" : "high") + "_result.bmp"); }
                     g.next(); drive();
-                    size_t p = 0;
-                    for (int y = 0; y + 4 <= a.h; y += 4) for (int x = 0; x + 4 <= a.w; x += 4, ++p) {
-                        if (ours.size() <= p) { ours.push_back(0); theirs.push_back(0); }
-                        for (int v = 0; v < 16; ++v) { ours[p] += a.at(x + v % 4, y + v / 4)[1]; theirs[p] += b.at(x + v % 4, y + v / 4)[1]; }
+                    size_t cell = 0;
+                    for (int y = 0; y + 4 <= a.h; y += 4) for (int x = 0; x + 4 <= a.w; x += 4, ++cell) {
+                        if (ours.size() <= cell) { ours.push_back(0); theirs.push_back(0); }
+                        for (int v = 0; v < 16; ++v) { ours[cell] += a.at(x + v % 4, y + v / 4)[1]; theirs[cell] += b.at(x + v % 4, y + v / 4)[1]; }
                     }
                 }
                 for (size_t k = 0; k < ours.size(); ++k) { ours[k] /= std::max(theirs[k], 1e-6); darker += ours[k] < 0.8; ++places; }
