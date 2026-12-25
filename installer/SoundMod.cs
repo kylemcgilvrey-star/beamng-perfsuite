@@ -55,7 +55,7 @@ namespace PerfSuite.Setup
                 Say("lua/vehicle/extensions/auto/pfsSound.lua", script);
                 var title = specs.Count == 1 ? "Engine sound: " + specs[0].Name : specs.Count + " engine sounds";
                 Say("mod_info/" + Id + "/info.json", "{\"title\":" + Quote(title) + ",\"name\":" + Quote(title) + ",\"tagid\":\"" + Id + "\",\"version_string\":\"1.0\",\"username\":\"BeamNG Mods Hub\",\"tag_line\":"
-                    + Quote("For every petrol car you drive, with pops and bangs. Change the sound in the F3 menu, or make your own under Sounds in the hub") + "}");
+                    + Quote("For the cars you switch it on for in the F3 menu, with pops and bangs. Change the sound there, or make your own under Sounds in the hub") + "}");
             }
             step?.Invoke(100, "Done");
         }

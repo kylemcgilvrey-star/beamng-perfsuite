@@ -286,6 +286,7 @@ namespace PerfSuite.Setup
 
             In("Sound", "Engine sound from the Sounds page", "suite");
             Check("sound.enabled", "Use it", "true", "Off gives every car its own sound back");
+            Check("sound.every", "In every petrol car", "false", "Off leaves cars their own sound, except those you switch on with F3 while sitting in them");
             Pick("sound.pick", "Sound", string.Join("|", SoundSpec.Presets.Select((p, i) => i + 1 + "=" + p.Name)) + "|" + (SoundSpec.Presets.Length + 1) + "=" + SoundMod.Own, "1", "Your own is the one you made last on the Sounds page");
             Slide("sound.volume", "Engine volume", 0, 1, 0.05, "%", "", "1", 100);
             Slide("sound.pops", "Pops and bangs, how many", 0, 1, 0.05, "%", "Off the pedal, on upshifts and at the limiter", "0.8", 100);

@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Dune 2-Stroke",
+  "Config Type": "Custom",
+  "Description": "The arched kart with a 125cc 2-stroke, expansion chamber, sand paddles and front brakes. Nothing happens down low, then everything happens at once.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 24,
+  "PowerPeakRPM": "9000",
+  "Torque": 19,
+  "TorquePeakRPM": "8200",
+  "Top Speed": 29.5,
+  "Weight": 204,
+  "Value": 3600,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Dune 2-Stroke",
+    "paint1": "Toxic Green",
+    "paint2": "Flat Black",
+    "paint3": "Seat Black"
+  }
+}

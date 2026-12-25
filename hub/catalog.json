@@ -1,4 +1,5 @@
 {
-  "about": "Mods shown under New mods in the hub. Each entry is a public GitHub project whose releases carry a mod zip. Changes here reach everyone at once, without a new version of the hub.",
+  "about": "mods: public GitHub projects of others, shown to everyone under New mods. maker: the page From the maker, see docs/PUBLISHING.md. Changes on main reach everyone within minutes, without a new version of the hub.",
+  "maker": { "name": "kylemcgilvrey", "hide": ["beamng-framewarp"], "mods": [] },
   "mods": []
 }

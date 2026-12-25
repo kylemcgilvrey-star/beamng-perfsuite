@@ -49,23 +49,48 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
 
 RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
 
-bool visible(float3 o, float3 d, float tmax, uint mask) {
+// Foliage around this place of the picture, 0 to 1. Its shadows are left to the game's shadow maps.
+float frayed(float2 uv) {
+    SRV2(uint, BRT_T_MASK); SRV2(float, BRT_T_FRAY);
+    uint m = t_BRT_T_MASK.Load(int3(min(uint2(saturate(uv) * F.size.xy), F.size.xy - 1), 0));
+    if (m >= 1 && m <= BRT_VEHICLES) return 0;
+    float2 q = saturate(uv) * F.size.xy / 8 - 0.5, f = frac(q);
+    int2 a = int2(floor(q)), last = int2((F.size.xy + 7) / 8) - 1;
+    float4 v = float4(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)),
+                      t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)));
+    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
+}
+
+// chance: as in visible_on_screen. Behind foliage the discs decide, which are averages over time and hold still.
+bool visible(float3 o, float3 d, float tmax, uint mask, float chance) {
     float under; uint car;
     if (underbody(o, d, tmax, under, car)) return false;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, mask, make_ray(o, d, tmax));
     WALK(q)
-    return q.CommittedStatus() == COMMITTED_NOTHING;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return true;
+    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT || frayed(to_screen(o + d * q.CommittedRayT()).xy) <= chance) return false;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_SKIP_TRIANGLES> again;
+    again.TraceRayInline(Scene, RAY_FLAG_NONE, mask & ~BRT_MASK_SCREEN, make_ray(o, d, tmax));
+    WALK(again)
+    return again.CommittedStatus() == COMMITTED_NOTHING;
 }
 
 // Against the screen mesh alone. It has no discs, so the RT cores finish the ray without asking the shader in between.
-bool visible_on_screen(float3 o, float3 d, float tmax) {
+// Only a ray stopped by foliage goes again and passes it by. chance: random, so that the border between the two is soft.
+bool visible_on_screen(float3 o, float3 d, float tmax, float chance) {
     float under; uint car;
     if (underbody(o, d, tmax, under, car)) return false;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
     q.Proceed();
-    return q.CommittedStatus() == COMMITTED_NOTHING;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return true;
+    if (frayed(to_screen(o + d * q.CommittedRayT()).xy) <= chance) return false;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> again;
+    again.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
+    while (again.Proceed())
+        if (again.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && frayed(to_screen(o + d * again.CandidateTriangleRayT()).xy) <= chance) again.CommitNonOpaqueTriangleHit();
+    return again.CommittedStatus() == COMMITTED_NOTHING;
 }
 
 Hit closest(float3 o, float3 d, float tmax) {
@@ -159,8 +184,10 @@ void shadows(uint2 p : SV_DispatchThreadID) {
     float v = 1;
     if (dot(dir, s.normal) > 0) {
         float3 o = lift(s);
-        if (sun) { if (!visible_on_screen(o, dir, reach)) v = 0; }
-        else if (!visible(o, dir, reach, mask)) v = 0;
+        float chance = rnd(seed);
+        if (frayed(pixel_uv(p)) > chance) v = 1;
+        else if (sun) { if (!visible_on_screen(o, dir, reach, chance)) v = 0; }
+        else if (!visible(o, dir, reach, mask, chance)) v = 0;
     }
     if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
     u_BRT_T_SHADOW[p] = float2(v, 1);

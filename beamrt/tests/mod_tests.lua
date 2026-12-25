@@ -98,6 +98,11 @@ files['/settings/beamrt/status.json'] = { tick = 4, port = 4001 }
 run(0.4)
 check(sent[#sent]:match(' 4000 [%d%.]+ [%d%.]+ 1 0 ') ~= nil, 'not on a server that hands out the mod')
 MPCoreNetwork, MPModManager = nil, nil
+render_splitScreen = { isEnabled = function() return true end, getViews = function() return { {}, {} } end }
+files['/settings/beamrt/status.json'] = { tick = 5, port = 4001 }
+run(0.4)
+check(sent[#sent]:match(' 4000 [%d%.]+ [%d%.]+ 1 8 ') ~= nil, 'split screen is reported')
+render_splitScreen = nil
 
 local many = {}
 for i = 1, 12 do many[i] = car(100 + i, i * 3, 5) end

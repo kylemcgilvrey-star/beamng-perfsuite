@@ -218,6 +218,12 @@
         <StackPanel x:Name="nav" Grid.Row="1">
           <Button x:Name="navStart" Style="{StaticResource Nav}" Content="Play" Click="Navigate"/>
           <Button x:Name="navMods" Style="{StaticResource Nav}" Content="My mods" Click="Navigate"/>
+          <Button x:Name="navMaker" Style="{StaticResource Nav}" Click="Navigate" AutomationProperties.Name="Mods by the maker">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="From the maker"/>
+              <Border x:Name="navMakerDot" Visibility="Collapsed" Background="{StaticResource Accent}" CornerRadius="8" MinWidth="18" Padding="5,0,5,1" Margin="10,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="navMakerNew" Foreground="#0B0D10" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/></Border>
+            </StackPanel>
+          </Button>
           <Button x:Name="navFresh" Style="{StaticResource Nav}" Content="New mods" Click="Navigate"/>
           <Button x:Name="navSound" Style="{StaticResource Nav}" Content="Sounds" Click="Navigate"/>
           <Button x:Name="navOptions" Style="{StaticResource Nav}" Content="Settings" Click="Navigate"/>
@@ -274,7 +280,11 @@
         <StackPanel><TextBlock Style="{StaticResource H1}" Text="My mods"/><TextBlock x:Name="modsText" Style="{StaticResource Sub}"/></StackPanel>
         <StackPanel Grid.Row="1" Margin="0,14,0,0">
           <TextBox x:Name="modSearch" Style="{StaticResource Field}" Tag="Search by name, author or kind" TextChanged="SearchMods"/>
-          <WrapPanel x:Name="modSets" Margin="0,10,0,0"/>
+          <DockPanel Margin="0,10,0,0">
+            <WrapPanel x:Name="modSort" DockPanel.Dock="Right"/>
+            <WrapPanel x:Name="modKinds"/>
+          </DockPanel>
+          <WrapPanel x:Name="modSets"/>
         </StackPanel>
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,8,0,12" Focusable="False"><StackPanel x:Name="modRows"/></ScrollViewer>
         <DockPanel Grid.Row="3" LastChildFill="False">
@@ -282,6 +292,18 @@
           <Button Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Open the folder" Click="OpenMods"/>
           <Button Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="34" Content="Save set" Click="SaveSet"/>
           <TextBox x:Name="setName" Style="{StaticResource Field}" DockPanel.Dock="Right" Width="210" Margin="0,0,8,0" MaxLength="30" Tag="Name for the mods that are on"/>
+        </DockPanel>
+      </Grid>
+
+      <!-- the maker's mods -->
+      <Grid x:Name="maker" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel><TextBlock x:Name="makerTitle" Style="{StaticResource H1}"/><TextBlock x:Name="makerText" Style="{StaticResource Sub}"/></StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,12" Focusable="False"><StackPanel x:Name="makerRows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <CheckBox x:Name="makerAuto" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="SwitchMaker" AutomationProperties.Name="Update these mods by themselves"/>
+          <TextBlock Text="Update the ones I have by themselves, while BeamNG is closed" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <Button x:Name="makerAll" Style="{StaticResource Main}" DockPanel.Dock="Right" Click="UpdateMade" Visibility="Collapsed"/>
         </DockPanel>
       </Grid>
 

@@ -6,6 +6,7 @@
 #include "hooks.h"
 #include "hud_capture.h"
 #include "settings.h"
+#include "split.h"
 #include "warp.h"
 #include "../../common/camera_packet.hpp"
 #include "../../common/json_lite.hpp"
@@ -107,7 +108,10 @@ void write_status(const std::wstring& folder) {
         json_lite::quote(st.state).c_str(), yes(st.latewarp_dll_loaded), json_lite::quote(st.latewarp).c_str(), camera, lead, kept, peak,
         yes(st.fg_on), f.pictures, f.corrected, f.hud, double(st.game_fps), double(st.picture_fps), yes(st.calibrating),
         json_lite::quote(st.calibration_result).c_str(), double(g_settings.latency_reduction), yes(g_settings.mouse_turns), double(st.vfov_deg));
-    pfs::write_file(folder + L"framewarp_status.json", std::string(b) + ",\"advancedSeq\":" + json_lite::quote(seq) + ",\"advanced\":" + advanced_json() + "}");
+    const split::Status sp = split::status();
+    char s[160];
+    std::snprintf(s, sizeof(s), ",\"split\":{\"on\":%s,\"running\":%s,\"views\":%d,\"pictures\":%d,\"shown\":%d,\"state\":", yes(sp.on), yes(sp.feeding), sp.views, sp.pictures, sp.shown);
+    pfs::write_file(folder + L"framewarp_status.json", std::string(b) + s + json_lite::quote(sp.state) + ",\"facts\":" + json_lite::quote(split::facts()) + "}" + ",\"advancedSeq\":" + json_lite::quote(seq) + ",\"advanced\":" + advanced_json() + "}");
 }
 
 void run() {
@@ -130,13 +134,15 @@ void run() {
     int64_t next = 0, search = 0;
     while (g_run) {
         if (g_port) {
-            char text[512];
+            char text[4096];
             const int n = recv(s, text, sizeof(text) - 1, 0);
             if (n > 0) {
                 text[n] = 0;
                 const int64_t now = qpc_now();
                 pfs::CameraPacket p;
-                if (pfs::parse_camera(text, p)) {
+                pfs::SplitPacket views;
+                if (pfs::parse_split(text, views)) split::on_packet(views);
+                else if (pfs::parse_camera(text, p)) {
                     std::lock_guard<std::mutex> lock(g_mutex);
                     if (!g_packets) logf(Log::info, "suite link: receiving the game's camera (vertical field of view %.1f)", double(p.fov) * 57.29578);
                     g_packet = p;
@@ -255,7 +261,7 @@ void apply_settings() {
     const bool hold = switching();
     if (hold != held) logf(Log::info, hold ? "paused while frame generation is switched" : "resumed, frame generation has settled");
     held = hold;
-    struct Apply { ~Apply() { g_settings.enabled = wanted && !held; } } apply;
+    struct Apply { ~Apply() { g_settings.enabled = wanted && !held && !split::active(); } } apply;
     Request r;
     {
         std::lock_guard<std::mutex> lock(g_mutex);

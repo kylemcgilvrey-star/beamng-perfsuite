@@ -1,0 +1,24 @@
+{
+  "Configuration": "Hood Loop - Barn Find",
+  "Config Type": "Factory",
+  "Description": "The first kart after a few winters outside: rusty orange paint worn through to the bare steel.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 6,
+  "PowerPeakRPM": "3000",
+  "Torque": 14,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 15.6,
+  "Weight": 207,
+  "Value": 1500,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Hood Loop - Barn Find",
+    "paint1": "Rusty Orange",
+    "paint2": "Rusty Orange",
+    "paint3": "Seat Black"
+  }
+}

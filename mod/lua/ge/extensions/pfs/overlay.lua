@@ -29,7 +29,7 @@ end
 -- Frames reaching the screen, generated ones included.
 function M.shownFps()
   local s = S()
-  if s.fg.state == 'working' and s.zip and tonumber(s.zip.outputFps) then return tonumber(s.zip.outputFps) end
+  if s.fg.state == 'working' and extensions.pfs_split.views == 0 and s.zip and tonumber(s.zip.outputFps) then return tonumber(s.zip.outputFps) end
   return s.suite and tonumber(s.suite.presentedFps) or nil
 end
 

@@ -176,7 +176,7 @@ namespace PerfSuite.Setup
         {
             var file = Path.Combine(temp, sha.Substring(0, 16) + Path.GetExtension(url));
             Exception last = null;
-            for (int attempt = 0; attempt < 3; attempt++)
+            for (int attempt = 0; attempt < 5; attempt++)
             {
                 cancel.ThrowIfCancellationRequested();
                 try
@@ -190,7 +190,7 @@ namespace PerfSuite.Setup
                     last = new Exception("the file isn't the one this setup was tested with, so it wasn't used");
                 }
                 catch (Exception e) when (!cancel.IsCancellationRequested) { last = e; }
-                Thread.Sleep(1000 * (attempt + 1));
+                if (attempt < 4) cancel.WaitHandle.WaitOne(1000 << attempt);   // 15 seconds in all: GitHub is busy at times
             }
             throw new Exception("Couldn't download from " + new Uri(url).Host + ": " + (last.InnerException ?? last).Message);
         }
@@ -426,6 +426,7 @@ namespace PerfSuite.Setup
             if (!M.Existed) throw new Exception("There is nothing to uninstall in this folder.");
             StopHelpers();
             Ui.Step(10, "Putting your files back");
+            Maker.Forget(G);
             var ownReShade = M.Find("file", "dxgi.dll") != null;
             // ReShade stays when another add-on needs it.
             var keep = ownReShade && Directory.GetFiles(G.Bin64, "*.addon*").Any(f => M.Find("file", Path.GetFileName(f)) == null && !Path.GetFileName(f).Is("BeamRT.addon64"));

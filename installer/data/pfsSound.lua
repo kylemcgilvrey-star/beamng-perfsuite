@@ -1,11 +1,11 @@
 -- BeamNG Performance Suite: engine sound. Made by the hub, under Sounds.
--- Gives the car you sit in the sound from this mod, through the game's own engine sound system, and adds pops and bangs.
+-- Gives the cars it is switched on for the sound from this mod, once you sit in them, through the game's own engine sound system, and adds pops and bangs.
 -- The car's files aren't changed: switched off, its own sound is back at once.
 local M = {}
 
 local ROOT = 'art/sound/pfs/'
 local SETTINGS = '/settings/perfsuite/suite.json'
-local set = { enabled = true, pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
+local set = { enabled = true, every = false, cars = '', pick = 1, volume = 1, pops = 0.8, bangs = 1, diesel = false }
 local LIMITS = { volume = { 0, 1 }, pops = { 0, 1 }, bangs = { 0, 2 } }
 
 local sounds, info          -- what is in this mod, and the one that plays
@@ -110,6 +110,13 @@ local function blend(car, which, file)
   id = id or old
   if which == 'exhaust' then engine:initExhaustSound(id, file, exhaustEnds(engine), 1, 1, which)
   else engine:initEngineSound(id, file, { engine.engineNodeID }, 1, 1, which) end
+end
+
+-- Every other car keeps its own sound: only those switched on in the F3 menu get this one, or all of them if that is asked for.
+local function wanted()
+  if not set.enabled then return false end
+  local model = tostring(v and (v.data and v.data.vehicleDirectory or v.vehicleDirectory) or ''):match('vehicles/([^/]+)')
+  return set.every or model ~= nil and set.cars:find('|' .. model .. '|', 1, true) ~= nil
 end
 
 local function apply(car)
@@ -255,9 +262,10 @@ end
 local function refresh()
   info = sounds[math.floor(set.pick)] or sounds[1]
   if #cars == 0 then return end
-  local now = set.enabled and tostring(info.name) or 'the car\'s own'
+  local on = wanted()
+  local now = on and tostring(info.name) or 'the car\'s own'
   if now ~= playing then playing = now log('I', 'pfsSound', 'Engine sound: ' .. now) end
-  if set.enabled then loadBangs() for _, car in ipairs(cars) do apply(car) end
+  if on then loadBangs() for _, car in ipairs(cars) do apply(car) end
   else for _, car in ipairs(cars) do restore(car) end end
 end
 
@@ -299,7 +307,7 @@ function M.updateGFX(dt)
     look = clock + 1
     for _, car in ipairs(cars) do for which, gain in pairs(car.on and car.gain or {}) do if car.config[which].params.base_gain ~= gain then retune = retune or clock end end end
   end
-  if set.enabled then guard(pops, dt) end
+  if cars[1].on then guard(pops, dt) end
 end
 
 -- After a reset the game sets the car's own gains again.

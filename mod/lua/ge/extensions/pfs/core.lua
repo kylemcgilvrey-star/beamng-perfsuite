@@ -5,7 +5,7 @@ M.VERSION = '@VERSION@'
 M.DIR = '/settings/perfsuite/'
 M.FILE = M.DIR .. 'suite.json'
 
--- default, then either { min, max } or a list of allowed values
+-- default, then either { min, max }, a list of allowed values or the pattern a text has to match
 local SCHEMA = {
   menu = {
     tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'help' } },
@@ -44,6 +44,8 @@ local SCHEMA = {
   },
   sound = { -- the engine sound made in the hub. Its script reads the same names
     enabled = { true },
+    every = { false }, -- in every petrol car, not only in those below
+    cars = { '', match = '^[%w_%-%. |]*$' }, -- the models that were switched on: |one|another|
     pick = { 1, min = 1, max = 20 }, -- its place in the mod's list
     volume = { 1, min = 0, max = 1 }, -- the game plays engines at 0 dB at most
     pops = { 0.8, min = 0, max = 1 },
@@ -88,6 +90,7 @@ local function clean(spec, v)
     return math.max(spec.min, math.min(spec.max, v))
   end
   if type(def) == 'string' then
+    if spec.match then return v:find(spec.match) and v or def end
     for _, c in ipairs(spec[2]) do if c == v then return v end end
     return def
   end

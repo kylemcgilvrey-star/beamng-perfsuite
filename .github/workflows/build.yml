@@ -2,7 +2,9 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: ['karts/**']   # karts.yml publishes those
   pull_request:
+    paths-ignore: ['karts/**']
   workflow_dispatch:
     inputs:
       show: { description: "Pictures of the window to print to the log as base64, e.g. 13-play", default: "" }

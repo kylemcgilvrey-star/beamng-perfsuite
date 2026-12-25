@@ -25,7 +25,8 @@ local function newEngine(more)
 end
 
 local function newCar(engines, saved, seated)
-  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = { sounds = { INFO, SECOND } }, ['/settings/perfsuite/suite.json'] = saved and { sound = saved } }
+  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = { sounds = { INFO, SECOND } }, ['/settings/perfsuite/suite.json'] = { sound = saved or { every = true } } }
+  v = { data = { vehicleDirectory = '/vehicles/etk800/' } }
   log = function(l, _, m) if l == 'E' then errors[#errors + 1] = m end end
   jsonReadFile = function(p) return files[p] end
   playerInfo = { anyPlayerSeated = seated ~= false }
@@ -130,5 +131,14 @@ e = newEngine() e.soundConfiguration.exhaust = nil m = newCar({ e }) run(m, 0.1)
 e = newEngine() e.thermals = nil e.initExhaustSound = function(_, _, _, nodes) assert(nodes[1][1] == 3) end m = newCar({ e }) run(m, 0.1) check(#errors == 0, 'a car without an exhaust: ' .. tostring(errors[1]))
 e = newEngine() m = newCar({ e }) e.setEngineSoundParameterList = function() error('changed by an update') end run(m, 1)
 check(#errors == 1 and e.soundConfiguration.engine.blendFile == 'own_engine' and e.soundConfiguration.exhaust.blendFile == 'own_exhaust', 'an error is logged once and the car gets its own sound back')
+-- only the cars that were chosen
+e = newEngine() m = newCar({ e }, {}) run(m, 1) ev(6950, 1) run(m, 1)
+check(#e.blends == 0 and #made == 0 and #played == 0 and #errors == 0 and e.soundConfiguration.engine.params.base_gain == -3 and e.instantAfterFireCoef == 0.5, 'a car nobody chose is left alone, without bangs')
+m.set({ cars = '|pickup|etk800x|' }) check(#e.blends == 0, 'also when others are chosen')
+m.set({ cars = '|pickup|etk800|' }) check(#e.blends == 2 and alone(e), 'this one gets it')
+m.set({ cars = '' }) check(e.soundConfiguration.exhaust.blendFile == 'own_exhaust' and alone(e), 'and gives it back')
+m.set({ every = true }) check(e.soundConfiguration.exhaust.blendFile == 'x.json', 'or all of them')
+e = newEngine() m = newCar({ e }, { cars = '|etk800|' }) run(m, 0.1) check(#e.blends == 2, 'saved for this car')
+v = nil m = newCar({ newEngine() }, { cars = '|etk800|' }) v = nil run(m, 0.1) check(#errors == 0, 'a car without a folder')
 print(passed .. ' passed, ' .. failed .. ' failed')
 os.exit(failed == 0 and 0 or 1)

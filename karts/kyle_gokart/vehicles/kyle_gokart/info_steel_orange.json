@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Bare Steel",
+  "Config Type": "Factory",
+  "Description": "Arched-cage two-seat buggy kart with a pull-start 6 hp engine, belt drive torque converter and full suspension. Unpainted steel tube with orange seats.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 6,
+  "PowerPeakRPM": "3000",
+  "Torque": 14,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 15.6,
+  "Weight": 204,
+  "Value": 2100,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Bare Steel",
+    "paint1": "Bare Steel",
+    "paint2": "Bare Steel",
+    "paint3": "Seat Orange"
+  }
+}

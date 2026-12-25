@@ -54,6 +54,7 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('status', extensions.pfs_status.tick, dt)
   guard('add-on settings', extensions.pfs_remote.tick, dt)
   guard('control tool', extensions.pfs_control.tick, dt)
+  guard('split screen', extensions.pfs_split.tick, dt)
   guard('lod', extensions.pfs_lod.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
   if not guest() then guard('overlay', extensions.pfs_overlay.render) end
