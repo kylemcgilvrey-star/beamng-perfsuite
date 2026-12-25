@@ -157,6 +157,9 @@ int main(int argc, char** argv) {
     flags = 4;
     frame();
     check(difference() == 0 && f.status().state == "Off", "multiplayer switches it off");
+    flags = 8;
+    frame();
+    check(difference() == 0 && f.status().state == "Off" && f.status().error.find("Split screen") == 0, "split screen: ray tracing rests and says why");
     flags = 0;
     Preset p = f.preset();
     p.rr = false;

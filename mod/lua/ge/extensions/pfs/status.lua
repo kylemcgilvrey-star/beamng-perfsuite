@@ -22,7 +22,7 @@ local lastGenerated, lastPresents, stalled = nil, nil, 0
 
 local function bit(value, b) return math.floor((tonumber(value) or 0) / b) % 2 == 1 end
 
--- requested: the multiplier asked for (0 off). state: off, working, hdr, nodlss, stuck, background, loading, waiting, failing.
+-- requested: the multiplier asked for (0 off). state: off, working, split (see split.lua), hdr, nodlss, stuck, background, loading, waiting, failing.
 -- stuck: every BeamNG screenshot leaves a frame in the queue of Zip's mod, and the sixth makes it stop until the picture
 -- chain is rebuilt.
 function M.updateFrameGen(dt)
@@ -31,6 +31,14 @@ function M.updateFrameGen(dt)
   if fg.requested < 2 then
     fg.state, fg.multiplier, stalled = 'off', nil, 0
     lastGenerated, lastPresents = z and z.generated, z and z.presents
+    return
+  end
+  -- In split screen the add-on feeds every view, and Zip's counters are about the main view, which isn't drawn.
+  if extensions.pfs_split.views > 0 then
+    local sp = M.warp and M.warp.split
+    stalled, fg.multiplier = 0, type(sp) == 'table' and sp.running and (tonumber(sp.pictures) or 0) + 1 or nil
+    fg.state = fg.multiplier and 'working' or 'split'
+    if z then lastGenerated, lastPresents = tonumber(z.generated) or 0, tonumber(z.presents) or 0 end
     return
   end
   if not z then fg.state = 'waiting' return end

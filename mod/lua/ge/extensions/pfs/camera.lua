@@ -49,6 +49,7 @@ function M.onPreRender()
   local st = extensions.pfs_status
   local w = st.warp
   if not w or not w.port or w.port <= 0 or st.multiplayer or not core_camera then return end
+  if extensions.pfs_split.active() then return end   -- several cameras: split.lua sends them, and Frame Warp rests
   if w.port ~= port then connect(w.port) end
   if not udp then return end
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()

@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'overlay', 'sound', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -261,6 +261,82 @@ pfs_core.set('lod', 'enabled', false)
 check(near(vars['$pref::TS::detailAdjust'], 2) and near(objects.grass1.radius, 200), 'off puts everything back')
 pfs_core.set('lod', 'enabled', true)
 
+-- split screen
+do
+  local FWS = '/settings/perfsuite/framewarp_status.json'
+  local on, solo, live = false, nil, true
+  local main = { upscaleMode = 2, upscaleRenderScale = 0.5, upscaleSharpness = 0.25 }
+  local function view(i) return { name = 'splitscreen' .. i, player = i, markerRect = { i * 1280, 0, 1280, 1440 }, rv = { upscaleMode = 0, upscaleRenderScale = 1, upscaleSharpness = 0 } } end
+  local views = { view(0), view(1) }
+  render_splitScreen = { isEnabled = function() return on end, getViews = function() return views end, getSoloView = function() return solo end }
+  RenderViewManagerInstance = { getView = function(_, n) assert(n == 'main') return main end }
+  local half = math.sqrt(0.5)
+  core_camera.getPositionXYZ = function(ctx) if ctx == 'splitscreen0' then return 10, 20, 3 end return -5, 0, 1 end
+  core_camera.getForwardXYZ = function(ctx) if ctx == 'splitscreen0' then return 0, 1, 0 end return -1, 0, 0 end
+  core_camera.getQuatXYZW = function(ctx) if ctx == 'splitscreen0' then return 0, 0, 0, 1 end return 0, 0, half, half end
+  local oldFov = core_camera.getFovRad
+  core_camera.getFovRad = function(ctx) return ctx == 'splitscreen1' and 0.9 or 1.1 end
+  local oldFind = scenetree.findObject
+  scenetree.findObject = function(n) if n == 'Canvas' then return { getWindowClientSizeXY = function() return 2560, 1440 end } end return oldFind(n) end
+  local fg, aa, hdr = game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled
+  game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = 4, 'dlss', false
+  tick(6)
+  local n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.views == 0 and pfs_split.report() == nil, 'nothing without split screen')
+  n = #sent pfs_camera.onPreRender() check(#sent == n + 1, 'then the main camera is sent')
+  on = true run(0.3)
+  check(pfs_split.views == 2 and pfs_split.upscaled == 2 and views[1].rv.upscaleMode == 2 and views[2].rv.upscaleRenderScale == 0.5 and views[2].rv.upscaleSharpness == 0.25, 'every view gets the main view\'s upscaler')
+  main.upscaleRenderScale = 0.667 pfs_split.onSettingsChanged() run(0.05)
+  check(views[1].rv.upscaleRenderScale == 0.667 and views[2].rv.upscaleRenderScale == 0.667, 'and follows a change at once')
+  local fixed = pfs_split.fixed tick(2) check(pfs_split.fixed == fixed, 'and leaves them alone afterwards')
+  n = #sent pfs_camera.onPreRender() check(#sent == n, 'the single camera rests')
+  pfs_split.onPreRender()
+  local p = sent[#sent]
+  check(p:find('^PFV1 %d+ 1 3 %d 2560 1440 0%.1 2 0 0 1280 1440 10 20 3 1 0 0 ') ~= nil, 'the views go to the add-on: ' .. p)
+  local v = {} for x in p:match('1280 0 1280 1440 (.*)$'):gmatch('%S+') do v[#v + 1] = tonumber(x) end
+  check(#v == 13 and v[1] == -5 and near(v[4], 0) and near(v[5], 1) and near(v[9], 1) and near(v[10], -1) and near(v[13], 0.9), 'with each camera\'s own axes')
+  local _, u = pfs_split.axes({ 0, 1, 0 }, { 0, half, 0, half }) check(near(math.abs(u[1]), 1), 'a rolled camera stays rolled')
+  _, u = pfs_split.axes({ 0, 1, 0 }, { 0, 0, half, half }) check(near(u[3], 1), 'a rotation that disagrees is ignored')
+  check(pfs_split.axes({ 0, 0, -1 }, nil) ~= nil, 'looking straight down works')
+  solo = { player = 1 } pfs_split.onPreRender()
+  check(sent[#sent]:find(' 2 0 0 0 0 10 ') and sent[#sent]:find(' 0 0 2560 1440 %-5 '), 'one player in the whole window') solo = nil
+  game.BeamNGNativeFG = 0 pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 1 0 1 ') ~= nil, 'frame generation off, with a pause while it changes')
+  game.BeamNGNativeFG = 4
+  files[FWS].split = { on = true, running = true, views = 2, pictures = 3, state = 'frame generation runs in every view' } tick(2)
+  check(pfs_status.fg.state == 'working' and pfs_status.fg.multiplier == 4, 'frame generation counts as working')
+  pfs_core.set('menu', 'tab', 'dlss') pfs_menu.setOpen(true) draw()
+  check(said('4x for each of 2 players') and said('each of 2 players is upscaled'), 'the menu says so')
+  files[FWS].split = { on = true, running = false, state = 'no view runs DLSS; pick DLSS or DLAA as the upscaler' } tick(2) draw()
+  check(pfs_status.fg.state == 'split' and said('no view runs DLSS'), 'and why not, when it doesn\'t')
+  files[FWS].split.facts = 'markers 0.0' tick(2) local d = pfs_split.details() check(d:find('no view runs DLSS') and d:find('markers 0.0') and said('Copy split screen report') ~= nil, 'a report to copy: ' .. d)
+  local get = core_camera.getForwardXYZ core_camera.getForwardXYZ = nil pfs_split.onPreRender() check(pfs_split.report():find('can\'t be read') and pfs_split.details():find('Script error: [^n]'), 'trouble in the game\'s script is named') core_camera.getForwardXYZ = get pfs_split.error = nil errors[#errors] = nil
+  files[FWS].split = nil tick(2) check(pfs_split.report():find('newer Frame Warp') ~= nil, 'an older add-on is named')
+  views[1].rv.upscaleMode, views[2].rv.upscaleMode, main.upscaleMode = nil, nil, nil tick(1) draw() check(pfs_split.upscaled == nil and not said('is upscaled'), 'nothing is claimed when the game doesn\'t say')
+  for i = 3, 9 do views[i] = view(i - 1) end tick(1) pfs_split.onPreRender()
+  check(sent[#sent]:find('^PFV1 %d+ 1 0 %d 2560 1440 0%.1 8 ') ~= nil and #sent[#sent] < 4000, 'nine players: no frame generation, a packet that fits')
+  on = false pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 0 0 0 1 1 0%.1 0$') ~= nil, 'the end is told')
+  for _ = 1, 9 do pfs_split.onPreRender() end n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.error == nil, 'a few times only')
+  views = { view(0), view(1) }
+  files[FWS].split = { on = true, running = false, state = 'no view runs DLSS' }
+  on = true files['/settings/perfsuite/split_report.json'] = nil tick(25)
+  local r = files['/settings/perfsuite/split_report.json']
+  check(r and r.works == false and r.text:find('no view runs DLSS') and r.text:find('View 2: splitscreen1 at 1280 0 1280 1440'), 'the report is kept in a file')
+  files[FWS].split = { on = true, running = true, views = 2, pictures = 3, state = 'x' } tick(3)
+  check(files['/settings/perfsuite/split_report.json'].works == true, 'and brought up to date')
+  -- another version of the game: other functions, the same names of the views
+  local rvs = { view(0).rv, view(1).rv }
+  for i, rv in ipairs(rvs) do rv.compositeRect = { point = { x = (i - 1) * 1280, y = 0 }, extent = { x = 1280, y = 1440 } } end
+  render_splitScreen = {} RenderViewManagerInstance = { getView = function(_, n) if n == 'main' then return main end return rvs[(tonumber(n:match('%d+$')) or 9) + 1] end }
+  tick(2) check(#pfs_split.list() == 0 and pfs_split.report() == nil, 'one player: no views are looked for')
+  game.multiseat = true tick(2) pfs_split.onPreRender()
+  check(pfs_split.views == 2 and sent[#sent]:find(' 2 0 0 1280 1440 10 20 3 ') and sent[#sent]:find(' 1280 0 1280 1440 %-5 '), 'the views are found by name when the script is another one')
+  rvs = {} tick(2) draw()
+  check(pfs_split.views == 0 and pfs_split.report():find('hides its views') and said('hides its views'), 'and when they aren\'t, there is still a report')
+  game.multiseat = nil tick(2) check(pfs_split.report() == nil, 'and nothing after the split screen') pfs_split.onPreRender()
+  render_splitScreen, RenderViewManagerInstance, core_camera.getFovRad, scenetree.findObject = nil, nil, oldFov, oldFind
+  game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = fg, aa, hdr
+  pfs_menu.setOpen(false) tick(6)
+end
+
 -- multiplayer
 MPCoreNetwork = { isMPSession = function() return true end } tick(3)
 check(files['/settings/perfsuite/framewarp_request.json'].enabled == false and files['/settings/perfsuite/suite_request.json'].reflex == 'off', 'off on a BeamMP server')
@@ -296,7 +372,48 @@ do
   slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
   clicks['>'] = true draw() check(#told == 2 and told[2]:find('pick = 2', 1, true), 'another engine is picked')
   pfs_core.set('warp', 'edgeBlur', 1) check(#told == 2, 'other settings don\'t')
+  check(told[2]:find('every = false, cars = ""', 1, true), 'cars keep their own sound at first')
+  be.getPlayerVehicle = function() return { getJBeamFilename = function() return 'etk800' end } end
+  pfs_sound.give('pickup', true) pfs_sound.give('etk800', true) pfs_sound.give('etk800', true)
+  check(pfs_core.get('sound', 'cars') == '|pickup|etk800|' and pfs_sound.has('etk800') and not pfs_sound.has('etk'), 'a car is switched on once')
+  check(pfs_sound.model() == 'etk800' and told[#told]:find('|pickup|etk800|', 1, true), 'and told') draw() check(said('Use it in this car') or said('Other cars'), 'the menu has it')
+  pfs_sound.give('pickup', false) pfs_sound.give('etk800', false) check(pfs_core.get('sound', 'cars') == '', 'and off again')
+  pfs_core.set('sound', 'cars', 'x" os.exit()') check(pfs_core.get('sound', 'cars') == '', 'nothing but names gets through')
   be = nil
+end
+
+-- engine starts
+do
+  local told, FILE = {}, '/settings/perfsuite/cars.json'
+  local vehicle = { queueLuaCommand = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local warm = 15
+  local old = core_environment
+  core_environment = { getTemperatureK = function() return warm + 273.15 end, getState = function() return { temperatureProfile = { averageC = 10 } } end,
+    setTemperatureProfile = function(t) warm = 15 + t.averageC - 10 end, resetTemperatureProfile = function() warm = 15 end }
+  be = { queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end, getPlayerVehicle = function() return vehicle end, getObjectByID = function(_, i) return i == 7 and vehicle or nil end }
+  core_gamestate = { state = { state = 'freeroam' } }
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'cold') draw() check(said('Sit in a car') and told[#told]:find('c.tell()', 1, true), 'the menu asks the car')
+  pfs_cold.told(7, { litres = 3, cylinders = 6, inline = true, kind = 'injection', block = -10, oil = -10, outside = -10, charge = 0.98, running = false, rest = 10, need = 2.4, rpm = 140, recorded = 'BMW straight six' })
+  draw() check(said('3.0 L, 6 cylinders in line, petrol injection') and said('2.4 seconds at 140 rpm') and said('stood for 10 hours') and said('recorded from: BMW straight six'), 'and shows its next start')
+  clicks['Overnight'] = true draw() check(told[#told]:find('c.stand(10', 1, true) or told[#told - 1]:find('c.stand(10', 1, true), 'let it stand')
+  slides.coldair, im_mouse = -20, true draw() check(warm == 15, 'the air waits for the mouse') im_mouse = false draw() check(near(warm, -20), 'then it is as cold as asked')
+  clicks['The map\'s own temperature'] = true draw() check(near(warm, 15), 'and back')
+  told = {} slides.coldhard = 52 draw() local sent_ = false for _, s in ipairs(told) do sent_ = sent_ or s:find('hard = 0.500', 1, true) ~= nil end check(sent_, 'a change reaches the cars')
+  told = {} pfs_core.set('warp', 'edgeBlur', 1.2) check(#told == 0, 'other settings don\'t')
+
+  told = {} pfs_cold.arrive(7, 'etk', true) check(told[1]:find('c.arrive(nil, true)', 1, true), 'an unknown car arrives with its engine off')
+  core_gamestate.state.state = 'scenario' pfs_cold.arrive(7, 'etk', true) check(told[2]:find('c.arrive(nil, false)', 1, true), 'not in a scenario')
+  core_gamestate.state.state = 'freeroam' gameplay_missions_missionManager = { getForegroundMissionId = function() return 'race' end }
+  pfs_cold.arrive(7, 'etk', true) check(told[3]:find('false)', 1, true), 'nor in a mission') gameplay_missions_missionManager = nil
+  pfs_cold.keep(7, 'etk', { rest = 1, charge = 0.9, heat = { engineBlockTemperature = 80, ['os.exit()'] = 1 } }) run(31)
+  check(files[FILE] and files[FILE].etk.heat.engineBlockTemperature == 80, 'cars are remembered on disk')
+  files[FILE].etk.at = os.time() - 7200
+  pfs_cold.onExtensionLoaded = nil extensions.pfs_cold = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/cold.lua'))()
+  told = {} extensions.pfs_cold.arrive(7, 'etk', false) check(told[1]:find('hours = 2.0', 1, true) and told[1]:find('engineBlockTemperature = 80.0', 1, true) and not told[1]:find('os', 1, true), 'and come back as they were: ' .. told[1])
+  pfs_core.set('cold', 'keep', false) extensions.pfs_cold.arrive(7, 'etk', false) check(told[#told]:find('c.arrive(nil', 1, true), 'unless that is off') pfs_core.set('cold', 'keep', true)
+  for i = 1, 70 do extensions.pfs_cold.keep(7, 'car' .. i, { heat = {} }) end extensions.pfs_cold.save() local n = 0 for _ in pairs(files[FILE]) do n = n + 1 end check(n == 60, 'sixty at most: ' .. n)
+  extensions.pfs_cold.arrive(8, 'gone', true)
+  extensions.pfs_cold = pfs_cold be, core_gamestate, core_environment = nil, nil, old
 end
 
 -- keys and menu
@@ -323,7 +440,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 11, 'all eleven parts are loaded')
+check(count == 13, 'all thirteen parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'

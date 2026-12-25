@@ -24,13 +24,13 @@ namespace PerfSuite.Setup
             var d = g == null ? null : Json.Sub(new HubNotes(g).All, "sound");
             if (d == null) return null;
             int N(string key) => (int)Math.Max(-1, Math.Min(99999, Json.Num(d, key)));
-            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop, Idle = d.ContainsKey("idle") ? N("idle") : new SoundSpec().Idle }.Clean();
+            return new SoundSpec { Name = Json.Str(d, "name"), Cylinders = N("cylinders"), Redline = N("redline"), Uneven = Json.Get(d, "uneven") as bool? == true, Aggression = N("aggression"), Growl = N("growl"), Rasp = N("rasp"), Whine = N("whine"), Boom = N("boom"), Depth = d.ContainsKey("depth") ? N("depth") : new SoundSpec().Depth, Chop = d.ContainsKey("chop") ? N("chop") : new SoundSpec().Chop, Idle = d.ContainsKey("idle") ? N("idle") : new SoundSpec().Idle, Size = d.ContainsKey("size") ? N("size") : new SoundSpec().Size, Exhaust = d.ContainsKey("exhaust") ? N("exhaust") : new SoundSpec().Exhaust }.Clean();
         }
 
         static void WriteOwn(Game g, SoundSpec s)
         {
             var n = new HubNotes(g);
-            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop }, { "idle", s.Idle } };
+            n.All["sound"] = new Dictionary<string, object> { { "name", s.Name }, { "cylinders", s.Cylinders }, { "redline", s.Redline }, { "uneven", s.Uneven }, { "aggression", s.Aggression }, { "growl", s.Growl }, { "rasp", s.Rasp }, { "whine", s.Whine }, { "boom", s.Boom }, { "depth", s.Depth }, { "chop", s.Chop }, { "idle", s.Idle }, { "size", s.Size }, { "exhaust", s.Exhaust } };
             n.Save();
         }
 
@@ -61,7 +61,7 @@ namespace PerfSuite.Setup
             finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
         }
 
-        void Quiet() { listening++; player?.Stop(); player?.Dispose(); player = null; soundListen.Content = "Listen"; }
+        void Hush() { listening++; player?.Stop(); player?.Dispose(); player = null; soundListen.Content = "Listen"; }
 
         void ShowSound()
         {
@@ -74,10 +74,10 @@ namespace PerfSuite.Setup
             var open = Game.Running && !Program.Testing;
             soundGo.IsEnabled = Installed && !open;
             var there = Program.Testing || game == null ? null : File.Exists(game.InUser(@"mods\" + SoundMod.File_)) ? (playing == own ? SoundMod.Own : playing.Name) : null;
-            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Every petrol car you drive has it. Switch between the sounds with F3 while driving." : "Pick one, press Listen, change what you like, and put it in the game. Every petrol car you drive then sounds like it.";
+            soundText.Text = open ? "BeamNG is running. Close it to put a sound in the game. You can still try them here." : there != null ? "In the game now: " + there + ". Cars keep their own sound until you press F3 in one and tick Use it in this car, under Sound." : "Pick one, press Listen, change what you like, and put it in the game. There, press F3 in a car and tick Use it in this car, under Sound.";
             soundRows.Children.Clear();
 
-            void Changed() { Quiet(); }
+            void Changed() { Hush(); }
             void Slide(string label, string hint, int now, int min, int max, int step, string unit, Action<int> put)
             {
                 var value = new TextBlock { Text = now + unit, Width = 76, TextAlignment = TextAlignment.Right, FontFamily = (FontFamily)Resources["Display"], FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
@@ -98,6 +98,8 @@ namespace PerfSuite.Setup
             if (own != null) soundPresets.Children.Add(Chip(SoundMod.Own, SoundMod.Key(tone) == SoundMod.Key(own), () => { tone = own.Copy(); Changed(); soundScroll.ScrollToTop(); ShowSound(); }, "The one you made last"));
             soundRows.Children.Add(Head("Engine"));
             Choose("Cylinders", null, new[] { 4, 5, 6, 8, 10, 12 }.Select(n => (n.ToString(), tone.Cylinders == n, (Action)(() => tone.Cylinders = n))));
+            Slide("Engine size", "Bigger sounds lower and slower, smaller higher and quicker", tone.Size, 1000, 9000, 100, " cc", v => tone.Size = v);
+            Choose("Exhaust", "Its length and how open it is give the engine its voice", SoundSpec.Exhausts.Select((name, i) => (name, tone.Exhaust == i, (Action)(() => tone.Exhaust = i))));
             Choose("Firing", "Uneven is the burble of an old V8 or a boxer", new[] { ("Even", !tone.Uneven, (Action)(() => tone.Uneven = false)), ("Uneven", tone.Uneven, () => tone.Uneven = true) });
             Slide("Highest engine speed", "What the sound is made up to. Cars keep their own limit", tone.Redline, 5000, 11000, 100, " rpm", v => tone.Redline = v);
             soundRows.Children.Add(Head("Character"));
@@ -118,8 +120,8 @@ namespace PerfSuite.Setup
 
         async void Listen(object o, RoutedEventArgs e)
         {
-            if (player != null || (string)soundListen.Content != "Listen") { Quiet(); return; }
-            Quiet();
+            if (player != null || (string)soundListen.Content != "Listen") { Hush(); return; }
+            Hush();
             var mine = listening; var spec = tone.Copy();
             var pops = 0.8;
             if (Installed && Load()) { var v = Option.Number(set.Get(Options.Find("suite:sound.pops"))); if (!double.IsNaN(v)) pops = v; }
@@ -132,14 +134,14 @@ namespace PerfSuite.Setup
                 player.Play();
                 soundListen.Content = "Stop";
                 await Task.Delay(wav.Length / (SoundMaker.Rate * 2 / 1000) + 200);
-                if (mine == listening) Quiet();
+                if (mine == listening) Hush();
             }
-            catch (Exception x) { if (mine == listening) { Quiet(); soundText.Text = "It can't be played: " + x.Message; } }
+            catch (Exception x) { if (mine == listening) { Hush(); soundText.Text = "It can't be played: " + x.Message; } }
         }
 
         async void UseSound(object o, RoutedEventArgs e)
         {
-            Quiet();
+            Hush();
             if (!Flush()) return;
             var spec = tone.Copy();
             if (await Job("Making the engine sounds", c => Install(game, spec, this, c))) { set = null; Show(sound); }
@@ -147,7 +149,7 @@ namespace PerfSuite.Setup
 
         async void SaveSound(object o, RoutedEventArgs e)
         {
-            Quiet();
+            Hush();
             var spec = tone.Copy();
             var d = new Microsoft.Win32.SaveFileDialog { Title = "Save the sound as a mod", Filter = "BeamNG mod|*.zip", FileName = spec.Name + " sound.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (d.ShowDialog(this) != true) return;

@@ -49,23 +49,49 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
 
 RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
 
-bool visible(float3 o, float3 d, float tmax, uint mask) {
+// Foliage around this place of the picture, 0 to 1. Its shadows are left to the game's shadow maps.
+float frayed(float2 uv) {
+    SRV2(uint, BRT_T_MASK); SRV2(float, BRT_T_FRAY);
+    uint m = t_BRT_T_MASK.Load(int3(min(uint2(saturate(uv) * F.size.xy), F.size.xy - 1), 0));
+    if (m >= 1 && m <= BRT_VEHICLES) return 0;
+    float2 q = saturate(uv) * F.size.xy / 8 - 0.5, f = frac(q);
+    int2 a = int2(floor(q)), last = int2((F.size.xy + 7) / 8) - 1;
+    float4 v = float4(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)),
+                      t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)));
+    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
+}
+
+// chance: as in visible_on_screen. Behind foliage the discs decide, which are averages over time and hold still.
+bool visible(float3 o, float3 d, float tmax, uint mask, float chance) {
     float under; uint car;
     if (underbody(o, d, tmax, under, car)) return false;
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER> q;
     q.TraceRayInline(Scene, RAY_FLAG_NONE, mask, make_ray(o, d, tmax));
     WALK(q)
-    return q.CommittedStatus() == COMMITTED_NOTHING;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return true;
+    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT || frayed(to_screen(o + d * q.CommittedRayT()).xy) <= chance) return false;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_SKIP_TRIANGLES> again;
+    again.TraceRayInline(Scene, RAY_FLAG_NONE, mask & ~BRT_MASK_SCREEN, make_ray(o, d, tmax));
+    WALK(again)
+    return again.CommittedStatus() == COMMITTED_NOTHING;
 }
 
 // Against the screen mesh alone. It has no discs, so the RT cores finish the ray without asking the shader in between.
-bool visible_on_screen(float3 o, float3 d, float tmax) {
+// Only a ray stopped by foliage goes again and passes it by. chance: random, so that the border between the two is soft.
+// Gives the distance to what is in the way, tmax when nothing is.
+float blocked_on_screen(float3 o, float3 d, float tmax, float chance) {
     float under; uint car;
-    if (underbody(o, d, tmax, under, car)) return false;
-    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
-    q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
+    underbody(o, d, tmax, under, car);   // tmax without a car
+    RayQuery<RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, under));
     q.Proceed();
-    return q.CommittedStatus() == COMMITTED_NOTHING;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return under;
+    if (frayed(to_screen(o + d * q.CommittedRayT()).xy) <= chance) return q.CommittedRayT();
+    RayQuery<RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> again;
+    again.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, under));
+    while (again.Proceed())
+        if (again.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && frayed(to_screen(o + d * again.CandidateTriangleRayT()).xy) <= chance) again.CommitNonOpaqueTriangleHit();
+    return again.CommittedStatus() == COMMITTED_NOTHING ? under : again.CommittedRayT();
 }
 
 Hit closest(float3 o, float3 d, float tmax) {
@@ -120,6 +146,25 @@ Surface surface(uint2 p) {
 // The screen mesh is coarser than the pixels, so rays start about one of its cells above the surface.
 float3 lift(Surface s) { return s.rel + s.normal * (0.004 + s.dist * F.cam_up.w * F.trace.w / F.size.y * 1.5) + s.view * 0.002; }
 
+// Whether the game has this place in the sun, 0 to 1. A pixel alone can't tell: pale stone in shade is as bright as asphalt in
+// the sun. Next to sunlit ground of its kind it can. Drawing a shadow where there is one already makes darker patches in it.
+float sunlit(uint2 p, Surface s) {
+    SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK);
+    float here = luminance(s.lit) / dot(s.normal, F.sun.xyz), most = here;
+    float3 t, b; basis(s.normal, t, b);
+    for (uint i = 0; i < 32; ++i) {   // rings of 0.5, 1.4, 3.7 and 10 m on the surface
+        float a = i * 0.785398 + (i / 8) * 0.39, r = 0.5 * pow(2.72, i / 8);
+        float3 q = to_screen(s.rel + (t * cos(a) + b * sin(a)) * r);
+        if (q.z < 0.05 || any(q.xy < 0) || any(q.xy >= 1)) continue;
+        int3 at = int3(q.xy * F.size.xy, 0);
+        float w = t_BRT_T_LINEAR.Load(at);
+        float3 n = t_BRT_T_NORMAL.Load(at).xyz;
+        if (abs(w - q.z) > 0.1 * q.z + 0.1 || dot(n, s.normal) < 0.7 || t_BRT_T_MASK.Load(at) != s.mask) continue;   // another surface
+        most = max(most, luminance(t_BRT_T_HDR.Load(at).rgb) / max(dot(n, F.sun.xyz), 0.2));
+    }
+    return smoothstep(0.4, 0.65, here / max(most, 1e-5));
+}
+
 // ---- shadows: one ray per pixel towards the sun or one of the lamps, picked by how much light each is likely to give
 [numthreads(8, 8, 1)]
 void shadows(uint2 p : SV_DispatchThreadID) {
@@ -150,20 +195,32 @@ void shadows(uint2 p : SV_DispatchThreadID) {
         if (pick * total < w) { sun = false; float size = 0.08; dir = cone_dir(l, d / sqrt(d2 + size * size), r); reach = max(d - 0.15, 0.02); }   // a lamp 16 cm wide gives the penumbra
     }
     if (total <= 0) return;
-    // The sun: the game's shadow maps already hold everything out of view, in better shape than the discs. Only the exact
-    // screen mesh adds to that, with contact and fine detail. Lamps often cast no shadow in the game, so they use the
+    // The sun: the game's shadow maps know all sides of everything, the screen mesh only the ones in view. Long shadows from it
+    // have holes that move with the camera, and lie as darker patches inside the game's own. So the rays add what shadow maps
+    // lack, contact and fine detail, and fade with the distance to what is in the way. Lamps often cast no shadow in the game, so they use the
     // discs too, except those of the car the ray starts on.
     uint mask = 0xff;
     if (s.mask >= 1 && s.mask <= BRT_VEHICLES) mask &= ~BRT_MASK_VEHICLE(s.mask - 1);
     DiscScale = lerp(0.45, 1.1, rnd(seed));
-    float v = 1;
+    float v = 1; bool open = true;   // open: nothing in the way at any distance
     if (dot(dir, s.normal) > 0) {
         float3 o = lift(s);
-        if (sun) { if (!visible_on_screen(o, dir, reach)) v = 0; }
-        else if (!visible(o, dir, reach, mask)) v = 0;
+        float chance = rnd(seed);
+        if (frayed(pixel_uv(p)) > chance) v = 1;
+        else if (sun) {
+            float t = blocked_on_screen(o, dir, reach, chance), len = F.rays.w * 0.001;
+            open = t >= reach;
+            v = open ? 1 : smoothstep(0.35 * len, len, t);
+            // Where one cell of the mesh spans much of that length along the ground, or the light only grazes the surface,
+            // the mesh shadows itself, differently every frame.
+            float cell = 2 * s.dist * F.cam_up.w * F.trace.w / F.size.y / max(dot(s.normal, s.view), 0.02);
+            v = lerp(v, 1, max(smoothstep(0.15, 0.6, cell / len), 1 - smoothstep(0.05, 0.2, dot(s.normal, F.sun.xyz))));
+            if (v < 1) v = lerp(1, v, sunlit(p, s));
+        }
+        else if (!visible(o, dir, reach, mask, chance)) { v = 0; open = false; }
     }
     if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
-    u_BRT_T_SHADOW[p] = float2(v, 1);
+    u_BRT_T_SHADOW[p] = float2(v, open ? 1 : 0.5);
 }
 
 // Which pixel of a reduced-rate cell is traced this frame. The combine pass repeats this.
@@ -242,7 +299,7 @@ uint gi_rays(Surface s, uint2 p) {
     float dark = 1 - smoothstep(1.2, 2.5, open);
     // Black asphalt in the sun looks like something pale in shade. The sun's own ray, already traced, tells them apart.
     SRV2(float2, BRT_T_SHADOW);
-    if (flag(BRT_F_SUN) && F.sun_color.w > 0 && dot(s.normal, F.sun.xyz) > 0.1 && s.dist < F.ranges.w * 0.8 && t_BRT_T_SHADOW.Load(int3(p, 0)).x > 0.5
+    if (flag(BRT_F_SUN) && F.sun_color.w > 0 && dot(s.normal, F.sun.xyz) > 0.1 && s.dist < F.ranges.w * 0.8 && t_BRT_T_SHADOW.Load(int3(p, 0)).y > 0.75
         && luminance(s.lit) > 0.35 * luminance(game_ambient(s.normal))) dark = 0;
     for (uint i = 0; i < F.counts.x; ++i) {
         if (F.veh_half[i].w == 0) continue;

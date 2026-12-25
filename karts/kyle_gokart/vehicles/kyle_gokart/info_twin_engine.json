@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Twin Engine",
+  "Config Type": "Custom",
+  "Description": "The arched kart with a second 6 hp engine behind the axle. Both chains drive the same belt drive.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 12,
+  "PowerPeakRPM": "3000",
+  "Torque": 29,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 16.2,
+  "Weight": 220,
+  "Value": 3000,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Twin Engine",
+    "paint1": "Electric Blue",
+    "paint2": "Pearl White",
+    "paint3": "Seat Grey"
+  }
+}

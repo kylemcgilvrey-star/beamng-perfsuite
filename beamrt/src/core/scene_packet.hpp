@@ -3,7 +3,7 @@
 //   BRT1 <n> <pos3> <right3> <up3> <fwd3> <fov> <near> <far> <sun azimuth> <sun elevation> <sun known> <flags>
 //        <vehicles> { <id> <centre3> <x axis3> <y axis3> <half extents3> } <lights> { <pos3> <dir3> <cos cone> <range> <rgb3> <kind> }
 //        and since 0.2.2, optional: <wheels> { <place of its vehicle in the list> <centre3> <axle3> <radius> <half width> }, in the vehicle's axes from its centre
-// Metres, z up, radians. flags: 1 paused/hold, 2 camera inside a car, 4 a multiplayer server that doesn't hand out the mod (BeamRT switches off).
+// Metres, z up, radians. flags: 1 paused/hold, 2 camera inside a car, 4 a multiplayer server that doesn't hand out the mod (BeamRT switches off), 8 split screen (one packet can't describe it: off).
 #include "math.hpp"
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +28,7 @@ struct ScenePacket {
     Wheel wheel[kWheels];
     bool hold() const { return flags & 1; }
     bool multiplayer() const { return flags & 4; }
+    bool split() const { return flags & 8; }
 };
 
 inline bool parse_scene(const char* text, ScenePacket& o) {

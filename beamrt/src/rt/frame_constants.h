@@ -36,7 +36,7 @@ struct FrameConstants {
     BRT_F4 sun;             // direction to the sun, cosine of the angular radius
     BRT_F4 sun_color;       // relative brightness, w: 1 when the direction has been confirmed
     BRT_U4 trace;           // reflection scale, GI scale, GI bounces, mesh step
-    BRT_U4 rays;            // GI rays per traced pixel in the open, and where it is dark or closed in; GI scale of the last frame's light, 0 without one; unused
+    BRT_U4 rays;            // GI rays per traced pixel in the open, and where it is dark or closed in; GI scale of the last frame's light, 0 without one; how far off things may be to cast a traced sun shadow, in millimetres
     BRT_F4 ranges;          // reflection, GI, second bounce, sun shadow (metres)
     BRT_F4 strength;        // reflection, GI, max roughness, cache range
     BRT_F4 material;        // paint roughness, world roughness, wetness, 1 when a normal or candidate buffer is bound
@@ -88,7 +88,7 @@ struct FrameConstants {
 #define BRT_T_MV 6           // motion in pixels, previous - current, y down
 #define BRT_T_GI 7           // noisy indirect light at GI resolution, w: distance
 #define BRT_T_REFLECT 8      // noisy reflection at reflection resolution, w: hit distance
-#define BRT_T_SHADOW 9       // x: visibility of the light that was picked
+#define BRT_T_SHADOW 9       // x: visibility of the light that was picked, y: 0 no light, 0.5 something is in its way, 1 nothing is
 #define BRT_T_NOISY 10       // what Ray Reconstruction gets
 #define BRT_T_REMOVED 11     // what comes out of the game's picture in exchange
 #define BRT_T_HITDIST 12
@@ -96,15 +96,16 @@ struct FrameConstants {
 #define BRT_T_OUTPUT 14
 #define BRT_T_LIGHT_NEW 15   // indirect light averaged over time, at GI resolution, w: distance. Only bounces read it
 #define BRT_T_LIGHT_OLD 16   // the same from the last frame
-#define BRT_T_COUNT 17
-#define BRT_B_VERTEX 17
-#define BRT_B_INDEX 18
-#define BRT_B_KEYS 19
-#define BRT_B_GEOM 20
-#define BRT_B_LIGHT 21
-#define BRT_B_AABB 22
-#define BRT_B_PROBE 23
-#define BRT_B_COUNT 24
+#define BRT_T_FRAY 17       // per 8 x 8 pixels: 1 where leaves, grass or wire break the picture up, 0 on solid things
+#define BRT_T_COUNT 18
+#define BRT_B_VERTEX 18
+#define BRT_B_INDEX 19
+#define BRT_B_KEYS 20
+#define BRT_B_GEOM 21
+#define BRT_B_LIGHT 22
+#define BRT_B_AABB 23
+#define BRT_B_PROBE 24
+#define BRT_B_COUNT 25
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

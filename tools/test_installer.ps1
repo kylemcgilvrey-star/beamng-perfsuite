@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 24) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 25) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -348,6 +348,79 @@ Test-That ($text -match 'checksum' -and -not (Test-Path "$u\mods\car.zip")) 'a r
 Set-Feed $sum
 Invoke-Setup get (@('https://github.com/someone/car') + $at)
 Test-That ((Test-Path "$u\mods\car.zip") -and (Get-Content "$u\settings\perfsuite\hub.json" -Raw) -match '"v2"') 'a release from GitHub is installed and remembered'
+
+# The hub's own karts: installed from its release, updated by the updater, and never replaced without being asked when they have no number
+function Set-Kart($version, $hash) {
+    New-Mod "$feed\my_kart-$version.zip" @{ 'vehicles\my_kart\info.json' = '{"Name":"Kart"}'; 'mod_info\MYKART\info.json' = "{`"title`":`"My kart`",`"version_string`":`"$version`"}" }
+    $f = Get-Item "$feed\my_kart-$version.zip"; if (-not $hash) { $hash = (Get-FileHash $f).Hash.ToLower() }
+    Set-File "$feed\karts.json" (ConvertTo-Json -Depth 5 @{ tag_name = 'karts'; prerelease = $true; assets = @(@{ name = $f.Name; size = $f.Length; browser_download_url = 'https://x'; digest = "sha256:$hash" })
+        body = "Karts`n<!-- karts:[{`"id`":`"my_kart`",`"name`":`"My kart`",`"version`":`"$version`",`"file`":`"$($f.Name)`",`"notes`":`"- New`"}]-->" })
+}
+$feed = $env:PERFSUITE_TEST_FEED
+Set-Kart '2.0'
+Invoke-Setup update $at
+Test-That (-not (Test-Path "$u\mods\my_kart.zip")) "a kart nobody installed isn't added"
+New-Mod "$u\mods\my_kart.zip" @{ 'vehicles\my_kart\info.json' = '{"Name":"Kart by hand"}' }
+Invoke-Setup update $at
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  Kart by hand') "a kart without a number isn't replaced by itself"
+Invoke-Setup get (@('kart:my_kart') + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  My kart  2\.0' -and @(Get-ChildItem "$u\mods" -Filter 'my_kart*').Count -eq 1) 'a kart is installed, in the place of that one'
+Set-File "$u\mods\db.json" '{"mods":{"my_kart":{"active":false},"beamng_perfsuite":{"active":true}}}'
+Set-Kart '2.1' ('0' * 64)
+Invoke-Setup update $at
+Test-That ($text -match "wasn't downloaded.*checksum") 'a kart with the wrong checksum is refused'
+Set-Kart '2.1'
+Set-File "$u\settings\perfsuite\suite_request.json" '{"updates":false}'
+Invoke-Setup update $at
+Test-That ($text -match 'updates are off') 'switched off, karts stay as they are'
+Remove-Item "$u\settings\perfsuite\suite_request.json"
+Invoke-Setup update $at
+Test-That ($text -match 'My kart is now version 2\.1') 'a newer kart installs itself'
+Invoke-Setup mods $at
+Test-That ($text -match 'off  my_kart  Vehicle  My kart  2\.1') 'and stays switched off when it was'
+Set-Kart '2.0'
+Invoke-Setup update $at
+Invoke-Setup mods $at
+Test-That ($text -match 'my_kart  Vehicle  My kart  2\.1') 'an older one never replaces a newer one'
+
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":false,"text":"Suite x\nState: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'State: y') "the game's split screen report is found"
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":true,"text":"State: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'Nothing to report') 'and not shown when it works'
+
+# the maker's mods: found by themselves, updated only when they are installed
+$repos = '[{"full_name":"kylemcgilvrey-star/beamng-trail-truck","name":"beamng-trail-truck","description":"A crawler"},{"full_name":"kylemcgilvrey-star/hill","name":"hill","topics":["beamng-mod"]},{"full_name":"kylemcgilvrey-star/website","name":"website","topics":[]}]'
+Set-File "$root\hubfeed\maker-repos.json" $repos
+function Set-Made($repo, $tag, $zip) { Set-File "$root\hubfeed\releases-kylemcgilvrey-star-$repo.json" "[{`"tag_name`":`"$tag`",`"published_at`":`"2026-12-01T10:00:00Z`",`"assets`":[{`"name`":`"$zip`",`"size`":$((Get-Item "$root\hubfeed\$zip").Length),`"browser_download_url`":`"https://x`",`"digest`":`"sha256:$((Get-FileHash "$root\hubfeed\$zip").Hash.ToLower())`"}]}]" }
+foreach ($n in 1, 2, 3) { New-Mod "$root\hubfeed\trail_truck_v$n.zip" @{ 'vehicles\trail\info.json' = "{`"Name`":`"Trail $n`"}" } }
+New-Mod "$root\hubfeed\hill.zip" @{ 'levels\hill2\info.json' = '{"title":"Hill"}' }
+Set-Made 'beamng-trail-truck' v1 trail_truck_v1.zip; Set-Made hill v5 hill.zip
+Invoke-Setup maker $at
+Test-That ($text -match 'new  Trail truck  v1' -and $text -match 'new  Hill  v5' -and $text -notmatch 'website') "the maker's mods are found without a list"
+Invoke-Setup update-mods $at
+Test-That (-not (Get-ChildItem "$u\mods" -Filter 'trail*')) "what isn't installed stays away"
+Invoke-Setup get (@('kylemcgilvrey-star/beamng-trail-truck') + $at)
+Set-Made 'beamng-trail-truck' v2 trail_truck_v2.zip
+Invoke-Setup maker $at
+Test-That ($text -match 'update  Trail truck  v2') 'a new release is an update'
+Invoke-Setup update-mods $at
+Test-That ($text -match 'Updated Trail truck v2' -and (Get-FileHash "$u\mods\trail_truck_v1.zip").Hash -eq (Get-FileHash "$root\hubfeed\trail_truck_v2.zip").Hash -and @(Get-ChildItem "$u\mods" -Filter 'trail*').Count -eq 1 -and -not (Test-Path "$u\mods\hill.zip")) 'it takes the place of the installed one, under the same name'
+Set-Made 'beamng-trail-truck' v2 trail_truck_v3.zip
+Invoke-Setup update-mods $at
+Test-That ((Get-FileHash "$u\mods\trail_truck_v1.zip").Hash -eq (Get-FileHash "$root\hubfeed\trail_truck_v3.zip").Hash) 'a replaced file in the same release counts too'
+Invoke-Setup update-mods $at
+Test-That ($text -notmatch 'Updated') 'and then there is nothing left to do'
+Set-Made 'beamng-trail-truck' v4 trail_truck_v1.zip
+Invoke-Setup update $at
+Test-That ($text -match 'Updated Trail truck v4') 'the updater that starts with the game does it too'
+Set-Made 'beamng-trail-truck' v5 trail_truck_v2.zip; Set-Kart '2.2'
+$notes = Get-Content "$u\settings\perfsuite\hub.json" -Raw | ConvertFrom-Json; $notes | Add-Member askBeforeUpdating $true; Set-File "$u\settings\perfsuite\hub.json" ($notes | ConvertTo-Json -Depth 9)
+Invoke-Setup update $at
+Test-That ($text -notmatch 'Updated|is ready|is now version') 'unless the user switched that off, for karts too'
 $env:PERFSUITE_TEST_FEED = $null
 Invoke-Setup uninstall $at
 Test-That ((Test-Path "$u\mods\car.zip") -and (Test-Path "$u\mods\big_truck.zip") -and -not (Test-Path "$u\mods\beamng_perfsuite.zip") -and -not (Test-Path "$u\perfsuite")) "uninstall leaves the user's own mods"

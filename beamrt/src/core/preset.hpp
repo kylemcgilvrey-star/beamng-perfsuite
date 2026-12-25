@@ -25,7 +25,7 @@ struct Preset {
     // Shadows
     bool sun_shadows = true, local_shadows = true;
     int shadow_scope = 2;          // 0 sun only, 1 also local lights on the player's car, 2 everywhere
-    float sun_shadow_range = 80, sun_angle_deg = 0.53f;
+    float sun_shadow_range = 80, sun_shadow_reach = 2, sun_angle_deg = 0.53f;
     // Materials, used where the game's own buffers haven't been identified
     float paint_roughness = 0.08f, world_roughness = 0.65f, wetness = 0;
     // Acceleration structures
@@ -44,7 +44,7 @@ struct Preset {
         f("giRays", &Preset::gi_rays, 1, 8); f("giDarkRays", &Preset::gi_dark_rays, 1, 16);
         f("giRange", &Preset::gi_range, 5, 1000); f("secondBounceRange", &Preset::second_bounce_range, 1, 1000); f("giStrength", &Preset::gi_strength, 0, 2);
         f("sunShadows", &Preset::sun_shadows, 0, 1); f("localShadows", &Preset::local_shadows, 0, 1); f("shadowScope", &Preset::shadow_scope, 0, 2);
-        f("sunShadowRange", &Preset::sun_shadow_range, 5, 400); f("sunAngle", &Preset::sun_angle_deg, 0, 3);
+        f("sunShadowRange", &Preset::sun_shadow_range, 5, 400); f("sunShadowReach", &Preset::sun_shadow_reach, 0.2f, 100); f("sunAngle", &Preset::sun_angle_deg, 0, 3);
         f("paintRoughness", &Preset::paint_roughness, 0.02f, 1); f("worldRoughness", &Preset::world_roughness, 0.05f, 1); f("wetness", &Preset::wetness, 0, 1);
         f("meshStep", &Preset::mesh_step, 2, 8); f("cacheRefresh", &Preset::cache_refresh, 1, 8); f("cacheRange", &Preset::cache_range, 50, 1000);
         f("rayBudgetMs", &Preset::ray_budget_ms, 0, 30);

@@ -59,6 +59,13 @@ function M.multiplayer()
   return false
 end
 
+-- Split screen draws one view per player from cameras this packet doesn't have: rays for the wrong camera would be worse than none.
+function M.split()
+  local s = rawget(_G, 'render_splitScreen')
+  local ok, v = pcall(function() return s.isEnabled() and #s.getViews() > 0 end)
+  return ok and v == true
+end
+
 -- Two still seconds while frame generation, HDR or the upscaler is switched: the picture chain is rebuilt then.
 local lastChain, holdUntil = nil, 0
 function M.hold()
@@ -277,7 +284,7 @@ function M.onPreRender()
   local cars = try('cars', M.cars, pos) or {}
   local lights = try('car lamps', carLamps, cars) or {}
   for i = 1, math.min(#static, LIGHTS - #lights) do lights[#lights + 1] = static[i] end
-  local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0)
+  local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0) + (M.split() and 8 or 0)
   if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), flags, cars, lights)) then M.sent = M.sent + 1 end
 end
 

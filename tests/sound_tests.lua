@@ -25,7 +25,8 @@ local function newEngine(more)
 end
 
 local function newCar(engines, saved, seated)
-  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = { sounds = { INFO, SECOND } }, ['/settings/perfsuite/suite.json'] = saved and { sound = saved } }
+  errors, played, made, files = {}, {}, {}, { ['/art/sound/pfs/sound.json'] = { sounds = { INFO, SECOND } }, ['/settings/perfsuite/suite.json'] = { sound = saved or { every = true } } }
+  v = { data = { vehicleDirectory = '/vehicles/etk800/' } }
   log = function(l, _, m) if l == 'E' then errors[#errors + 1] = m end end
   jsonReadFile = function(p) return files[p] end
   playerInfo = { anyPlayerSeated = seated ~= false }
@@ -76,6 +77,22 @@ m.onReset() run(m, 0.5)
 check(c.exhaust.blendFile == 'x.json' and c.exhaust.params.base_gain == 0, 'back after a reset')
 check(#errors == 0, 'no errors: ' .. tostring(errors[1]))
 
+-- the car's own exhaust and size are heard
+e = newEngine()
+sounds = { hzToFMODHz = function(hz) return hz end }
+local function pipe(open, change) for _, n in ipairs(e.thermals.exhaustEndNodes) do n.exhaustAudioOpennessCoef, n.exhaustAudioGainChange = open, change end end
+e.soundConfiguration.exhaust.params.eq_a_gain, e.soundConfiguration.exhaust.params.eq_a_freq, e.soundConfiguration.exhaust.params.eq_b_freq = 2, 80, 900
+pipe(0.2, -5) INFO.litres = 5 pfsCold = { identify = function() return { litres = 2.5 } end }
+m = newCar({ e }) run(m, 0.1)
+local x = e.soundConfiguration.exhaust.params
+check(#errors == 0 and x.base_gain == -3 and math.abs(x.base_muffled - 0.28) < 1e-6 and x.eq_a_gain == -3 and x.eq_b_gain == -1 and x.eq_b_freq == 1500, 'a silenced small engine is quieter, darker and thinner: ' .. table.concat({ x.base_gain, x.base_muffled, x.eq_a_gain, x.eq_b_gain, x.eq_b_freq }, ' '))
+pipe(1, 0) x.base_gain = -2 pfsCold = { identify = function() return { litres = 10 } end } run(m, 1.5)
+check(x.base_gain == 0 and math.abs(x.base_muffled - 0.04) < 1e-6 and x.eq_a_gain == 3 and x.eq_b_gain == -3, 'another pipe on the way, and a big one is deeper')
+pfsCold = { identify = function() error('no') end } m.set({ pops = 1 }) check(x.eq_a_gain == 0 and #errors == 0, 'without a size it is left out')
+m.set({ enabled = false }) check(x.eq_a_gain == 2 and x.eq_a_freq == 80 and x.eq_b_gain == -4 and x.eq_b_freq == 900 and x.base_muffled == 0.3, 'and off gives it all back')
+pfsCold, sounds, INFO.litres = nil, nil, nil
+e = newEngine() m = newCar({ e }) run(m, 0.1) c = e.soundConfiguration
+
 -- another one while driving
 m.set({ pick = 2 }) check(c.exhaust.blendFile == 'x2.json' and c.engine.blendFile == 'e2.json' and #made == 9, 'another sound is picked')
 m.set({ pick = 1 }) check(c.exhaust.blendFile == 'x.json' and #made == 9, 'and the first again, without loading it twice')
@@ -84,7 +101,7 @@ m.set({ enabled = false }) check(c.exhaust.blendFile == 'own_exhaust', 'off afte
 
 m.set({ enabled = true })
 for i = 1, 6 do m.set({ pick = i % 2 + 1 }) check(alone(e), 'one engine at a time') end
-check(#e.blends == 5, 'and each is loaded once, apart from the one the reset took away: ' .. #e.blends)
+check(#e.blends == 4, 'and each is loaded once: ' .. #e.blends)
 
 -- pops and bangs
 m = newCar({ newEngine() })
@@ -114,14 +131,23 @@ e = newEngine() e.soundConfiguration.exhaust = nil m = newCar({ e }) run(m, 0.1)
 e = newEngine() e.thermals = nil e.initExhaustSound = function(_, _, _, nodes) assert(nodes[1][1] == 3) end m = newCar({ e }) run(m, 0.1) check(#errors == 0, 'a car without an exhaust: ' .. tostring(errors[1]))
 e = newEngine() m = newCar({ e }) e.setEngineSoundParameterList = function() error('changed by an update') end run(m, 1)
 check(#errors == 1 and e.soundConfiguration.engine.blendFile == 'own_engine' and e.soundConfiguration.exhaust.blendFile == 'own_exhaust', 'an error is logged once and the car gets its own sound back')
+-- only the cars that were chosen
+e = newEngine() m = newCar({ e }, {}) run(m, 1) ev(6950, 1) run(m, 1)
+check(#e.blends == 0 and #made == 0 and #played == 0 and #errors == 0 and e.soundConfiguration.engine.params.base_gain == -3 and e.instantAfterFireCoef == 0.5, 'a car nobody chose is left alone, without bangs')
+m.set({ cars = '|pickup|etk800x|' }) check(#e.blends == 0, 'also when others are chosen')
+m.set({ cars = '|pickup|etk800|' }) check(#e.blends == 2 and alone(e), 'this one gets it')
+m.set({ cars = '' }) check(e.soundConfiguration.exhaust.blendFile == 'own_exhaust' and alone(e), 'and gives it back')
+m.set({ every = true }) check(e.soundConfiguration.exhaust.blendFile == 'x.json', 'or all of them')
+e = newEngine() m = newCar({ e }, { cars = '|etk800|' }) run(m, 0.1) check(#e.blends == 2, 'saved for this car')
+v = nil m = newCar({ newEngine() }, { cars = '|etk800|' }) v = nil run(m, 0.1) check(#errors == 0, 'a car without a folder')
 
 -- the hub's engines name their sound
-v = { data = { mainEngine = { pfsSound = 'Two', pfsPops = 0 } } }
-e = newEngine() m = newCar({ e }) run(m, 0.1) c = e.soundConfiguration
+e = newEngine() m = newCar({ e }, {}) v.data.mainEngine = { pfsSound = 'Two', pfsPops = 0 } run(m, 0.1) c = e.soundConfiguration
 check(c.exhaust.blendFile == 'x2.json' and #errors == 0, 'an engine from the hub plays its own sound: ' .. tostring(errors[1]))
 check(e.instantAfterFireCoef == 0.5, 'and its electronics say how much it pops')
 run(m, 1, function() ev(6500, 1) end) played = {} run(m, 2, function(t) ev(6500 - 4000 * t, 0) end) check(#played == 0, 'down to not at all')
-m.set({ match = false }) check(c.exhaust.blendFile == 'x.json' and alone(e), 'the menu can pick for it')
+m.set({ match = false }) check(c.exhaust.blendFile == 'own_exhaust' and alone(e), 'unless it is treated like any other car')
+m.set({ cars = '|etk800|' }) check(c.exhaust.blendFile == 'x.json' and alone(e), 'then the menu can pick for it')
 v.data.mainEngine.pfsSound = 'Gone' m.set({ match = true, pick = 2 }) check(c.exhaust.blendFile == 'x2.json', 'a sound that isn\'t in the mod leaves it to the menu')
 v = nil
 print(passed .. ' passed, ' .. failed .. ' failed')

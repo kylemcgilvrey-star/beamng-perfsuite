@@ -2,6 +2,7 @@
 #include "camera.h"
 #include "input_client.h"
 #include "settings.h"
+#include "split.h"
 #include "suite_link.h"
 #include "ue4_view.h"
 #include "warp.h"
@@ -11,6 +12,8 @@
 #include <hde/hde64.h>
 #include <nvsdk_ngx_defs.h>
 #include <nvsdk_ngx_params.h>
+#include <sl.h>
+#include <sl_dlss_g.h>
 #include <tlhelp32.h>
 #include <algorithm>
 #include <cmath>
@@ -563,6 +566,42 @@ ID3D12Resource* fg_texture(const NVSDK_NGX_Parameter* params, const char* name) 
     return field("BaseX") || field("BaseY") || (w && w != d.Width) || (h && h != d.Height) ? nullptr : res;
 }
 
+void split_view(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Handle* handle, const NVSDK_NGX_Parameter* params, const HandleSlot& entry, bool inverted) {
+    split::Upscaled u;
+    ID3D12Resource* out = nullptr;
+    const auto texture = [&](const char* name, ID3D12Resource*& r) { if (params->Get(name, &r) != NVSDK_NGX_Result_Success) r = nullptr; };
+    const auto number = [&](const char* name, unsigned& v) { if (params->Get(name, &v) != NVSDK_NGX_Result_Success) v = 0; };
+    const auto real = [&](const char* name, float& v, float def) { if (params->Get(name, &v) != NVSDK_NGX_Result_Success) v = def; };
+    u.handle = handle;
+    texture(NVSDK_NGX_Parameter_Color, u.color); texture(NVSDK_NGX_Parameter_Depth, u.depth);
+    texture(NVSDK_NGX_Parameter_MotionVectors, u.motion); texture(NVSDK_NGX_Parameter_Output, out);
+    number(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X, u.color_x); number(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y, u.color_y);
+    number(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, u.depth_x); number(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y, u.depth_y);
+    number(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, u.motion_x); number(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, u.motion_y);
+    number(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width, u.width); number(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height, u.height);
+    if (!u.width || !u.height) { u.width = entry.w; u.height = entry.h; }
+    u.out_width = entry.out_w; u.out_height = entry.out_h;
+    if (!u.depth || !u.motion || !out) return;
+    const auto d = u.depth->GetDesc(), m = u.motion->GetDesc(), o = out->GetDesc();
+    if (!u.width || !u.height) { u.width = UINT(d.Width); u.height = d.Height; }
+    if (!u.out_width || !u.out_height) { u.out_width = UINT(o.Width); u.out_height = o.Height; }
+    const bool low = entry.flags < 0 ? m.Width <= u.width + 64 : (entry.flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
+    u.motion_width = std::min(low ? u.width : u.out_width, UINT(m.Width)); u.motion_height = std::min(low ? u.height : u.out_height, UINT(m.Height));
+    real(NVSDK_NGX_Parameter_MV_Scale_X, u.scale_x, 1); real(NVSDK_NGX_Parameter_MV_Scale_Y, u.scale_y, 1);
+    if (u.scale_x == 0) u.scale_x = 1;
+    if (u.scale_y == 0) u.scale_y = 1;
+    real(NVSDK_NGX_Parameter_Jitter_Offset_X, u.jitter_x, 0); real(NVSDK_NGX_Parameter_Jitter_Offset_Y, u.jitter_y, 0);
+    int reset = 0;
+    u.reset = params->Get(NVSDK_NGX_Parameter_Reset, &reset) == NVSDK_NGX_Result_Success && reset;
+    u.inverted = inverted;
+    u.jittered = entry.flags >= 0 && (entry.flags & NVSDK_NGX_DLSS_Feature_Flags_MVJittered);
+    static std::atomic<int> logs{0};
+    if (logs.fetch_add(1) < 8)
+        logf(Log::info, "split screen: an upscaler draws %ux%u from %ux%u, motion %ux%u scale %g %g, flags 0x%x", u.out_width, u.out_height, u.width, u.height, u.motion_width, u.motion_height,
+             double(u.scale_x), double(u.scale_y), unsigned(entry.flags));
+    split::on_upscaled(list, u);
+}
+
 NVSDK_NGX_Result NVSDK_CONV hk_evaluate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Handle* handle, const NVSDK_NGX_Parameter* params,
                                         PFN_NVSDK_NGX_ProgressCallback callback) {
     if (is_beamrt(params)) return g_evaluate_orig(list, handle, params, callback);
@@ -659,6 +698,11 @@ NVSDK_NGX_Result NVSDK_CONV hk_evaluate(ID3D12GraphicsCommandList* list, const N
     } else if (is_dlss(feature) && depth && list) {
         ++g_info.dlss_calls;
         g_info.dlss_qpc = qpc_now();
+        if (split::active()) {   // one of several views: Frame Warp has one camera and rests meanwhile
+            ue4::suspend();
+            split_view(list, handle, params, entry, inverted != 0);
+            return r;
+        }
         unsigned int bx = 0, by = 0, w = 0, h = 0;
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, &bx);
         params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y, &by);
@@ -1025,11 +1069,23 @@ void handle_tags(const void* viewport, const void* tags, uint32_t count, void* c
 thread_local uint32_t t_frame = 0;
 thread_local int64_t t_frame_time = 0;
 
+// In split screen, and for our own calls, the tags and cameras are no news for Frame Warp.
+bool for_split(const void* viewport) {
+    if (split::own_call()) return true;
+    uint32_t vp = 0;
+    if (viewport_id(viewport, vp)) split::note_viewport(vp);
+    return split::active();
+}
+
 int hk_set_tag(const void* viewport, const void* tags, uint32_t count, void* cmd) {
+    split::seen(split::Seen::tag);
+    if (for_split(viewport)) return g_set_tag_orig(viewport, tags, count, cmd);
     handle_tags(viewport, tags, count, cmd, false, 0, true);
     return g_set_tag_orig(viewport, tags, count, cmd);
 }
 int hk_set_tag_for_frame(const void* frame, const void* viewport, const void* tags, uint32_t count, void* cmd) {
+    split::seen(split::Seen::tag);
+    if (for_split(viewport)) return g_set_tag_frame_orig(frame, viewport, tags, count, cmd);
     uint32_t index = 0;
     const bool has_index = token_index(frame, index);
     if (has_index) {
@@ -1345,7 +1401,8 @@ void handle_constants(const void* values, const void* frame, const void* viewpor
 }
 
 int hk_set_constants(const void* values, const void* frame, const void* viewport) {
-    handle_constants(values, frame, viewport);
+    split::seen(split::Seen::constants);
+    if (!for_split(viewport)) handle_constants(values, frame, viewport);
     return g_set_constants_orig(values, frame, viewport);
 }
 
@@ -1360,6 +1417,69 @@ void install_sl() {
                    g_set_constants_orig, "slSetConstants");
     g_info.sl_hooked = true;  // (tried once; a failure is in the log)
     (void)any;
+}
+
+// ----------------------------------------------------------------------------------------------------
+// Frame generation for the views of a split screen (split.h)
+// ----------------------------------------------------------------------------------------------------
+
+using PfnSetOptions = int (*)(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options);
+using PfnFrameMarker = int (*)(uint32_t marker, const void* frame);
+PfnSetOptions g_set_options_orig = nullptr;
+PfnFrameMarker g_pcl_marker_orig = nullptr, g_reflex_marker_orig = nullptr;
+
+int hk_set_options(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
+    sl::DLSSGOptions instead{};
+    if (split::on_options(viewport, options, instead)) return g_set_options_orig(viewport, instead);
+    return g_set_options_orig(viewport, options);
+}
+// The start of a present, with its frame number and on its thread: the moment to hand over the views.
+void frame_marker(uint32_t marker, const void* frame) {
+    split::seen(split::Seen::marker);
+    if (marker == 4) split::seen(split::Seen::present_marker);
+    uint32_t index = 0;
+    if (marker == 4 /* ePresentStart */ && token_index(frame, index)) split::on_present_start(index);
+}
+int hk_pcl_marker(uint32_t marker, const void* frame) {
+    frame_marker(marker, frame);
+    return g_pcl_marker_orig(marker, frame);
+}
+int hk_reflex_marker(uint32_t marker, const void* frame) {
+    if (!g_pcl_marker_orig) frame_marker(marker, frame);
+    return g_reflex_marker_orig(marker, frame);
+}
+
+// Streamline hands out a feature's functions only after the feature has started, so this is tried until it does.
+void install_split() {
+    static bool done = false;
+    if (done) return;
+    const HMODULE m = GetModuleHandleW(L"sl.interposer.dll");
+    if (!m) return;
+    const auto get = reinterpret_cast<int (*)(uint32_t, const char*, void*&)>(GetProcAddress(m, "slGetFeatureFunction"));
+    if (!get) { done = true; return; }
+    const auto feature = [&](uint32_t f, const char* name) { void* p = nullptr; return get(f, name, p) == 0 ? p : nullptr; };
+    void* const options = feature(sl::kFeatureDLSS_G, "slDLSSGSetOptions");
+    if (!options) return;
+    done = true;
+    split::Api api;
+    api.new_token = reinterpret_cast<decltype(api.new_token)>(GetProcAddress(m, "slGetNewFrameToken"));
+    api.tag_for_frame = reinterpret_cast<decltype(api.tag_for_frame)>(GetProcAddress(m, "slSetTagForFrame"));
+    api.tag = reinterpret_cast<decltype(api.tag)>(GetProcAddress(m, "slSetTag"));
+    api.constants = reinterpret_cast<decltype(api.constants)>(GetProcAddress(m, "slSetConstants"));
+    api.state = reinterpret_cast<decltype(api.state)>(feature(sl::kFeatureDLSS_G, "slDLSSGGetState"));
+    const auto needs = reinterpret_cast<int (*)(uint32_t, sl::FeatureRequirements&)>(GetProcAddress(m, "slGetFeatureRequirements"));
+    sl::FeatureRequirements r{};
+    if (needs && needs(sl::kFeatureDLSS_G, r) == 0) api.max_viewports = r.maxNumViewports;
+    if (!install(options, reinterpret_cast<void*>(&hk_set_options), g_set_options_orig, "slDLSSGSetOptions")) g_set_options_orig = nullptr;
+    api.options = g_set_options_orig ? g_set_options_orig : reinterpret_cast<PfnSetOptions>(options);
+    void* pcl = feature(sl::kFeaturePCL, "slPCLSetMarker");
+    if (pcl && !install(pcl, reinterpret_cast<void*>(&hk_pcl_marker), g_pcl_marker_orig, "slPCLSetMarker")) g_pcl_marker_orig = nullptr;
+    void* reflex = feature(sl::kFeatureReflex, "slReflexSetMarker");
+    if (reflex && reflex != pcl) install(reflex, reinterpret_cast<void*>(&hk_reflex_marker), g_reflex_marker_orig, "slReflexSetMarker");
+    api.marker = g_pcl_marker_orig ? reinterpret_cast<decltype(api.marker)>(g_pcl_marker_orig) : reinterpret_cast<decltype(api.marker)>(pcl);
+    api.sleep = reinterpret_cast<decltype(api.sleep)>(feature(sl::kFeatureReflex, "slReflexSleep"));
+    api.reflex = reinterpret_cast<decltype(api.reflex)>(feature(sl::kFeatureReflex, "slReflexSetOptions"));
+    split::set_api(api);
 }
 
 // ----------------------------------------------------------------------------------------------------
@@ -1512,6 +1632,7 @@ void poll() {
     last = qpc_now();
     if (!g_api_ready) install_ngx();
     if (!g_info.sl_hooked) install_sl();
+    install_split();
     if (!g_info.marker_hooked) install_markers();
     update_dlss_folder();
 }

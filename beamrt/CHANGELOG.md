@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.3
+
+- Dark, bluish patches with speckled edges inside the game's own shadows, moving with the camera. The sun rays only know the sides of things that are in view, so their long shadows had holes, and where the game had a shadow already it was darkened again. The traced sun shadows now add contact and fine detail up to 2 m from what casts them (`sunShadowReach`), fade out smoothly beyond, and leave places alone that the game has in shade, told by sunlit ground next to them. Long shadows are the game's own.
+- No traced sun shadows where light only grazes a surface or the screen's triangles are too coarse for it. There the surface shaded itself, differently every frame.
+- In a new test scene (low sun, rough ground, driving past a car, posts and a wall) wrongly darkened places went from 2.9% of the picture to 0.03%, and the change between frames to an eighth. Tested automatically only.
+
+## 0.4.2
+
+- Flickering shadows on trees, grass and bushes. The sun and lamp shadows are traced against triangles made from the picture, and between leaves these are different ones every frame. Places where the picture is broken up like that now keep the game's own shadows; solid things keep the traced ones. In a test scene with plants in the wind the change from frame to frame went from 0.024 to 0.0003. Tested automatically only.
+
+## 0.4.1
+
+- Rests in BeamNG's split screen and says so. Until now it would have used the wrong camera there. Tested automatically only.
+
 ## 0.4.0
 
 - Sun shadows are traced against the screen's triangles alone, without the shader in between, and car lookups stop at the last car in view. Less work per ray with the same picture; what it saves on an RTX card hasn't been measured.

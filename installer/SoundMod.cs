@@ -55,7 +55,7 @@ namespace PerfSuite.Setup
                 Say("lua/vehicle/extensions/auto/pfsSound.lua", script);
                 var title = specs.Count == 1 ? "Engine sound: " + specs[0].Name : specs.Count + " engine sounds";
                 Say("mod_info/" + Id + "/info.json", "{\"title\":" + Quote(title) + ",\"name\":" + Quote(title) + ",\"tagid\":\"" + Id + "\",\"version_string\":\"1.0\",\"username\":\"BeamNG Mods Hub\",\"tag_line\":"
-                    + Quote("For every petrol car you drive, with pops and bangs. Change the sound in the F3 menu, or make your own under Sounds in the hub") + "}");
+                    + Quote("For the cars you switch it on for in the F3 menu, with pops and bangs. Change the sound there, or make your own under Sounds in the hub") + "}");
             }
             step?.Invoke(100, "Done");
         }
@@ -86,18 +86,18 @@ namespace PerfSuite.Setup
                 for (int i = 0; i < names.Length; i++) put(names[i], SoundMaker.Wav(maker.Bang(k, i)));
                 bangs.Add(Quote(SoundMaker.BangKinds[k]) + ":[" + string.Join(",", names.Select(Quote)) + "]");
             }
-            return "{\"name\":" + Quote(s.Name) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
+            return "{\"name\":" + Quote(s.Name) + ",\"litres\":" + (s.Size / 1000) + "." + (s.Size % 1000 / 100) + ",\"engine\":" + Quote(folder + "engine.sfxBlend2D.json") + ",\"exhaust\":" + Quote(folder + "exhaust.sfxBlend2D.json")
                 + ",\"engineGain\":-5,\"exhaustGain\":0,\"bangs\":{" + string.Join(",", bangs) + "}}";
         }
 
         // The same sound gets the same name. Counted up when the maker itself sounds different, so the game doesn't play files it still remembers.
-        const string Make = "4|";
+        const string Make = "6|";
         public static string Key(SoundSpec s)
         {
             uint h = 2166136261;
             foreach (var c in Make + Text(s)) h = (h ^ c) * 16777619;
             return "s" + h.ToString("x8");
         }
-        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth, s.Chop, s.Idle);
+        static string Text(SoundSpec s) => string.Join("|", s.Name, s.Cylinders, s.Redline, s.Uneven, s.Aggression, s.Growl, s.Rasp, s.Whine, s.Boom, s.Depth, s.Chop, s.Idle, s.Size, s.Exhaust);
     }
 }

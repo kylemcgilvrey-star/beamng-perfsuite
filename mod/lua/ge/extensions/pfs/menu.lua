@@ -134,7 +134,14 @@ local function frameGen()
   local p = choice('fg', { { 0, 'Off' }, { 2, '2x' }, { 3, '3x' }, { 4, '4x' }, { 5, '5x' }, { 6, '6x' } }, fg)
   if p then c.setZip('fg', p) end
   if fg >= 2 then
-    if s.fg.state == 'working' then
+    local split, good = extensions.pfs_split.report()
+    if split then
+      text(split, good and GOOD or good == false and WARN or MUTED)
+      if im.Button('Copy split screen report##split') then
+        say(pcall(im.SetClipboardText, extensions.pfs_split.details()) and 'Copied. Paste it where you want to send it.' or 'Couldn\'t copy it.')
+      end
+      if c.hdrOn() and not good and im.Button('Turn off HDR##hdr') then c.setGame('GraphicHDREnabled', false) end
+    elseif s.fg.state == 'working' then
       text(string.format('Working: %dx asked, %.1fx made. %.0f fps rendered, %.0f shown.', fg, s.fg.multiplier or fg,
         extensions.pfs_overlay.fps, extensions.pfs_overlay.shownFps() or 0), GOOD)
     else
@@ -228,6 +235,11 @@ local function tabDlss()
       c.setGame('GraphicUpscalingQuality', math.floor(ptrs.pendingRes + 0.5) / 100)
       ptrs.pendingRes = nil
     end
+    local n = extensions.pfs_split.views
+    local up = extensions.pfs_split.upscaled
+    if n > 0 and up then
+      text(up == n and string.format('Split screen: each of %d players is upscaled.', n) or string.format('Split screen: %d of %d players are upscaled.', up, n), up == n and GOOD or WARN)
+    end
     local s = slider('dlsssharp', 'Sharpness', tonumber(c.game('GraphicUpscalingSharpness')) or 0, 0, 1, '%.2f')
     if s then c.setGame('GraphicUpscalingSharpness', step(s, 0.05)) end
     if extensions.pfs_remote.dlssMode() == '4.5' then upscalerModel() end
@@ -276,6 +288,7 @@ local RT = {
   },
   shadows = {
     { 'sunShadows', 'Ray traced sun shadows', 'check' }, { 'sunShadowRange', 'Sun range, the game\'s shadows beyond', 10, 300, 5, '%.0f m' },
+    { 'sunShadowReach', 'Length of traced sun shadows', 0.2, 20, 0.1, '%.1f m', 'Longer shadows are the game\'s own. Raising this can bring back dark patches in shadows' },
     { 'sunAngle', 'Sun size', 0, 2, 0.01, '%.2f degrees', 'Larger makes softer edges. The real sun is 0.53' },
     { 'localShadows', 'Shadows from lamps', 'check' }, { 'shadowScope', 'Where', { { 0, 'Sun only' }, { 1, 'Your car' }, { 2, 'Everywhere' } } },
   },
@@ -479,13 +492,18 @@ local function tabSound()
   heading('Engine sound')
   local sounds = extensions.pfs_sound.installed()
   if not sounds then text('There is no engine sound yet. Close the game, open BeamNG Mods Hub and make one under Sounds.', WARN) return end
-  local on = check('sndon', 'Use this sound', c.get('sound', 'enabled'), 'Off gives the car its own sound back')
+  local on = check('sndon', 'Sounds from the hub', c.get('sound', 'enabled'), 'Off gives every car its own sound back')
   if on ~= nil then c.set('sound', 'enabled', on) end
+  local model, every = extensions.pfs_sound.model(), c.get('sound', 'every')
+  if model and not every then
+    local this = check('sndthis', 'Use it in this car', extensions.pfs_sound.has(model), 'For every car of this model: ' .. model)
+    if this ~= nil then extensions.pfs_sound.give(model, this) end
+  end
   local names = {}
   for i, s in ipairs(sounds) do names[i] = { i, tostring(s.name) } end
   local p = cycle('sndpick', 'Engine', names, sounds[c.get('sound', 'pick')] and c.get('sound', 'pick') or 1)
   if p then c.set('sound', 'pick', p) end
-  local match = check('sndmatch', 'Engines from the hub play their own', c.get('sound', 'match'), 'A car with one of the hub\'s engines plays that engine\'s sound. Off plays the one above in every car')
+  local match = check('sndmatch', 'Engines from the hub play their own', c.get('sound', 'match'), 'A car with one of the hub\'s engines plays that engine\'s sound. Off treats it like any other car')
   if match ~= nil then c.set('sound', 'match', match) end
   local v = slider('sndvol', 'Engine volume', c.get('sound', 'volume') * 100, 0, 100, '%.0f%%')
   if v then c.set('sound', 'volume', step(v, 5) / 100) end
@@ -495,9 +513,66 @@ local function tabSound()
   v = slider('sndbangs', 'How loud', c.get('sound', 'bangs') * 100, 0, 200, '%.0f%%')
   if v then c.set('sound', 'bangs', step(v, 5) / 100) end
   heading('Cars')
+  every = check('sndevery', 'In every petrol car', every, 'Off leaves every car its own sound, except those you switch on')
+  if every ~= nil then c.set('sound', 'every', every) end
   local d = check('snddiesel', 'Diesels too', c.get('sound', 'diesel'))
   if d ~= nil then c.set('sound', 'diesel', d) end
-  muted('Every petrol car you sit in gets it. Electric cars and traffic keep their own sound.')
+  muted('Other cars, except those with an engine from the hub, electric cars and traffic keep their own sound.')
+end
+
+local FUEL = { injection = 'petrol injection', carburettor = 'carburettor', diesel = 'diesel' }
+local function stoodFor(hours)
+  if hours < 1 / 30 then return 'It has just run' end
+  if hours < 1.5 then return string.format('It ran %.0f minutes ago', hours * 60) end
+  if hours < 48 then return string.format('It has stood for %.0f hours', hours) end
+  return string.format('It has stood for %.0f days', hours / 24)
+end
+
+local function tabCold()
+  local c, cold = C(), extensions.pfs_cold
+  heading('Engine start')
+  local on = check('coldon', 'Realistic engine starts', c.get('cold', 'enabled'), 'Off gives cars the game\'s own starter back')
+  if on ~= nil then c.set('cold', 'enabled', on) end
+  if not c.get('cold', 'enabled') then return end
+  local i = cold.info
+  if i then
+    text(string.format('%.1f L, %d cylinders%s, %s', i.litres, i.cylinders, i.inline and ' in line' or '', FUEL[i.kind] or i.kind), GOOD)
+    muted(string.format('Engine %.0f C, oil %.0f C, outside %.0f C, battery %.0f%%', i.block, i.oil, i.outside, i.charge * 100))
+    if i.running then muted('It is running.')
+    else muted(string.format('%s. The next start takes about %.1f seconds at %.0f rpm.', stoodFor(i.rest), i.need, i.rpm)) end
+    if type(i.recorded) == 'string' and i.recorded ~= '' then muted('Starter recorded from: ' .. i.recorded:gsub('%%', '')) end
+  else muted('Sit in a car with a combustion engine to see how it would start.') end
+
+  heading('Let it stand')
+  local h = choice('coldstand', { { 0.33, '20 min', 'Hot carburettors don\'t like this' }, { 2, '2 hours' }, { 10, 'Overnight' }, { 168, 'A week' }, { 720, 'A month' } }, nil)
+  if h then cold.stand(h) say('Engine off, and it has stood for that long.') end
+  local now = cold.outside()
+  if now and not C().session() then
+    local t = slider('coldair', 'Outside temperature now', ptrs.pendingAir or now, -40, 45, '%.0f C', 'Moves the whole day of this map. Let it stand afterwards: a warm engine takes its time to cool down')
+    if t then ptrs.pendingAir = t end
+    if ptrs.pendingAir and not im.IsMouseDown(0) then
+      if not cold.setOutside(math.floor(ptrs.pendingAir + 0.5)) then say('This map has no temperatures to change.') end
+      ptrs.pendingAir = nil
+    end
+    if im.Button('The map\'s own temperature##coldairoff') then cold.setOutside(nil) end
+  end
+
+  heading('How it behaves')
+  local n = slider('coldhard', 'How much cold and standing count', c.get('cold', 'hard') * 100, 0, 200, '%.0f%%', '100 is like real engines. 0 starts every engine as if it were warm')
+  if n then c.set('cold', 'hard', step(n, 5) / 100) end
+  n = slider('coldvol', 'Starter volume', c.get('cold', 'volume') * 100, 0, 200, '%.0f%%')
+  if n then c.set('cold', 'volume', step(n, 5) / 100) end
+  local b = check('coldoff', 'Cars arrive with the engine off', c.get('cold', 'off'), 'In free roam only. Hold the ignition key, or press the pedal with the arcade gearbox')
+  if b ~= nil then c.set('cold', 'off', b) end
+  b = check('coldkeep', 'Remember how warm a car was left', c.get('cold', 'keep'), 'After a reset and the next time you play')
+  if b ~= nil then c.set('cold', 'keep', b) end
+  b = check('coldbat', 'The battery gets weaker', c.get('cold', 'battery'), 'From cranking and standing. It never gets too weak to start the engine')
+  if b ~= nil then c.set('cold', 'battery', b) end
+  if cold.recorded() then
+    b = check('coldrec', 'Recorded starters', c.get('cold', 'sound'), 'Off plays the game\'s own')
+    if b ~= nil then c.set('cold', 'sound', b) end
+  end
+  muted('The key has to be held until it runs. A diesel likes to wait for its glow plugs. Pumping the pedal floods a carburettor: hold it down to clear it.')
 end
 
 local function tabHelp()
@@ -532,7 +607,7 @@ local function tabHelp()
 end
 
 local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'rt', 'Ray tracing', nil, tabRt }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
-  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'help', 'Help', nil, tabHelp } }
+  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'cold', 'Engine start', nil, tabCold }, { 'help', 'Help', nil, tabHelp } }
 M.TABS = TABS
 
 function M.render(dt)
@@ -556,7 +631,7 @@ function M.render(dt)
       im.SameLine(im.GetWindowWidth() - 78 * scale)
       if im.Button('Close##pfsclose') then open = false end
       local tab = C().get('menu', 'tab')
-      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3] }, tab), choice('tabs2', { TABS[4], TABS[5], TABS[6], TABS[7] }, tab)
+      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3], TABS[4] }, tab), choice('tabs2', { TABS[5], TABS[6], TABS[7], TABS[8] }, tab)
       p = p or q
       if p then C().set('menu', 'tab', p); tab = p end
       for _, t in ipairs(TABS) do if t[1] == tab then t[4]() end end

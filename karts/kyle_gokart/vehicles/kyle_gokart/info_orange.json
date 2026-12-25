@@ -1,0 +1,24 @@
+{
+  "Configuration": "Hood Loop - Orange",
+  "Config Type": "Factory",
+  "Description": "The first kart: hoop dash, steel roof, round headlights, fenders and a rear rack. Pull-start 6 hp engine, belt drive torque converter and full suspension.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 6,
+  "PowerPeakRPM": "3000",
+  "Torque": 14,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 15.6,
+  "Weight": 207,
+  "Value": 2700,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Hood Loop - Orange",
+    "paint1": "Burnt Orange",
+    "paint2": "Burnt Orange",
+    "paint3": "Seat Gold"
+  }
+}

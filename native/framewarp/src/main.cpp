@@ -6,6 +6,7 @@
 #include "hud_capture.h"
 #include "input_client.h"
 #include "settings.h"
+#include "split.h"
 #include "suite_link.h"
 #include "ue4_view.h"
 #include "warp.h"
@@ -91,6 +92,7 @@ void on_destroy_device(reshade::api::device* device) {
     ue4::detach(device);
     if (device && device == g_device) {
         link::stop();
+        split::reset();
         g_device = nullptr;
     }
     if (device && device->get_api() == reshade::api::device_api::d3d12) g_warp.on_destroy_device(device);
@@ -116,6 +118,7 @@ void on_present(reshade::api::command_queue* queue, reshade::api::swapchain* swa
     const bool down = vk > 0 && vk < 256 && (GetAsyncKeyState(vk) & 0x8000) != 0;
     if (down && !trace_down && game_in_foreground()) hud::request_trace();
     trace_down = down;
+    if (queue) split::on_present(reinterpret_cast<ID3D12CommandQueue*>(queue->get_native()), reinterpret_cast<ID3D12Resource*>(swapchain->get_current_back_buffer().handle));
     hud::on_present(g_warp.present_count());
     g_warp.on_present(queue, swapchain);
 }

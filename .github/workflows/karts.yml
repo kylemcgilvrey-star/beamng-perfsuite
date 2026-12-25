@@ -1,0 +1,18 @@
+name: Karts
+# A kart with a new version in karts/ goes out to every hub once it is on main. In a pull request it is only packed.
+on:
+  push:
+    branches: [main]
+    paths: ['karts/**', 'tools/publish_kart.py', '.github/workflows/karts.yml']
+  pull_request:
+    paths: ['karts/**', 'tools/publish_kart.py', '.github/workflows/karts.yml']
+permissions:
+  contents: write
+concurrency: { group: 'karts-${{ github.ref }}' }
+jobs:
+  karts:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/publish_kart.py publish ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}

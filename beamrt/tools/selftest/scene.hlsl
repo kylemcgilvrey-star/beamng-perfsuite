@@ -4,7 +4,7 @@ struct Box { float4 centre, half_size, colour, moved; };   // half_size.w: 1 for
 cbuffer C : register(b0) {
     float4 size, jitter;                     // width, height, near, far; jitter x, y
     float4 pos, right, up, fwd, ppos, pright, pup, pfwd, sun;   // right.w, up.w: tangents
-    float4 mode;                             // x: box count, y: motion sign, z: 1 at night, w: 1 with a mountain
+    float4 mode;                             // x: box count, y: motion sign, z: 1 at night, w: 1 with a mountain, 2 with trees and grass in the wind, 3 with rough ground and the game's own shadows of everything
     Box box[8];
 };
 RWTexture2D<float4> colour : register(u0);
@@ -19,6 +19,31 @@ float ground(float2 p) {
     return max(p.y - 60, 0) * 0.45 + k * (9 * sin(p.x * 0.045) * sin(p.y * 0.05 + 1) + 3 * abs(sin(p.x * 0.21 + p.y * 0.13)) + 1.5 * abs(sin(p.x * 0.63 - p.y * 0.71)) + 0.4 * sin(p.x * 2.1 + p.y * 1.7));
 }
 
+// Rough ground nearby: ruts and bumps of up to 9 cm.
+float rough(float2 p) { return 0.05 * sin(2.1 * p.x + 1.7 * p.y) + 0.025 * sin(5.3 * p.x - 3.1 * p.y) + 0.015 * sin(11 * p.x + 7 * p.y); }
+bool shaded(float3 at, float3 n) {
+    float3 o = at + n * 0.003;
+    for (uint i = 0; i < uint(mode.x); ++i) {
+        float3 a = (box[i].centre.xyz - box[i].half_size.xyz - o) / sun.xyz, b = (box[i].centre.xyz + box[i].half_size.xyz - o) / sun.xyz;
+        float3 lo = min(a, b), hi = max(a, b);
+        if (max(max(lo.x, max(lo.y, lo.z)), 0.001) < min(hi.x, min(hi.y, hi.z))) return true;
+    }
+    for (float s = 0.01; s < 1.5; s = s * 1.08 + 0.004) { float3 q = o + sun.xyz * s; if (q.z < rough(q.xy)) return true; }
+    return false;
+}
+
+// Leaves and blades: upright cards one behind the other with holes in them, swaying. As in most games the wind isn't in the motion vectors.
+uint mix_(uint a) { a ^= a >> 16; a *= 0x7feb352du; a ^= a >> 15; a *= 0x846ca68bu; return a ^ (a >> 16); }
+bool leaf(float2 q, uint card) {
+    if (q.y < 0 || q.y > 5) return false;
+    bool grass = q.y < 0.5, tree = q.y > 1.8 && abs(frac(q.x / 7 + 0.37 * card) - 0.5) < 0.36;
+    if (!grass && !tree) return false;
+    q.x += 0.05 * q.y * sin(0.7 * jitter.z + card);
+    int2 c = int2(floor(q / (grass ? float2(0.03, 0.5) : float2(0.09, 0.07))));
+    uint h = mix_(uint(c.x * 73856093) ^ uint(c.y * 19349663) ^ (card * 83492791));
+    return grass ? h % 3 == 0 && q.y < 0.15 + 0.35 * ((h >> 8) % 100) / 100 : h % 5 < 2;
+}
+
 [numthreads(8, 8, 1)]
 void main(uint2 p : SV_DispatchThreadID) {
     if (any(p >= uint2(size.xy))) return;
@@ -26,6 +51,15 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 d = fwd.xyz + right.xyz * ((2 * uv.x - 1) * right.w) + up.xyz * ((1 - 2 * uv.y) * up.w);
     float t = 1e9; float3 n = 0, alb = 0, moved = 0; float gloss = 0;
     if (d.z < -1e-5) { t = -pos.z / d.z; n = float3(0, 0, 1); alb = 0.3; if (t > 900) t = 1e9; }
+    if (mode.w == 3 && d.z < -1e-5) {
+        float a = max((0.1 - pos.z) / d.z, 0), b = (-0.1 - pos.z) / d.z, e = (b - a) / 96;
+        for (uint k = 0; k < 96; ++k) { float3 q = pos.xyz + d * (a + e); if (q.z < rough(q.xy)) break; a += e; }
+        b = a + e;
+        for (uint j = 0; j < 12; ++j) { float m = 0.5 * (a + b); float3 q = pos.xyz + d * m; if (q.z < rough(q.xy)) b = m; else a = m; }
+        t = b < 900 ? b : 1e9;
+        float2 q = pos.xy + d.xy * t;
+        n = normalize(float3(rough(q - float2(0.01, 0)) - rough(q + float2(0.01, 0)), rough(q - float2(0, 0.01)) - rough(q + float2(0, 0.01)), 0.02));
+    }
     for (uint i = 0; i < uint(mode.x); ++i) {
         float3 a = (box[i].centre.xyz - box[i].half_size.xyz - pos.xyz) / d, b = (box[i].centre.xyz + box[i].half_size.xyz - pos.xyz) / d;
         float3 lo = min(a, b), hi = max(a, b);
@@ -35,7 +69,12 @@ void main(uint2 p : SV_DispatchThreadID) {
             n = near == lo.x ? float3(-sign(d.x), 0, 0) : near == lo.y ? float3(0, -sign(d.y), 0) : float3(0, 0, -sign(d.z));
         }
     }
-    if (mode.w > 0) {
+    if (mode.w == 2 && d.y > 1e-4) for (uint k = 0; k < 14; ++k) {
+        float at_ = (5 + 0.7 * k - pos.y) / d.y;
+        float3 q = pos.xyz + d * at_;
+        if (at_ > 0 && at_ < t && leaf(q.xz, k)) { t = at_; n = normalize(float3(0, -0.6, 0.8)); alb = float3(0.08, 0.16, 0.05); moved = 0; gloss = 0; }
+    }
+    if (mode.w == 1) {
         float a = 2, b = 2;
         for (uint k = 0; k < 400 && b < 1500; ++k) { float3 q = pos.xyz + d * b; if (q.z < ground(q.xy)) break; a = b; b += max(0.15, 0.4 * (q.z - ground(q.xy))) + b * 0.001; }
         float3 e = pos.xyz + d * b;
@@ -56,8 +95,9 @@ void main(uint2 p : SV_DispatchThreadID) {
     float w = dot(e, pfwd.xyz);
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
     float lit = 1;   // the mountain's own shadow, as the game would draw it
-    if (mode.w > 0 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
-    float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z);
+    if (mode.w == 1 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
+    if (mode.w == 3 && shaded(at, n)) lit = 0;
+    float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z) * (mode.w == 3 ? 1.7 : 1);   // no game's ambient light is exactly what BeamRT takes it for
     if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
     float3 c = alb * light;
     if (gloss > 0) { float3 v = normalize(d), m = reflect(v, n); c += (0.04 + 0.96 * pow(1 - saturate(-dot(v, n)), 5)) * (m.z > 0 ? sky(m) : 0.2 * sky(float3(0, 0, 0.5))); }

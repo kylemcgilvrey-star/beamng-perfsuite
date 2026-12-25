@@ -31,6 +31,8 @@ function M.checks()
     add(not hdr, hdr and 'HDR is on, so frame generation makes no frames' or 'HDR is off, as frame generation needs',
       hdr and { 'Turn off HDR', function() c.setGame('GraphicHDREnabled', false) end } or nil)
   end
+  local split, good = extensions.pfs_split.report()
+  if split then add(good, split) end
   if s.multiplayer then add(false, 'This BeamMP server doesn\'t hand out the suite\'s mod, so the suite is off. For your own server, press BeamMP in the suite\'s setup')
   elseif s.session then add(true, 'This BeamMP server hands out the suite\'s mod') end
   return out
@@ -55,7 +57,7 @@ function M.run()
     suite = c.VERSION, game = tostring(beamng_versionb or beamng_version), time = os.date('!%Y-%m-%dT%H:%M:%SZ'),
     settings = c.data, lod = extensions.pfs_lod.state, addon = s.suite, frameWarp = s.warp, dlss5 = s.zip, beamRT = s.rt, dlssModel = extensions.pfs_remote.modelState(), frameGen = s.fg,
     cameraPackets = extensions.pfs_camera.sent, cameraError = extensions.pfs_camera.error, multiplayer = s.multiplayer,
-    keys = { f3 = bindings('f3'), f4 = bindings('f4') }, errors = extensions.pfs_main.errors, gameSettings = {}, checks = {},
+    keys = { f3 = bindings('f3'), f4 = bindings('f4') }, split = { views = extensions.pfs_split.views, upscaled = extensions.pfs_split.upscaled, fixed = extensions.pfs_split.fixed, error = extensions.pfs_split.error, pictures = extensions.pfs_split.pictures(), report = (extensions.pfs_split.report()), details = extensions.pfs_split.views > 0 and extensions.pfs_split.details() or nil }, errors = extensions.pfs_main.errors, gameSettings = {}, checks = {},
   }
   for _, k in ipairs({ 'GraphicAntialiasType', 'GraphicAntialias', 'GraphicUpscalingQuality', 'GraphicUpscalingSharpness', 'GraphicHDREnabled',
     'GraphicDisplayModes', 'GraphicMeshQuality', 'GraphicTerrainQuality', 'GraphicGrassDensity', 'fpsLimit', 'fpsLimitEnabled', 'vsync' }) do
