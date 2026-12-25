@@ -24,7 +24,7 @@ namespace PerfSuite.Setup
         readonly DispatcherTimer saving = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         readonly DispatcherTimer around = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         Grid last;   // the page in the sidebar the user is on; steps like downloads come back to it
-        Grid[] Pages => new[] { start, mods, fresh, options, home, files, mp, busy, dlss, steam, done, ask };
+        Grid[] Pages => new[] { start, mods, maker, fresh, options, home, files, mp, busy, dlss, steam, done, ask };
         bool Installed => sample || (game != null && File.Exists(game.In(Manifest.Name)));
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -39,18 +39,19 @@ namespace PerfSuite.Setup
 
         void Mark()
         {
-            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navFresh, fresh), (navOptions, options), (navMp, mp), (navHome, home) })
+            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navMaker, maker), (navFresh, fresh), (navOptions, options), (navMp, mp), (navHome, home) })
             {
                 b.Tag = p == last ? "on" : null;
-                b.IsEnabled = page != busy && (p == home || Installed || p == fresh);
+                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == maker);
             }
         }
 
         void Navigate(object o, RoutedEventArgs e)
         {
             if (running != null || !Flush()) return;
+            if (o != navMaker) madeSaid = null;
             walking = false;
-            Show(o == navStart ? start : o == navMods ? mods : o == navFresh ? fresh : o == navOptions ? options : o == navMp ? mp : home);
+            Show(o == navStart ? start : o == navMods ? mods : o == navMaker ? maker : o == navFresh ? fresh : o == navOptions ? options : o == navMp ? mp : home);
         }
 
         // Changes when the game, or anyone else, changed what the pages show. Otherwise coming back to the window leaves them alone.
@@ -64,6 +65,7 @@ namespace PerfSuite.Setup
             if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
             else if (to == mods) await ShowMods();
+            else if (to == maker) ShowMaker();
             else if (to == fresh) await ShowFresh();
             else if (to == options) ShowOptions();
             else if (to == mp) ShowMp();
@@ -151,6 +153,9 @@ namespace PerfSuite.Setup
             var todo = parts.Count(p => p.Need == Need.Update);
             if (todo > 0) startRows.Children.Add(Notice(Amber, todo == 1 ? "One part has an update." : todo + " parts have updates.", "Look", () => Show(home)));
             if (modUpdates > 0) startRows.Children.Add(Notice(Green, modUpdates == 1 ? "A mod you follow has a new release." : modUpdates + " mods you follow have new releases.", "Look", () => Show(fresh)));
+
+            var out_ = MakerNews().ToList();
+            if (out_.Count > 0) startRows.Children.Add(Notice(Green, string.Join(" ", out_), "Look", () => Show(maker)));
 
             if (Installed && Load())
             {
@@ -311,6 +316,7 @@ namespace PerfSuite.Setup
         // ---------------------------------------------------------------- my mods
 
         List<Mod> list = new List<Mod>();
+        string modKind = "All", modOrder = "Name";
         int asked;
 
         async Task ShowMods()
@@ -331,7 +337,7 @@ namespace PerfSuite.Setup
 
         void ModRows()
         {
-            modRows.Children.Clear(); modSets.Children.Clear();
+            modRows.Children.Clear(); modSets.Children.Clear(); modKinds.Children.Clear(); modSort.Children.Clear();
             var open = Game.Running && !Program.Testing;
             var own = list.Where(m => !m.Suite).ToList();
             modsText.Text = own.Count == 0 ? "No mods of your own yet. Drop a zip on this window, or look under New mods." : own.Count + (own.Count == 1 ? " mod, " : " mods, ") + own.Count(m => m.Active == true) + " on, " + Size(own.Sum(m => m.Size)) + ". Drop a zip on this window to add one.";
@@ -359,8 +365,17 @@ namespace PerfSuite.Setup
                 foreach (var s in sets) Set(s.Key == Mods.Before ? "Undo the last change" : s.Key, () => Json.List(s.Value).OfType<string>(), s.Key == Mods.Before ? "The mods that were on before the last set" : "Switches exactly these mods on. Right-click to delete the set", s.Key != Mods.Before);
             }
 
+            if (own.Count > 1)
+            {
+                var kinds = new[] { "All" }.Concat(own.Select(m => m.Kind).Distinct().OrderBy(k => k)).Concat(own.Any(m => m.Active == false) ? new[] { "Switched off" } : new string[0]).ToList();
+                if (!kinds.Contains(modKind)) modKind = "All";
+                foreach (var k in kinds) modKinds.Children.Add(Chip(k == "Vehicle" || k == "Map" || k == "Script" ? k + "s" : k, modKind == k, () => { modKind = k; ModRows(); }));
+                foreach (var k in new[] { "Name", "Newest", "Largest" }) modSort.Children.Add(Chip(k, modOrder == k, () => { modOrder = k; ModRows(); }, "Sort by this"));
+            }
             var find = modSearch.Text.Trim();
-            var shown = list.Where(m => find.Length == 0 || m.Title.Has(find) || m.Author.Has(find) || m.Kind.Has(find) || m.Rel.Has(find)).ToList();
+            var some = modKind == "All" ? list : modKind == "Switched off" ? list.Where(m => m.Active == false) : list.Where(m => m.Kind == modKind && !m.Suite);
+            if (modOrder != "Name") some = modOrder == "Newest" ? some.OrderByDescending(m => m.Changed) : some.OrderByDescending(m => m.Size);
+            var shown = some.Where(m => find.Length == 0 || m.Title.Has(find) || m.Author.Has(find) || m.Kind.Has(find) || m.Rel.Has(find)).ToList();
             foreach (var m in shown.Take(400)) modRows.Children.Add(ModRow(m, open));
             if (shown.Count > 400) modRows.Children.Add(Text("And " + (shown.Count - 400) + " more. Search for them by name.", 13, (Brush)Resources["Muted"]));
             if (shown.Count == 0 && find.Length > 0) modRows.Children.Add(Text("Nothing found for \u201C" + find + "\u201D.", 13.5, (Brush)Resources["Muted"]));
@@ -422,7 +437,7 @@ namespace PerfSuite.Setup
         {
             if (!Flush()) return;
             if (zips.FirstOrDefault(z => Dlss5.IsMod(Path.GetFileName(z))) is string zip) { await AddZip(zip); return; }
-            if (last != fresh) last = mods;
+            if (last != fresh && last != maker) last = mods;
             var good = new List<string>(); var bad = new List<string>();
             if (!await Job(zips.Length == 1 ? "Adding the mod" : "Adding " + zips.Length + " mods", c =>
             {
@@ -499,6 +514,8 @@ namespace PerfSuite.Setup
             freshRows.Children.Add(Head("Releases"));
             if (suiteNews != null || projects != null) freshRows.Children.Add(ProjectRow(suiteNews, true));
             else freshRows.Children.Add(Line(null, "Looking for new releases", "", null));
+            var todo = ready && game != null ? (projects ?? new List<Found>()).Where(p => p.Have != null && Newest(p.All) is Release r && Releases.Outdated(game, p.P.Repo, r)).Select(p => (p.P.Repo, p.P.Name, Newest(p.All), Releases.Zip(game, p.P.Repo, Newest(p.All)))).Where(x => x.Item4 != null).ToList() : new List<(string, string, Release, Asset)>();
+            if (todo.Count > 1) freshRows.Children.Add(Notice(Green, todo.Count + " mods have updates.", "Update all", async () => await GetAll(todo, fresh)));
             foreach (var p in projects ?? new List<Found>()) freshRows.Children.Add(ProjectRow(p, false));
         }
 
@@ -604,6 +621,10 @@ namespace PerfSuite.Setup
                 suiteNews = new Found { P = new Project { Repo = Releases.Own }, All = new List<Release> { new Release { Tag = "v" + Util.AppVersion, Title = "BeamNG Performance Suite " + Util.AppVersion, Date = new DateTime(2026, 12, 23), Notes = "- **A mods hub** in place of the installer\n- Settings before the game starts" } }, Notes = true };
                 projects = new List<Found> { new Found { P = new Project { Repo = "someone/trail-truck", Name = "Trail truck", About = "Added by you", Mine = true }, Have = "v1.0", All = new List<Release> { new Release { Tag = "v1.1", Date = new DateTime(2026, 12, 20), Files = new List<Asset> { new Asset { Name = "trail_truck.zip", Size = 90 << 20 } } } } } };
                 Show(fresh); shot("15-new-mods");
+                MakerMod K(string name, string about, string tag, int days, string have, int got) => new MakerMod { Repo = "k/" + name, Name = name, About = about, Have = have, Outdated = have != null && have != tag, All = new List<Release> { new Release { Tag = tag, Title = tag, Notes = "- A second trail with a river crossing\n- Fewer pop-ins on the long climb", Date = DateTime.Now.AddDays(-days), Files = new List<Asset> { new Asset { Name = name + ".zip", Size = 90 << 20, Downloads = got } } } } };
+                made = new List<MakerMod> { K("Canyon trails", "A rocky map with slow, steep trails", "v1.2", 0, null, 48), K("Trail truck", "A light crawler with long arms", "v2.0", 3, "v1.4", 312), K("Workshop lights", "Work lights to put next to the car", "v1.0", 40, "v1.0", 95) };
+                fresher = new HashSet<string> { made[0].Mark }; notesOpen.Add(made[0].Repo); madeAt = DateTime.Today.AddHours(12); MadeChanged();
+                Show(maker); shot("17-maker"); made = null; fresher.Clear(); notesOpen.Clear(); MadeChanged();
                 game = g; foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }
             finally { game = had; set = null; try { Directory.Delete(tmp, true); } catch (Exception) { } }

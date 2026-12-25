@@ -29,7 +29,8 @@ from this page: in Chrome pick Keep, in Windows pick More info, then Run anyway.
 After installing, the same program is your hub: **BeamNG Mods Hub** in the Start menu.
 
 - **Play:** start BeamNG or BeamMP, and pick a look (Performance, Balanced, Quality or Cinematic) before you go in.
-- **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
+- **My mods:** every mod in your mods folder with its version. Switch mods on and off, remove them (they go to the Recycle Bin), search, sort and filter them, and save sets of mods to switch between. Drop a zip on the window to add it. Zips with programs in them are refused.
+- **From the maker:** all mods by the hub's maker, with pictures, notes and an Install button. The hub looks for new releases every minute while it's open, and at the next start otherwise. Mods you installed from there update themselves while the game is closed. The switch at the bottom of the page turns that off.
 - **New mods:** finished downloads that are BeamNG mods show up there to install. Follow a mod's GitHub project to see its new releases, read what changed and install or update it. BeamNG's own mod site opens in your browser: the hub doesn't list its mods.
 - **Settings:** the settings of the F3 menu, before the game starts. Save them to a file for a friend, or load theirs.
 - **Multiplayer:** start BeamMP, start your own server, and choose which of your mods it hands out.
@@ -81,6 +82,8 @@ it only tells you, and you open the installer yourself.
 The installer also looks for a newer version of itself each time you open it. It shows the version of
 every part, updates ReShade, the menu and the add-ons, removes older versions (FrameWarp for BeamNG, Reflex2Warp) and keeps your
 settings. When Zip releases a new version, download it and open the installer: it sees it.
+To add a mod to everyone's hub, see [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
 ## What is in here
 
 | Folder | Part |

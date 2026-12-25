@@ -426,6 +426,7 @@ namespace PerfSuite.Setup
             if (!M.Existed) throw new Exception("There is nothing to uninstall in this folder.");
             StopHelpers();
             Ui.Step(10, "Putting your files back");
+            Maker.Forget(G);
             var ownReShade = M.Find("file", "dxgi.dll") != null;
             // ReShade stays when another add-on needs it.
             var keep = ownReShade && Directory.GetFiles(G.Bin64, "*.addon*").Any(f => M.Find("file", Path.GetFileName(f)) == null && !Path.GetFileName(f).Is("BeamRT.addon64"));

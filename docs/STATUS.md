@@ -48,6 +48,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## New in 1.9.0, tested automatically only
+
+- Hub, From the maker: every public GitHub project of the maker with the topic `beamng-mod`, or a name starting with `beamng-`, and its releases. See `docs/PUBLISHING.md`.
+- There is no push service. The open hub asks github.com every minute which release is the newest, and GitHub's API (60 questions an hour for each connection) for the full list every 5 minutes or less often. So a new release shows within about a minute, a new project within about 5 minutes or more with many mods, and with the hub closed at its next start.
+- Installed ones update while the game is closed: by the hub while it's open, else by the updater that starts with the game. Both can be switched off.
+- Not tried against real releases yet: the maker had no mod releases that qualify when this was written.
+
 ## New in 1.8.1, tested automatically only
 
 - BeamRT 0.4.2: no flickering shadows on plants. The user saw it in 1.8.0; it was reproduced in the self-test. See `beamrt/CHANGELOG.md`.

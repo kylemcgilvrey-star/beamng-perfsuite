@@ -1,10 +1,13 @@
-Split screen: upscaling and frame generation for every player. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+A page in the hub with every mod by its maker, always up to date. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
 
-- **Upscaling:** every player's view follows the upscaler, quality and sharpness you pick, also when you change them during split screen
-- **Frame generation:** every player's view gets its own, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
+- **From the maker:** all mods by the hub's maker, with pictures and notes. New releases show up within about a minute while the hub is open
+- **Updates by themselves:** mods you installed from there update while the game is closed. There's a switch for it
+- **My mods:** sort by name, newest or largest, and filter by kind. **New mods:** update all at once
+- **Split screen, upscaling:** every player's view follows the upscaler, quality and sharpness you pick, also when you change them during split screen
+- **Split screen, frame generation (doesn't work for everyone yet):** every player's view gets its own, through Zip's DLSS mod, on DirectX 12 with DLSS or DLAA
 - **F3, DLSS tab:** says whether it runs in split screen, and why not when it doesn't, with a report to copy
 - **Ray tracing:** shadows on trees and grass no longer flicker
 

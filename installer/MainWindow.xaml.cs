@@ -46,6 +46,7 @@ namespace PerfSuite.Setup
             saving.Tick += (o, e) => Flush();
             around.Tick += (o, e) => { if (page == fresh && running == null) LookAround(); };
             watch.Tick += (o, e) => LookForZip();
+            live.Tick += (o, e) => Live();
             SourceInitialized += (o, e) => { int round = 2, dark = 1; var h = new WindowInteropHelper(this).Handle; DwmSetWindowAttribute(h, 33, ref round, 4); DwmSetWindowAttribute(h, 20, ref dark, 4); };
             if (Program.Testing) return;  // the pictures fill it in themselves
             SelfUpdate.Tidy();
@@ -61,8 +62,10 @@ namespace PerfSuite.Setup
                 newer = await Task.Run(() => SelfUpdate.Check());
                 if (newer != null && page == home) ShowHome(); else if (page == start) ShowStart();
                 LookForNews();
+                Live(true); live.Start();
             };
             // After closing the game, starting it once, or changing something in it.
+            Activated += (o, e) => { if (live.IsEnabled && (DateTime.Now - madeAt).TotalSeconds > 20) Live(); };
             Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (Replaced()) return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp) Show(page); };
         }
 
@@ -620,6 +623,7 @@ namespace PerfSuite.Setup
         {
             if (running == null) Flush();
             if (running != null) { closing = true; running.Cancel(); e.Cancel = true; busyText.Text = "Stopping"; }
+            else if (quiet != null) { closing = true; quiet.Cancel(); e.Cancel = true; Hide(); }   // it closes when the file it is at is in place
             base.OnClosing(e);
         }
 

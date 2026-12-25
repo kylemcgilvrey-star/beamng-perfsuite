@@ -318,6 +318,36 @@ Test-That ($text -match 'checksum' -and -not (Test-Path "$u\mods\car.zip")) 'a r
 Set-Feed $sum
 Invoke-Setup get (@('https://github.com/someone/car') + $at)
 Test-That ((Test-Path "$u\mods\car.zip") -and (Get-Content "$u\settings\perfsuite\hub.json" -Raw) -match '"v2"') 'a release from GitHub is installed and remembered'
+
+# the maker's mods: found by themselves, updated only when they are installed
+$repos = '[{"full_name":"kylemcgilvrey-star/beamng-trail-truck","name":"beamng-trail-truck","description":"A crawler"},{"full_name":"kylemcgilvrey-star/hill","name":"hill","topics":["beamng-mod"]},{"full_name":"kylemcgilvrey-star/website","name":"website","topics":[]}]'
+Set-File "$root\hubfeed\maker-repos.json" $repos
+function Set-Made($repo, $tag, $zip) { Set-File "$root\hubfeed\releases-kylemcgilvrey-star-$repo.json" "[{`"tag_name`":`"$tag`",`"published_at`":`"2026-12-01T10:00:00Z`",`"assets`":[{`"name`":`"$zip`",`"size`":$((Get-Item "$root\hubfeed\$zip").Length),`"browser_download_url`":`"https://x`",`"digest`":`"sha256:$((Get-FileHash "$root\hubfeed\$zip").Hash.ToLower())`"}]}]" }
+foreach ($n in 1, 2, 3) { New-Mod "$root\hubfeed\trail_truck_v$n.zip" @{ 'vehicles\trail\info.json' = "{`"Name`":`"Trail $n`"}" } }
+New-Mod "$root\hubfeed\hill.zip" @{ 'levels\hill2\info.json' = '{"title":"Hill"}' }
+Set-Made 'beamng-trail-truck' v1 trail_truck_v1.zip; Set-Made hill v5 hill.zip
+Invoke-Setup maker $at
+Test-That ($text -match 'new  Trail truck  v1' -and $text -match 'new  Hill  v5' -and $text -notmatch 'website') "the maker's mods are found without a list"
+Invoke-Setup update-mods $at
+Test-That (-not (Get-ChildItem "$u\mods" -Filter 'trail*')) "what isn't installed stays away"
+Invoke-Setup get (@('kylemcgilvrey-star/beamng-trail-truck') + $at)
+Set-Made 'beamng-trail-truck' v2 trail_truck_v2.zip
+Invoke-Setup maker $at
+Test-That ($text -match 'update  Trail truck  v2') 'a new release is an update'
+Invoke-Setup update-mods $at
+Test-That ($text -match 'Updated Trail truck v2' -and (Get-FileHash "$u\mods\trail_truck_v1.zip").Hash -eq (Get-FileHash "$root\hubfeed\trail_truck_v2.zip").Hash -and @(Get-ChildItem "$u\mods" -Filter 'trail*').Count -eq 1 -and -not (Test-Path "$u\mods\hill.zip")) 'it takes the place of the installed one, under the same name'
+Set-Made 'beamng-trail-truck' v2 trail_truck_v3.zip
+Invoke-Setup update-mods $at
+Test-That ((Get-FileHash "$u\mods\trail_truck_v1.zip").Hash -eq (Get-FileHash "$root\hubfeed\trail_truck_v3.zip").Hash) 'a replaced file in the same release counts too'
+Invoke-Setup update-mods $at
+Test-That ($text -notmatch 'Updated') 'and then there is nothing left to do'
+Set-Made 'beamng-trail-truck' v4 trail_truck_v1.zip
+Invoke-Setup update $at
+Test-That ($text -match 'Updated Trail truck v4') 'the updater that starts with the game does it too'
+Set-Made 'beamng-trail-truck' v5 trail_truck_v2.zip
+$notes = Get-Content "$u\settings\perfsuite\hub.json" -Raw | ConvertFrom-Json; $notes | Add-Member askBeforeUpdating $true; Set-File "$u\settings\perfsuite\hub.json" ($notes | ConvertTo-Json -Depth 9)
+Invoke-Setup update $at
+Test-That ($text -notmatch 'Updated') 'unless the user switched that off'
 $env:PERFSUITE_TEST_FEED = $null
 Invoke-Setup uninstall $at
 Test-That ((Test-Path "$u\mods\car.zip") -and (Test-Path "$u\mods\big_truck.zip") -and -not (Test-Path "$u\mods\beamng_perfsuite.zip") -and -not (Test-Path "$u\perfsuite")) "uninstall leaves the user's own mods"

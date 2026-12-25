@@ -8,7 +8,7 @@ using System.Threading;
 
 namespace PerfSuite.Setup
 {
-    class Asset { public string Name, Url, Sha; public long Size; }
+    class Asset { public string Name, Url, Sha; public long Size, Downloads; }
     class Release { public string Tag, Title, Notes, Page; public DateTime Date; public bool Early; public List<Asset> Files = new List<Asset>(); }
     class Project { public string Repo, Name, About; public bool Mine; }   // Mine: added by the user
 
@@ -18,7 +18,7 @@ namespace PerfSuite.Setup
         public const string Own = "kylemcgilvrey-star/beamng-perfsuite";
         static string Feed => Program.Testing ? Environment.GetEnvironmentVariable("PERFSUITE_TEST_FEED") : null;
 
-        static string Get(string url, string test)
+        public static string Get(string url, string test)
         {
             if (Program.Testing) return File.ReadAllText(Path.Combine(Feed ?? throw new Exception("No feed"), test));
             using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
@@ -42,10 +42,29 @@ namespace PerfSuite.Setup
         {
             Tag = Json.Str(r, "tag_name"), Title = Json.Str(r, "name").Length > 0 ? Json.Str(r, "name") : Json.Str(r, "tag_name"), Notes = Json.Str(r, "body"), Page = Json.Str(r, "html_url"), Early = Json.Get(r, "prerelease") as bool? == true,
             Date = DateTime.TryParse(Json.Str(r, "published_at"), null, System.Globalization.DateTimeStyles.AdjustToUniversal, out var d) ? d.ToLocalTime() : default,
-            Files = Json.List(Json.Get(r, "assets")).Select(a => new Asset { Name = Json.Str(a, "name"), Url = Json.Str(a, "browser_download_url"), Size = (long)Json.Num(a, "size"), Sha = Json.Str(a, "digest").StartsWith("sha256:") ? Json.Str(a, "digest").Substring(7) : null }).ToList(),
+            Files = Json.List(Json.Get(r, "assets")).Select(a => new Asset { Name = Json.Str(a, "name"), Url = Json.Str(a, "browser_download_url"), Size = (long)Json.Num(a, "size"), Downloads = (long)Json.Num(a, "download_count"), Sha = Json.Str(a, "digest").StartsWith("sha256:") ? Json.Str(a, "digest").Substring(7) : null }).ToList(),
         }).ToList();
 
-        public static List<Release> Of(string repo) => Read(Get("https://api.github.com/repos/" + repo + "/releases?per_page=10", "releases-" + repo.Replace('/', '-') + ".json"));
+        public static string Raw(string repo) => Get("https://api.github.com/repos/" + repo + "/releases?per_page=10", "releases-" + repo.Replace('/', '-') + ".json");
+        public static List<Release> Of(string repo) => Read(Raw(repo));
+
+        // The name of the newest release, from where github.com sends a browser. Unlike GitHub's other answers it is never an
+        // old copy and doesn't count towards the hourly limit. null: no release, or no connection.
+        static readonly HttpClient still = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+        public static string Latest(string repo)
+        {
+            if (Program.Testing) return null;
+            try
+            {
+                using (var ask = new HttpRequestMessage(HttpMethod.Head, "https://github.com/" + repo + "/releases/latest"))
+                {
+                    ask.Headers.UserAgent.ParseAdd("BeamNG-Performance-Suite-Setup/" + Util.AppVersion);
+                    using (var r = still.SendAsync(ask).GetAwaiter().GetResult()) return TagFrom(r.Headers.Location?.ToString());
+                }
+            }
+            catch (Exception) { return null; }
+        }
+        public static string TagFrom(string link) { var m = Regex.Match(link ?? "", "/releases/tag/([^/?#]+)$"); return m.Success ? Uri.UnescapeDataString(m.Groups[1].Value) : null; }
 
         // The project's list can grow without a new version of the hub.
         public static List<Project> Projects(Game g)
@@ -75,6 +94,29 @@ namespace PerfSuite.Setup
             return got != null && Json.List(Json.Get(got, "files")).OfType<string>().Any(f => File.Exists(g.InUser(f))) ? Json.Str(got, "tag") : null;
         }
 
+        static Dictionary<string, object> Got(Game g, string repo) => Json.Sub(new HubNotes(g).Part("got"), repo.ToLowerInvariant());
+        static IEnumerable<Asset> Zips(Release r) => r.Files.Where(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+
+        // The zip of a release that follows the installed one: the only one, or the one whose name differs in digits at most.
+        public static Asset Zip(Game g, string repo, Release r)
+        {
+            var zips = Zips(r).ToList(); var had = Json.Str(Got(g, repo), "asset");
+            string Bare(string n) => Regex.Replace(n.ToLowerInvariant(), "[0-9._ -]+", "");
+            if (zips.Count <= 1) return zips.FirstOrDefault();
+            var same = zips.Where(a => Bare(a.Name) == Bare(had)).ToList();
+            return zips.FirstOrDefault(a => a.Name.Is(had)) ?? (same.Count == 1 ? same[0] : null);
+        }
+
+        // Another release than the installed one, or the same with its file replaced.
+        public static bool Outdated(Game g, string repo, Release r)
+        {
+            var got = Got(g, repo);
+            if (got == null || !Zips(r).Any()) return false;
+            if (Json.Str(got, "tag") != r.Tag) return true;
+            var sha = Zip(g, repo, r)?.Sha; var had = Json.Str(got, "sha");
+            return sha != null && had.Length > 0 && !had.Is(sha);
+        }
+
         public static List<string> Install(Game g, string repo, Release r, Asset a, IUi ui, CancellationToken cancel)
         {
             if (a.Size > 8L << 30) throw new Exception(a.Name + " is larger than 8 GB.");
@@ -98,9 +140,13 @@ namespace PerfSuite.Setup
                     }
                 if (a.Size > 0 && new FileInfo(file).Length != a.Size) throw new Exception("The download of " + a.Name + " stopped early. Try again.");
                 if (a.Sha != null && !Util.Sha(file).Is(a.Sha)) throw new Exception(a.Name + " doesn't match GitHub's checksum, so it wasn't added.");
-                var added = Mods.Add(g, file, a.Name);
+                // Under the name the last version has: file names often carry the version, and the game would see a second mod.
+                var last = Json.List(Json.Get(Got(g, repo), "files")).OfType<string>().Where(f => File.Exists(g.InUser(f))).ToList();
+                var added = Mods.Add(g, file, last.Count == 1 ? Path.GetFileName(last[0]) : a.Name);
+                foreach (var m in added.Select(f => new Mod { File = f }).Where(m => Mods.Shared(g, m)))
+                    try { Mods.Share(g, m, true); } catch (Exception e) { ui.Log("The copy on your server wasn't replaced: " + e.Message); }
                 var notes = new HubNotes(g);
-                notes.Part("got")[repo.ToLowerInvariant()] = new Dictionary<string, object> { { "tag", r.Tag }, { "files", added.Select(f => f.Substring(g.User.TrimEnd('\\').Length + 1)).ToArray() } };
+                notes.Part("got")[repo.ToLowerInvariant()] = new Dictionary<string, object> { { "tag", r.Tag }, { "asset", a.Name }, { "sha", a.Sha ?? "" }, { "files", added.Select(f => f.Substring(g.User.TrimEnd('\\').Length + 1)).ToArray() } };
                 notes.Save();
                 ui.Log("Added " + string.Join(", ", added.Select(Path.GetFileName)) + " from " + repo + " " + r.Tag);
                 ui.Step(100, "Done");
