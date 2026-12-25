@@ -5,27 +5,27 @@
   "paints": [
     {
       "baseColor": [
-        0.665,
-        0.658,
-        0.65,
+        0.735,
+        0.729,
+        0.715,
         2
       ],
       "clearcoat": 0,
       "clearcoatRoughness": 0.06,
-      "metallic": 0.9,
-      "roughness": 0.42
+      "metallic": 1,
+      "roughness": 0.36
     },
     {
       "baseColor": [
-        0.665,
-        0.658,
-        0.65,
+        0.735,
+        0.729,
+        0.715,
         2
       ],
       "clearcoat": 0,
       "clearcoatRoughness": 0.06,
-      "metallic": 0.9,
-      "roughness": 0.42
+      "metallic": 1,
+      "roughness": 0.36
     },
     {
       "baseColor": [

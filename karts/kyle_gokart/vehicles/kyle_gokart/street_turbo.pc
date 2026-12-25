@@ -17,15 +17,15 @@
     },
     {
       "baseColor": [
-        0.896,
-        0.896,
         0.906,
+        0.906,
+        0.916,
         2
       ],
       "clearcoat": 0,
       "clearcoatRoughness": 0.06,
       "metallic": 1,
-      "roughness": 0.08
+      "roughness": 0.05
     },
     {
       "baseColor": [

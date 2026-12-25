@@ -115,15 +115,15 @@
     },
     "Bare Steel": {
       "baseColor": [
-        0.665,
-        0.658,
-        0.65,
+        0.735,
+        0.729,
+        0.715,
         2
       ],
       "clearcoat": 0,
       "clearcoatRoughness": 0.06,
-      "metallic": 0.9,
-      "roughness": 0.42
+      "metallic": 1,
+      "roughness": 0.36
     },
     "Kart Orange": {
       "baseColor": [
@@ -391,15 +391,15 @@
     },
     "Polished Chrome": {
       "baseColor": [
-        0.896,
-        0.896,
         0.906,
+        0.906,
+        0.916,
         2
       ],
       "clearcoat": 0,
       "clearcoatRoughness": 0.06,
       "metallic": 1,
-      "roughness": 0.08
+      "roughness": 0.05
     },
     "Gunmetal": {
       "baseColor": [
