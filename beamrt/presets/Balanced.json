@@ -21,6 +21,7 @@
   "localShadows": true,
   "shadowScope": 1,
   "sunShadowRange": 80,
+  "sunShadowReach": 2,
   "sunAngle": 0.53,
   "paintRoughness": 0.08,
   "worldRoughness": 0.65,

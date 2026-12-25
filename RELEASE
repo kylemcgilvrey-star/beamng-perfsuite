@@ -1,8 +1,9 @@
-Split screen: another try at frame generation, and a report that writes itself. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Calmer, more realistic sun shadows, and another try at frame generation in split screen. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
 
+- **Ray tracing, sun shadows:** no more dark, speckled patches inside shadows that move with the camera. The rays now add contact and fine detail; long shadows are the game's own. New slider: *Length of traced sun shadows*
 - **Split screen, frame generation:** the add-on now announces the frames itself when the DLSS mod doesn't, and finds the players' views when the game names them differently. Not confirmed in the real game yet
 - **Split screen report:** after 20 seconds in split screen the hub's Play page has a *Copy report* button if frame generation didn't run
 

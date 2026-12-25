@@ -107,6 +107,8 @@ void pages() {
     if (ImGui::BeginTabItem("Shadows")) {
         changed |= ImGui::Checkbox("Sun", &p.sun_shadows);
         changed |= ImGui::SliderFloat("Sun range (m), the game's shadows beyond", &p.sun_shadow_range, 10, 300, "%.0f");
+        changed |= ImGui::SliderFloat("Sun shadow length (m)", &p.sun_shadow_reach, 0.2f, 20, "%.1f");
+        note("How far off things may be to cast a traced shadow. Longer ones are in the game's own shadows, which know the sides out of view too.");
         changed |= ImGui::SliderFloat("Sun size (degrees)", &p.sun_angle_deg, 0, 2, "%.2f");
         changed |= ImGui::Checkbox("Lamps", &p.local_shadows);
         const char* scope[] = {"Sun only", "Lamps on your car", "Lamps everywhere"};

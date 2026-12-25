@@ -488,7 +488,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     // Over budget, GI loses resolution first. The reflections stay as they are.
     const uint32_t gi_scale = uint32_t(std::min(p.gi_scale << std::min(gi_step, 2), 8));
     c.trace = {uint32_t(p.reflection_scale), gi_scale, uint32_t(p.gi_bounces), uint32_t(p.mesh_step)};
-    c.rays = {uint32_t(p.gi_rays), uint32_t(std::max(p.gi_rays, p.gi_dark_rays)), light_scale_, 0};
+    c.rays = {uint32_t(p.gi_rays), uint32_t(std::max(p.gi_rays, p.gi_dark_rays)), light_scale_, uint32_t(p.sun_shadow_reach * 1000)};
     light_scale_ = p.gi ? gi_scale : 0;
     c.ranges = {p.reflection_range, p.gi_range, p.second_bounce_range, p.sun_shadow_range};
     c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, gi_step >= 3 ? p.cache_range * 0.5f : p.cache_range};
