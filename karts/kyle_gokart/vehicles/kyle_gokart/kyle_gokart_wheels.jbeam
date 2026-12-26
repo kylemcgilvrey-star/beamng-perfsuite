@@ -8,8 +8,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_trail_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_trail_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_trail_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_trail_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -67,8 +67,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_trail_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_trail_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_trail_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_trail_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -126,8 +126,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_block_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_block_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_block_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_block_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -185,8 +185,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_block_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_block_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_block_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_block_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -252,8 +252,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -288,8 +288,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_silver"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -324,8 +324,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -360,8 +360,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_black"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -396,8 +396,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -432,8 +432,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_gold"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -468,8 +468,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -504,8 +504,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_chrome"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -540,8 +540,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -576,8 +576,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -612,8 +612,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -648,8 +648,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint1"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -684,8 +684,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_FL", ["wheel_FL", "kyle_gokart_wheelhub_FL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_FR", ["wheel_FR", "kyle_gokart_wheelhub_FR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -720,8 +720,8 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_rim_RL", ["wheel_RL", "kyle_gokart_wheelhub_RL"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_rim_RR", ["wheel_RR", "kyle_gokart_wheelhub_RR"], [], {"materialOverride": [["kyle_gokart_rim", "kyle_gokart_rim_paint2"]], "pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "pressureWheels": [
         ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
@@ -748,8 +748,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_road_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_road_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_road_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_road_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -807,8 +807,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_sand_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_sand_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_sand_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_sand_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -866,8 +866,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_road_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_road_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_road_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_road_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -925,8 +925,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_sand_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_sand_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_sand_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_sand_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -984,8 +984,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_winter_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_winter_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_winter_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_winter_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1045,8 +1045,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_studded_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_studded_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_studded_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_studded_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1106,8 +1106,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_ice_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_ice_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_ice_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_ice_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1167,8 +1167,8 @@
     "slotType": "kyle_gokart_tire_F",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_chains_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_chains_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_chains_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_chains_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_F", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1228,8 +1228,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_winter_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_winter_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_winter_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_winter_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1289,8 +1289,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_studded_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_studded_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_studded_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_studded_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1350,8 +1350,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_ice_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_ice_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_ice_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_ice_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
@@ -1411,8 +1411,8 @@
     "slotType": "kyle_gokart_tire_R",
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["kyle_gokart_tire_chains_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
-        ["kyle_gokart_tire_chains_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+        ["kyle_gokart_tire_chains_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and 0.06 or 0)+1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_gokart_tire_chains_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=((($components.kgS or {}).on or 0)>0 and -0.06 or 0)+-1*$kg_spacer_R", "y": 0, "z": 0}}]
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],

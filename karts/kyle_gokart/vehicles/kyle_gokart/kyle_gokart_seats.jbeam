@@ -8,7 +8,7 @@
     "slotType": "kyle_gokart_seat_FL",
     "slots2": [
         ["name", "allowTypes", "denyTypes", "default", "description"],
-        ["seat_occupant_FL", ["seat_occupant"], [], "occupant_generic", "Driver Seat Occupant", {"coreSlot": true, "nodeMove": {"x": 0.235, "y": 0.46, "z": 0.53}, "nodeRotate1": {"x": -17, "y": 0, "z": 0}, "variables": {"$seatID": "FL", "$TriggerHighlightMesh": "kyle_gokart_seat_L", "$occupant_camPitch": 16, "$occupantDragCoef": 40, "$seatAttachmentStrength": 60000, "$occupant_attachnodeFL": "s1ol", "$occupant_attachnodeFR": "s1il", "$occupant_attachnodeRL": "s2ol", "$occupant_attachnodeRR": "s2il", "$occupant_attachnodeTL": "s3ol", "$occupant_attachnodeTR": "s3il", "$occupant_attachnodeRigifier": "s4l", "$isDriver": "LHD", "$seatName": "Driver"}}]
+        ["seat_occupant_FL", ["seat_occupant"], [], "occupant_generic", "Driver Seat Occupant", {"coreSlot": true, "nodeMove": {"x": 0.235, "y": 0.46, "z": 0.53}, "nodeRotate1": {"x": -17, "y": 0, "z": 0}, "variables": {"$seatID": "FL", "$TriggerHighlightMesh": "kyle_gokart_seat_L", "$occupant_camPitch": 16, "$occupantDragCoef": 40, "$seatAttachmentStrength": 60000, "$occupant_attachnodeFL": "s1ol", "$occupant_attachnodeFR": "s1il", "$occupant_attachnodeRL": "s2ol", "$occupant_attachnodeRR": "s2il", "$occupant_attachnodeTL": "s3ol", "$occupant_attachnodeTR": "s3il", "$occupant_attachnodeRigifier": "s4l", "$isDriver": "LHD", "$occupant_camNodeRef": "caml", "$occupant_camNodeLeft": "camLl", "$occupant_camNodeBack": "camBl", "$seatName": "Driver"}}]
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
@@ -29,7 +29,11 @@
         ["s3ol", 0.375, 0.765, 1.0],
         ["s3il", 0.095, 0.765, 1.0],
         ["s4l", 0.235, 0.93, 0.8, {"collision": false, "selfCollision": false, "group": "", "nodeWeight": 0.8}],
-        {"group": ""}
+        {"group": "", "collision": false, "selfCollision": false, "nodeWeight": 0.075},
+        ["caml", 0.235, 0.477, 0.765],
+        ["camLl", 0.365, 0.477, 0.765],
+        ["camBl", 0.235, 0.6474, 0.795],
+        {"collision": "", "selfCollision": "", "nodeWeight": ""}
     ],
     "beams": [
         ["id1:", "id2:"],
@@ -94,6 +98,23 @@
         ["s4l", "rc"],
         {"breakGroup": ""},
         {"deformLimitExpansion": ""},
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 15500, "beamDamp": 50},
+        {"beamDeform": "FLT_MAX", "beamStrength": "FLT_MAX"},
+        ["caml", "camLl"],
+        ["caml", "camBl"],
+        ["camLl", "camBl"],
+        {"beamSpring": 12500},
+        ["caml", "s1ol"],
+        ["caml", "s1il"],
+        ["caml", "s2ol"],
+        ["caml", "s2il"],
+        ["camLl", "s1ol"],
+        ["camLl", "s2ol"],
+        ["camLl", "s3ol"],
+        ["camBl", "s2ol"],
+        ["camBl", "s2il"],
+        ["camBl", "s3il"],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ],
     "triangles": [
@@ -117,7 +138,7 @@
     "slotType": "kyle_gokart_seat_FR",
     "slots2": [
         ["name", "allowTypes", "denyTypes", "default", "description"],
-        ["seat_occupant_FR", ["seat_occupant"], [], "occupant_generic", "Passenger Seat Occupant", {"coreSlot": true, "nodeMove": {"x": -0.235, "y": 0.46, "z": 0.53}, "nodeRotate1": {"x": -17, "y": 0, "z": 0}, "variables": {"$seatID": "FR", "$TriggerHighlightMesh": "kyle_gokart_seat_R", "$occupant_camPitch": 16, "$occupantDragCoef": 40, "$seatAttachmentStrength": 60000, "$occupant_attachnodeFL": "s1ir", "$occupant_attachnodeFR": "s1or", "$occupant_attachnodeRL": "s2ir", "$occupant_attachnodeRR": "s2or", "$occupant_attachnodeTL": "s3ir", "$occupant_attachnodeTR": "s3or", "$occupant_attachnodeRigifier": "s4r", "$seatName": "Passenger"}}]
+        ["seat_occupant_FR", ["seat_occupant"], [], "occupant_generic", "Passenger Seat Occupant", {"coreSlot": true, "nodeMove": {"x": -0.235, "y": 0.46, "z": 0.53}, "nodeRotate1": {"x": -17, "y": 0, "z": 0}, "variables": {"$seatID": "FR", "$TriggerHighlightMesh": "kyle_gokart_seat_R", "$occupant_camPitch": 16, "$occupantDragCoef": 40, "$seatAttachmentStrength": 60000, "$occupant_attachnodeFL": "s1ir", "$occupant_attachnodeFR": "s1or", "$occupant_attachnodeRL": "s2ir", "$occupant_attachnodeRR": "s2or", "$occupant_attachnodeTL": "s3ir", "$occupant_attachnodeTR": "s3or", "$occupant_attachnodeRigifier": "s4r", "$occupant_camNodeRef": "camr", "$occupant_camNodeLeft": "camLr", "$occupant_camNodeBack": "camBr", "$seatName": "Passenger"}}]
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
@@ -138,7 +159,11 @@
         ["s3or", -0.375, 0.765, 1.0],
         ["s3ir", -0.095, 0.765, 1.0],
         ["s4r", -0.235, 0.93, 0.8, {"collision": false, "selfCollision": false, "group": "", "nodeWeight": 0.8}],
-        {"group": ""}
+        {"group": "", "collision": false, "selfCollision": false, "nodeWeight": 0.075},
+        ["camr", -0.235, 0.477, 0.765],
+        ["camLr", -0.105, 0.477, 0.765],
+        ["camBr", -0.235, 0.6474, 0.795],
+        {"collision": "", "selfCollision": "", "nodeWeight": ""}
     ],
     "beams": [
         ["id1:", "id2:"],
@@ -203,6 +228,23 @@
         ["s4r", "rc"],
         {"breakGroup": ""},
         {"deformLimitExpansion": ""},
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 15500, "beamDamp": 50},
+        {"beamDeform": "FLT_MAX", "beamStrength": "FLT_MAX"},
+        ["camr", "camLr"],
+        ["camr", "camBr"],
+        ["camLr", "camBr"],
+        {"beamSpring": 12500},
+        ["camr", "s1ir"],
+        ["camr", "s1or"],
+        ["camr", "s2ir"],
+        ["camr", "s2or"],
+        ["camLr", "s1ir"],
+        ["camLr", "s2ir"],
+        ["camLr", "s3ir"],
+        ["camBr", "s2ir"],
+        ["camBr", "s2or"],
+        ["camBr", "s3or"],
         {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
     ],
     "triangles": [

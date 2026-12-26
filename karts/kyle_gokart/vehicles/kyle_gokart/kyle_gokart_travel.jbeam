@@ -1,0 +1,95 @@
+{
+"kyle_gokart_travel_std": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Standard Travel",
+        "value": 0
+    },
+    "slotType": "kyle_gokart_travel",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["$='kyle_gokart_shocktabs_'..$components.kgF.name", ["kyle_gokart_frame", "kyle_gokart_mounts"], []]
+    ]
+},
+"kyle_gokart_travel_long": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Long Travel Kit (Shock Towers, Longer Arms)",
+        "value": 780
+    },
+    "slotType": "kyle_gokart_travel",
+    "components": {
+        "kgS": {"on": 1}
+    },
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 20000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.08, 0, 0.11, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1100, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2200, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}],
+        ["$kg_spring_R", "range", "N/m", "Suspension", 13000, 6000, 36000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Rear"}],
+        ["$kg_height_R", "range", "+m", "Suspension", 0.082, 0, 0.13, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Rear"}],
+        ["$kg_bump_R", "range", "N/m/s", "Suspension", 900, 100, 2200, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_rebound_R", "range", "N/m/s", "Suspension", 1900, 100, 3500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Rear"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["$='kyle_gokart_tower_'..$components.kgF.name", ["kyle_gokart_frame", "kyle_gokart_mounts", "kyle_gokart_towers"], []],
+        ["kyle_gokart_axle_ext_L", ["wheel_RL", "kyle_gokart_wheelhub_RL"], []],
+        ["kyle_gokart_axle_ext_R", ["wheel_RR", "kyle_gokart_wheelhub_RR"], []]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"collision": false},
+        {"selfCollision": false},
+        {"nodeWeight": 1.6},
+        ["i6l", 0.375, -0.505, 0.8, {"group": ["kyle_gokart_towers", "kyle_gokart_shocklt_F"]}],
+        ["i6r", -0.375, -0.505, 0.8, {"group": ["kyle_gokart_towers", "kyle_gokart_shocklt_F"]}],
+        ["u2l", 0.355, 0.885, 0.9, {"group": ["kyle_gokart_towers", "kyle_gokart_shocklt_R"]}],
+        ["u2r", -0.355, 0.885, 0.9, {"group": ["kyle_gokart_towers", "kyle_gokart_shocklt_R"]}],
+        {"group": ""},
+        {"collision": true}
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 900000, "beamDamp": 90},
+        {"beamDeform": 11000, "beamStrength": "FLT_MAX"},
+        ["i6l", "lokl"],
+        ["i6l", "upkl"],
+        ["i6l", "upjl"],
+        ["i6l", "dcl"],
+        ["i6l", "ral"],
+        ["i6l", "dbl"],
+        ["i6l", "upjr"],
+        ["i6l", "dcr"],
+        ["u2l", "rtl"],
+        ["u2l", "mbl"],
+        ["u2l", "rkl"],
+        ["u2l", "brl"],
+        ["u2l", "rc"],
+        ["u2l", "rtr"],
+        ["u2l", "brr"],
+        ["i6r", "lokr"],
+        ["i6r", "upkr"],
+        ["i6r", "upjr"],
+        ["i6r", "dcr"],
+        ["i6r", "rar"],
+        ["i6r", "dbr"],
+        ["i6r", "upjl"],
+        ["i6r", "dcl"],
+        ["u2r", "rtr"],
+        ["u2r", "mbr"],
+        ["u2r", "rkr"],
+        ["u2r", "brr"],
+        ["u2r", "rc"],
+        ["u2r", "rtl"],
+        ["u2r", "brl"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+}
+}

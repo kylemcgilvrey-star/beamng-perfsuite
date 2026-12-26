@@ -1,0 +1,24 @@
+{
+  "Configuration": "Arch - Long Travel Twin Turbo",
+  "Config Type": "Custom",
+  "Description": "The arched kart with two turbocharged engines, governors removed, billet rods, the long travel suspension and front brakes.",
+  "Drivetrain": "RWD",
+  "Transmission": "CVT",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "Propulsion": "ICE",
+  "Power": 22,
+  "PowerPeakRPM": "4300",
+  "Torque": 40,
+  "TorquePeakRPM": "3000",
+  "Top Speed": 23.3,
+  "Weight": 230,
+  "Value": 6200,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Arch - Long Travel Twin Turbo",
+    "paint1": "Candy Red",
+    "paint2": "Gunmetal",
+    "paint3": "Seat Black"
+  }
+}

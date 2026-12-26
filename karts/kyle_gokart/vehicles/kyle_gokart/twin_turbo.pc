@@ -1,0 +1,64 @@
+{
+  "format": 2,
+  "mainPartName": "kyle_gokart",
+  "model": "kyle_gokart",
+  "paints": [
+    {
+      "baseColor": [
+        0.68,
+        0.051,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.85,
+      "roughness": 0.3
+    },
+    {
+      "baseColor": [
+        0.349,
+        0.357,
+        0.373,
+        2
+      ],
+      "clearcoat": 0.5,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.85,
+      "roughness": 0.4
+    },
+    {
+      "baseColor": [
+        0.16,
+        0.16,
+        0.168,
+        2
+      ],
+      "clearcoat": 0.2,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.5
+    }
+  ],
+  "parts": {
+    "kyle_gokart_frame": "kyle_gokart_frame_arch",
+    "kyle_gokart_coilover_F": "kyle_gokart_coilover_F_yellow",
+    "kyle_gokart_coilover_R": "kyle_gokart_coilover_R_yellow",
+    "kyle_gokart_wheel_F": "kyle_gokart_wheel_F_black",
+    "kyle_gokart_wheel_R": "kyle_gokart_wheel_R_black",
+    "kyle_gokart_engine": "kyle_gokart_engine_200",
+    "kyle_gokart_fueltank": "kyle_gokart_fueltank",
+    "kyle_gokart_travel": "kyle_gokart_travel_long",
+    "kyle_gokart_tire_F": "kyle_gokart_tire_F_block",
+    "kyle_gokart_tire_R": "kyle_gokart_tire_R_block",
+    "kyle_gokart_brake_F": "kyle_gokart_brake_F",
+    "kyle_gokart_engine2": "kyle_gokart_engine2_twin",
+    "kyle_gokart_intake": "kyle_gokart_intake_turbo",
+    "kyle_gokart_governor": "kyle_gokart_governor_removed",
+    "kyle_gokart_internals": "kyle_gokart_internals_billet",
+    "kyle_gokart_intake2": "kyle_gokart_intake2_turbo",
+    "kyle_gokart_governor2": "kyle_gokart_governor2_removed",
+    "kyle_gokart_internals2": "kyle_gokart_internals2_billet"
+  },
+  "vars": {}
+}

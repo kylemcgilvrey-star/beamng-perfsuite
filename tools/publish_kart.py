@@ -63,7 +63,15 @@ def pack(kart, said, out):
     file = os.path.join(out, f'{kart}-{said["version"]}.zip')
     with zipfile.ZipFile(file, 'w', zipfile.ZIP_DEFLATED) as z:
         for n in names:
-            z.write(os.path.join(folder, n), n)
+            if n.endswith(('.dae', '.cdae')):
+                # The game uses the ready-made .cdae only when it isn't older than its .dae, and converts the model again when their time is
+                # in the future, as this machine's UTC time is on a PC in America. So both always get the same old one.
+                i = zipfile.ZipInfo(n, (2013, 7, 3, 12, 0, 0))
+                i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                with open(os.path.join(folder, n), 'rb') as model:
+                    z.writestr(i, model.read())
+            else:
+                z.write(os.path.join(folder, n), n)
         z.writestr(f'mod_info/{mod}/info.json', json.dumps(info, indent=2))
         if f'vehicles/{kart}/default.jpg' in names:
             z.write(f'{folder}/vehicles/{kart}/default.jpg', f'mod_info/{mod}/icon.jpg')
