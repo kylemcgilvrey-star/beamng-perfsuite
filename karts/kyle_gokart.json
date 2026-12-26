@@ -2,6 +2,6 @@
   "name": "Two-Seat Gokart",
   "about": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
   "author": "Kyle",
-  "version": "14.1",
-  "notes": "- Fixed: the kart could turn invisible after a parts change if you had been on foot with BeamMP installed"
+  "version": "15.0",
+  "notes": "- New: roll the kart, hop out and push it back onto its wheels with the button you use to get in and out (F on the keyboard)"
 }
