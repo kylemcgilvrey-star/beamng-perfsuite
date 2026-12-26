@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- A black rectangle on the ground around a car. A plate stands in for the underside of cars, which is hardly ever seen, and it filled the open space of karts and crawlers as well. It is left out now where the picture, seen from above, shows something behind it, and rays to the sun ignore it: the game's shadow has the real shape.
+- The road inside a car's box, under it and 12 cm around it, was remembered as a part of the car and carried along. It counts as road again.
+- In a new test scene with a moving kart, the ground in its gaps had 8% of its light left and now has 94%. Under a closed car it is as dark as before. Reported from the game; tested automatically only.
+
 ## 0.4.3
 
 - Dark, bluish patches with speckled edges inside the game's own shadows, moving with the camera. The sun rays only know the sides of things that are in view, so their long shadows had holes, and where the game had a shadow already it was darkened again. The traced sun shadows now add contact and fine detail up to 2 m from what casts them (`sunShadowReach`), fade out smoothly beyond, and leave places alone that the game has in shade, told by sunlit ground next to them. Long shadows are the game's own.

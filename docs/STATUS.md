@@ -48,8 +48,9 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
-## New in 1.9.1 and 1.9.2, tested automatically only
+## New in 1.9.1 to 1.9.3, tested automatically only
 
+- BeamRT 0.4.4: the black rectangle on the ground around the car, reported from 1.9.2, was reproduced with an open-wheeled car (self-test part 14) and fixed. Which car the user drove isn't known.
 - BeamRT 0.4.3: sun shadows no longer darken the game's own shadows in patches. The user saw flickering and unrealistic shadows in 1.9.0; one cause was reproduced in the self-test (part 13). Traced sun shadows are now contact and detail up to `sunShadowReach` (2 m), not whole shadows. Not confirmed in the game.
 - Split screen, frame generation: made without a report from the game, for the likeliest causes. (1) When nobody announces frames to Streamline for 1.5 s, the add-on does it (`own_frame` in `split.cpp`), with Reflex on. (2) When the game's split screen script has other functions, the views are found by name (`splitscreen0`...) and placed by their `compositeRect`. (3) "Runs" is only said when Streamline shows generated pictures.
 - Still possible causes: NVIDIA's part takes one view only, the views don't run DLSS, or their buffers can't be read. Each is named in the report.

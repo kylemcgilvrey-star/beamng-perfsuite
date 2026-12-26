@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..13]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..14]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -477,6 +477,51 @@ int main(int argc, char** argv) {
         }
         n.release();
         g.sun = noon; g.rough = false;
+        g.day();
+    }
+    // --- 14. A kart: a narrow frame between four wheels, open in between, driving with the camera behind it. The ground seen through
+    // the gaps lies inside the car's box; no dark rectangle of that box's shape may show on it.
+    if (part(14)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.rough = true;
+        const Preset q = quality();
+        for (const bool low : {false, true}) {
+            g.sun = low ? float3{0.86f, 0.3f, 0.41f} : float3{0.3f, 0.25f, 0.92f};
+            const std::string tag = low ? "low" : "high";
+            float at = 0;
+            const auto place = [&](float moved) {
+                g.look(0, {0, at - 3.2f, 2.3f}, -0.6f);
+                const f4 m{0, moved, 0, 0};
+                g.boxes = {{{0, at, 0.2f, 0}, {0.18f, 0.75f, 0.05f, 0}, {0.1f, 0.1f, 0.1f, 0}, m}, {{0, at - 0.2f, 0.45f, 0}, {0.18f, 0.15f, 0.2f, 0}, {0.3f, 0.1f, 0.1f, 0}, m}};
+                for (int i = 0; i < 4; ++i) g.boxes.push_back({{i & 1 ? 0.7f : -0.7f, at + (i & 2 ? 0.75f : -0.75f), 0.18f, 0}, {0.09f, 0.18f, 0.18f, 0}, {0.03f, 0.03f, 0.03f, 0}, m});
+                g.open.id = 30; g.open.centre = {0, at, 0.4f}; g.open.half = {0.8f, 1, 0.45f};
+                g.wheels = 4;
+                for (int i = 0; i < 4; ++i) { Wheel w; w.pos = {i & 1 ? 0.7f : -0.7f, i & 2 ? 0.75f : -0.75f, -0.22f}; w.radius = 0.18f; w.half_width = 0.09f; g.packet.wheel[i] = w; }
+            };
+            place(0); g.prev = g.cam;
+            Image ours, theirs;
+            for (int i = 0; i < 44; ++i) {
+                g.draw();
+                std::string e;
+                if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+                if (i < 20) submit();
+                else {
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    if (ours.px.empty()) { ours = a; theirs = b; } else for (size_t k = 0; k < a.px.size(); ++k) { ours.px[k] += a.px[k]; theirs.px[k] += b.px[k]; }
+                }
+                g.next(); at += 0.1f; place(0.1f);
+            }
+            for (Image* i : {&ours, &theirs}) for (float& v : i->px) v /= 24;
+            save(theirs, out + "/L_kart_" + tag + "_game.bmp"); save(ours, out + "/L_kart_" + tag + "_result.bmp");
+            const auto ratio = [&](float x, float y) { const f4 a = near_point(ours, g.cam, {x, at + y, 0}, 0.012f), b = near_point(theirs, g.cam, {x, at + y, 0}, 0.012f); return a.y / b.y; };
+            const float gap = std::min(std::min(ratio(-0.45f, 0), ratio(0.45f, 0)), std::min(ratio(-0.45f, -0.3f), ratio(0.45f, -0.3f))), beside = std::min(ratio(-1.3f, 0), ratio(1.3f, 0));
+            check(gap > 0.7f, (tag + " sun: the ground in a kart's gaps keeps its light: ratio").c_str(), gap, 0.7);
+            check(beside > 0.88f, (tag + " sun: and the ground beside it: ratio").c_str(), beside, 0.88);
+        }
+        n.release();
+        g.sun = noon; g.rough = false; g.wheels = 0; g.open = {};
         g.day();
     }
     UINT64 hz = 0;

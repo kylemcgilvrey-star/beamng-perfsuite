@@ -30,6 +30,13 @@ bool disc(uint slot, float3 o, float3 d, float tmin, float tmax, out float t) {
 
 // The underside of a car is hardly ever seen. Without it, rays from the road went into the body and found the lit roof
 // from inside. A plate at the height of the sills stands in for it: 13% of the height, or 18 cm for a normal car.
+// Karts and crawlers are open between body and wheels. Where the picture shows something behind the plate there is none.
+bool see_through(uint i, float3 l) {   // l: a place on the plate, in the car's space
+    SRV2(float, BRT_T_LINEAR);
+    float3 q = to_screen(F.veh_pos[i].xyz - F.cam_pos.xyz + veh_dir_out(i, l));
+    if (q.z < 0.05 || any(q.xy <= 0) || any(q.xy >= 1)) return false;
+    return t_BRT_T_LINEAR.Load(int3(q.xy * F.size.xy, 0)) > q.z * 1.01 + 0.02;
+}
 bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
     t = tmax; car = 0;
     for (uint i = 0; i < F.counts.x; ++i) {
@@ -38,8 +45,14 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
         float dz = veh_dir_in(i, d).z, oz = to_vehicle(i, o).z, plate = clamp(0.26 * h.z, 0.12, 0.5) - h.z;
         if (dz <= 1e-4 || oz >= plate) continue;
         float at = (plate - oz) / dz;
-        float2 p = abs(to_vehicle(i, o + d * at).xy);
-        if (at < t && p.x < 0.9 * h.x && p.y < 0.92 * h.y) { t = at; car = i + 1; }
+        float3 l = to_vehicle(i, o + d * at);
+        if (at >= t || abs(l.x) >= 0.9 * h.x || abs(l.y) >= 0.92 * h.y) continue;
+        // Only from above: a low camera looks in under the sill of any car. The change is random per ray, so nothing pops. What hides one side of a car, a seat or a wheel, is
+        // often not in the way of the other side, and cars are the same on both.
+        float3 from = to_vehicle(i, 0) - l;
+        uint s = asuint(d.x) ^ asuint(d.y) * 31u; pcg(s);
+        if (from.z > lerp(0.15, 0.25, rnd(s)) * length(from) && (see_through(i, l) || see_through(i, float3(-l.x, l.yz)))) continue;
+        t = at; car = i + 1;
     }
     return car != 0;
 }
@@ -78,20 +91,18 @@ bool visible(float3 o, float3 d, float tmax, uint mask, float chance) {
 
 // Against the screen mesh alone. It has no discs, so the RT cores finish the ray without asking the shader in between.
 // Only a ray stopped by foliage goes again and passes it by. chance: random, so that the border between the two is soft.
-// Gives the distance to what is in the way, tmax when nothing is.
+// Gives the distance to what is in the way, tmax when nothing is. Without the plate under cars: the game's shadow has the real shape.
 float blocked_on_screen(float3 o, float3 d, float tmax, float chance) {
-    float under; uint car;
-    underbody(o, d, tmax, under, car);   // tmax without a car
     RayQuery<RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
-    q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, under));
+    q.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
     q.Proceed();
-    if (q.CommittedStatus() == COMMITTED_NOTHING) return under;
+    if (q.CommittedStatus() == COMMITTED_NOTHING) return tmax;
     if (frayed(to_screen(o + d * q.CommittedRayT()).xy) <= chance) return q.CommittedRayT();
     RayQuery<RAY_FLAG_SKIP_CLOSEST_HIT_SHADER | RAY_FLAG_FORCE_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> again;
-    again.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, under));
+    again.TraceRayInline(Scene, RAY_FLAG_NONE, BRT_MASK_SCREEN, make_ray(o, d, tmax));
     while (again.Proceed())
         if (again.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && frayed(to_screen(o + d * again.CandidateTriangleRayT()).xy) <= chance) again.CommitNonOpaqueTriangleHit();
-    return again.CommittedStatus() == COMMITTED_NOTHING ? under : again.CommittedRayT();
+    return again.CommittedStatus() == COMMITTED_NOTHING ? tmax : again.CommittedRayT();
 }
 
 Hit closest(float3 o, float3 d, float tmax) {
