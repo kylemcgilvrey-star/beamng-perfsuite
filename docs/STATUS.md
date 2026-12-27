@@ -77,6 +77,16 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Has run in the game on the user's PC: a warm 3.0L six caught after 0.8 s, a 1.2L four that had stood for 12 hours at -19 degrees after 2.8 s, without an error in the log.
 - To check in the game: the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
 
+## Tires, new in 1.13.0, tested automatically only
+
+- `mod/lua/ge/extensions/pfs/tiremodel.lua` turns rubber, sidewall, tread and air into the numbers of the game's `pressureWheels`. It guesses what the car's own tire is made of and changes the game's numbers only by the difference, so a tire nobody changed stays the game's own to the last digit.
+- `mod/lua/ge/extensions/pfs/tires.lua` applies them in the game's hook `onJbeamLoadingPhase1`, just before the wheels are built. No car file is changed. What was picked is kept for each model in `settings/perfsuite/tires.json`. On multiplayer servers it does nothing.
+- `mod/lua/vehicle/extensions/auto/pfsTires.lua` runs in the car: two layers of heat, pressure with temperature, wear, aquaplaning (NASA's formula), snow and ice. Grip, stiffness and pressure change at once; tread, sizes and how grip falls with load need *Fit the tires*, which loads the car again.
+- Limits for steadiness: the sum of the springs and dampers on each node stays below what three quarters of the game's 868 tires have for their weight, or below the car's own tire if that has more. Checked with the game's own `pressureWheels.lua` and 12 of its tires in a small simulation outside the game: over 15 ready-made tires and 8 extreme ones the highest eigenvalue stays within 3% of the game's own stiffest tires.
+- Grip, stiffness, best temperatures and wear next to the car's own tire are estimates. Measured sources exist for the effect of tread depth, rubber modulus against Shore hardness (Gent) and aquaplaning speed; wear, compound grip and heat are fitted to typical values.
+- A tread pattern changes the numbers, not the look. The game has no per-block tread.
+- To check in the game: that an untouched car feels the same, that *Fit the tires* keeps the car in place, *Drag* and *Rock crawling* standing still and at speed (shaking), a slick cold and after some laps, a wider tire's look, a reset with Ctrl+R, and traffic.
+
 ## Force feedback, new in 1.12.0, tested automatically only
 
 - `mod/lua/ge/extensions/pfs/wheel.lua` changes the game's own settings on the wheel's steering axis through `core_input_bindings.saveBindingsToDisk`, the way the game's Options do. How the axis was before the first change is kept in `settings/perfsuite/wheel.json`.

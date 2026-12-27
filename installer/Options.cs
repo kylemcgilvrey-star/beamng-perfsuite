@@ -180,7 +180,7 @@ namespace PerfSuite.Setup
         // ---------------------------------------------------------------- the list
 
         public static Option Find(string id) => All.First(o => o.Id == id);
-        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Sound", "Wheel", "Advanced" };
+        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Sound", "Wheel", "Tires", "Advanced" };
         public static readonly List<Option> All = Make();
 
         static List<Option> Make()
@@ -308,6 +308,12 @@ namespace PerfSuite.Setup
             Slide("wheel.slide", "Sliding front tyres", 0, 1, 0.05, "%", "", "0", 100);
             Slide("wheel.abs", "ABS", 0, 1, 0.05, "%", "", "0", 100);
             Slide("wheel.engine", "Engine", 0, 1, 0.05, "%", "Strongest at idle", "0", 100);
+            In("Tires", "While driving", "suite");
+            Check("tires.enabled", "Tire editor", "true", "Rubber, sidewall, tread and air are picked in the game for the car you sit in: press F3 and pick Tires");
+            Check("tires.heat", "Heat", "true", "Grip and pressure follow the temperature of the tire, in cars with tires of your own");
+            Check("tires.warm", "Start warm", "false", "As if they came out of tire warmers");
+            Check("tires.water", "Float on wet roads", "true", "Aquaplaning at speed, by pressure, width and tread");
+            Slide("tires.wear", "Wear", 0, 50, 1, " times as fast", "1 is real: a set lasts for hours. 0 is none", "1");
             In("Advanced", "Updates", "suite");
             Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the game starts and installs it after you close the game");
             In("Advanced", "Ray tracing", "ray");

@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max }, a list of allowed values or the pattern a text has to match
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'wheel', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'wheel', 'tires', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
@@ -61,6 +61,13 @@ local SCHEMA = {
     keep = { true }, -- a car stays as warm as it was left, over a reset and until the next time
     off = { true }, -- in free roam a car arrives with its engine off
     sound = { true }, -- recordings of starters, where a mod brings them
+  },
+  tires = { -- what each car's tires are made of is in tires.json. pfsTires.lua in the cars reads the same names
+    enabled = { true },
+    heat = { true }, -- temperature changes grip and pressure
+    wear = { 1, min = 0, max = 50 }, -- times the real speed
+    warm = { false }, -- tires start at their best temperature
+    water = { true }, -- aquaplaning
   },
   wheel = { -- force feedback, on top of the game's own settings. pfsWheel.lua in the cars reads the same names
     enabled = { true },

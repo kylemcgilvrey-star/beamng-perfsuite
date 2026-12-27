@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'wheel', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -491,7 +491,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 14, 'all fourteen parts are loaded')
+check(count == 16, 'all sixteen parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
@@ -546,6 +546,67 @@ do
   pfs_core.session = oldMp run(1)
   files[REQ], files[RES] = nil, nil
   be, freeroam_freeroam, core_environment, spawn, vec3, quatFromDir, getMissionFilename = unpack(old, 1, 7)
+end
+-- tires
+do
+  local TIRES, old = '/settings/perfsuite/tires.json', { be, core_vehicle_manager, package.loaded['jbeam/loader'], pfs_core.session }
+  local queued, cleared, reloads, vdata, online = {}, 0, 0, nil, false
+  package.loaded['jbeam/loader'] = { onFileChanged = function() cleared = cleared + 1 end }
+  local car = { getID = function() return 5 end, getJBeamFilename = function() return 'etk800' end, queueLuaCommand = function(_, s) assert(loadstring(s), s) queued[#queued + 1] = s end }
+  be = { getPlayerVehicle = function() return car end, queueAllObjectLua = function(_, s) assert(loadstring(s), s) queued[#queued + 1] = s end }
+  local function row(name) return { name = name, hasTire = true, radius = 0.32, hubRadius = 0.21, tireWidth = 0.205, numRays = 16, nodeWeight = 0.15, pressurePSI = 30, frictionCoef = 1, slidingFrictionCoef = 1, treadCoef = 0.7, softnessCoef = 0.6,
+    noLoadCoef = 1.35, fullLoadCoef = 0.5, loadSensitivitySlope = 0.00017, stribeckExponent = 1.5, stribeckVelMult = 1, wheelSideBeamSpring = 12000, wheelSideBeamDamp = 20, wheelSideBeamSpringExpansion = 261000, wheelSideBeamDampExpansion = 45,
+    wheelReinfBeamSpring = 21000, wheelReinfBeamDamp = 90, wheelTreadBeamSpring = 100000, wheelTreadBeamDamp = 60, wheelPeripheryBeamSpring = 50000, wheelPeripheryBeamDamp = 40 } end
+  -- What the game does with a car: the hook, the wheels, the other hook
+  local function make(model)
+    local d = { pressureWheels = { row('FR'), row('FL'), row('RR'), row('RL'), { name = 'X', hasTire = false } },
+      flexbodies = { { mesh = 'tire_01a_16x8', ['[group]:'] = { 'tire_FR' } }, { mesh = 'steelwheel_01', ['[group]:'] = { 'wheel_FR', 'tire_FR' } }, { mesh = 'tire_01a_16x8', ['[group]:'] = 'tire_RL', scale = { x = 2, y = 1, z = 1 } } } }
+    pfs_tires.onJbeamLoadingPhase1(0.1, 5, d, nil, { model = model }, {})
+    check(d.pfsTires == nil, 'nothing extra while the game reads the car')
+    pfs_tires.onJbeamLoadingPhase2(0.2, 5, d, nil, { model = model }, {})
+    return d
+  end
+  core_vehicle_manager = { getVehicleData = function() return vdata and { vdata = vdata } end, reloadVehicle = function() reloads = reloads + 1 vdata = make('etk800') end }
+  local function same(a, b) for k, x in pairs(a) do if x ~= b[k] then return false end end return true end
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'tires') draw() check(said('loaded before the editor'), 'a car from before the editor')
+  vdata = make('etk800') check(same(vdata.pressureWheels[1], row('FR')) and vdata.pfsTires.on == false and vdata.flexbodies[1].scale == nil, 'a car nobody changed stays as it is')
+  for _, p in ipairs({ 'Rubber', 'Sidewall', 'Tread', 'Air, size', 'Now', 'Ready-made' }) do clicks[p] = true draw() draw() end
+  check(said('dry same') and not said('Part of this comes') and files[TIRES] == nil, 'the pages open and change nothing')
+  clicks.Rubber = true draw() cleared, queued = 0, {} slides.tirhardness = 50.3 draw() draw()
+  check(near(pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec.hardness, 50) and cleared > 0 and said('dry +') and said('Part of this comes'), 'hardness, for both axles')
+  run(1) check(files[TIRES].models.etk800.front.hardness == 50 and #queued > 0, 'saved, and sent to the car')
+  local sentTo = false for _, s in ipairs(queued) do sentTo = sentTo or s:find('w.set(true, {', 1, true) ~= nil and s:find('["RL"]', 1, true) ~= nil end check(sentTo, 'every wheel is told')
+  clicks['Fit the tires'] = true draw() draw()
+  check(reloads == 1 and vdata.pressureWheels[1].noLoadCoef > 1.4 and vdata.pfsTires.on and not said('Part of this comes'), 'fitted')
+  check(same(make('pickup').pressureWheels[1], row('FR')), 'other cars keep theirs')
+  checks_['Same front and rear'] = false draw() clicks.Rear = true draw() clicks['Air, size'] = true draw() slides.tirwidth = 110 draw() slides.tirpsi = 25.2 draw()
+  local f, b = pfs_tires.look(vdata.pfsTires, 'etk800', 'front').spec, pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec
+  check(near(b.width, 1.1) and near(b.psi, 25) and f.width == 1 and f.psi == 30, 'front and rear on their own')
+  pfs_tires.fit() check(near(vdata.pressureWheels[3].tireWidth, 0.2255) and vdata.pressureWheels[1].tireWidth == 0.205 and near(vdata.flexbodies[3].scale.x, 2.2) and vdata.flexbodies[1].scale == nil and vdata.flexbodies[2].scale == nil, 'a wider tire looks wider')
+  clicks.Sidewall = true draw() slides.tirside = 9.6 draw() clicks['Bias-ply'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.side == 9.5 and b.build == 'bias', 'the sidewall')
+  clicks.Tread = true draw() slides.tirdepth = 3 draw() clicks['>'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.pattern == 'rain' and b.depth == 8, 'another pattern comes with its own depth')
+  clicks['Ready-made'] = true draw() clicks['Save this tire'] = true draw() check(#pfs_tires.saved() == 1 and said('Saved as 1. All-season, Rain'), 'a tire is saved')
+  clicks['Racing slick'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.compound == 'slick' and near(b.psi, 25.5) and b.width == 1, 'a ready-made one')
+  draw() clicks['Use it'] = true draw() check(pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec.pattern == 'rain', 'and the saved one again')
+  clicks['Delete it'] = true draw() check(#pfs_tires.saved() == 0, 'deleted')
+  checks_['Same front and rear'] = true draw() check(pfs_tires.look(vdata.pfsTires, 'etk800', 'front').spec.pattern == 'rain', 'the axle on screen counts for both')
+  clicks.Now = true draw() check(said('Waiting for the car'), 'live values')
+  pfs_tires.told(5, { on = true, failed = false, wheels = { FL = { skin = 80, core = 60, psi = 33, left = 0.9, depth = 7, grip = 1, warmth = 0.99, hydro = 0.5, whole = true }, FR = { whole = false } } }) draw()
+  check(said('FL   80 C outside, 60 C inside   33.0 psi   7.0 mm   grip 99') and said('floating') and said('FR   flat'), 'arrive')
+  queued = {} checks_.Heat = false slides.tirwear = 10.2 draw() local opt = false for _, s in ipairs(queued) do opt = opt or s:find('heat = false', 1, true) ~= nil and s:find('wear = 10', 1, true) ~= nil end check(opt and pfs_core.get('tires', 'wear') == 10, 'the options reach the cars')
+  checks_['Own tires on: etk800'] = false draw() check(same(make('etk800').pressureWheels[1], row('FR')) and pfs_tires.tuned('etk800'), 'off gives the car its own back and keeps the rest')
+  checks_['Own tires on: etk800'] = true draw() check(not same(make('etk800').pressureWheels[1], row('FR')), 'and on again')
+  pfs_core.session = function() return true end draw() check(same(make('etk800').pressureWheels[1], row('FR')) and said('Off on multiplayer servers'), 'nothing on a server') pfs_core.session = old[4]
+  checks_['Tire editor'] = false draw() check(same(make('etk800').pressureWheels[1], row('FR')), 'the whole editor off') pfs_core.set('tires', 'enabled', true)
+  clicks.Rubber = true draw() clicks["Back to the car's own tires"] = true draw() draw() check(not pfs_tires.tuned('etk800') and said('dry same'), 'back to the car\'s own')
+  -- a broken file, and a car with odd rows
+  files[TIRES] = { models = { etk800 = { on = true, front = { compound = 5, hardness = 'x', psi = 20 }, rear = 7 }, y = 3 }, saved = { 1, { name = 'a', own = { junk = 1, psi = 9 } } } }
+  pfs_tires.onExtensionLoaded() check(near(make('etk800').pressureWheels[1].pressurePSI, 20) and pfs_tires.saved()[1].own.junk == nil, 'a broken file')
+  local d = { pressureWheels = { 5, { name = 'FL' }, row('FL') }, flexbodies = { 3, { mesh = 1 } } } pfs_tires.onJbeamLoadingPhase1(0, 5, d, nil, { model = 'etk800' }) check(near(d.pressureWheels[3].pressurePSI, 20), 'odd rows')
+  pfs_tires.onJbeamLoadingPhase1(0, 5, {}, nil, nil) pfs_tires.onJbeamLoadingPhase2(0, 5, {})
+  pfs_tires.back('etk800') pfs_core.set('tires', 'heat', true) pfs_core.set('tires', 'wear', 1) pfs_menu.setOpen(false) run(1)
+  check(#errors == 0, 'tires: no errors: ' .. tostring(errors[1]))
+  be, core_vehicle_manager, package.loaded['jbeam/loader'] = old[1], old[2], old[3]
 end
 -- Every setting the add-ons take has a control in the F3 menu.
 do

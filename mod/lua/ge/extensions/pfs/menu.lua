@@ -749,8 +749,199 @@ local function tabWheel()
   if im.Button('Fine tuning back to standard##whlreset') then w.reset(); say('The fine tuning is back to the game\'s own feel.') end
 end
 
+-- ---------------------------------------------------------------- tires
+
+local tirePage, tireAxle, tireSaved = 'ready', 'front', 1
+-- { key, label, step, format, shown times, hint }
+local TIRE = {
+  rubber = {
+    { 'hardness', 'Hardness', 1, '%.0f Shore A', 1, 'Softer grips better and bends more, but wears faster and overheats sooner. A pencil eraser is about 40, a road tire 65, a shopping cart wheel 85' },
+    { 'grip', 'Grip', 0.01, '%.0f%%', 100, 'On top of what the rubber gives. 100% is realistic' },
+    { 'condition', 'Age', 0.01, '%.0f%% of its grip left', 100, 'Rubber hardens and loses grip over the years, also without driving' },
+    { 'load', 'Loses grip under weight', 0.05, '%.0f%%', 100, 'Every tire grips less for each kilo the more it carries. Higher makes weight transfer in corners matter more' },
+    { 'give', 'How gently it lets go', 0.05, '%.0f%%', 100, 'Higher keeps more grip while it slides, lower breaks away suddenly' },
+  },
+  side = {
+    { 'side', 'Thickness', 0.5, '%.1f mm', 1, 'The most effective one: twice as thick is almost three times as stiff. Thick also means heavy' },
+    { 'sideHardness', 'Hardness of its rubber', 1, '%.0f Shore A', 1, 'Lower is a softer sidewall: more comfort and traction, slower to react to the steering' },
+    { 'plies', 'Layers of cord', 1, '%.0f', 1, 'More is stiffer and harder to damage. Cars have 1 or 2, trucks and off-road tires 3 and more' },
+  },
+  tread = {
+    { 'depth', 'Tread depth', 0.5, '%.1f mm', 1, 'Deep tread moves water, snow and mud away, but squirms. Worn tread grips a little better on a dry road and much worse on a wet one' },
+    { 'void', 'Grooves', 0.01, '%.0f%% of the surface', 100, 'More clears water and mud, less puts more rubber on the road' },
+    { 'sipes', 'Fine cuts', 0.05, '%.0f%%', 100, 'Thin slits in the blocks. They help on snow, ice and wet roads and make the blocks softer' },
+    { 'belt', 'Stiffness of the belt', 0.05, '%.0f%%', 100, 'The steel or cord under the tread. Stiffer steers more precisely' },
+  },
+  air = { { 'psi', 'Pressure when cold', 0.5, '%.1f psi', 1, 'Carries most of the car. Lower gives a longer contact patch and more drag, higher reacts faster. With heat on it rises while you drive' } },
+}
+local function tireSliders(model, spec, list)
+  for _, o in ipairs(list) do
+    local r = extensions.pfs_tiremodel.RANGE[o[1]]
+    -- A truck's pressure is beyond what suits a car, so the slider ends near what this tire has.
+    local most = o[1] == 'psi' and math.min(r[2], math.max(60, spec.stock * 1.6)) or r[2]
+    local v = slider('tir' .. o[1], o[2], spec[o[1]] * o[5], r[1] * o[5], math.max(most, spec[o[1]]) * o[5], o[4], o[6])
+    if v then
+      v = math.max(r[1], math.min(r[2], step(v / o[5], o[3])))
+      if math.abs(v - spec[o[1]]) > 1e-6 then extensions.pfs_tires.change(model, tireAxle, o[1], v) end
+    end
+  end
+end
+local function tireSize(model, key, label, spec, now)
+  local r = extensions.pfs_tiremodel.RANGE[key]
+  local v = slider('tir' .. key, label, spec[key] * 100, r[1] * 100, r[2] * 100, string.format('%%.0f%%%% (%.0f mm)', now))
+  if v then
+    v = step(v / 100, 0.01)
+    if math.abs(v - spec[key]) > 1e-6 then extensions.pfs_tires.change(model, tireAxle, key, v) end
+  end
+end
+
+local function differs(x)
+  local p = math.floor((x - 1) * 100 + 0.5)
+  return p == 0 and 'same' or string.format('%+d%%', p)
+end
+local function tireResult(r)
+  local s = r.show
+  heading('Next to the car\'s own tire (estimated)')
+  text(string.format('Grip   dry %s   wet %s   snow %s   ice %s', differs(s.dry), differs(s.wet), differs(s.snow), differs(s.ice)))
+  text(string.format('Stiffness   up and down %s   sideways %s', differs(s.ride), differs(s.corner)))
+  text(string.format('Wear %s   rolling drag %s   weight %+.1f kg', differs(s.wear), differs(s.roll), s.weight))
+  muted(string.format('Best at %.0f C. Starts to float on standing water at about %.0f km/h.', s.opt, s.hydro))
+  if r.held then text('This is as stiff as the game can simulate for a tire of this weight, so part of the change is left out.', WARN) end
+end
+
+local function tireNow(active)
+  local c, t = C(), extensions.pfs_tires
+  heading('On the car now')
+  local info = t.info
+  if not active then muted('Heat and wear start once this car has its own tires, with the tick at the top.')
+  elseif not info or type(info.wheels) ~= 'table' then muted('Waiting for the car.')
+  elseif info.failed then text('The tires stopped in this car and went back to plain ones. Reload the car with Ctrl+R to try again.', BAD)
+  else
+    local names = {}
+    for name in pairs(info.wheels) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+      local w = info.wheels[name]
+      if not w.whole then text(name .. '   flat or broken', BAD)
+      else
+        text(string.format('%s   %.0f C outside, %.0f C inside   %.1f psi   %.1f mm   grip %.0f%%', name, w.skin, w.core, w.psi, w.depth, w.warmth * 100),
+          w.left < 0.05 and BAD or (w.warmth < 0.9 or w.left < 0.25) and WARN or GOOD)
+        if w.hydro > 0.1 then text(name .. ' is floating on water', WARN) end
+      end
+    end
+    muted('Grip here is what the temperature leaves of it.')
+    if im.Button('Fit fresh ones##tirfresh') then t.fresh() say('New tread, and as cold as the air.') end
+  end
+  heading('While driving')
+  local b = check('tirheat', 'Heat', c.get('tires', 'heat'), 'Grip and pressure follow the temperature of the tire')
+  if b ~= nil then c.set('tires', 'heat', b) end
+  if c.get('tires', 'heat') then
+    b = check('tirwarm', 'Start warm', c.get('tires', 'warm'), 'As if they came out of tire warmers. Counts from the next reset')
+    if b ~= nil then c.set('tires', 'warm', b) end
+  end
+  b = check('tirwater', 'Float on wet roads', c.get('tires', 'water'), 'Aquaplaning at speed, by pressure, width and tread')
+  if b ~= nil then c.set('tires', 'water', b) end
+  local v = slider('tirwear', 'Wear', c.get('tires', 'wear'), 0, 50, '%.0f times as fast', '1 is real: a set lasts for hours. 0 is none')
+  if v then c.set('tires', 'wear', step(v, 1)) end
+  muted('These count for every car that has its own tires here.')
+end
+
+local function tireReady(model, d, r)
+  local t, list = extensions.pfs_tires, extensions.pfs_tiremodel.PRESETS
+  for i = 1, #list, 3 do
+    local row = {}
+    for j = i, math.min(i + 2, #list) do row[#row + 1] = { j, list[j][1], list[j][4] } end
+    local p = choice('tirset' .. i, row, nil)
+    if p then t.put(model, tireAxle, p, d) say(list[p][1] .. ' picked. Every part of it can be changed on the other pages.') end
+  end
+  heading('Your own')
+  local saved = t.saved()
+  if im.Button('Save this tire##tirkeep') then
+    local tm = extensions.pfs_tiremodel
+    local name = string.format('%d. %s, %s, %.0f Shore', #saved + 1, tm.compound[r.spec.compound][2], tm.pattern[r.spec.pattern][2], r.spec.hardness)
+    if t.keep(model, tireAxle, name) then tireSaved = #saved say('Saved as ' .. name) else say('There is no room for more. Delete one first.') end
+  end
+  if #saved == 0 then return end
+  local names = {}
+  for i, s in ipairs(saved) do names[i] = { i, s.name } end
+  tireSaved = math.max(1, math.min(tireSaved, #saved))
+  local p = cycle('tirsaved', 'Saved, for any car', names, tireSaved)
+  if p then tireSaved = p end
+  if im.Button('Use it##tiruse') then t.put(model, tireAxle, saved[tireSaved].own, d) end
+  im.SameLine()
+  if im.Button('Delete it##tirdrop') then t.drop(tireSaved) end
+end
+
+local function tireMaterial(model, id, key, label, list, spec)
+  local names = {}
+  for i, o in ipairs(list) do names[i] = { o[1], o[2] } end
+  local p = cycle(id, label, names, spec[key])
+  if p then extensions.pfs_tires.change(model, tireAxle, key, p) end
+  local at = p or spec[key]
+  for _, o in ipairs(list) do if o[1] == at then muted(o.tip) end end
+end
+
+local function tabTires()
+  local c, t, tm = C(), extensions.pfs_tires, extensions.pfs_tiremodel
+  heading('Tires')
+  local all = check('tirall', 'Tire editor', c.get('tires', 'enabled'), 'Off gives every car its own tires back when it is next loaded')
+  if all ~= nil then c.set('tires', 'enabled', all) end
+  if not c.get('tires', 'enabled') then return end
+  if not t.allowed() then text('Off on multiplayer servers, so everyone drives with the same tires.', WARN) return end
+  local model, d = t.car()
+  if not model then muted('Get in a car to change its tires.') return end
+  if not d then
+    text('This car was loaded before the editor, or it has no tires with air in them. Loading it again shows which.', WARN)
+    if im.Button('Load the car again##tirload') then t.fit() end
+    return
+  end
+  local active = t.active(model)
+  local on = check('tiron', 'Own tires on: ' .. model:gsub('%%', ''), active, 'For every car of this model. Off gives it back the tires it came with, and keeps what you made')
+  if on ~= nil then t.setOn(model, on) active = on end
+  local link = check('tirlink', 'Same front and rear', t.linked(model))
+  if link ~= nil then t.setLinked(model, link, tireAxle) end
+  if not t.linked(model) then
+    local a = choice('tiraxle', { { 'front', 'Front' }, { 'rear', 'Rear' } }, tireAxle)
+    if a then tireAxle = a end
+  end
+  local r, stock = t.look(d, model, tireAxle)
+  if not r then tireAxle = tireAxle == 'front' and 'rear' or 'front' r, stock = t.look(d, model, tireAxle) end
+  if not r then muted('No tires to change.') return end
+  if t.waiting() then
+    text('Part of this comes when the tires are fitted. The car is put back together where it stands, and damage is repaired.', WARN)
+    if im.Button('Fit the tires##tirfit') then say(t.fit() and 'Fitted.' or 'The game couldn\'t load the car again.') end
+  end
+  local p = choice('tirpage', { { 'ready', 'Ready-made' }, { 'rubber', 'Rubber' }, { 'side', 'Sidewall' }, { 'tread', 'Tread' }, { 'air', 'Air, size' }, { 'now', 'Now' } }, tirePage)
+  if p then tirePage = p end
+  if tirePage == 'now' then tireNow(active) return end
+  local spec = setmetatable({ stock = stock.pressurePSI }, { __index = r.spec })
+  if tirePage == 'ready' then tireReady(model, d, r)
+  elseif tirePage == 'rubber' then
+    tireMaterial(model, 'tircomp', 'compound', 'Rubber', tm.COMPOUNDS, spec)
+    tireSliders(model, spec, TIRE.rubber)
+  elseif tirePage == 'side' then
+    tireSliders(model, spec, TIRE.side)
+    local b = choice('tirbuild', { { 'radial', 'Radial', 'Nearly every tire today' }, { 'bias', 'Bias-ply', 'Crossed layers: soft sideways, lets go early and gently' } }, spec.build, 'Construction')
+    if b then t.change(model, tireAxle, 'build', b) end
+  elseif tirePage == 'tread' then
+    tireMaterial(model, 'tirpat', 'pattern', 'Pattern', tm.PATTERNS, spec)
+    tireSliders(model, spec, TIRE.tread)
+    muted('The pattern changes how the tire behaves, not how it looks.')
+  else
+    tireSliders(model, spec, TIRE.air)
+    tireSize(model, 'width', 'Width', spec, stock.tireWidth * spec.width * 1000)
+    tireSize(model, 'radius', 'Diameter', spec, stock.radius * spec.radius * 2000)
+  end
+  tireResult(r)
+  if t.tuned(model) then
+    im.Spacing()
+    if im.Button('Back to the car\'s own tires##tirback') then t.back(model) say('This model has its own tires again.') end
+  end
+  muted('The numbers the car came with are the game\'s. What it is made of is worked out from them, so the starting values are a good guess.')
+end
+
 local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'rt', 'Ray tracing', nil, tabRt }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
-  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'cold', 'Engine start', nil, tabCold }, { 'wheel', 'Wheel', nil, tabWheel }, { 'help', 'Help', nil, tabHelp } }
+  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'cold', 'Engine start', nil, tabCold }, { 'wheel', 'Wheel', nil, tabWheel }, { 'tires', 'Tires', nil, tabTires }, { 'help', 'Help', nil, tabHelp } }
 M.TABS = TABS
 
 function M.render(dt)
@@ -774,7 +965,7 @@ function M.render(dt)
       im.SameLine(im.GetWindowWidth() - 78 * scale)
       if im.Button('Close##pfsclose') then open = false end
       local tab = C().get('menu', 'tab')
-      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3], TABS[4] }, tab), choice('tabs2', { TABS[5], TABS[6], TABS[7], TABS[8], TABS[9] }, tab)
+      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3], TABS[4] }, tab), choice('tabs2', { TABS[5], TABS[6], TABS[7], TABS[8], TABS[9], TABS[10] }, tab)
       p = p or q
       if p then C().set('menu', 'tab', p); tab = p end
       for _, t in ipairs(TABS) do if t[1] == tab then t[4]() end end
