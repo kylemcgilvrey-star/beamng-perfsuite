@@ -6,7 +6,7 @@
   "author": "kylemcgilvrey-star",
   "private": true,
   "type": "module",
-  "main": "electron/main.cjs",
+  "main": "out/main.cjs",
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && electron .",

@@ -68,14 +68,15 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
   const S = spec.sound, blend = record ? S.blend / 100 : 0, total = (r) => energy(r.loops.exhaust) + energy(r.loops.intake) + energy(r.loops.mech), top = Math.sqrt(Math.max(...raw.filter((r) => r.on).map(total), 1e-6));
   return raw.map((r) => {
     const n = r.loops.exhaust.length, loud = new Loudness(fs); loud.fixed = top; loud.fast = total(r); const g = loud.update(total(r), 1, S.dynamics / 100);
-    const strips = Object.fromEntries(['exhaust', 'intake', 'mech', 'record'].map((k) => [k, Object.assign(new Strip(fs))]));
+    const strips = Object.fromEntries(['exhaust', 'intake', 'mech', 'boost', 'record'].map((k) => [k, Object.assign(new Strip(fs))]));
     for (const k in strips) strips[k].set(S[k]);
-    // The game has whistles of its own for turbos and superchargers, so those are left out here.
+    // The game has whistles of its own for turbos, so only the whine of a supercharger is in here.
+    const blower = spec.boost.type === 'roots' || spec.boost.type === 'centrifugal';
     const rec = blend > 0 ? record(r.rpm, r.on, n) : null;
     let rg = 0; if (rec) rg = Math.sqrt(energy(r.loops.exhaust)) * g / (Math.sqrt(energy(rec)) + 1e-9);
     const run = (fn) => { for (let i = 0; i < n; i++) fn(i); const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = soften(fn(i)); return y; }; // twice around, so the filters fit the loop
     const exhaust = run((i) => strips.exhaust.run(r.loops.exhaust[i] * g) * Math.cos(blend * Math.PI / 2) + (rec ? strips.record.run(rec[i] * rg) * Math.sin(blend * Math.PI / 2) : 0));
-    const engine = run((i) => strips.intake.run(r.loops.intake[i] * g) + strips.mech.run(r.loops.mech[i] * g));
+    const engine = run((i) => strips.intake.run(r.loops.intake[i] * g) + strips.mech.run(r.loops.mech[i] * g) + (blower ? strips.boost.run(r.loops.boost[i] * g) : 0));
     return { rpm: r.rpm, on: r.on, exhaust, engine };
   });
 }
