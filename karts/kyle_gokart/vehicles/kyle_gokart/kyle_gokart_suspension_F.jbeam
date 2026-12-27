@@ -160,8 +160,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -195,8 +195,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -230,8 +230,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -265,8 +265,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -300,8 +300,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -335,8 +335,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -370,8 +370,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -405,8 +405,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -440,8 +440,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
@@ -475,8 +475,8 @@
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
         ["$kg_spring_F", "range", "N/m", "Suspension", 24000, 12000, 60000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
         ["$kg_height_F", "range", "+m", "Suspension", 0.036, 0, 0.05, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
-        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1300, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
-        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 2700, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 1050, 100, 3000, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3000, 100, 4500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
         ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
     ],
     "beams": [
