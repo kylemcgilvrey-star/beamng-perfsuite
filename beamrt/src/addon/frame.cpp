@@ -314,7 +314,8 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     color_ = c.color;
     output_ = nullptr;
     rr_.frame();
-    if (since > 0.5) reset_ = true;
+    const char* why = reset_ ? "after a break" : nullptr;
+    if (since > 2) { reset_ = true; why = "no pictures for a while"; }   // a stutter isn't one: the next picture follows from the last
     ++fps_n_;
     if (now - fps_from_ > 1) { std::lock_guard<std::mutex> lock(m_); status_.fps = fps_n_ / (now - fps_from_); fps_from_ = now; fps_n_ = 0; }
 
@@ -340,7 +341,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
 
     ScenePacket scene;
     unsigned newest = 0;
-    if (link::age() > 1 || !link::packet(0, scene, &newest)) {
+    if (link::age() > 2.5 || !link::packet(0, scene, &newest)) {
         say("Waiting", "No camera from the game mod yet. Load a map, and check in the Mod Manager that BeamRT is active.");
         reset_ = true;
         return nullptr;
@@ -349,12 +350,9 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     if (scene.split()) { say("Off", "Split screen: ray tracing follows one camera, so it rests. DLSS and frame generation go on."); reset_ = true; return nullptr; }
     if (scene.hold()) { hold_until_ = now + 0.2; reset_ = true; return nullptr; }
 
-    // The camera that belongs to this picture is `lag_` packets old. Packets and pictures advance together, so the count
-    // goes on by one each frame; only a lasting difference from the newest packet corrects it.
-    const unsigned want = newest >= unsigned(lag_) ? newest - unsigned(lag_) : newest;
-    unsigned use = have_prev_ && !reset_ ? used_ + 1 : want;
-    if (use > newest || (use > want ? use - want : want - use) > 1) use = want;
-    if (!link::packet_number(use, scene)) { reset_ = true; return nullptr; }
+    // The camera that belongs to this picture is `lag_` packets old.
+    const unsigned use = clock_.next(newest, lag_, !have_prev_ || reset_);
+    if (!camera_packet(use, newest, scene)) { reset_ = true; return nullptr; }
 
     ID3D12Device* dev = nullptr;
     if (FAILED(c.list->GetDevice(IID_PPV_ARGS(&dev)))) return nullptr;
@@ -384,7 +382,6 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     in.cam.tan_y = std::tan(scene.fov * 0.5f);
     in.cam.tan_x = in.cam.tan_y * float(in.width) / float(in.height);
     in.prev = have_prev_ && !in.reset ? prev_ : in.cam;
-    if (length(in.cam.pos - in.prev.pos) > 20) { in.reset = true; in.prev = in.cam; }   // a jump, not a drive
     const bool inverted = c.flags < 0 || (c.flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted);
     const float near_z = scene.near_z, far_z = scene.far_z > near_z ? scene.far_z : 0;
     in.depth_map = DepthMap::from(near_z, far_z, inverted);
@@ -392,6 +389,17 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     if (sun_ >= 0 && scene.sun_known && scene.sun_elevation > 0.02f) { in.sun_dir = SunSolver::direction(scene.sun_azimuth, scene.sun_elevation, sun_); in.sun_ok = true; }
     const float sun = std::clamp(std::sin(scene.sun_elevation) * 5, 0.f, 1.f) * 3;
     in.sun_color = {sun, sun, sun};
+    if (const float d = length(in.cam.pos - in.prev.pos); d > 20 + 150 * float(std::min(since, 2.0))) { in.reset = true; in.prev = in.cam; why = "the camera jumped"; }   // not a drive
+    // The scenery and the sky seen so far stay valid through a stutter or a change of camera. Losing them changes the whole
+    // picture's brightness, so that is for a new map or a new time of day only.
+    const bool sun_jumped = in.sun_ok && length(sun_was_) > 0 && dot(sun_was_, in.sun_dir) < 0.9986f;   // 3 degrees
+    in.forget = now - drawn_at_ > 5 || sun_jumped;
+    if (in.sun_ok) sun_was_ = in.sun_dir;
+    if (in.forget) { in.reset = true; warm_ = 0; if (sun_jumped) why = "the time of day changed"; }
+    if (in.reset && ++restarts_ && now - restart_said_ > 10) {
+        info("the picture restarted (%s), %d time(s) since the last line", why ? why : "the game asked for it", restarts_);
+        restart_said_ = now; restarts_ = 0;
+    }
     in.scene = &scene;
     in.debug_view = view;
     const auto dd = desc_of(c.depth);
@@ -410,7 +418,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     std::string error;
     const auto denoise = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { return p.rr && rr_.evaluate(l, d, in.jitter_x, in.jitter_y, in.reset, inverted, in.cam, near_z, frame_ms); };
     ID3D12Resource* out = renderer_.record(c.list, in, p, governor_.step, denoise, set.show_noisy, error);
-    prev_ = in.cam; used_ = use; have_prev_ = true; reset_ = false;
+    prev_ = in.cam; have_prev_ = true; reset_ = false; drawn_at_ = now;
     if (++started_ == 120) DeleteFileW((folder_ + L"starting.flag").c_str());
     if (!error.empty()) { say("Off", error + ". The game draws as usual."); refuse(now); }
     else if (out) { say("Ray tracing"); if (tries_ && now - retry_at_ > 60) tries_ = 0; }
@@ -451,8 +459,29 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     status_.entry_feature = unsigned(std::max(c.feature, 0)); status_.frames = renderer_.frame();
     status_.calibration = !lag_known_ ? (stored_ ? "From the last session, checking" : "Drive a little: measuring motion and camera") : sun_ < 0 ? "Motion confirmed, looking for the sun's side (needs daylight and slopes or walls)" : "Confirmed";
     status_.buffers = std::string(b.normal && !b.judging ? "Normals from the game" : "Normals from depth") + (b.albedo ? ", albedo from the game" : ", albedo estimated") + (b.material ? ", roughness from the game" : ", roughness estimated");
+    if (warm_ < 2) { ++warm_; if (!view) out = nullptr; }   // nothing is known in the first picture, and it would be far too bright
     output_ = out;
     return out;
+}
+
+// A packet that isn't here yet is worth a moment. After that the camera goes on as it moved, instead of a frame without ray tracing.
+bool Frame::camera_packet(unsigned use, unsigned& newest, ScenePacket& out) {
+    if (use > newest && late_ < 3 && link::wait_for(use, 1.5)) newest = std::max(newest, use);
+    if (link::packet_number(use, out)) late_ = 0;
+    else {
+        ++late_; ++missed_;
+        ScenePacket a, b;
+        unsigned k = 1;
+        while (k <= 4 && !(use >= k && link::packet_number(use - k, b))) ++k;
+        if (k > 4) return link::packet(0, out);
+        out = use > k && link::packet_number(use - k - 1, a) ? carry_on(a, b, float(k)) : b;
+    }
+    const double now = seconds();
+    if (now - late_from_ > 60) {
+        if (missed_ > 0) info("%d camera packet(s) came late or not at all in the last minute", missed_);
+        late_from_ = now; missed_ = 0;
+    }
+    return true;
 }
 
 // Checks every assumption against what the GPU really saw, a few frames later.

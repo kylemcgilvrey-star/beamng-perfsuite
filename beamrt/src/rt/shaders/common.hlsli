@@ -101,14 +101,14 @@ float3 from_linear(float3 c) {
     return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1 / 2.4) - 0.055);
 }
 
-// ---- the sky, collected from the sky pixels seen so far. One extra row holds the average; w says whether a direction is known.
+// ---- the sky, collected from the sky pixels seen so far. One extra row holds the average; w says how well a direction is known, and the colour is multiplied by it.
 float3 sky(float3 d) {
     SRV2(float4, BRT_T_SKY);
     float4 s = t_BRT_T_SKY.SampleLevel(Linear, clamp((oct(d) * 0.5 + 0.5) * BRT_SKY, 0.5, BRT_SKY - 0.5) / float2(BRT_SKY, BRT_SKY + 1), 0);
     float4 mean = t_BRT_T_SKY.Load(int3(0, BRT_SKY, 0));
     float3 below = mean.rgb * 0.35;   // a direction never seen, below the horizon: ground lit by that sky
     float3 guess = lerp(below, mean.rgb, smoothstep(-0.1, 0.1, d.z));
-    return lerp(guess, s.rgb, saturate(s.a));
+    return guess * saturate(1 - s.a) + s.rgb;
 }
 // What the game's own ambient light and cube map are taken to be: the sky without anything in front of it.
 float3 game_ambient(float3 n) {

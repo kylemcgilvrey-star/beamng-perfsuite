@@ -1,6 +1,7 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
 // Usage: beamrt_selftest [output folder] [--warp] [--part 1..15]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
+#include "../../src/core/budget.hpp"
 #include <sstream>
 
 int main(int argc, char** argv) {
@@ -565,6 +566,75 @@ int main(int argc, char** argv) {
         }
         g.zoom = 1; g.sun = noon;
         g.day();
+    }
+    // --- 16. The brightness of the whole picture against the game's, frame by frame. Nothing about a drive may make it jump: not a restart
+    // of the picture (a stutter, another camera), not where the camera has looked so far, not a change of the ray time limit's step.
+    if (part(16)) {
+        const float3 noon = g.sun;
+        g.day(); g.glow = true; g.sun = normalize({0.45f, 0.63f, 0.63f});
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const Preset full = quality();
+        const auto shot = [&](const Preset& q, bool restart) {
+            g.draw();
+            FrameInputs in = g.inputs();
+            in.reset = restart;
+            std::string e;
+            if (!n.record(list, in, q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+            const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+            g.next();
+            // Places in shade in the lower half: no sky in it, and sunlight would hide what the rest does.
+            const float bright = mean(b, 0, 0.55f, 1, 1).y;
+            float x = 0, y = 1e-6f;
+            for (int v = b.h * 55 / 100; v < b.h; ++v) for (int u = 0; u < b.w; ++u) if (const float l = b.at(u, v)[1]; l < 0.6f * bright) { x += a.at(u, v)[1]; y += l; }
+            return x / y;
+        };
+        for (int k = 0; k < 72; ++k) { g.look(0.262f * float(k), {0, -2, 1.6f}, 0.15f); if (k == 0) g.prev = g.cam; step(n, full); }
+        const auto drive = [&](int k) { g.look(0.5f, {0, -2 + 0.05f * float(k), 1.6f}); };
+        drive(0); g.prev = g.cam;
+        float before = 0, worst = 0;
+        std::printf("      restart:");
+        for (int k = 0; k < 24; ++k) {
+            drive(k);
+            const float v = shot(full, k == 12);
+            if (k >= 6 && k < 12) before += v / 6;
+            if (k >= 12) worst = std::max(worst, std::fabs(v / before - 1));
+            if (k >= 6) std::printf(" %.3f", v);
+        }
+        std::printf("\n");
+        check(worst < 0.02f, "a restart of the picture keeps its brightness: change", worst, 0.02);
+        std::printf("      steps:");
+        SpeedGovernor s;
+        float level[5];
+        for (s.step = 0; s.step < 5; ++s.step) {
+            Preset q = full;
+            s.ease(q);
+            float sum = 0;
+            for (int k = 0; k < 10; ++k) { drive(24); const float v = shot(q, false); if (k >= 2) sum += v / 8; }
+            level[s.step] = sum;
+            std::printf(" %.3f", sum);
+        }
+        std::printf("\n");
+        check(*std::max_element(level, level + 5) / *std::min_element(level, level + 5) - 1 < 0.02f, "and so do the steps of the ray time limit: change", *std::max_element(level, level + 5) / *std::min_element(level, level + 5) - 1, 0.02);
+        n.release();
+        // A fresh start that has seen one side of the sky only, then turns: what is learned on the way must come in slowly.
+        if (!n.init(dev, error)) return 2;
+        std::printf("      turning:");
+        float last = 0, jump = 0;
+        for (int k = 0; k < 40; ++k) {   // 9 degrees a frame would be a different picture: the same view returns every second frame
+            const bool away = k % 2 == 1;
+            g.look(0.5f + (away ? 0.157f * float(k) : 0), {0, -2, 1.6f}, away ? 0.4f : 0);
+            g.prev = g.cam;
+            const float v = shot(full, false);
+            if (away) continue;
+            if (k >= 6) jump = std::max(jump, std::fabs(v / last - 1));
+            last = v;
+            std::printf(" %.3f", v);
+        }
+        std::printf("\n");
+        check(jump < 0.02f, "learning the sky never makes the picture jump: change from look to look", jump, 0.02);
+        n.release();
+        g.sun = noon; g.glow = false;
     }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);

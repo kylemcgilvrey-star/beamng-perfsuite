@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
     Game g;
     g.sign = -1;   // a game whose vectors point the other way
     ID3D12Resource* output = target(Game::W, Game::H, DXGI_FORMAT_R16G16B16A16_FLOAT);
-    int n = 100, flags = 0;
+    int n = 100, flags = 0, lose = 0;
     bool sending = true, restored = true;
     float t = 0;
     // One frame. The packet of the next frame's camera arrives before this frame is drawn: the mod runs ahead of the renderer.
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
         pose(g, t);
         t += dt;
         g.draw();
-        if (sending) link::feed(packet(++n, g, ahead, flags).c_str());
+        if (sending) { ++n; if (lose > 0) --lose; else link::feed(packet(n, g, ahead, flags).c_str()); }
         params->Set("Color", g.colour); params->Set("Depth", g.depth); params->Set("MotionVectors", g.motion); params->Set("Output", output);
         params->Set("MV.Scale.X", 1.f); params->Set("MV.Scale.Y", 1.f); params->Set("Jitter.Offset.X", g.jx); params->Set("Jitter.Offset.Y", g.jy); params->Set("Reset", 0);
         evaluate(list, sr, params, nullptr);
@@ -127,6 +127,15 @@ int main(int argc, char** argv) {
     const int before = count.rr;
     frame(false, true);
     check(count.rr == before + 1, "a second NVIDIA pass on the same picture doesn't trace again", count.rr - before, 1);
+
+    // Camera packets that come late or never: ray tracing goes on, with the camera where it would be
+    lose = 1;
+    const double lost = difference();
+    lose = 2;
+    frame(); const double lost2 = difference();
+    check(lost > 0.05 && lost2 > 0.05 && f.status().state == "Ray tracing", "a lost camera packet doesn't switch ray tracing off for a frame: change", std::min(lost, lost2), 0.05);
+    for (int i = 0; i < 12; ++i) frame();
+    check(f.status().camera_lag == 1, "and the count of packets is right afterwards", f.status().camera_lag, 1);
 
     // The F3 menu
     const auto ask = [&](const char* j) { link::post_request(j); frame(); };
