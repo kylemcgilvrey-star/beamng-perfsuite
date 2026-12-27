@@ -19,7 +19,8 @@ struct FrameInputs {
     uint32_t color_x = 0, color_y = 0, depth_x = 0, depth_y = 0, mv_x = 0, mv_y = 0, mv_width = 0, mv_height = 0;
     float jitter_x = 0, jitter_y = 0;
     float mv_scale_x = 1, mv_scale_y = 1;   // to pixels at render resolution, previous - current, y down
-    bool hdr = true, reset = false;
+    bool hdr = true, reset = false;   // reset: this picture doesn't follow from the last one
+    bool forget = false;              // another place or time of day: what is known of the scenery and the sky goes as well
     DepthMap depth_map;
     float sky_distance = 1e6f;
     Camera cam, prev;

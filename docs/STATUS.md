@@ -97,8 +97,9 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
-## New in 1.9.1 to 1.11.0, tested automatically only
+## New in 1.9.1 to 1.11.1, tested automatically only
 
+- BeamRT 0.4.6 (1.11.1, and in every version from 1.13.1; 1.12.0 and 1.13.0 don't have it): the user called 1.11.0 almost perfect but saw random brightness changes and flickering while driving. One cause was reproduced (self-test part 16): every restart of the picture threw away the sky and the scenery. Late camera packets are handled as well. Whether these are what the user saw isn't known; `beamrt.log` now says when and why the picture restarts.
 - 1.11.0 is 1.10.0 from the engine sound sessions (pull requests 1 to 3) plus the ray tracing work of 1.9.3 and BeamRT 0.4.5.
 - BeamRT 0.4.5: the user saw "LOD effects" with ray tracing. Shadows and light faded in at 15 to 30 m and 80 to 160 m; measured in the self-test (part 15) and moved out. Not confirmed in the game, and the cost isn't known.
 - BeamRT 0.4.4: the black rectangle on the ground around the car, reported from 1.9.2, was reproduced with an open-wheeled car (self-test part 14) and fixed. Which car the user drove isn't known.

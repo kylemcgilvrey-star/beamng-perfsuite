@@ -1,4 +1,5 @@
 // Unit tests for the platform-independent parts. Synthetic frames with a known answer; run anywhere.
+#include "../src/core/packet_clock.hpp"
 #include "../src/core/budget.hpp"
 #include "../src/core/conventions.hpp"
 #include "../src/core/gpu.hpp"
@@ -168,6 +169,22 @@ int main(int argc, char** argv) {
                 CHECK(got[4].vehicles == 0);
             }
         }
+    }
+    {   // which camera packet a picture belongs to, while packets come late, early or not at all
+        PacketClock c;
+        c.next(100, 1, true);
+        CHECK(c.used == 99);
+        CHECK(c.next(101, 1, false) == 100 && c.next(101, 1, false) == 101 && c.next(101, 1, false) == 102);   // two late ones: the count goes on
+        CHECK(c.next(104, 1, false) == 103 && c.next(107, 1, false) == 104);
+        for (unsigned i = 0; i < 40; ++i) c.next(108 + i, 1, false);
+        CHECK(c.used == 146);                             // a lasting difference is taken up
+        CHECK(c.next(300, 1, false) == 299);              // and a big one at once
+        ScenePacket a, b;
+        a.cam.pos = {0, 0, 1}; b.cam.pos = {0, 0.5f, 1};
+        for (Camera* k : {&a.cam, &b.cam}) { k->right = {1, 0, 0}; k->up = {0, 0, 1}; k->fwd = {0, 1, 0}; }
+        a.vehicles = b.vehicles = 1; a.vehicle[0].id = b.vehicle[0].id = 7; a.vehicle[0].centre = {0, 4, 0}; b.vehicle[0].centre = {0, 4.5f, 0};
+        const ScenePacket p = carry_on(a, b, 2);
+        CHECK(std::fabs(p.cam.pos.y - 1.5f) < 1e-5f && std::fabs(p.cam.right.x - 1) < 1e-5f && std::fabs(p.cam.up.z - 1) < 1e-5f && std::fabs(p.vehicle[0].centre.y - 5.5f) < 1e-5f);
     }
     {   // Time for the rays: down within seconds, up slowly, and ever more slowly when it doesn't last.
         SpeedGovernor g;

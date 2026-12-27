@@ -2,6 +2,7 @@
 // Decides once per frame whether and how BeamRT draws, and keeps what the overlay shows. No ReShade types in here.
 #include "../core/budget.hpp"
 #include "../core/gpu.hpp"
+#include "../core/packet_clock.hpp"
 #include "../core/preset.hpp"
 #include "buffers.h"
 #include "ngx.h"
@@ -99,7 +100,12 @@ private:
     SunSolver sun_solver_;
     double sun_check_ = 0;
     bool have_prev_ = false, reset_ = true;
-    unsigned used_ = 0;
+    PacketClock clock_;
+    int late_ = 0, missed_ = 0;   // packets missing in a row, and since the last line in the log
+    double late_from_ = 0, drawn_at_ = -1e9, restart_said_ = -1e9;
+    int restarts_ = 0, warm_ = 0;
+    float3 sun_was_{};
+    bool camera_packet(unsigned use, unsigned& newest, ScenePacket& out);
     Camera prev_;
     double last_ = 0, hold_until_ = 0, fps_from_ = 0;
     bool fg_was_ = false;
