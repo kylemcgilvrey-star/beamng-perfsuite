@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max }, a list of allowed values or the pattern a text has to match
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'wheel', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
@@ -61,6 +61,18 @@ local SCHEMA = {
     keep = { true }, -- a car stays as warm as it was left, over a reset and until the next time
     off = { true }, -- in free roam a car arrives with its engine off
     sound = { true }, -- recordings of starters, where a mod brings them
+  },
+  wheel = { -- force feedback, on top of the game's own settings. pfsWheel.lua in the cars reads the same names
+    enabled = { true },
+    tyres = { 1, min = 0, max = 3 }, -- the car's own forces
+    parkingOwn = { false },
+    parking = { 0.3, min = 0, max = 1.5 }, -- the strength while standing, next to that at speed
+    fullSpeed = { 5, min = 1, max = 60 }, -- km/h from which it is all there. 5 is the game's
+    limit = { 1, min = 0.1, max = 1 }, -- of the largest force
+    compress = { 0.9, min = 0.3, max = 1 }, -- where peaks start to be rounded off. 0.9 is the game's
+    light = { 0, min = 0, max = 1 }, -- lighter when the front tyres slide
+    engine = { 0, min = 0, max = 1 }, road = { 0, min = 0, max = 1 }, slide = { 0, min = 0, max = 1 }, abs = { 0, min = 0, max = 1 }, -- vibrations
+    cars = { '', match = '^[%w_%-%. |=]*$' }, -- models with a strength of their own: |etk800=1.20|pickup=0.80|
   },
 }
 M.SCHEMA = SCHEMA

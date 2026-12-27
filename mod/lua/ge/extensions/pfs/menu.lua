@@ -606,8 +606,127 @@ local function tabHelp()
   if b ~= nil then c.set('menu', 'keyFallback', b) end
 end
 
+-- ---------------------------------------------------------------- force feedback
+
+local wheelPage = 'main'
+-- The game's own settings of the wheel. { key, label, 'check' | min, max, step, format, shown times, hint }. One the game doesn't have isn't shown.
+local WHEEL = {
+  main = {
+    { 'isForceEnabled', 'Force feedback', 'check' },
+    { 'ffb.forceCoef', 'Strength', 0, 1000, 5, '%.0f', 1, 'The most important one. Turn it up until fast corners feel heavy, and down again when the wheel is at its limit too often' },
+    { 'ffb.smoothing', 'Smoothing', 0, 500, 5, '%.0f', 1, 'Higher is calmer and later, lower is sharper and rougher' },
+    { 'ffb.smoothing2automatic', 'Second smoothing set by the game', 'check' },
+    { 'ffb.smoothing2', 'Second smoothing', 0, 500, 5, '%.0f', 1 },
+    { 'ffb.softlockForce', 'Steering lock force', 0, 1, 0.05, '%.0f%%', 100, 'How hard the wheel stops where the car\'s steering ends' },
+    { 'ffb.gforceCoef', 'Side acceleration', 0, 1, 0.01, '%.0f%%', 100, 'Adds the pull of a corner to the wheel. Not something a real wheel does' },
+    { 'ffb.lowspeedCoef', 'Weaker while parked', 'check', 'Stops the wheel from shaking while the car stands' },
+    { 'isForceInverted', 'Turn the force around', 'check', 'Only when the wheel pulls away from the middle by itself' },
+    { 'ffb.responseCorrected', 'Use the wheel\'s response curve', 'check', 'Needs a curve measured for this wheel in the game\'s controls' },
+  },
+  steering = {
+    { 'angle', 'Rotation of the wheel', 0, 1800, 10, '%.0f degrees', 1, 'The same as in the wheel\'s own software' },
+    { 'linearity', 'Linearity', 0.2, 3, 0.05, '%.2f', 1, '1 is like a real car. Higher is calmer around the middle' },
+    { 'deadzoneResting', 'Dead zone in the middle', 0, 0.3, 0.005, '%.1f%%', 100 },
+    { 'deadzoneEnd', 'Dead zone at the ends', 0, 0.3, 0.005, '%.1f%%', 100 },
+    { 'isInverted', 'Steer the other way', 'check' },
+  },
+}
+local function wheelOwn(list)
+  local w = extensions.pfs_wheel
+  for _, o in ipairs(list) do
+    local key, v = o[1], w.get(o[1])
+    if o[3] == 'check' then
+      if type(v) == 'boolean' then
+        local on = check('whl' .. key, o[2], v, o[4])
+        if on ~= nil then w.set(key, on) end
+      end
+    elseif type(v) == 'number' and not (key == 'ffb.smoothing2' and w.get('ffb.smoothing2automatic') == true) then
+      -- A value beyond the slider stays what it is until it is moved.
+      local n = slider('whl' .. key, o[2], v * o[7], o[3] * o[7], math.max(o[4], v) * o[7], o[6], o[8])
+      if n then w.set(key, step(n / o[7], o[5])) end
+    end
+  end
+end
+
+-- The suite's own. { key, label, min, max, step, format, shown times, hint }
+local FEEL = {
+  { 'tyres', 'Force from the tyres', 0, 3, 0.05, '%.0f%%', 100, 'What the tyres and suspension do to the wheel, next to everything else' },
+  { 'light', 'Lighter when the front slides', 0, 1, 0.05, '%.0f%%', 100, 'Tells you with your hands that the front tyres let go' },
+  { 'compress', 'Round off peaks from', 0.3, 1, 0.05, '%.0f%%', 100, 'Of the limit. Lower keeps detail in hard corners and softens hits. The game uses 90%' },
+  { 'limit', 'Largest force', 0.1, 1, 0.05, '%.0f%%', 100, 'The wheel never pulls harder than this, also in a crash' },
+  { 'fullSpeed', 'Full strength from', 1, 60, 1, '%.0f km/h', 1, 'Below it the force fades to that of a parked car. The game uses 5' },
+}
+local EFFECTS = {
+  { 'road', 'Bumps and kerbs', 0, 1, 0.05, '%.0f%%', 100 }, { 'slide', 'Sliding front tyres', 0, 1, 0.05, '%.0f%%', 100 },
+  { 'abs', 'ABS', 0, 1, 0.05, '%.0f%%', 100 }, { 'engine', 'Engine', 0, 1, 0.05, '%.0f%%', 100, 'Strongest at idle' },
+}
+local function wheelFine(list)
+  local c = C()
+  for _, o in ipairs(list) do
+    local v = slider('whl' .. o[1], o[2], c.get('wheel', o[1]) * o[7], o[3] * o[7], o[4] * o[7], o[6], o[8])
+    if v then c.set('wheel', o[1], step(v / o[7], o[5])) end
+  end
+end
+
+local function wheelNow()
+  local w = extensions.pfs_wheel
+  if not w.info then muted('Get in a car to feel changes while you make them.') return end
+  if w.info.failed then text('The fine tuning stopped in this car and the game\'s own force feedback is back. Reload the car with Ctrl+R to try again.', BAD) return end
+  if not w.info.on then text('This car gets no force feedback right now. Is the wheel on, and is force feedback ticked below?', WARN) return end
+  local n = #w.graph
+  if n > 1 then
+    local buf = im.ArrayFloat(n)
+    for i = 1, n do buf[i - 1] = w.graph[i] end
+    im.PlotLines1('##whlgraph', buf, n, 0, nil, -1, 1, im.ImVec2(width(), 60 * C().get('menu', 'scale')))
+  end
+  local clip = w.clipping()
+  text(string.format('Force on the wheel: %.0f%% of what it can do. At its limit %.0f%% of the time.', math.abs(w.info.force) * 100, clip * 100), clip > 0.1 and WARN or MUTED)
+  if clip > 0.1 then text('It can\'t show more detail there. Turn Strength down, or raise it only in the wheel\'s own software.', WARN) end
+end
+
+local function tabWheel()
+  local c, w = C(), extensions.pfs_wheel
+  heading('Force feedback')
+  local name = w.name()
+  if not name then
+    text('No steering wheel found. Switch it on, and give it the steering in Options > Controls. Gamepads aren\'t set up here.', WARN)
+    return
+  end
+  muted(name)
+  wheelNow()
+  if w.lost then text('The game didn\'t keep the last change. Make it in Options > Controls instead.', WARN) end
+  local p = choice('whlpage', { { 'main', 'Main' }, { 'feel', 'Feel' }, { 'effects', 'Vibrations' }, { 'steering', 'Steering' } }, wheelPage)
+  if p then wheelPage = p end
+  if wheelPage == 'main' or wheelPage == 'steering' then
+    wheelOwn(WHEEL[wheelPage])
+    muted('These are the game\'s own settings for this wheel, the same as in Options > Controls. They count for every car.')
+    if w.canUndo() and im.Button('Back to how the wheel was before##whlundo') then say(w.undo() and 'The wheel is set as it was before you first changed it here.' or 'There is nothing to put back.') end
+    return
+  end
+  local on = check('whlon', 'Fine tuning', c.get('wheel', 'enabled'), 'Off leaves the wheel to the game\'s own settings, to compare')
+  if on ~= nil then c.set('wheel', 'enabled', on) end
+  if not c.get('wheel', 'enabled') then return end
+  if wheelPage == 'feel' then
+    wheelFine(FEEL)
+    local own = check('whlpark', 'Set the strength while parked', c.get('wheel', 'parkingOwn'), 'Off leaves it to the game')
+    if own ~= nil then c.set('wheel', 'parkingOwn', own) end
+    if c.get('wheel', 'parkingOwn') then wheelFine({ { 'parking', 'Strength while parked', 0, 1.5, 0.05, '%.0f%%', 100, 'Next to the strength at speed. High values can make the wheel shake' } }) end
+    local model = extensions.pfs_sound.model()
+    if model then
+      heading('This car')
+      local v = slider('whlcar', 'Force from the tyres in this car: ' .. model:gsub('%%', ''), w.trim(model) * 100, 20, 300, '%.0f%%', 'For cars that are much heavier or lighter to steer than the others')
+      if v then w.setTrim(model, step(v, 5) / 100) end
+    end
+  else
+    wheelFine(EFFECTS)
+    muted('Small forces the game doesn\'t give a wheel by itself. All are off at 0%. High Smoothing on the Main page dulls them.')
+  end
+  im.Spacing()
+  if im.Button('Fine tuning back to standard##whlreset') then w.reset(); say('The fine tuning is back to the game\'s own feel.') end
+end
+
 local TABS = { { 'dlss', 'DLSS', nil, tabDlss }, { 'rt', 'Ray tracing', nil, tabRt }, { 'warp', 'Frame Warp', nil, tabWarp }, { 'lod', 'LOD', nil, tabLod },
-  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'cold', 'Engine start', nil, tabCold }, { 'help', 'Help', nil, tabHelp } }
+  { 'overlay', 'Stats', nil, tabOverlay }, { 'sound', 'Sound', nil, tabSound }, { 'cold', 'Engine start', nil, tabCold }, { 'wheel', 'Wheel', nil, tabWheel }, { 'help', 'Help', nil, tabHelp } }
 M.TABS = TABS
 
 function M.render(dt)
@@ -631,7 +750,7 @@ function M.render(dt)
       im.SameLine(im.GetWindowWidth() - 78 * scale)
       if im.Button('Close##pfsclose') then open = false end
       local tab = C().get('menu', 'tab')
-      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3], TABS[4] }, tab), choice('tabs2', { TABS[5], TABS[6], TABS[7], TABS[8] }, tab)
+      local p, q = choice('tabs', { TABS[1], TABS[2], TABS[3], TABS[4] }, tab), choice('tabs2', { TABS[5], TABS[6], TABS[7], TABS[8], TABS[9] }, tab)
       p = p or q
       if p then C().set('menu', 'tab', p); tab = p end
       for _, t in ipairs(TABS) do if t[1] == tab then t[4]() end end

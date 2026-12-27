@@ -1,8 +1,9 @@
-Engine sounds, engines to build up, and realistic engine starts. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Force feedback tuning while you drive, engine sounds, engines to build up, and realistic engine starts. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
 
+- **Force feedback:** press F3 and pick Wheel. Strength, smoothing, steering lock and rotation change while you drive, with a graph that shows when the wheel is at its limit. New fine tuning for the tyres' force, parking, sliding and single cars, and vibrations for bumps, ABS and the engine
 - **Sounds:** five engine sounds with pops and bangs, or make your own. Put them in the game from the hub, then press F3 in a car and tick *Use it in this car* under Sound. All other cars keep their own sound
 - **Engines:** five engines with upgrades for the game's petrol cars, one for each sound. The hub makes them from your own game; pick one under Engine in the parts selector
 - **Engine starts:** how an engine starts depends on its size, fuel system and temperature, the battery and how long it stood. Under Engine start in F3, where it can be switched off

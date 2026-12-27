@@ -180,7 +180,7 @@ namespace PerfSuite.Setup
         // ---------------------------------------------------------------- the list
 
         public static Option Find(string id) => All.First(o => o.Id == id);
-        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Sound", "Advanced" };
+        public static readonly string[] Pages = { "Ray tracing", "DLSS", "Frame Warp", "Detail", "Overlay", "Sound", "Wheel", "Advanced" };
         public static readonly List<Option> All = Make();
 
         static List<Option> Make()
@@ -294,6 +294,20 @@ namespace PerfSuite.Setup
             Slide("sound.pops", "Pops and bangs, how many", 0, 1, 0.05, "%", "Off the pedal, on upshifts and at the limiter", "0.8", 100);
             Slide("sound.bangs", "Pops and bangs, how loud", 0, 2, 0.05, "%", "", "1", 100);
             Check("sound.diesel", "Diesels too", "false");
+            In("Wheel", "Force feedback", "suite");
+            Check("wheel.enabled", "Fine tuning", "true", "Strength, smoothing and the rest of the game's own wheel settings are in the game: press F3 and pick Wheel");
+            Slide("wheel.tyres", "Force from the tyres", 0, 3, 0.05, "%", "What the tyres and suspension do to the wheel, next to everything else", "1", 100);
+            Slide("wheel.light", "Lighter when the front slides", 0, 1, 0.05, "%", "", "0", 100);
+            Slide("wheel.compress", "Round off peaks from", 0.3, 1, 0.05, "%", "Of the limit. Lower keeps detail in hard corners and softens hits", "0.9", 100);
+            Slide("wheel.limit", "Largest force", 0.1, 1, 0.05, "%", "The wheel never pulls harder than this, also in a crash", "1", 100);
+            Slide("wheel.fullSpeed", "Full strength from", 1, 60, 1, " km/h", "Below it the force fades to that of a parked car", "5");
+            Check("wheel.parkingOwn", "Set the strength while parked", "false", "Off leaves it to the game");
+            Slide("wheel.parking", "Strength while parked", 0, 1.5, 0.05, "%", "", "0.3", 100);
+            In("Wheel", "Vibrations", "suite");
+            Slide("wheel.road", "Bumps and kerbs", 0, 1, 0.05, "%", "", "0", 100);
+            Slide("wheel.slide", "Sliding front tyres", 0, 1, 0.05, "%", "", "0", 100);
+            Slide("wheel.abs", "ABS", 0, 1, 0.05, "%", "", "0", 100);
+            Slide("wheel.engine", "Engine", 0, 1, 0.05, "%", "Strongest at idle", "0", 100);
             In("Advanced", "Updates", "suite");
             Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the game starts and installs it after you close the game");
             In("Advanced", "Ray tracing", "ray");

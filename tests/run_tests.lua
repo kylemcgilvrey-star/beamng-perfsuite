@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'wheel', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -416,6 +416,45 @@ do
   extensions.pfs_cold = pfs_cold be, core_gamestate, core_environment = nil, nil, old
 end
 
+-- force feedback
+do
+  local REQ, told, steer = 0, {}, nil
+  local function wheel() return { devname = 'wheel0', contents = { name = 'Test wheel', vidpid = 'abc', devicetype = 'wheel', bindings = { { action = 'accelerate', control = 'yaxis' },
+    { action = 'steering', control = 'xaxis', angle = 900, linearity = 1, isForceEnabled = true, isInverted = false, ffb = { forceCoef = 200, smoothing = 150, lowspeedCoef = false } } } } } end
+  local keeps, last = true, nil
+  core_input_bindings = { assignedPlayers = { wheel0 = 0, xinput0 = 0 }, bindings = { { devname = 'xinput0', contents = { bindings = { { action = 'steering', control = 'thumblx', isForceEnabled = true, ffb = {} } } } } },
+    saveBindingsToDisk = function(d) REQ = REQ + 1 last = d if keeps then core_input_bindings.bindings[2].contents = json.decode(json.encode(d)) end end }
+  local car = { getJBeamFilename = function() return 'etk800' end, queueLuaCommand = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local oldBe = be
+  be = { getPlayerVehicle = function() return car end, queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local function sent_(p) for _, s in ipairs(told) do if s:find(p, 1, true) then return true end end return false end
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'wheel') draw()
+  check(said('No steering wheel found'), 'a gamepad is no wheel')
+  core_input_bindings.bindings[2] = wheel()
+  draw() check(said('Test wheel') and pfs_wheel.get('ffb.forceCoef') == 200 and pfs_wheel.get('ffb.softlockForce') == 0.5 and pfs_wheel.get('ffb.smoothing2') == nil, 'the wheel and its settings are found')
+  im_mouse = true slides['whlffb.forceCoef'] = 312 draw()
+  run(1) check(REQ == 0 and sent_('w.try({ forceCoef = 310.0000 })'), 'the car feels a slider while it moves')
+  im_mouse = false run(1)
+  steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(REQ == 1 and steer.ffb.forceCoef == 310 and steer.ffb.smoothing == 150 and steer.angle == 900 and #last.bindings == 2, 'the game saves it once it is let go, with everything else as it was')
+  check(files[pfs_wheel.FILE].abc.ffb.forceCoef == 200, 'what it was before is kept')
+  checks_['Weaker while parked'] = true draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].ffb.lowspeedCoef == true, 'a tick box')
+  clicks['Back to how the wheel was before'] = true draw() run(1)
+  steer = core_input_bindings.bindings[2].contents.bindings[2] check(steer.ffb.forceCoef == 200 and steer.ffb.lowspeedCoef == false and steer.control == 'xaxis', 'and comes back')
+  keeps = false slides['whlffb.smoothing'] = 60 draw() run(5) draw() check(pfs_wheel.lost and said('didn\'t keep') and pfs_wheel.get('ffb.smoothing') == 150, 'a change the game refuses is said') keeps = true
+  clicks.Steering = true draw() slides.whlangle = 540 draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].angle == 540 and not pfs_wheel.lost, 'the rotation')
+  told = {} clicks.Feel = true draw() slides.whltyres = 121 draw() check(near(pfs_core.get('wheel', 'tyres'), 1.2) and sent_('tyres = 1.2000'), 'fine tuning reaches the cars at once')
+  slides.whlcar = 80 draw() check(pfs_core.get('wheel', 'cars') == '|etk800=0.80|' and pfs_wheel.trim('etk800') == 0.8 and pfs_wheel.trim('etk') == 1, 'a strength for one car')
+  pfs_wheel.setTrim('my-car.2', 1.5) check(pfs_wheel.trim('my-car.2') == 1.5 and pfs_wheel.trim('etk800') == 0.8, 'and another') pfs_wheel.setTrim('my-car.2', 1)
+  clicks.Vibrations = true draw() slides.whlroad = 50 draw() check(near(pfs_core.get('wheel', 'road'), 0.5), 'vibrations')
+  for _ = 1, 100 do pfs_wheel.told(7, { on = true, failed = false, force = 0.9, peak = 1, full = 0.5 }) end
+  clicks.Main = true draw() check(said('Turn Strength down') and #pfs_wheel.graph <= 120, 'the limit is explained')
+  pfs_wheel.told(7, { on = false, force = 0 }) draw() check(said('no force feedback right now'), 'a car without it is named')
+  clicks.Feel = true draw() clicks['Fine tuning back to standard'] = true draw() check(pfs_core.get('wheel', 'tyres') == 1 and pfs_core.get('wheel', 'cars') == '', 'back to standard')
+  clicks.Main = true draw() told = {} pfs_menu.setOpen(false) run(1) check(#told == 0 and pfs_wheel.info == nil, 'nothing is asked while the menu is closed')
+  be, core_input_bindings = oldBe, nil
+end
+
 -- keys and menu
 pfs_menu.setOpen(false) run(1)
 im_f3 = true pfs_main.onUpdate(0.05, 0.05, 0.05) pfs_main.toggleMenu('key') im_f3 = false
@@ -440,7 +479,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 13, 'all thirteen parts are loaded')
+check(count == 14, 'all fourteen parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'

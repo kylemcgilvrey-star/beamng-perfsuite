@@ -77,6 +77,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Has run in the game on the user's PC: a warm 3.0L six caught after 0.8 s, a 1.2L four that had stood for 12 hours at -19 degrees after 2.8 s, without an error in the log.
 - To check in the game: the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
 
+## Force feedback, new in 1.12.0, tested automatically only
+
+- `mod/lua/ge/extensions/pfs/wheel.lua` changes the game's own settings on the wheel's steering axis through `core_input_bindings.saveBindingsToDisk`, the way the game's Options do. While a slider moves the car gets the value through `hydros.setFFBConfig`. How the axis was before the first change is kept in `settings/perfsuite/wheel.json`.
+- `mod/lua/vehicle/extensions/auto/pfsWheel.lua` scales the fields of the game's `hydros` module (`wheelPowerSteeringCoef`, `wheelFFBForceCoefLowSpeed`, `ffbSpeedFast`, `wheelFFBForceLimit`, `wheelFFBForceCompressionCoef`) and adds vibrations with `hydros.setExternalForce`. At the standard settings it changes nothing. After an error the game's own values are back.
+- The names come from a published reference of the Lua of BeamNG 0.41.0.0 (github.com/Tim0219800/beamng-lua-atlas), not from the game's files. A setting that the game doesn't store under the expected name isn't shown. To check: `smoothing2`, `smoothing2automatic`, `lowspeedCoef`, `responseCorrected`, `isForceInverted`. Update rate, update type and the response curve itself are not in the menu yet.
+- To check in the game: which way bumps pull, how strong the vibrations feel, and how short the pause is when the game reads its controls again after a change.
+
 ## New in 1.9.1 to 1.11.0, tested automatically only
 
 - 1.11.0 is 1.10.0 from the engine sound sessions (pull requests 1 to 3) plus the ray tracing work of 1.9.3 and BeamRT 0.4.5.
