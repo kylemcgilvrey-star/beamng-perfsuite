@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6
+
+- Brightness holds still while driving. After every stutter of more than half a second, and whenever the game restarted its picture, BeamRT forgot the sky and the scenery seen so far: places in shade flashed 36% brighter for a frame and settled at another brightness (measured in the self-test, part 16; now under 1%). They are kept now, except for a new map or a jump in the time of day.
+- Sky seen for the first time comes in over a third of a second.
+- A camera packet that comes late or not at all no longer switches ray tracing off for a frame or uses an old camera: BeamRT waits up to 1.5 ms, then goes on as the camera moved. Files are read and written on a thread of their own, so a virus scanner can't hold the camera up.
+- Short of video memory: the last step no longer halves the range of remembered scenery. It saved no memory and changed the reflections.
+- The log says when and why the picture restarted, and how many camera packets came late.
+- Tested automatically only.
+
 ## 0.4.5
 
 - Looks the same farther away. Contact shadows from the sun faded out at 15 to 30 m on a flat road (since 0.4.3), and traced light between 80 and 160 m, so both came into view while driving up to things. Contact shadows now reach well over 100 m where the ground is seen at an angle, fade slowly between about 20 and 65 m on a flat road, and get longer with distance; traced light reaches 240 m in full and ends at 480 m (Quality), with slower changes in between. Other presets grew as well.

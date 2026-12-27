@@ -1,5 +1,5 @@
 #pragma once
-// Keeps the card out of system memory: gives up GI resolution first, then world cache range. Never the car's reflections.
+// Keeps the card out of system memory: gives up GI resolution first, then how often the world's discs are rebuilt. Never the car's reflections.
 #include "preset.hpp"
 #include <algorithm>
 #include <string>
@@ -8,7 +8,7 @@ namespace brt {
 
 struct Governor {
     double budget_mb = 10240;
-    int step = 0;           // 0 full, 1 to 2: GI scale one or two steps down, 3: the cache range is halved as well
+    int step = 0;           // 0 full, 1 to 2: GI scale one or two steps down, 3: fewer rebuilds of the world's discs as well
     double over = 0, under = 0;
 
     // Returns true when `step` changed.

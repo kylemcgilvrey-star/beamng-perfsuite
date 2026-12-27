@@ -374,7 +374,7 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
         veh_id_[best] = in.scene->vehicle[i].id;
         clear |= 1u << best;
     }
-    if (in.scene->vehicles > 0 && place[0] > 0 && !in.reset) {   // the player changed cars
+    if (in.scene->vehicles > 0 && place[0] > 0 && !in.forget) {   // the player changed cars
         std::swap(veh_id_[0], veh_id_[place[0]]);
         std::swap(veh_seen_[0], veh_seen_[place[0]]);
         clear |= 1u | 1u << place[0];
@@ -467,16 +467,16 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!make_targets(in, p.mesh_step, error)) return nullptr;
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;
     std::swap(tex_[BRT_T_LIGHT_NEW], tex_[BRT_T_LIGHT_OLD]);
-    if (in.reset || first_) light_scale_ = 0;
+    if (in.reset || in.forget || first_) light_scale_ = 0;
 
     FrameConstants& c = constants_;
     c = {};
-    const bool world = !world_built_ || in.reset || frame_ % uint64_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)) == 0;
+    const bool world = !world_built_ || in.forget || frame_ % uint64_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)) == 0;
     const bool judging = in.judge != NormalCode::none;
     const bool normals = in.normal && !judging && in.normal_code != NormalCode::none;
     c.size = {in.width, in.height, uint32_t(frame_),
               (in.hdr ? BRT_F_HDR : 0) | (p.reflections ? BRT_F_REFLECT : 0) | (p.gi ? BRT_F_GI : 0) | (p.sun_shadows && in.sun_ok ? BRT_F_SUN : 0) |
-                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.reset || first_ ? BRT_F_RESET : 0)};
+                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.forget || first_ ? BRT_F_RESET : 0)};
     c.bases = {in.color_x, in.color_y, in.depth_x, in.depth_y};
     c.mv_info = {in.mv_x, in.mv_y, in.mv_width ? in.mv_width : in.width, in.mv_height ? in.mv_height : in.height};
     c.jitter = {in.jitter_x, in.jitter_y, in.mv_scale_x, in.mv_scale_y};
@@ -491,7 +491,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     c.rays = {uint32_t(p.gi_rays), uint32_t(std::max(p.gi_rays, p.gi_dark_rays)), light_scale_, uint32_t(p.sun_shadow_reach * 1000)};
     light_scale_ = p.gi ? gi_scale : 0;
     c.ranges = {p.reflection_range, p.gi_range, p.second_bounce_range, p.sun_shadow_range};
-    c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, gi_step >= 3 ? p.cache_range * 0.5f : p.cache_range};
+    c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, p.cache_range};
     c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
     c.buffers = {normals ? uint32_t(in.normal_code) : 0, in.albedo ? 1u : 0u, in.material ? uint32_t(in.roughness_channel) : 0, in.material ? uint32_t(in.metal_channel) : 0};
     const uint32_t clear = assign_vehicles(in, c);
@@ -530,10 +530,10 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     run(l, kMeshIndices, (mx + 7) / 8, (my + 7) / 8);
     run(l, kMeshFray, (gx + 7) / 8, (gy + 7) / 8);
     // A fresh buffer holds anything, so the first pass over it only clears.
-    if (!first_ && !in.reset) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
+    if (!first_ && !in.forget) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
     uav({BRT_T_SKY, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT, BRT_B_AABB});
     run(l, kSkyAverage, 1, 1);
-    if (world || in.reset || first_) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
+    if (world || in.forget || first_) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
     else run(l, kCacheMaintain, (BRT_SLOTS - BRT_WORLD_SLOTS + 63) / 64, 1, clear, BRT_WORLD_SLOTS);
     build(l, world, clear);
     world_built_ = true;
