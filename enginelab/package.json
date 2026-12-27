@@ -1,0 +1,24 @@
+{
+  "name": "engine-lab",
+  "productName": "Engine Lab",
+  "version": "1.0.0",
+  "description": "Build, tune and hear engines in 3D, and take them to BeamNG.drive",
+  "author": "kylemcgilvrey-star",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && electron .",
+    "test": "node --test --test-concurrency=4 test/",
+    "dist": "npm run build && electron-builder --win --publish never"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.2",
+    "three": "0.188.0"
+  }
+}
