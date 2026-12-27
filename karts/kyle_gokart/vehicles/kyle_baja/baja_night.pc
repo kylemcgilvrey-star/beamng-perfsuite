@@ -1,0 +1,53 @@
+{
+  "format": 2,
+  "mainPartName": "kyle_baja",
+  "model": "kyle_baja",
+  "paints": [
+    {
+      "baseColor": [
+        0.112,
+        0.112,
+        0.118,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.35
+    },
+    {
+      "baseColor": [
+        0.955,
+        0.767,
+        0.1,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.32
+    },
+    {
+      "baseColor": [
+        0.16,
+        0.16,
+        0.168,
+        2
+      ],
+      "clearcoat": 0.2,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.5
+    }
+  ],
+  "parts": {
+    "kyle_baja_coilover_F": "kyle_baja_coilover_F_yellow",
+    "kyle_baja_coilover_R": "kyle_baja_coilover_R_yellow",
+    "kyle_baja_wheel_F": "kyle_baja_wheel_F_black",
+    "kyle_baja_wheel_R": "kyle_baja_wheel_R_black",
+    "kyle_baja_tire_F": "kyle_baja_tire_F_trail",
+    "kyle_baja_tire_R": "kyle_baja_tire_R_trail",
+    "kyle_baja_lightbar": "kyle_baja_lightbar"
+  },
+  "vars": {}
+}

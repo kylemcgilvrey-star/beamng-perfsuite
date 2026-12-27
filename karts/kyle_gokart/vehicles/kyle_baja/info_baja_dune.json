@@ -1,0 +1,24 @@
+{
+  "Configuration": "Baja - Dune Turbo",
+  "Config Type": "Custom",
+  "Description": "The Baja kart set up for sand: turbo, governor removed, billet rods, heavy duty clutch, sequential 3-speed, open header and paddle tires.",
+  "Drivetrain": "RWD",
+  "Transmission": "3-Speed Sequential",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "Propulsion": "ICE",
+  "Power": 70,
+  "PowerPeakRPM": "4600",
+  "Torque": 124,
+  "TorquePeakRPM": "2900",
+  "Top Speed": 33.3,
+  "Weight": 367,
+  "Value": 12500,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Baja - Dune Turbo",
+    "paint1": "Toxic Green",
+    "paint2": "Flat Black",
+    "paint3": "Seat Black"
+  }
+}

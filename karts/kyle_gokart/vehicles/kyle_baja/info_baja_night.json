@@ -1,0 +1,24 @@
+{
+  "Configuration": "Baja - Night Runner",
+  "Config Type": "Factory",
+  "Description": "The big one: 11 feet long, a 35 hp 993cc V-twin behind the seats, a 3-speed transmission with reverse, long travel suspension and disc brakes on all four wheels. Roof lights, black frame and yellow springs.",
+  "Drivetrain": "RWD",
+  "Transmission": "3-Speed Manual",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 35,
+  "PowerPeakRPM": "3600",
+  "Torque": 76,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 27.2,
+  "Weight": 367,
+  "Value": 8200,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Baja - Night Runner",
+    "paint1": "Gloss Black",
+    "paint2": "Sunburst Yellow",
+    "paint3": "Seat Black"
+  }
+}

@@ -2,6 +2,6 @@
   "name": "Two-Seat Gokart",
   "about": "Home-built two-seat off-road gokarts with welded tube frames, double wishbone front suspension, a rear swingarm and a small pull-start engine.",
   "author": "Kyle",
-  "version": "15.0",
-  "notes": "- New: roll the kart, hop out and push it back onto its wheels with the button you use to get in and out (F on the keyboard)"
+  "version": "17.0",
+  "notes": "- Steering is much stronger: tie rods, rack and front arms hold up in hits that used to bend or snap them\n- Roll cage and frame bend and dent in finer, more local detail\n- New Baja Kart: 35 hp V-twin, 3-speed, about 11 ft long\n- Models load ready-made, so karts can't turn invisible after a parts change"
 }
