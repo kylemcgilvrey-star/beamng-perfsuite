@@ -1,0 +1,24 @@
+{
+  "Configuration": "Baja - Barn Find",
+  "Config Type": "Factory",
+  "Description": "The Baja kart after a few winters outside: orange paint worn through to the bare steel. Everything still works.",
+  "Drivetrain": "RWD",
+  "Transmission": "3-Speed Manual",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "Propulsion": "ICE",
+  "Power": 35,
+  "PowerPeakRPM": "3600",
+  "Torque": 76,
+  "TorquePeakRPM": "2500",
+  "Top Speed": 27.2,
+  "Weight": 367,
+  "Value": 4500,
+  "Population": 100,
+  "defaultMultiPaintSetup": {
+    "name": "Baja - Barn Find",
+    "paint1": "Rusty Orange",
+    "paint2": "Rusty Orange",
+    "paint3": "Seat Black"
+  }
+}

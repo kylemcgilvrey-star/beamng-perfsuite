@@ -1,0 +1,221 @@
+{
+"kyle_baja_steering": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Rack and Pinion Steering",
+        "value": 180
+    },
+    "slotType": "kyle_baja_steering",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_steerarms", ["kyle_baja_steerarms"], [], "kyle_baja_steerarms_neg", "Steering Arms", {"coreSlot": true}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rackbar", ["kyle_baja_steeringrack", "kyle_baja_column"], []]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$toe_F", "range", "", "Wheel Alignment", 1.0, 0.97, 1.03, "Toe Adjust", "Shorter tie rods point the front wheels inward, longer ones outward", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_steerlock", "range", "deg", "Chassis", 180, 120, 360, "Steering Wheel Lock", "Steering wheel rotation to each side", {"stepDis": 10}],
+        ["$kg_steerangle", "range", "", "Chassis", 1, 0.5, 1, "Steering Angle", "How far the front wheels turn at full lock", {"minDis": 50, "maxDis": 100}]
+    ],
+    "props": [
+        ["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],
+        ["steering", "kyle_baja_steeringwheel", "sc1", "sc1r", "sc2", {"x": 0, "y": 0, "z": 180}, {"x": 0, "y": 0, "z": 1}, {"x": 0, "y": 0, "z": 0}, -1000, 1000, 0, 1, {"baseTranslation": {"x": 0, "y": 0.9621, "z": 0}}]
+    ],
+    "rails": {
+        "kg_rack": {"links:": ["st2l", "st2r"], "broken:": [], "looped": false, "capped": true}
+    },
+    "slidenodes": [
+        ["id:", "railName", "attached", "fixToRail", "tolerance", "spring", "strength", "capStrength"],
+        ["st1l", "kg_rack", true, true, 0.0, 900000, "FLT_MAX", "FLT_MAX"],
+        ["st1r", "kg_rack", true, true, 0.0, 900000, "FLT_MAX", "FLT_MAX"]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 2200000.0, "beamDamp": 120.0},
+        {"beamDeform": 25600.0, "beamStrength": 64000.0},
+        ["st1l", "st1r"],
+        {"beamSpring": 2200000.0, "beamDamp": 130.0},
+        {"beamDeform": 14400.0, "beamStrength": 41600.0},
+        {"beamPrecompression": "$toe_F", "beamPrecompressionTime": 0.5},
+        ["st1l", "fh3l", {"name": "tierod_FL"}],
+        ["st1r", "fh3r", {"name": "tierod_FR"}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamType": "|BOUNDED", "beamSpring": 0.0, "beamDamp": 45.0, "beamLimitSpring": 0.0, "beamLimitDamp": 0.0, "beamDeform": 32000.0, "beamStrength": 64000.0},
+        ["fh4l", "i1l", {"dampCutoffHz": 500}],
+        ["fh4r", "i1r", {"dampCutoffHz": 500}],
+        ["fh3l", "i2l", {"dampCutoffHz": 500}],
+        ["fh3r", "i2r", {"dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ],
+    "hydros": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamSpring": 700000.0, "beamDamp": 60.0, "beamDeform": "FLT_MAX", "beamStrength": 64000.0},
+        ["st2r", "st1l", {"factor": "$=-0.088*$kg_steerangle", "steeringWheelLock": "$kg_steerlock", "inRate": 1.6, "outRate": 1.6}],
+        ["st2l", "st1r", {"factor": "$=0.088*$kg_steerangle", "steeringWheelLock": "$kg_steerlock", "inRate": 1.6, "outRate": 1.6}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ],
+    "input": {
+        "FFBcoef": "$=$ffbstrength*2.0"
+    }
+},
+"kyle_baja_steerarms_neg": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_baja_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tierod_neg_L", ["kyle_baja_tierod_FL", "kyle_baja_rackslide", "kyle_baja_hub_FL", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_tierod_neg_R", ["kyle_baja_tierod_FR", "kyle_baja_rackslide", "kyle_baja_hub_FR", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_steerarm_neg_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_steerarm_neg_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_baja_rackslide"},
+        {"nodeWeight": 2.4},
+        ["st1l", 0.2677, -1.065, 0.645],
+        ["st1r", -0.2677, -1.065, 0.645],
+        {"collision": true},
+        {"nodeWeight": 2.04},
+        ["fh3l", 0.515, -1.075, 0.5571, {"group": ["kyle_baja_tierod_FL", "kyle_baja_hub_FL"]}],
+        ["fh3r", -0.515, -1.075, 0.5571, {"group": ["kyle_baja_tierod_FR", "kyle_baja_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_baja_steerarms_neg_mild": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Mild Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_baja_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tierod_neg_mild_L", ["kyle_baja_tierod_FL", "kyle_baja_rackslide", "kyle_baja_hub_FL", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_tierod_neg_mild_R", ["kyle_baja_tierod_FR", "kyle_baja_rackslide", "kyle_baja_hub_FR", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_steerarm_neg_mild_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_steerarm_neg_mild_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_baja_rackslide"},
+        {"nodeWeight": 2.4},
+        ["st1l", 0.2856, -1.065, 0.645],
+        ["st1r", -0.2856, -1.065, 0.645],
+        {"collision": true},
+        {"nodeWeight": 2.04},
+        ["fh3l", 0.535, -1.075, 0.5566, {"group": ["kyle_baja_tierod_FL", "kyle_baja_hub_FL"]}],
+        ["fh3r", -0.535, -1.075, 0.5566, {"group": ["kyle_baja_tierod_FR", "kyle_baja_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_baja_steerarms_neg_strong": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Strong Negative Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_baja_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tierod_neg_strong_L", ["kyle_baja_tierod_FL", "kyle_baja_rackslide", "kyle_baja_hub_FL", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_tierod_neg_strong_R", ["kyle_baja_tierod_FR", "kyle_baja_rackslide", "kyle_baja_hub_FR", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_steerarm_neg_strong_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_steerarm_neg_strong_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_baja_rackslide"},
+        {"nodeWeight": 2.4},
+        ["st1l", 0.2497, -1.065, 0.645],
+        ["st1r", -0.2497, -1.065, 0.645],
+        {"collision": true},
+        {"nodeWeight": 2.04},
+        ["fh3l", 0.495, -1.075, 0.5575, {"group": ["kyle_baja_tierod_FL", "kyle_baja_hub_FL"]}],
+        ["fh3r", -0.495, -1.075, 0.5575, {"group": ["kyle_baja_tierod_FR", "kyle_baja_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_baja_steerarms_parallel": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Parallel Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_baja_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tierod_parallel_L", ["kyle_baja_tierod_FL", "kyle_baja_rackslide", "kyle_baja_hub_FL", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_tierod_parallel_R", ["kyle_baja_tierod_FR", "kyle_baja_rackslide", "kyle_baja_hub_FR", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_steerarm_parallel_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_steerarm_parallel_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_baja_rackslide"},
+        {"nodeWeight": 2.4},
+        ["st1l", 0.3035, -1.065, 0.645],
+        ["st1r", -0.3035, -1.065, 0.645],
+        {"collision": true},
+        {"nodeWeight": 2.04},
+        ["fh3l", 0.555, -1.075, 0.5562, {"group": ["kyle_baja_tierod_FL", "kyle_baja_hub_FL"]}],
+        ["fh3r", -0.555, -1.075, 0.5562, {"group": ["kyle_baja_tierod_FR", "kyle_baja_hub_FR"]}],
+        {"group": ""}
+    ]
+},
+"kyle_baja_steerarms_pos": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Positive Ackermann Steering Arms",
+        "value": 60
+    },
+    "slotType": "kyle_baja_steerarms",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tierod_pos_L", ["kyle_baja_tierod_FL", "kyle_baja_rackslide", "kyle_baja_hub_FL", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_tierod_pos_R", ["kyle_baja_tierod_FR", "kyle_baja_rackslide", "kyle_baja_hub_FR", "kyle_baja_column", "kyle_baja_steeringrack"], []],
+        ["kyle_baja_steerarm_pos_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_steerarm_pos_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"selfCollision": false},
+        {"collision": false},
+        {"group": "kyle_baja_rackslide"},
+        {"nodeWeight": 2.4},
+        ["st1l", 0.3304, -1.065, 0.645],
+        ["st1r", -0.3304, -1.065, 0.645],
+        {"collision": true},
+        {"nodeWeight": 2.04},
+        ["fh3l", 0.585, -1.075, 0.5555, {"group": ["kyle_baja_tierod_FL", "kyle_baja_hub_FL"]}],
+        ["fh3r", -0.585, -1.075, 0.5555, {"group": ["kyle_baja_tierod_FR", "kyle_baja_hub_FR"]}],
+        {"group": ""}
+    ]
+}
+}

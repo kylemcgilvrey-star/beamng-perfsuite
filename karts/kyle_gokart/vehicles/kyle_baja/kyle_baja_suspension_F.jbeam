@@ -1,0 +1,497 @@
+{
+"kyle_baja_suspension_F": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Double Wishbone Front Suspension",
+        "value": 420
+    },
+    "slotType": "kyle_baja_suspension_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_coilover_F", ["kyle_baja_coilover_F"], [], "kyle_baja_coilover_F", "Front Coilovers"],
+        ["kyle_baja_brake_F", ["kyle_baja_brake_F"], [], "kyle_baja_brake_F", "Front Brakes"],
+        ["kyle_baja_wheel_F", ["kyle_baja_wheel_F"], [], "kyle_baja_wheel_F_silver", "Front Wheels"],
+        ["kyle_baja_wheeldata_F", ["kyle_baja_wheeldata_F"], [], "kyle_baja_wheeldata_F", "Front Spindles", {"coreSlot": true}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_upperarm_L", ["kyle_baja_upperarm_FL", "kyle_baja_mounts"], []],
+        ["kyle_baja_lowerarm_L", ["kyle_baja_lowerarm_FL", "kyle_baja_mounts"], []],
+        ["kyle_baja_upperarm_R", ["kyle_baja_upperarm_FR", "kyle_baja_mounts"], []],
+        ["kyle_baja_lowerarm_R", ["kyle_baja_lowerarm_FR", "kyle_baja_mounts"], []],
+        ["kyle_baja_spindle_L", ["kyle_baja_hub_FL"], [], {"pos": {"x": 0, "y": 0, "z": 0}}],
+        ["kyle_baja_spindle_R", ["kyle_baja_hub_FR"], [], {"pos": {"x": 0, "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$camber_F", "range", "", "Wheel Alignment", 1.0, 0.95, 1.05, "Camber Adjust", "Shorter leans the top of the front wheels inward, longer leans them outward", {"stepDis": 0.002, "subCategory": "Front"}]
+    ],
+    "nodes": [
+        ["id", "posX", "posY", "posZ"],
+        {"frictionCoef": 0.5},
+        {"nodeMaterial": "|NM_METAL"},
+        {"collision": true},
+        {"selfCollision": false},
+        {"nodeWeight": 2.295},
+        ["fh1l", 0.585, -0.957, 0.25, {"group": ["kyle_baja_lowerarm_FL", "kyle_baja_hub_FL"]}],
+        ["fh1r", -0.585, -0.957, 0.25, {"group": ["kyle_baja_lowerarm_FR", "kyle_baja_hub_FR"]}],
+        ["fh2l", 0.562, -0.94, 0.462, {"group": ["kyle_baja_upperarm_FL", "kyle_baja_hub_FL"]}],
+        ["fh2r", -0.562, -0.94, 0.462, {"group": ["kyle_baja_upperarm_FR", "kyle_baja_hub_FR"]}],
+        ["fh4l", 0.585, -1.075, 0.335, {"group": ["kyle_baja_hub_FL"]}],
+        ["fh4r", -0.585, -1.075, 0.335, {"group": ["kyle_baja_hub_FR"]}],
+        {"nodeWeight": 2.43},
+        {"collision": false},
+        ["fs1l", 0.515, -0.95, 0.305, {"group": ["kyle_baja_lowerarm_FL", "kyle_baja_shock_F", "kyle_baja_shocklt_F"]}],
+        ["fs1r", -0.515, -0.95, 0.305, {"group": ["kyle_baja_lowerarm_FR", "kyle_baja_shock_F", "kyle_baja_shocklt_F"]}],
+        {"group": ""},
+        {"nodeWeight": 0.945},
+        ["frgl", 0.5, -0.95, 0.24],
+        ["frgr", -0.5, -0.95, 0.24],
+        {"collision": true},
+        {"nodeWeight": 1.485},
+        ["fw1l", 0.59, -0.95, 0.325, {"group": "kyle_baja_wheelhub_FL", "staticCollision": false}],
+        ["fw1r", -0.59, -0.95, 0.325, {"group": "kyle_baja_wheelhub_FR", "staticCollision": false}],
+        ["fw2l", 0.83, -0.95, 0.325, {"group": "kyle_baja_wheelhub_FL"}],
+        ["fw2r", -0.83, -0.95, 0.325, {"group": "kyle_baja_wheelhub_FR"}],
+        {"group": ""}
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"deformLimitExpansion": 1.2},
+        {"beamSpring": 1875000.0, "beamDamp": 125.0},
+        {"beamDeform": 23800.0, "beamStrength": 84000.0},
+        ["fh1l", "fh2l"],
+        ["fh1r", "fh2r"],
+        ["fh1l", "fh3l"],
+        ["fh1r", "fh3r"],
+        ["fh2l", "fh3l"],
+        ["fh2r", "fh3r"],
+        ["fh4l", "fh1l"],
+        ["fh4r", "fh1r"],
+        ["fh4l", "fh2l"],
+        ["fh4r", "fh2r"],
+        ["fh3l", "fh4l"],
+        ["fh3r", "fh4r"],
+        {"beamSpring": 1750000.0, "beamDamp": 137.5},
+        {"beamDeform": 12600.0, "beamStrength": 47600.0},
+        ["fh1l", "i1l", {"dampCutoffHz": 500, "beamPrecompression": 0.994, "beamPrecompressionTime": 0.5}],
+        ["fh1r", "i1r", {"dampCutoffHz": 500, "beamPrecompression": 0.994, "beamPrecompressionTime": 0.5}],
+        ["fh1l", "i2l", {"dampCutoffHz": 500, "beamPrecompression": 0.994, "beamPrecompressionTime": 0.5}],
+        ["fh1r", "i2r", {"dampCutoffHz": 500, "beamPrecompression": 0.994, "beamPrecompressionTime": 0.5}],
+        ["fh2l", "i3l", {"dampCutoffHz": 500, "beamPrecompression": "$=$camber_F+0.004", "beamPrecompressionTime": 0.5}],
+        ["fh2r", "i3r", {"dampCutoffHz": 500, "beamPrecompression": "$=$camber_F+0.004", "beamPrecompressionTime": 0.5}],
+        ["fh2l", "i4l", {"dampCutoffHz": 500, "beamPrecompression": "$=$camber_F+0.004", "beamPrecompressionTime": 0.5}],
+        ["fh2r", "i4r", {"dampCutoffHz": 500, "beamPrecompression": "$=$camber_F+0.004", "beamPrecompressionTime": 0.5}],
+        {"beamSpring": 1125000.0, "beamDamp": 87.5},
+        {"beamDeform": 19600.0, "beamStrength": 42000.0},
+        ["fs1l", "fh1l"],
+        ["fs1r", "fh1r"],
+        ["fs1l", "i1l"],
+        ["fs1r", "i1r"],
+        ["fs1l", "i2l"],
+        ["fs1r", "i2r"],
+        ["frgl", "fh1l"],
+        ["frgr", "fh1r"],
+        ["frgl", "i1l"],
+        ["frgr", "i1r"],
+        ["frgl", "i2l"],
+        ["frgr", "i2r"],
+        ["frgl", "fs1l"],
+        ["frgr", "fs1r"],
+        {"deformLimitExpansion": ""},
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamType": "|BOUNDED", "beamSpring": 0.0, "beamDamp": 0.0},
+        {"beamDeform": 25200.0, "beamStrength": 63000.0},
+        {"beamLimitSpring": 500000.0, "beamLimitDamp": 1875.0},
+        ["fs1l", "i5l", {"longBoundRange": 0.062, "shortBoundRange": 0.078, "boundZone": 0.016, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        ["fs1r", "i5r", {"longBoundRange": 0.062, "shortBoundRange": 0.078, "boundZone": 0.016, "beamLimitDampRebound": 0, "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"deformLimitExpansion": 1.2},
+        {"beamSpring": 1125000.0, "beamDamp": 56.2},
+        {"beamDeform": 21000.0, "beamStrength": 44800.0},
+        {"optional": true},
+        {"breakGroup": "wheel_FL"},
+        ["fw1l", "fh2l", {"name": "axle_FL"}],
+        ["fw1l", "fh1l"],
+        ["fw1l", "fh3l"],
+        ["fw1l", "fh4l"],
+        ["fw2l", "fh1l"],
+        ["fw2l", "fh2l"],
+        ["fw2l", "fh3l"],
+        ["fw2l", "fh4l"],
+        {"breakGroup": "wheel_FR"},
+        ["fw1r", "fh2r", {"name": "axle_FR"}],
+        ["fw1r", "fh1r"],
+        ["fw1r", "fh3r"],
+        ["fw1r", "fh4r"],
+        ["fw2r", "fh1r"],
+        ["fw2r", "fh2r"],
+        ["fw2r", "fh3r"],
+        ["fw2r", "fh4r"],
+        {"breakGroup": ""},
+        {"optional": false},
+        ["fw1l", "fw2l"],
+        ["fw1r", "fw2r"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"deformLimitExpansion": ""}
+    ],
+    "triangles": [
+        ["id1:", "id2:", "id3:"],
+        {"groundModel": "metal"},
+        {"dragCoef": 0},
+        ["fh1l", "i1l", "i2l"],
+        ["fh1r", "i2r", "i1r"]
+    ]
+},
+"kyle_baja_coilover_F": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Red Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_red"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_red"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_yellow": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Yellow Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_yellow"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_yellow"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_gold": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Gold Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_gold"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_gold"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_silver": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Silver Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_silver"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_silver"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_black": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Black Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_black"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_black"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_blue": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Blue Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_blue"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_blue"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_orange": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Orange Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_orange"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_orange"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_green": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Green Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_green"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_green"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_purple": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Purple Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_purple"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_purple"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+},
+"kyle_baja_coilover_F_white": {
+    "information": {
+        "authors": "Kyle",
+        "name": "White Front Long Travel Coilovers",
+        "value": 160
+    },
+    "slotType": "kyle_baja_coilover_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_coilover_F_L", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_white"]]}],
+        ["kyle_baja_coilover_F_R", ["kyle_baja_shock_F"], [], {"materialOverride": [["kyle_baja_spring", "kyle_baja_spring_white"]]}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spring_F", "range", "N/m", "Suspension", 32000, 16000.0, 70000, "Spring Rate", "Spring stiffness", {"stepDis": 1000, "subCategory": "Front"}],
+        ["$kg_height_F", "range", "+m", "Suspension", 0.046, 0, 0.09, "Spring Preload", "Raises or lowers the ride height", {"stepDis": 0.001, "subCategory": "Front"}],
+        ["$kg_bump_F", "range", "N/m/s", "Suspension", 2000, 200, 4500, "Bump Damping", "Damper rate in compression", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_rebound_F", "range", "N/m/s", "Suspension", 3600, 200, 7500, "Rebound Damping", "Damper rate in extension", {"stepDis": 50, "subCategory": "Front"}],
+        ["$kg_fast", "range", "", "Suspension", 0.8, 0.3, 1.0, "Fast Motion Damping", "Share of the damping that stays when the shock moves fast, higher settles bumps quicker, lower rides softer", {"minDis": 30, "maxDis": 100, "stepDis": 0.05}]
+    ],
+    "beams": [
+        ["id1:", "id2:"],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+        {"beamDeform": 37400.0, "beamStrength": 68000.0},
+        {"beamSpring": "$kg_spring_F", "beamDamp": 15.0},
+        ["fs1l", "i5l", {"name": "spring_FL", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        ["fs1r", "i5r", {"name": "spring_FR", "precompressionRange": "$kg_height_F", "beamPrecompressionTime": 0.1}],
+        {"beamPrecompression": 1, "beamType": "|BOUNDED", "beamLongBound": 1.0, "beamShortBound": 1.0},
+        {"beamLimitSpring": 0.0, "beamLimitDamp": 0.0},
+        {"beamSpring": 0.0, "beamDamp": "$kg_bump_F"},
+        ["i5l", "fs1l", {"name": "shock_FL", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        ["i5r", "fs1r", {"name": "shock_FR", "beamDampRebound": "$kg_rebound_F", "beamDampVelocitySplit": 0.35, "beamDampFast": "$=$kg_bump_F*$kg_fast", "beamDampReboundFast": "$=$kg_rebound_F*$kg_fast", "dampCutoffHz": 500}],
+        {"beamPrecompression": 1, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1}
+    ]
+}
+}

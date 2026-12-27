@@ -1,0 +1,61 @@
+{
+  "format": 2,
+  "mainPartName": "kyle_baja",
+  "model": "kyle_baja",
+  "paints": [
+    {
+      "baseColor": [
+        0.506,
+        0.906,
+        0.152,
+        2
+      ],
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0.1,
+      "roughness": 0.32
+    },
+    {
+      "baseColor": [
+        0.123,
+        0.123,
+        0.128,
+        2
+      ],
+      "clearcoat": 0,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "baseColor": [
+        0.16,
+        0.16,
+        0.168,
+        2
+      ],
+      "clearcoat": 0.2,
+      "clearcoatRoughness": 0.06,
+      "metallic": 0,
+      "roughness": 0.5
+    }
+  ],
+  "parts": {
+    "kyle_baja_coilover_F": "kyle_baja_coilover_F_green",
+    "kyle_baja_coilover_R": "kyle_baja_coilover_R_green",
+    "kyle_baja_wheel_F": "kyle_baja_wheel_F_black",
+    "kyle_baja_wheel_R": "kyle_baja_wheel_R_black",
+    "kyle_baja_tire_F": "kyle_baja_tire_F_sand",
+    "kyle_baja_tire_R": "kyle_baja_tire_R_sand",
+    "kyle_baja_intake": "kyle_baja_intake_turbo",
+    "kyle_baja_governor": "kyle_baja_governor_removed",
+    "kyle_baja_internals": "kyle_baja_internals_billet",
+    "kyle_baja_clutch": "kyle_baja_clutch_hd",
+    "kyle_baja_gearbox": "kyle_baja_gearbox_3s",
+    "kyle_baja_exhaust": "kyle_baja_exhaust_header",
+    "kyle_baja_fenders": ""
+  },
+  "vars": {
+    "$kg_boost": 10
+  }
+}

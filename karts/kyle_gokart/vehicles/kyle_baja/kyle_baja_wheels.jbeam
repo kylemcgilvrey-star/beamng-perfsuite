@@ -1,0 +1,1536 @@
+{
+"kyle_baja_tire_F_trail": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Trail Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_trail_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_trail_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.96},
+        {"slidingFrictionCoef": 0.96},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.85},
+        {"noLoadCoef": 1.16},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.75},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_R_trail": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Trail Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_trail_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_trail_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.96},
+        {"slidingFrictionCoef": 0.96},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.85},
+        {"noLoadCoef": 1.16},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.75},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_F_block": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Block Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_block_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_block_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.85},
+        {"noLoadCoef": 1.16},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.75},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_R_block": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Block Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_block_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_block_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.85},
+        {"noLoadCoef": 1.16},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.75},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_wheel_F_silver": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Silver",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_silver"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_silver"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_silver": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Silver",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_silver"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_silver"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_black": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Black",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_black"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_black"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_black": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Black",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_black"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_black"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_gold": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Gold",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_gold"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_gold"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_gold": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Gold",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_gold"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_gold"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_chrome": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Chrome",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_chrome"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_chrome"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_chrome": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Chrome",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_chrome"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_chrome"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_paint": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Seat Color (Paint 3)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_paint": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Seat Color (Paint 3)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_paint1": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Frame Color (Paint 1)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint1"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint1"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_paint1": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Frame Color (Paint 1)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint1"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint1"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_F_paint2": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Front Wheels, Cage Color (Paint 2)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_F",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_F", ["kyle_baja_tire_F"], [], "kyle_baja_tire_F_trail", "Front Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_F", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Front"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_FL", ["wheel_FL", "kyle_baja_wheelhub_FL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint2"]], "pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_FR", ["wheel_FR", "kyle_baja_wheelhub_FR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint2"]], "pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_F"},
+        {"hubWidth": 0.165},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_wheel_R_paint2": {
+    "information": {
+        "authors": "Kyle",
+        "name": "12 in Steel Rear Wheels, Cage Color (Paint 2)",
+        "value": 80
+    },
+    "slotType": "kyle_baja_wheel_R",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["kyle_baja_tire_R", ["kyle_baja_tire_R"], [], "kyle_baja_tire_R_trail", "Rear Tires"]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$kg_spacer_R", "range", "+m", "Wheels", 0, 0, 0.06, "Wheel Spacers", "Moves the wheels outward for a wider track", {"stepDis": 0.005, "subCategory": "Rear"}]
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_rim_RL", ["wheel_RL", "kyle_baja_wheelhub_RL"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint2"]], "pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_rim_RR", ["wheel_RR", "kyle_baja_wheelhub_RR"], [], {"materialOverride": [["kyle_baja_rim", "kyle_baja_rim_paint2"]], "pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false},
+        {"hubRadius": 0.15},
+        {"wheelOffset": "$=-$kg_spacer_R"},
+        {"hubWidth": 0.205},
+        {"numRays": 12},
+        {"hubTreadBeamSpring": 360000, "hubTreadBeamDamp": 5},
+        {"hubPeripheryBeamSpring": 360000, "hubPeripheryBeamDamp": 5},
+        {"hubSideBeamSpring": 420000, "hubSideBeamDamp": 5},
+        {"hubNodeWeight": 0.24},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 16000, "hubBeamStrength": 95000}
+    ]
+},
+"kyle_baja_tire_F_road": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Road Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_road_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_road_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 18, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.8},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.12},
+        {"noLoadCoef": 1.27},
+        {"loadSensitivitySlope": 0.000149},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_F_sand": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Sand Rib Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_sand_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_sand_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 9, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.95},
+        {"slidingFrictionCoef": 0.95},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.06},
+        {"loadSensitivitySlope": 8.7e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.9},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_R_road": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Road Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_road_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_road_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 18, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.8},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.12},
+        {"noLoadCoef": 1.27},
+        {"loadSensitivitySlope": 0.000149},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_R_sand": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Sand Paddle Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_sand_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_sand_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 9, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.14},
+        {"loadSensitivitySlope": 8.7e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.9},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000}
+    ]
+},
+"kyle_baja_tire_F_winter": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Winter Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_winter_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_winter_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.93},
+        {"slidingFrictionCoef": 0.93},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.9},
+        {"noLoadCoef": 1.18},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.9},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.25, "kgIceSlide": 1.35},
+        {"kgSnowGrip": 1.3, "kgSnowSlide": 1.35}
+    ]
+},
+"kyle_baja_tire_F_studded": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Studded Winter Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_studded_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_studded_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.89},
+        {"slidingFrictionCoef": 0.89},
+        {"stribeckExponent": 1.6},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.9},
+        {"noLoadCoef": 1.18},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.75, "kgIceSlide": 2.05},
+        {"kgSnowGrip": 1.4, "kgSnowSlide": 1.5}
+    ]
+},
+"kyle_baja_tire_F_ice": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Ice Racing (Long Screws) Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_ice_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_ice_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.72},
+        {"slidingFrictionCoef": 0.72},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.1},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.6},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 2.45, "kgIceSlide": 3.35},
+        {"kgSnowGrip": 1.65, "kgSnowSlide": 1.8}
+    ]
+},
+"kyle_baja_tire_F_chains": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x8-12 Snow Chain Front Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_F",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_chains_FL", ["wheel_FL", "tire_FL"], [], {"pos": {"x": "$=1*$kg_spacer_F", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_chains_FR", ["wheel_FR", "tire_FR"], [], {"pos": {"x": "$=-1*$kg_spacer_F", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 13, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Front"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.205},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.25},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.8},
+        {"slidingFrictionCoef": 0.8},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.1},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.6},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.65, "kgIceSlide": 2.1},
+        {"kgSnowGrip": 1.7, "kgSnowSlide": 1.95}
+    ]
+},
+"kyle_baja_tire_R_winter": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Winter Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_winter_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_winter_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.93},
+        {"slidingFrictionCoef": 0.93},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.9},
+        {"noLoadCoef": 1.18},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.9},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.25, "kgIceSlide": 1.35},
+        {"kgSnowGrip": 1.3, "kgSnowSlide": 1.35}
+    ]
+},
+"kyle_baja_tire_R_studded": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Studded Winter Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_studded_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_studded_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.89},
+        {"slidingFrictionCoef": 0.89},
+        {"stribeckExponent": 1.6},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 0.9},
+        {"noLoadCoef": 1.18},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.75, "kgIceSlide": 2.05},
+        {"kgSnowGrip": 1.4, "kgSnowSlide": 1.5}
+    ]
+},
+"kyle_baja_tire_R_ice": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Ice Racing (Long Screws) Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_ice_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_ice_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.72},
+        {"slidingFrictionCoef": 0.72},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.1},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.6},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 2.45, "kgIceSlide": 3.35},
+        {"kgSnowGrip": 1.65, "kgSnowSlide": 1.8}
+    ]
+},
+"kyle_baja_tire_R_chains": {
+    "information": {
+        "authors": "Kyle",
+        "name": "25x10-12 Snow Chain Rear Tires",
+        "value": 75
+    },
+    "slotType": "kyle_baja_tire_R",
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["kyle_baja_tire_chains_RL", ["wheel_RL", "tire_RL"], [], {"pos": {"x": "$=1*$kg_spacer_R", "y": 0, "z": 0}}],
+        ["kyle_baja_tire_chains_RR", ["wheel_RR", "tire_RR"], [], {"pos": {"x": "$=-1*$kg_spacer_R", "y": 0, "z": 0}}]
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 12, 0, 30, "Tire Pressure", "Relative to atmospheric pressure", {"subCategory": "Rear"}]
+    ],
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false},
+        {"hasTire": true},
+        {"enableTireReinfBeams": false},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.3175},
+        {"tireWidth": 0.255},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*900", "wheelSideBeamDamp": 22},
+        {"wheelSideBeamSpringExpansion": 261000, "wheelSideBeamDampExpansion": 22},
+        {"wheelSideTransitionZone": 0.08, "wheelSideBeamPrecompression": 0.99},
+        {"wheelReinfBeamSpring": 18000, "wheelReinfBeamDamp": 90},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 94500, "wheelTreadBeamDamp": 45},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.985},
+        {"wheelTreadReinfBeamSpring": 148500, "wheelTreadReinfBeamDamp": 40},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.985},
+        {"wheelPeripheryBeamSpring": 70200, "wheelPeripheryBeamDamp": 26},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.985},
+        {"wheelPeripheryReinfBeamSpring": 114750, "wheelPeripheryReinfBeamDamp": 26},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.985},
+        {"nodeWeight": 0.29},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"triangleCollision": false},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.8},
+        {"slidingFrictionCoef": 0.8},
+        {"stribeckExponent": 1.3},
+        {"stribeckVelMult": 1.2},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.1},
+        {"loadSensitivitySlope": 9.9e-05},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.6},
+        {"wheelSideBeamDeform": 23800, "wheelSideBeamStrength": 36100},
+        {"wheelTreadBeamDeform": 20800, "wheelTreadBeamStrength": 34200},
+        {"wheelPeripheryBeamDeform": 45000, "wheelPeripheryBeamStrength": 54000},
+        {"kgIceGrip": 1.65, "kgIceSlide": 2.1},
+        {"kgSnowGrip": 1.7, "kgSnowSlide": 1.95}
+    ]
+},
+"kyle_baja_wheeldata_F": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Front Spindles",
+        "value": 40
+    },
+    "slotType": "kyle_baja_wheeldata_F",
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"selfCollision": true},
+        {"collision": true},
+        {"triangleCollision": true},
+        {"axleBeams": ["axle_FR"]},
+        ["FR", "wheel_FR", "tire_FR", "fw2r", "fw1r", 9999, "fh4r", 1, {"steerAxisUp:": "fh2r", "steerAxisDown:": "fh1r"}],
+        {"axleBeams": ["axle_FL"]},
+        ["FL", "wheel_FL", "tire_FL", "fw2l", "fw1l", 9999, "fh4l", -1, {"steerAxisUp:": "fh2l", "steerAxisDown:": "fh1l"}],
+        {"selfCollision": true},
+        {"collision": true},
+        {"axleBeams": []},
+        {"disableMeshBreaking": false, "disableTriangleBreaking": false},
+        {"enableHubcaps": false},
+        {"enableTireLbeams": false},
+        {"enableTireSideReinfBeams": false},
+        {"enableTireReinfBeams": false},
+        {"enableTreadReinfBeams": false},
+        {"enableTirePeripheryReinfBeams": false},
+        {"loadSensitivitySlope": ""},
+        {"noLoadCoef": ""},
+        {"fullLoadCoef": ""},
+        {"frictionCoef": ""},
+        {"slidingFrictionCoef": ""},
+        {"softnessCoef": 0.5},
+        {"treadCoef": 1.0}
+    ]
+},
+"kyle_baja_wheeldata_R": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Rear Axle Hubs",
+        "value": 40
+    },
+    "slotType": "kyle_baja_wheeldata_R",
+    "pressureWheels": [
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"selfCollision": true},
+        {"collision": true},
+        {"triangleCollision": true},
+        {"axleBeams": ["axle_RR"]},
+        ["RR", "wheel_RR", "tire_RR", "rw2r", "rw1r", 9999, "ssr", 1, {"torqueCoupling:": "axr", "torqueArm:": "ssr", "torqueArm2:": "ckr"}],
+        {"axleBeams": ["axle_RL"]},
+        ["RL", "wheel_RL", "tire_RL", "rw2l", "rw1l", 9999, "ssl", -1, {"torqueCoupling:": "axl", "torqueArm:": "ssl", "torqueArm2:": "ckl"}],
+        {"selfCollision": true},
+        {"collision": true},
+        {"axleBeams": []},
+        {"disableMeshBreaking": false, "disableTriangleBreaking": false},
+        {"enableHubcaps": false},
+        {"enableTireLbeams": false},
+        {"enableTireSideReinfBeams": false},
+        {"enableTireReinfBeams": false},
+        {"enableTreadReinfBeams": false},
+        {"enableTirePeripheryReinfBeams": false},
+        {"loadSensitivitySlope": ""},
+        {"noLoadCoef": ""},
+        {"fullLoadCoef": ""},
+        {"frictionCoef": ""},
+        {"slidingFrictionCoef": ""},
+        {"softnessCoef": 0.5},
+        {"treadCoef": 1.0}
+    ]
+}
+}

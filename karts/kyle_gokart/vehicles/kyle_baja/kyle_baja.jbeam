@@ -1,0 +1,35 @@
+{
+"kyle_baja": {
+    "information": {
+        "authors": "Kyle",
+        "name": "Baja Kart"
+    },
+    "slotType": "main",
+    "slots2": [
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["paint_design", ["paint_design"], [], "", "Paint Design (Rust and Patina)"],
+        ["kyle_baja_frame", ["kyle_baja_frame"], [], "kyle_baja_frame_std", "Frame", {"coreSlot": true}],
+        ["kyle_baja_mod", ["kyle_baja_mod"], [], "", "Additional Modification"]
+    ],
+    "scaledragCoef": 1,
+    "sounds": {
+        "cabinFilterCoef": 0.0
+    },
+    "controller": [
+        ["fileName"],
+        ["vehicleController", {}]
+    ],
+    "occupantSystem": {
+        "enabled": true,
+        "version": 1
+    },
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$brakestrength", "range", "", "Brakes", 1, 0.5, 1.5, "Brake Force Multiplier", "Scales the overall brake torque", {"minDis": 50, "maxDis": 150}],
+        ["$ffbstrength", "range", "", "Chassis", 1, 0.5, 1.5, "Setup-Specific Force Feedback Multiplier", "Scales the force feedback strength for this setup only", {"minDis": 50, "maxDis": 150}]
+    ],
+    "glowMap": {
+        "kyle_baja_headlight_lens": {"simpleFunction": {"lowhighbeam": 0.5, "highbeam": 0.5}, "off": "kyle_baja_lens", "on": "kyle_baja_lens_on", "on_intense": "kyle_baja_lens_on"}
+    }
+}
+}
