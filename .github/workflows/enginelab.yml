@@ -25,7 +25,7 @@ jobs:
       - run: npm run dist
       - name: Run the finished app
         run: |
-          npm install --no-save --ignore-scripts playwright@1.56.1
+          npm install --no-save --ignore-scripts playwright@1.63.0
           node test/app.e2e.mjs
         env: { ENGINE_LAB_EXE: '${{ github.workspace }}\enginelab\dist\win-unpacked\Engine Lab.exe', ENGINE_LAB_SHOT: '${{ github.workspace }}\enginelab\dist\window.jpg' }
       - uses: actions/upload-artifact@v4
