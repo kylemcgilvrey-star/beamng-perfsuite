@@ -1,8 +1,7 @@
 // The Windows side of the app: the window, files, the game, and the door for Claude.
-import { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell, protocol, Menu } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import * as game from './game.js';
 import { bridge, liveFolder, connect } from './bridge.js';
 import { PARAMS, clean } from '../src/core/spec.js';
@@ -40,7 +39,7 @@ ipcMain.on('answer', (_, n, r) => { waiting.get(n)?.(r); waiting.delete(n); }); 
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null); const root = path.join(__dirname, 'ui');
-  protocol.handle('lab', (q) => { const f = path.normalize(path.join(root, decodeURIComponent(new URL(q.url).pathname))); return f.startsWith(root + path.sep) ? net.fetch(pathToFileURL(f).toString()) : new Response('', { status: 404 }); });
+  protocol.handle('lab', (q) => { const f = path.normalize(path.join(root, decodeURIComponent(new URL(q.url).pathname))); const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)]; try { if (f.startsWith(root + path.sep) && type) return new Response(fs.readFileSync(f), { headers: { 'content-type': type + '; charset=utf-8' } }); } catch { /* not there */ } return new Response('', { status: 404 }); });
   const values = Object.fromEntries(Object.entries(PARAMS).map(([k, p]) => [k, { is: p.label, ...(p.options ? { options: p.options } : p.flag ? { type: 'true or false' } : p.text ? { type: 'text' } : { unit: p.unit, from: p.min, to: p.max }), help: p.help }]));
   try { live = liveFolder(path.join(docs(), 'Claude'), { run, values, changed: (o) => win?.webContents.send('file', o) }); } catch (e) { console.error(e); } try { door = await bridge(data('bridge.json'), run); } catch (e) { console.error(e); }
   win = new BrowserWindow({ width: 1600, height: 940, minWidth: 1060, minHeight: 640, backgroundColor: '#0c0d0f', title: 'Engine Lab', show: false, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });

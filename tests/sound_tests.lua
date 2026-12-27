@@ -149,6 +149,7 @@ run(m, 1, function() ev(6500, 1) end) played = {} run(m, 2, function(t) ev(6500 
 m.set({ match = false }) check(c.exhaust.blendFile == 'own_exhaust' and alone(e), 'unless it is treated like any other car')
 m.set({ cars = '|etk800|' }) check(c.exhaust.blendFile == 'x.json' and alone(e), 'then the menu can pick for it')
 v.data.mainEngine.pfsSound = 'Gone' m.set({ match = true, pick = 2 }) check(c.exhaust.blendFile == 'x2.json', 'a sound that isn\'t in the mod leaves it to the menu')
+e = newEngine() m = newCar({ e }, { every = true }) v.data.mainEngine = { engineLab = 'My V8' } run(m, 0.1) check(e.soundConfiguration.exhaust.blendFile == 'own_exhaust' and #errors == 0, 'an engine from Engine Lab keeps the sound that was made for it')
 v = nil
 print(passed .. ' passed, ' .. failed .. ' failed')
 os.exit(failed == 0 and 0 or 1)

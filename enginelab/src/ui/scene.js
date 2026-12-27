@@ -43,11 +43,11 @@ export class Scene {
     this.mats.planes.length = 0; if (m === 'cut') { const p = new THREE.Plane(this.e.cut.n.clone(), 0); p.constant = -this.e.cut.n.dot(V(0, UP, 0)); this.mats.planes.push(p); }
     for (const x of Object.values(this.mats.shell)) { x.clippingPlanes = m === 'cut' ? this.mats.planes : null; x.transparent = m === 'xray'; x.opacity = m === 'xray' ? 0.1 : 1; x.depthWrite = m !== 'xray'; x.needsUpdate = true; }
     const ghost = m === 'cut'; for (const k of ['header', 'steel']) this.mats.M[k].needsUpdate = true;
-    this.e.group.traverse((o) => { if (!o.isMesh) return; const part = o.userData.part, sh = Object.values(this.mats.shell).includes(o.material); if (m === 'inside') o.visible = !(sh || ['front', 'intake', 'fuel', 'boost', 'head', 'block'].includes(part)) || part === 'crank'; else o.visible = !(ghost && (part === 'header' || part === 'exhaust') && this.near(o)); });
+    this.e.group.traverse((o) => { if (!o.isMesh) return; const part = o.userData.part, sh = Object.values(this.mats.shell).includes(o.material); if (m === 'inside') o.visible = !(sh || ['front', 'intake', 'fuel', 'boost', 'head', 'block', 'ignition'].includes(part)) || part === 'crank'; else o.visible = !(ghost && (part === 'header' || part === 'exhaust') && this.near(o)); });
     this.e.group.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
   }
   // Headers in front of the cut would hide it.
-  near(o) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(V()).add(o.position); return c.dot(this.e.cut.n) < -0.03 && c.z > -this.e.len / 2 - 0.75; }
+  near(o) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(V()).add(o.position); return c.dot(this.e.cut.n) < 0.02 && c.z > -this.e.len / 2 - 1; }
 
   makeFlame(t) {
     const geo = new THREE.ConeGeometry(1, 1, 24, 10, true); geo.translate(0, -0.5, 0); geo.rotateX(PI);
@@ -175,7 +175,7 @@ export class Scene {
   // ---------------------------------------------------------------- camera and mouse
   look(view) {
     const e = this.e, l = e.len, to = (p, t) => this.goto(V(...p), V(...t)); const tip = e.tips.reduce((a, t) => a.add(t.p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, e.tips.length)), far = Math.max(1, l / 0.55);
-    if (view === 'front') to([1.75 * far, 1.62, 1.75 * far], [0, UP + 0.12, 0]); else if (view === 'cut') { const n = e.cut.n; to([-n.x * 2.1 * far, UP + 0.42 - n.y * 1.2, 0.5 * far], [0, UP + 0.1, 0]); } else if (view === 'headers') to([1.8 * far, UP + 0.12, -0.6], [0.1, UP - 0.02, -0.15]); else if (view === 'top') to([0.15, 2.75 + l * 0.7, 0.7], [0, UP + 0.2, 0]); else if (view === 'intake') to([-0.85 * far, UP + 0.95, 1.05 * far], [0, UP + 0.32, 0]); else if (view === 'exhaust') to([2.7, 1.55, tip.z * 0.3 - 0.4], [0, UP - 0.4, tip.z * 0.5]); else if (view === 'tail') to([0.75, 0.75, Math.max(tip.z - 1.0, -(this.bounds?.[2] ?? 9) + 0.1)], [tip.x, UP + tip.y, tip.z + 0.3]); else if (view === 'whole') to([3.1, 2.3, 2.6], [0, UP - 0.2, tip.z * 0.35]); else throw new Error('There is no view called ' + view);
+    if (view === 'front') to([1.75 * far, 1.62, 1.75 * far], [0, UP + 0.12, 0]); else if (view === 'cut') { const n = e.cut.n; to([-n.x * 2.1 * far, UP + 0.42 - n.y * 1.2, 0.5 * far], [0, UP + 0.1, 0]); } else if (view === 'headers') to([1.8 * far, UP + 0.12, -0.6], [0.1, UP - 0.02, -0.15]); else if (view === 'top') to([0.15, 2.75 + l * 0.7, 0.7], [0, UP + 0.2, 0]); else if (view === 'intake') to([-0.85 * far, UP + 0.95, 1.05 * far], [0, UP + 0.32, 0]); else if (view === 'exhaust') to([3.3, 2.1, tip.z * 0.25], [0, UP - 0.45, tip.z * 0.55]); else if (view === 'tail') to([0.75, 0.75, Math.max(tip.z - 1.0, -(this.bounds?.[2] ?? 9) + 0.1)], [tip.x, UP + tip.y, tip.z + 0.3]); else if (view === 'whole') to([3.1, 2.3, 2.6], [0, UP - 0.2, tip.z * 0.35]); else throw new Error('There is no view called ' + view);
   }
   goto(p, t) { this.fly = { t: 0, p0: this.cam.position.clone(), p1: p, t0: this.ctl.target.clone(), t1: t }; }
   lookAt(part) { const o = this.e?.parts[part]; if (!o) return false; const b = new THREE.Box3(); for (const m of o) b.expandByObject(m); const c = b.getCenter(V()), s = b.getSize(V()).length(); const d = this.cam.position.clone().sub(this.ctl.target).setY(0.45).normalize(); this.goto(c.clone().addScaledVector(d, Math.max(0.7, Math.min(3.4, s * 1.15))), c); return true; }

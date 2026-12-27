@@ -89,6 +89,11 @@ every part, updates ReShade, the menu and the add-ons, removes older versions (F
 settings. When Zip releases a new version, download it and open the installer: it sees it.
 To add a mod to everyone's hub, see [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
+## Engine Lab
+
+A separate Windows app in [`enginelab/`](enginelab/README.md): build and tune an engine in 3D, hear it live, mix in recordings of real
+engines, let Claude work on it with you, and put it into BeamNG with its own power and sound.
+
 ## What is in here
 
 | Folder | Part |

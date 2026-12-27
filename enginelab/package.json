@@ -3,22 +3,55 @@
   "productName": "Engine Lab",
   "version": "1.0.0",
   "description": "Build, tune and hear engines in 3D, and take them to BeamNG.drive",
-  "author": "kylemcgilvrey-star",
+  "author": "Engine Lab",
   "private": true,
   "type": "module",
   "main": "out/main.cjs",
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && electron .",
-    "test": "node --test --test-concurrency=4 test/",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "test": "node --test \"test/*.test.mjs\"",
+    "dist": "npm run build && electron-builder --win --publish never",
+    "test:app": "node test/app.e2e.mjs"
   },
-  "dependencies": {},
   "devDependencies": {
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.2",
     "three": "0.188.0"
+  },
+  "build": {
+    "appId": "io.github.kylemcgilvrey-star.enginelab",
+    "productName": "Engine Lab",
+    "files": [
+      "out/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "artifactName": "EngineLab-${version}.${ext}",
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "EngineLab-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ]
+    }
   }
 }

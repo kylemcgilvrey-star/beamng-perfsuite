@@ -1,0 +1,39 @@
+name: Engine Lab
+# Builds and tests the app. Nothing is published: the installer is a download of the run.
+on:
+  pull_request:
+    paths: ['enginelab/**', '.github/workflows/enginelab.yml']
+  push:
+    branches: [main]
+    paths: ['enginelab/**', '.github/workflows/enginelab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: 'enginelab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: enginelab } }
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: enginelab/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Run the finished app
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node test/app.e2e.mjs
+        env: { ENGINE_LAB_EXE: '${{ github.workspace }}\enginelab\dist\win-unpacked\Engine Lab.exe', ENGINE_LAB_SHOT: '${{ github.workspace }}\enginelab\dist\window.jpg' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EngineLab-Windows
+          path: |
+            enginelab/dist/EngineLab-Setup-*.exe
+            enginelab/dist/window.jpg
+          if-no-files-found: warn
+          compression-level: 0

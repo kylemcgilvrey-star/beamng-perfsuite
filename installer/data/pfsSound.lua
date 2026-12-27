@@ -160,7 +160,8 @@ local function find()
   cars = {}
   for _, engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
     local config = engine.type == 'combustionEngine' and engine.getSoundConfiguration and engine:getSoundConfiguration()
-    if type(config) == 'table' and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
+    -- Engines from Engine Lab bring a sound of their own, made for exactly that engine.
+    if type(config) == 'table' and not part(engine, 'engineLab') and (set.diesel or engine.requiredEnergyType ~= 'diesel') then
       local car = { engine = engine, config = config, was = {}, sound = part(engine, 'pfsSound'), pops = clamp(number(part(engine, 'pfsPops'), 1), 0, 1.5), fire = { instantAfterFireCoef = engine.instantAfterFireCoef, sustainedAfterFireCoef = engine.sustainedAfterFireCoef } }
       for _, which in ipairs({ 'engine', 'exhaust' }) do
         local c = config[which]

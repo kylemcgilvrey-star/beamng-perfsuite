@@ -203,8 +203,7 @@ export class Engine {
     if (first.length === 2 && X.crossover === 'y') { const p = pipe(L * 0.6, d * 1.3, 0, 0.6); meet(first, [p]); second = [p]; }
     else {
       second = first.map(() => pipe(L * 0.6, d, 0, 0.6));
-      if (first.length === 2 && X.crossover === 'h') { const h = pipe(0.16, d * 0.8, 0, 0.6, 0); meet([first[0]], [second[0], h]); this.nodes.push({ kind: 'meet', ins: [first[1], h], outs: [second[1]], q: 0, p: 0 }); }
-      else if (first.length === 2 && X.crossover === 'x') meet(first, second);
+      if (first.length === 2 && (X.crossover === 'h' || X.crossover === 'x')) { const h = X.crossover === 'h' ? pipe(0.16, d * 0.8, 0, 0.6, 0) : pipe(0.07, d * 1.05, 0, 0.6, 0); meet([first[0]], [second[0], h]); this.nodes.push({ kind: 'meet', ins: [first[1], h], outs: [second[1]], q: 0, p: 0 }); }
       else first.forEach((e, i) => join(e, second[i], 0.4));
     }
     second.forEach((e, i) => {

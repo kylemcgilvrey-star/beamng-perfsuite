@@ -81,7 +81,7 @@ export const PARAMS = {
   'exhaust.unequal': n('Unequal lengths', '%', 0, 60, 1, 4, 'How much the primaries differ. A lot of it is the boxer rumble.'),
   'exhaust.collectorLength': n('Collector length', 'mm', 50, 1200, 10, 400),
   'exhaust.collectorDia': n('Collector diameter', 'mm', 25, 140, 1, 63),
-  'exhaust.crossover': pick('Crossover', { none: 'None', h: 'H-pipe', x: 'X-pipe', y: 'Into one pipe' }, 'x', 'Between the two banks. An H-pipe keeps the burble, an X-pipe sings higher.'),
+  'exhaust.crossover': pick('Crossover', { none: 'None', h: 'H-pipe', x: 'X-pipe', y: 'Into one pipe' }, 'h', 'Between the two banks. An H-pipe keeps the burble, an X-pipe sings higher.'),
   'exhaust.pipeLength': n('Pipe length', 'mm', 100, 5000, 50, 2200, 'From the collector to the silencer.'),
   'exhaust.pipeDia': n('Pipe diameter', 'mm', 25, 140, 1, 63),
   'exhaust.cat': pick('Catalyst', { none: 'None', sport: 'Sport', stock: 'Standard' }, 'sport'),

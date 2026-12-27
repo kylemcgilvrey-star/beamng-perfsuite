@@ -1,0 +1,38 @@
+# Engine Lab
+
+Build an engine, tune it, hear it, and drive it in BeamNG.drive.
+
+- **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, burning, knock, pressure waves in the
+  intake and in each exhaust pipe. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
+  change the engine.
+- **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, timing, rev limit, pops,
+  headers, crossover, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
+- **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
+- **In 3D:** closed, cut open, x-ray or only the moving parts, in five rooms that one sees and hears.
+- **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
+  sound are the engine's own.
+
+Keys: S starts and stops, Space revs, L launch control, arrows shift, Ctrl+Z and Ctrl+Y, H hides the panels, F11 full screen.
+
+## Claude in the app
+
+Claude works on the same open engine: it reads and changes values, runs the dyno, measures the sound, moves the camera and takes pictures. Its
+changes are marked in teal and can be undone. In the app: Claude, then Connect Claude.
+
+1. **Claude desktop app or Claude Code**, through MCP. The tools are in `src/app/tools.js`.
+2. **A folder**, `Documents/Engine Lab/Claude`: edit `engine.json`, or put a call into `inbox/`. Its README.txt explains it.
+
+Only programs on the same computer that can read the key in the user's own folder get in. Claude can make a mod ready, but only the person installs it.
+
+## Working on it
+
+```
+npm ci
+npm start            # build and open
+npm test             # physics, recordings, export, control
+npm run test:app     # the whole app; needs playwright, and xvfb-run on Linux
+npm run dist         # Windows installer, on Windows
+```
+
+`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`.
+`src/audio` plays it, `src/ui` shows it, `src/app` is what the buttons and Claude share, `electron` is the Windows side.

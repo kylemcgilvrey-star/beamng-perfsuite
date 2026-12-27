@@ -202,3 +202,18 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 4. **HUD:** watch the speedometer while swinging. It must not sway.
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
+
+## Engine Lab 1.0.0, December 27, 2026
+
+Only tested automatically, on Linux and on a Windows build machine. **Nobody has heard it yet, and nothing of it was seen in the game.**
+
+- Tested: firing orders, power and torque of the ready-made engines, what tuning does to torque, heat, knock and the engine orders in the
+  sound, starting, idling, limiter, 14 random builds, recordings to loops, the control door for Claude, the export into a made-up car, and the
+  whole app from its window to the installed mod.
+- The export copies the engine bay of the game's own cars like the hub's engines do. The made-up car stands in for them: the first real
+  check is to install one engine into a car and drive it.
+- Finding the engine speed in a recording: rev-ups are found within 4 %. Quick lift-offs of V8 and V12 engines are often wrong; the app lets one
+  click on the line and type the real speed.
+- Turbo engines use the game's own turbo, set up so that boost and torque meet the app's curve. How fast it spools in the game is a guess.
+- Diesel engines burn the car's petrol in the game.
+- The hub's sound menu leaves engines from Engine Lab alone. That part goes out with the hub's next release.
