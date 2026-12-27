@@ -9,6 +9,7 @@ Engine sounds, engines to build up, and realistic engine starts. For BeamNG.driv
 
 **Ray tracing and split screen**
 
+- **Ray tracing, distance:** traced light and shadows stay the same much farther away instead of fading in as you drive up
 - **Ray tracing, black rectangle:** no more dark box on the ground around karts, crawlers and other cars
 - **Ray tracing, sun shadows:** no more dark, speckled patches inside shadows that move with the camera. The rays now add contact and fine detail; long shadows are the game's own. New slider: *Length of traced sun shadows*
 - **Split screen, frame generation:** the add-on now announces the frames itself when the DLSS mod doesn't, and finds the players' views when the game names them differently. Not confirmed in the real game yet

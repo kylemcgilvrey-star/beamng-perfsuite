@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..14]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..15]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -522,6 +522,48 @@ int main(int argc, char** argv) {
         }
         n.release();
         g.sun = noon; g.rough = false; g.wheels = 0; g.open = {};
+        g.day();
+    }
+    // --- 15. The same block at six distances, with as many pixels per degree as a screen of 1080 lines. The light at its foot is the
+    // same everywhere, so what BeamRT adds must not fade in while one drives up to it.
+    if (part(15)) {
+        const float3 noon = g.sun;
+        g.zoom = 5;
+        const float far_[6] = {15, 30, 50, 80, 120, 180};
+        g.boxes.clear();
+        for (int i = 0; i < 6; ++i) g.boxes.push_back({{0, 0, 0.6f, 0}, {1.2f, 0.6f, 0.6f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}});
+        for (const bool sun : {false, true}) {
+            Preset q = quality();
+            q.reflections = false;
+            (sun ? q.gi : q.sun_shadows) = false;
+            g.sun = sun ? float3{0.3f, 0.62f, 0.725f} : float3{0, 0.5f, -0.8660254f};   // from behind the blocks: their shadows fall towards the camera. Below the horizon for the sky's light
+            float effect[6];
+            for (int i = 0; i < 6; ++i) {   // one at a time: they would stand in each other's light
+                Renderer n;
+                if (!n.init(dev, error)) return 2;
+                g.boxes = {{{0, far_[i], 0.6f, 0}, {1.2f, 0.6f, 0.6f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}}};
+                g.zoom = 1;   // a look at the sky all round: its light is learned from what was seen of it
+                for (int k = 0; k < 6; ++k) { g.look(1.05f * float(k), {0, 0, 0.25f * far_[i]}, 0.5f); g.prev = g.cam; step(n, q); }
+                g.zoom = 5;
+                g.look(0, {0, 0, 0.25f * far_[i]}, -std::atan(0.25f)); g.prev = g.cam;
+                for (int k = 0; k < 3; ++k) step(n, q);
+                const Image a = average(g, n, q, BRT_T_OUTPUT, 24), b = average(g, n, q, BRT_T_HDR, 16);
+                const float3 foot{0, far_[i] - 0.6f - 0.4f, 0};
+                float u, v;
+                where(g.cam, foot, u, v);
+                const float w = 0.5f / far_[i] / (2 * g.cam.tan_x);   // half a metre to both sides, one or two lines high
+                effect[i] = 1 - mean(a, u - w, v - 0.006f, u + w, v + 0.006f).y / mean(b, u - w, v - 0.006f, u + w, v + 0.006f).y;
+                if (i == 3) save(a, out + (sun ? "/M_far_sun.bmp" : "/M_far_gi.bmp"));
+                n.release();
+            }
+            for (float& e : effect) e = std::max(e, 0.f);
+            std::printf("      %s taken away at the foot, 15 to 180 m:", sun ? "sunlight" : "sky light");
+            for (float e : effect) std::printf(" %.3f", e);
+            std::printf("\n");
+            check(effect[3] > 0.6f * effect[0], sun ? "contact shadows at 80 m are like those at 15 m: share" : "traced sky light at 80 m is like that at 15 m: share", effect[3] / effect[0], 0.6);
+            check(effect[4] > 0.4f * effect[0], "and most of it is there at 120 m: share", effect[4] / effect[0], 0.4);
+        }
+        g.zoom = 1; g.sun = noon;
         g.day();
     }
     UINT64 hz = 0;

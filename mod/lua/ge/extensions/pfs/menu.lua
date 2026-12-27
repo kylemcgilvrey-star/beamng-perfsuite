@@ -287,7 +287,7 @@ local RT = {
     { 'giStrength', 'Strength', 0, 2, 0.05, '%.2f' },
   },
   shadows = {
-    { 'sunShadows', 'Ray traced sun shadows', 'check' }, { 'sunShadowRange', 'Sun range, the game\'s shadows beyond', 10, 300, 5, '%.0f m' },
+    { 'sunShadows', 'Ray traced sun shadows', 'check' }, { 'sunShadowRange', 'Sun range, the game\'s shadows beyond', 10, 400, 5, '%.0f m' },
     { 'sunShadowReach', 'Length of traced sun shadows', 0.2, 20, 0.1, '%.1f m', 'Longer shadows are the game\'s own. Raising this can bring back dark patches in shadows' },
     { 'sunAngle', 'Sun size', 0, 2, 0.01, '%.2f degrees', 'Larger makes softer edges. The real sun is 0.53' },
     { 'localShadows', 'Shadows from lamps', 'check' }, { 'shadowScope', 'Where', { { 0, 'Sun only' }, { 1, 'Your car' }, { 2, 'Everywhere' } } },

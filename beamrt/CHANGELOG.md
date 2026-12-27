@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5
+
+- Looks the same farther away. Contact shadows from the sun faded out at 15 to 30 m on a flat road (since 0.4.3), and traced light between 80 and 160 m, so both came into view while driving up to things. Contact shadows now reach well over 100 m where the ground is seen at an angle, fade slowly between about 20 and 65 m on a flat road, and get longer with distance; traced light reaches 240 m in full and ends at 480 m (Quality), with slower changes in between. Other presets grew as well.
+- Reflections remember more of the scenery: finer pieces, and 600 m instead of 400 m in Quality.
+- Saved settings: distances that were still a preset's own are raised, values you chose stay.
+- More pixels are traced, so it costs some speed; how much on an RTX card hasn't been measured. Measured in a new test scene with one block at 15 to 180 m. Tested automatically only.
+
 ## 0.4.4
 
 - A black rectangle on the ground around a car. A plate stands in for the underside of cars, which is hardly ever seen, and it filled the open space of karts and crawlers as well. It is left out now where the picture, seen from above, shows something behind it, and rays to the sun ignore it: the game's shadow has the real shape.

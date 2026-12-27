@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "name": "Cinematic",
   "enabled": true,
   "rayReconstruction": true,
@@ -14,13 +14,13 @@
   "giBounces": 3,
   "giRays": 2,
   "giDarkRays": 8,
-  "giRange": 400,
+  "giRange": 500,
   "secondBounceRange": 400,
   "giStrength": 1,
   "sunShadows": true,
   "localShadows": true,
   "shadowScope": 2,
-  "sunShadowRange": 150,
+  "sunShadowRange": 400,
   "sunShadowReach": 2,
   "sunAngle": 0.53,
   "paintRoughness": 0.08,
@@ -28,7 +28,7 @@
   "wetness": 0,
   "meshStep": 2,
   "cacheRefresh": 1,
-  "cacheRange": 600,
+  "cacheRange": 1000,
   "rayBudgetMs": 0,
   "vramBudgetMB": 10240
 }

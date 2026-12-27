@@ -214,7 +214,7 @@ namespace PerfSuite.Setup
             Slide("giStrength", "Strength", 0, 2, 0.05);
             In("Ray tracing", "Shadows", "ray");
             Check("sunShadows", "Ray traced sun shadows");
-            Slide("sunShadowRange", "Sun range, the game's shadows beyond", 10, 300, 5, " m");
+            Slide("sunShadowRange", "Sun range, the game's shadows beyond", 10, 400, 5, " m");
             Slide("sunShadowReach", "Length of traced sun shadows", 0.2, 20, 0.1, " m", "Longer shadows are the game's own. Raising this can bring back dark patches in shadows");
             Slide("sunAngle", "Sun size", 0, 2, 0.01, "\u00B0", "Larger makes softer edges. The real sun is 0.53");
             Check("localShadows", "Shadows from lamps");

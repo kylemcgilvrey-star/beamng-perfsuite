@@ -3,35 +3,36 @@
 #include "../../../native/common/json_lite.hpp"
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <string>
 
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 4;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 5;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
     // Reflections. Scale: 1 traces every pixel, 2 every second in both directions, 4 every fourth.
     bool reflections = true;
     int reflection_scale = 1;
-    float reflection_range = 600, reflection_strength = 1, max_roughness = 0.6f;
+    float reflection_range = 1000, reflection_strength = 1, max_roughness = 0.6f;
     bool both_lobes = false;       // trace clear coat and base paint separately instead of picking one per pixel
     // Global illumination
     bool gi = true;
     int gi_scale = 1, gi_bounces = 2;
     int gi_rays = 1, gi_dark_rays = 4;   // per traced pixel: in the open, and where it is dark or closed in
-    float gi_range = 200, second_bounce_range = 200, gi_strength = 1;
+    float gi_range = 300, second_bounce_range = 200, gi_strength = 1;
     // Shadows
     bool sun_shadows = true, local_shadows = true;
     int shadow_scope = 2;          // 0 sun only, 1 also local lights on the player's car, 2 everywhere
-    float sun_shadow_range = 80, sun_shadow_reach = 2, sun_angle_deg = 0.53f;
+    float sun_shadow_range = 250, sun_shadow_reach = 2, sun_angle_deg = 0.53f;
     // Materials, used where the game's own buffers haven't been identified
     float paint_roughness = 0.08f, world_roughness = 0.65f, wetness = 0;
     // Acceleration structures
     int mesh_step = 3;             // pixels between the vertices of the screen mesh
     int cache_refresh = 2;         // frames between world cache rebuilds
-    float cache_range = 400;
+    float cache_range = 600;
     float vram_budget_mb = 10240;
     float ray_budget_ms = 10;      // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
 
@@ -88,7 +89,11 @@ struct Preset {
         if (version >= kVersion) return;
         if (version < 2) gi_scale = fresh.gi_scale, gi_rays = fresh.gi_rays, gi_dark_rays = fresh.gi_dark_rays, mesh_step = fresh.mesh_step;
         if (version < 3) cache_refresh = fresh.cache_refresh;
-        gi_bounces = std::max(gi_bounces, fresh.gi_bounces); ray_budget_ms = fresh.ray_budget_ms;
+        if (version < 4) { gi_bounces = std::max(gi_bounces, fresh.gi_bounces); ray_budget_ms = fresh.ray_budget_ms; }
+        // The distances grow where they were still one of the presets' old ones.
+        const auto grow = [](float& at, float to, std::initializer_list<float> old) { for (float o : old) if (at == o) { at = std::max(at, to); return; } };
+        grow(reflection_range, fresh.reflection_range, {300, 600}); grow(gi_range, fresh.gi_range, {200, 400});
+        grow(sun_shadow_range, fresh.sun_shadow_range, {50, 80, 150}); grow(cache_range, fresh.cache_range, {250, 400, 600});
         version = kVersion;
     }
 };

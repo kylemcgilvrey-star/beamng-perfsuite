@@ -219,18 +219,18 @@ void shadows(uint2 p : SV_DispatchThreadID) {
         float chance = rnd(seed);
         if (frayed(pixel_uv(p)) > chance) v = 1;
         else if (sun) {
-            float t = blocked_on_screen(o, dir, reach, chance), len = F.rays.w * 0.001;
+            float t = blocked_on_screen(o, dir, reach, chance), len = F.rays.w * 0.001 * clamp(s.dist / 25, 1, 4);   // longer far off, where shadow maps are coarse and pixels large
             open = t >= reach;
             v = open ? 1 : smoothstep(0.35 * len, len, t);
             // Where one cell of the mesh spans much of that length along the ground, or the light only grazes the surface,
             // the mesh shadows itself, differently every frame.
             float cell = 2 * s.dist * F.cam_up.w * F.trace.w / F.size.y / max(dot(s.normal, s.view), 0.02);
-            v = lerp(v, 1, max(smoothstep(0.15, 0.6, cell / len), 1 - smoothstep(0.05, 0.2, dot(s.normal, F.sun.xyz))));
+            v = lerp(v, 1, max(smoothstep(0.4, 1.5, cell / len), 1 - smoothstep(0.05, 0.2, dot(s.normal, F.sun.xyz))));
             if (v < 1) v = lerp(1, v, sunlit(p, s));
         }
         else if (!visible(o, dir, reach, mask, chance)) { v = 0; open = false; }
     }
-    if (sun) v = lerp(v, 1, smoothstep(0.8, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
+    if (sun) v = lerp(v, 1, smoothstep(0.5, 1, s.dist / F.ranges.w));   // the game's own cascades take over here
     u_BRT_T_SHADOW[p] = float2(v, open ? 1 : 0.5);
 }
 
@@ -317,7 +317,7 @@ uint gi_rays(Surface s, uint2 p) {
         float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
         if (q.x < 0.6 && q.y < 0.6 && q.z < 0.3 && to_vehicle(i, s.rel).z < 0.1 * h.z) dark = 1;
     }
-    dark *= 1 - smoothstep(60, 120, s.dist);
+    dark *= 1 - smoothstep(120, 300, s.dist);
     return max(uint(round(lerp(float(F.rays.x), float(F.rays.y), dark))), 1);
 }
 

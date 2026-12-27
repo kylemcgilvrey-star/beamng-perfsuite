@@ -130,6 +130,7 @@ struct Game {
     float sign = 1;
     bool night = false, mountain = false, plants = false, rough = false, still = false;
     int wheels = 0;
+    float zoom = 1;   // above 1: as many pixels per degree as on a real screen
     Vehicle open;   // with a size: a car whose box isn't one of the drawn ones, open between its wheels
     int frame = 0;
     float jx = 0, jy = 0;
@@ -173,8 +174,8 @@ struct Game {
         cam.fwd = {std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
         cam.right = {std::cos(yaw), -std::sin(yaw), 0};
         cam.up = cross(cam.right, cam.fwd);
-        cam.tan_x = 0.9f;
-        cam.tan_y = 0.9f * float(H) / float(W);
+        cam.tan_x = 0.9f / zoom;
+        cam.tan_y = 0.9f / zoom * float(H) / float(W);
     }
     static float halton(int i, int b) { float f = 1, r = 0; for (; i; i /= b) { f /= float(b); r += f * float(i % b); } return r; }
     void draw() {
