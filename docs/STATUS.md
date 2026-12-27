@@ -48,6 +48,35 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Engine sounds, new in 1.10.0
+
+- The hub's Sounds page computes loops for idle to redline, on and off the pedal, for the engine and the exhaust (`installer/Sound.cs`), packs them as `mods/hub_engine_sound.zip` (`installer/SoundMod.cs`) and installs that like any other mod.
+- `installer/data/pfsSound.lua` runs in the car and swaps the sound through the functions the game's combustion engine has for that (`initEngineSound`, `initExhaustSound`, `setEngineSoundParameterList`). No car file is changed. If one of them is different in the installed BeamNG, the car keeps its own sound and the log has a line with `pfsSound`.
+- Checked against the Lua of BeamNG 0.41.0.0 on the user's PC: the names and arguments of those functions, the names of the gains, that nothing plays above 0 dB, and that a list of loops has those off the pedal first.
+- The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
+- Idle, up to about 2,000 rpm, is made apart (`SoundMaker.Idle`), in three styles: Deep, Big cam and Open pipe. Its loops are 24 engine cycles long and share the same cycles, so neighbours fade into each other in step.
+- The idle was fitted to measurements of real, openly licensed tailpipe recordings (1982 Z28, 1968 Galaxie, 1975 Firebird, two rally cars): nearly all energy at 50 to 250 Hz, 1 kHz 30 to 40 dB lower, neighbouring cycles 97 % alike in a smooth engine and their level within 3 to 6 %. The recordings are not in the mod or the repository.
+- A car keeps its own sound unless its model was switched on in the F3 menu (`sound.cars`), or all petrol cars were (`sound.every`). Before December 25 every petrol car got the sound. Without saved settings the script leaves all cars alone, so a sound mod that outlives the hub's page does nothing.
+- To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
+
+## Engines, new in 1.10.0
+
+- The hub's Engines page makes `mods/hub_engines.zip` from the installed game's own cars (`installer/Engines.cs`; `installer/JBeam.cs` reads their loosely written files). For every engine bay it copies the car's own petrol engine that is most like the new one, so nodes, mounts, looks and gearbox fit, and puts in its own torque, weight, limits and upgrade slots. Nothing of the game is in this repository or in the installer. After a game update the engines should be made again; the page says so.
+- An engine names its sound (`mainEngine.pfsSound`) and how much it pops (`pfsPops`, from its ECU). `pfsSound.lua` plays that sound unless "Engines from the hub play their own" is off in F3.
+- Checked with the Lua of BeamNG 0.41.0.0 outside the game: every engine, as it comes and with every intake on top of the race parts, was loaded in all 34 cars by the game's own part loader without a message the car doesn't give by itself, and the power was read from the game's own engine, turbo and supercharger code.
+- Looks are the car's: a V10 in a car that never had one looks like its V8. The car's own exhaust stays, and costs some power.
+- To check in the game: that it starts, idles, shifts and launches well with the automatic gearboxes, engine temperature under long full throttle, and how long a stock block holds with too much boost.
+
+## Engine starts, new in 1.10.0
+
+- `mod/lua/vehicle/extensions/auto/pfsCold.lua` runs in every combustion car a player sits in. It sets the starter's torque and speed, holds the engine off until a model of the start says it catches, and then raises the idle, thickens the oil and drops ignitions until it is warm. It works through fields and functions of the game's `combustionEngine`; no car file is changed. After an error in it, that engine gets the game's own start back, and the log has a line with `pfsCold`.
+- The fuel system, size and cylinders come from the names of the car's parts, its starter sound and its engine data. An unknown engine is estimated from its friction.
+- `mod/lua/ge/extensions/pfs/cold.lua` remembers how warm each car was left (`settings/perfsuite/cars.json`, 60 cars) and has the F3 tab's buttons.
+- A mod with `art/sound/pfscold/starter.json` can bring recorded starters: loops at several speeds, with the hub engine they are for (`engine`, the name of its sound), `cylinders`, `inline` and `litres`. A hub engine gets the one with its name. Other petrol engines get the one with as many cylinders in the same layout that is closest in size, and the game's own starter sound if there is none, pitched by the cranking speed. There is no recording in this repository.
+- Checked with the Lua of BeamNG 0.41.0.0 outside the game: 1,080 starts of five of the game's engines at 25, 0 and -25 degrees and 30, 60 and 144 frames a second. All started, and none stalled except the first tries that are meant to die. The times are chosen to be plausible, not measured on real cars.
+- Has run in the game on the user's PC: a warm 3.0L six caught after 0.8 s, a 1.2L four that had stood for 12 hours at -19 degrees after 2.8 s, without an error in the log.
+- To check in the game: the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
+
 ## New in 1.9.1 to 1.9.3, tested automatically only
 
 - BeamRT 0.4.4: the black rectangle on the ground around the car, reported from 1.9.2, was reproduced with an open-wheeled car (self-test part 14) and fixed. Which car the user drove isn't known.
