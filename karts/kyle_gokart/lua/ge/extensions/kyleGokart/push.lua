@@ -1,9 +1,9 @@
 -- Rolled go-kart: hop out, walk up to it and press the button for getting in. While the kart lies on its side or roof,
 -- that button pushes it back onto its wheels; once it stands, the button gets the player in again as usual.
--- The push itself runs in the kart (vehicles/kyle_gokart/lua/kyleGokartFlip.lua). The kart loads this extension.
+-- The push itself runs in the kart (kyleGokartFlip.lua in the lua folder of each kart). The kart loads this extension.
 local M = {}
 
-local MODEL = "kyle_gokart"
+local MODELS = {kyle_gokart = true, kyle_baja = true}
 local BUTTON = "toggleWalkingMode"
 local MESSAGE_CATEGORY = "walkingmode" -- the game's own "get in" hint, so that only one of the two is on screen
 local ROLLED_COS = 0.6 -- tilted by more than about 53 degrees from the ground
@@ -75,7 +75,7 @@ local function getKartToPush(player)
     return
   end
   local veh = gameplay_walk.getVehicleInFront(player)
-  if not veh or veh:getJBeamFilename() ~= MODEL then
+  if not veh or not MODELS[veh:getJBeamFilename()] then
     return
   end
   if (ignoredUntil[veh:getID()] or 0) > clock or not gameplay_walk.canToggleWalkingMode(nil, player) then
