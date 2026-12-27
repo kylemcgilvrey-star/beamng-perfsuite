@@ -10,15 +10,24 @@ M.lost = false                             -- the game didn't keep a change
 local POINTS = 120
 
 local pending, saveIn, waitFor, tryIn, trying = nil, 0, nil, 0, nil
-local askIn, before, clipped = 0, nil, 0
+local askIn, before, clipped, car = 0, nil, 0, nil
 
--- What a wheel has when its file doesn't say
-local OWN = { ['ffb.forceCoef'] = 100, ['ffb.smoothing'] = 150, ['ffb.softlockForce'] = 0.5, ['ffb.gforceCoef'] = 0, linearity = 1, deadzoneResting = 0, deadzoneEnd = 0, angle = 0 }
--- The ones the car takes at once
-local LIVE = { ['ffb.forceCoef'] = 'forceCoef', ['ffb.smoothing'] = 'smoothing', ['ffb.softlockForce'] = 'softlockForce', ['ffb.gforceCoef'] = 'gforceCoef' }
+-- What the game takes when the file doesn't say. It leaves these out of its list.
+local OWN = { isForceEnabled = false, isForceInverted = false, isInverted = false, useLogitechSDK = false, logitechVibrotactileCoef = 1, logitechVibrotactileFreqMax = 50, linearity = 1, deadzoneResting = 0, deadzoneEnd = 0, angle = 0, lockType = 3,
+  ['ffb.forceCoef'] = 100, ['ffb.smoothing'] = 150, ['ffb.softlockForce'] = 0.5, ['ffb.gforceCoef'] = 0, ['ffb.lowspeedCoef'] = true, ['ffb.frequency'] = 0, ['ffb.updateType'] = 0, ['ffb.responseCorrected'] = false, ['ffb.responseCurve'] = { { 0, 0 }, { 1, 1 } } }
+-- The ones the car takes at once. The game's own way lets the force fade in anew, so these are saved when the car stands.
+local LIVE = { ['ffb.forceCoef'] = 'forceCoef', ['ffb.smoothing'] = 'smoothing', ['ffb.softlockForce'] = 'softlockForce', ['ffb.gforceCoef'] = 'gforceCoef', ['ffb.lowspeedCoef'] = 'lowspeedCoef' }
 
 local function copy(t) if type(t) ~= 'table' then return t end local r = {} for k, x in pairs(t) do r[k] = copy(x) end return r end
-local function same(a, b) return a == b or type(a) == 'number' and type(b) == 'number' and math.abs(a - b) < 1e-4 end
+local same
+function same(a, b)
+  if type(a) == 'table' and type(b) == 'table' then
+    if #a ~= #b then return false end
+    for i = 1, #a do if not same(a[i], b[i]) then return false end end
+    return true
+  end
+  return a == b or type(a) == 'number' and type(b) == 'number' and math.abs(a - b) < 1e-4
+end
 local function read(b, key)
   local inner = key:match('^ffb%.(%w+)$')
   if not inner then return b[key] end
@@ -49,6 +58,8 @@ function M.find()
   end
   return best, axis
 end
+-- Its number at the maker, as the game writes it: C262046D is Logitech's G920
+function M.logitech() local d = M.find() return d ~= nil and tostring(d.contents.vidpid):upper():find('046D$') ~= nil end
 function M.name()
   local d = M.find()
   return d and tostring(d.contents.name or d.devname)
@@ -73,9 +84,9 @@ local function remember(d, b)
 end
 
 local function tell(code)
-  local car = be and be.getPlayerVehicle and be:getPlayerVehicle(0)
-  if car then car:queueLuaCommand("local w = rawget(_G, 'pfsWheel') if w then " .. code .. ' end') end
-  return car
+  local vehicle = be and be.getPlayerVehicle and be:getPlayerVehicle(0)
+  if vehicle then vehicle:queueLuaCommand("local w = rawget(_G, 'pfsWheel') if w then " .. code .. ' end') end
+  return vehicle
 end
 
 function M.set(key, value)
@@ -85,8 +96,34 @@ function M.set(key, value)
   if not pending or pending.dev ~= d.devname then pending = { dev = d.devname, control = b.control, values = {} } end
   pending.values[key] = value
   saveIn, waitFor, M.lost = 0.4, nil, false
-  if LIVE[key] and type(value) == 'number' then trying = trying or {} trying[LIVE[key]] = value end
+  if LIVE[key] then
+    trying = trying or {}
+    if type(value) == 'number' then trying[LIVE[key]] = value end
+    if key == 'ffb.forceCoef' or key == 'ffb.lowspeedCoef' then trying.forceCoef, trying.lowspeedCoef = M.get('ffb.forceCoef'), M.get('ffb.lowspeedCoef') end
+  end
 end
+
+-- Weak forces get lost in the gears or belts of many wheels. A response curve that starts higher brings them out. Nil: the wheel has a measured curve.
+function M.least()
+  if M.get('ffb.responseCorrected') ~= true then return 0 end
+  local c = M.get('ffb.responseCurve')
+  if type(c) ~= 'table' or #c < 3 then return 0 end
+  local ok = #c == 3 and type(c[2]) == 'table' and same(c[1], { 0, 0 }) and same(c[3], { 1, 1 }) and same(c[2][2], 0.001)
+  return ok and c[2][1] or nil
+end
+function M.setLeast(value)
+  local on = value > 0.001
+  M.set('ffb.responseCurve', on and { { 0, 0 }, { value, 0.001 }, { 1, 1 } } or { { 0, 0 }, { 1, 1 } })
+  M.set('ffb.responseCorrected', on)
+end
+
+-- True while the car already has every change and is still driving
+local function holding()
+  if pending.whole or not (M.info and M.info.on and (tonumber(M.info.speed) or 0) > 1) then return false end
+  for k in pairs(pending.values) do if not LIVE[k] then return false end end
+  return true
+end
+function M.unsaved() return pending ~= nil and not waitFor and holding() end
 
 -- Everything as it was before the first change
 function M.canUndo() local d = M.find() return d ~= nil and remembered()[id(d)] ~= nil end
@@ -152,7 +189,9 @@ end
 
 -- ---------------------------------------------------------------- from the car
 
-function M.told(_, info)
+function M.told(id, info)
+  -- Another car has the saved settings, not the ones that were tried.
+  if car ~= id then car = id if pending and not waitFor then M.info = nil saveIn = 0 return end end
   M.info = info
   M.graph[#M.graph + 1] = tonumber(info.force) or 0
   if #M.graph > POINTS then table.remove(M.graph, 1) end
@@ -167,7 +206,7 @@ function M.tick(dt)
     if tryIn <= 0 then
       tryIn = 0.1
       local t = {}
-      for k, x in pairs(trying) do t[#t + 1] = string.format('%s = %.4f', k, x) end
+      for k, x in pairs(trying) do t[#t + 1] = k .. ' = ' .. (type(x) == 'number' and string.format('%.4f', x) or tostring(x)) end
       table.sort(t)
       trying = nil
       tell('w.try({ ' .. table.concat(t, ', ') .. ' })')
@@ -179,10 +218,10 @@ function M.tick(dt)
       if saved() then pending, waitFor = nil, nil elseif waitFor <= 0 then pending, waitFor, M.lost = nil, nil, true end
     elseif not ui_imgui.IsMouseDown(0) then
       saveIn = saveIn - dt
-      if saveIn <= 0 then save() end
+      if saveIn <= 0 and not holding() then save() end
     end
   end
-  if not (extensions.pfs_menu.isOpen() and C().get('menu', 'tab') == 'wheel') then askIn, clipped = 0, 0 if M.info then M.info, M.graph = nil, {} end return end
+  if not (pending or extensions.pfs_menu.isOpen() and C().get('menu', 'tab') == 'wheel') then askIn, clipped = 0, 0 if M.info then M.info, M.graph = nil, {} end return end
   askIn = askIn - dt
   if askIn <= 0 then
     askIn = 0.1

@@ -79,10 +79,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 
 ## Force feedback, new in 1.12.0, tested automatically only
 
-- `mod/lua/ge/extensions/pfs/wheel.lua` changes the game's own settings on the wheel's steering axis through `core_input_bindings.saveBindingsToDisk`, the way the game's Options do. While a slider moves the car gets the value through `hydros.setFFBConfig`. How the axis was before the first change is kept in `settings/perfsuite/wheel.json`.
-- `mod/lua/vehicle/extensions/auto/pfsWheel.lua` scales the fields of the game's `hydros` module (`wheelPowerSteeringCoef`, `wheelFFBForceCoefLowSpeed`, `ffbSpeedFast`, `wheelFFBForceLimit`, `wheelFFBForceCompressionCoef`) and adds vibrations with `hydros.setExternalForce`. At the standard settings it changes nothing. After an error the game's own values are back.
-- The names come from a published reference of the Lua of BeamNG 0.41.0.0 (github.com/Tim0219800/beamng-lua-atlas), not from the game's files. A setting that the game doesn't store under the expected name isn't shown. To check: `smoothing2`, `smoothing2automatic`, `lowspeedCoef`, `responseCorrected`, `isForceInverted`. Update rate, update type and the response curve itself are not in the menu yet.
-- To check in the game: which way bumps pull, how strong the vibrations feel, and how short the pause is when the game reads its controls again after a change.
+- `mod/lua/ge/extensions/pfs/wheel.lua` changes the game's own settings on the wheel's steering axis through `core_input_bindings.saveBindingsToDisk`, the way the game's Options do. How the axis was before the first change is kept in `settings/perfsuite/wheel.json`.
+- Saving makes the game send its settings to the car again, and the force then fades in over a few seconds. So strength, smoothing, lock, side acceleration and parking go straight to the car while driving, and are saved once it stands, another car is taken or the game ends. Everything else is saved when the slider is let go.
+- "Smallest force" is a response curve of three points (`{0,0}, {x,0.001}, {1,1}`). A curve measured for the wheel is left alone.
+- `mod/lua/vehicle/extensions/auto/pfsWheel.lua` scales the fields of the game's `hydros` module (`wheelPowerSteeringCoef`, `wheelFFBForceCoefLowSpeed`, `ffbSpeedFast`, `wheelFFBForceLimit`, `wheelFFBForceCompressionCoef`) and adds vibrations with `hydros.setExternalForce`. The game's smoothing would swallow most of a vibration (at 28 Hz about four fifths with smoothing 150), so they are raised by as much. At the standard settings it changes nothing. After an error the game's own values are back.
+- Checked against the Lua and the options pages of BeamNG 0.41.0.0 on the user's PC: names, ranges and defaults. `pfsWheel.lua` was also run outside the game against the game's own `hydros.lua`, with a stand-in for the car. The user's wheel is a Logitech G920.
+- With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
+- To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
 ## New in 1.9.1 to 1.11.0, tested automatically only
 

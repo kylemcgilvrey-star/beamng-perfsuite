@@ -16,7 +16,8 @@ local kept = {}            -- field: { the car's or the game's own value, what w
 local loads = {}           -- the smoothed load on each front wheel
 local now = { engine = 0, hz = 0, road = 0, slide = 0, abs = 0 }
 local phase, eased = { engine = 0, slide = 0, abs = 0 }, 0
-local seen = { peak = 0, frames = 0, full = 0 }
+local lag = 0              -- of the game's smoothing, in seconds. It would swallow most of a vibration
+local seen = { frames = 0, full = 0 }
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function number(v, other) v = tonumber(v) if not v or v ~= v or v == math.huge or v == -math.huge then return other end return v end
@@ -94,9 +95,11 @@ end
 local function frame(dt)
   if not mine() then letGo() return end
   -- What the menu shows
-  local out, most = math.abs(number(hydros.forceAtDriverNorm, 0)), number(hydros.curForceLimitNorm, 1)
-  seen.peak, seen.frames = math.max(seen.peak, out), seen.frames + 1
-  if most > 0.05 and out >= most * 0.985 then seen.full = seen.full + 1 end
+  -- Rounding off starts below the limit; a force that asks for exactly the limit ends up halfway between the two.
+  local out, most = math.abs(number(hydros.forceAtWheelNorm, 0)), number(hydros.curForceLimitNorm, 1)
+  local c = math.min(number(hydros.wheelFFBForceCompressionCoef, 0.9), 0.99)
+  seen.frames = seen.frames + 1
+  if most > 0.05 and out >= most * (1 + c) / 2 then seen.full = seen.full + 1 end
   if not set.enabled then letGo() return end
 
   local e = electrics.values
@@ -117,9 +120,14 @@ local function frame(dt)
   now.slide = speed > 2 and set.slide * sliding or 0
   now.abs = e.absActive and e.absActive ~= 0 and speed > 1 and set.abs or 0
   if set.engine + set.road + set.slide + set.abs <= 0 then quiet() return end
+  local own = hydros.getFFBConfig and hydros.getFFBConfig()
+  lag = clamp(number(own and own.smoothing, 150), 0, 1000) * 0.7 / 2 / 2000   -- the game smooths over 0.7 of the number, at 2,000 steps a second
   if not hooked and enablePhysicsStepHook then hooked = true enablePhysicsStepHook() end
   pushing = true
 end
+
+-- What is left of a vibration after the game's smoothing, turned around, so that it feels the same with any smoothing.
+local function lift(hz) return math.min(math.sqrt(1 + (TURN * hz * lag) ^ 2), 12) end
 
 -- Many times for every picture, so that a vibration is one. The game multiplies this force by its strength, which is taken out here:
 -- 25% is 25% of what the wheel can do, with any strength and at any speed.
@@ -128,9 +136,11 @@ local function push(dt)
   phase.slide = (phase.slide + 28 * dt) % 1
   phase.abs = (phase.abs + 16 * dt) % 1
   eased = eased + (now.road - eased) * math.min(dt / 0.01, 1)
-  local share = now.engine * 0.4 * math.sin(TURN * phase.engine) + eased + now.slide * 0.6 * math.sin(TURN * phase.slide) + (now.abs > 0 and now.abs * (phase.abs < 0.5 and 0.7 or -0.7) or 0)
+  local engine, slide, abs = now.engine * 0.4, now.slide * 0.6, now.abs * 0.8
+  local sum = (engine + slide + abs + math.abs(eased)) * MOST
+  local share = engine * lift(now.hz) * math.sin(TURN * phase.engine) + eased * lift(8) + slide * lift(28) * math.sin(TURN * phase.slide) + abs * lift(16) * math.sin(TURN * phase.abs)
   local coef = number(hydros.wheelFFBForceCoefCurrent, 0)
-  hydros.setExternalForce(coef > 1 and clamp(share * MOST, -BOTH, BOTH) * set.limit * FULL / coef or 0)
+  hydros.setExternalForce(coef > 1 and share * MOST * math.min(1, BOTH / math.max(sum, 1e-6)) * set.limit * FULL / coef or 0)
 end
 
 function M.onPhysicsStep(dt) if pushing and not failed then guard(push, dt) end end
@@ -139,13 +149,25 @@ function M.updateGFX(dt) if not failed and dt > 0 and playerInfo then if playerI
 function M.set(t) guard(take, t) end
 
 -- The game's own settings while a slider moves. They are saved, and sent by the game itself, once it is let go.
-function M.try(t) if mine() and hydros.setFFBConfig then guard(hydros.setFFBConfig, t) end end
+local function try(t)
+  if t.forceCoef then
+    hydros.wheelFFBForceCoef = t.forceCoef
+    -- Some cars decide themselves whether they are weaker while parked.
+    local weaker = t.lowspeedCoef
+    if input and type(input.lowspeedCoefFFB) == 'boolean' then weaker = input.lowspeedCoefFFB end
+    hydros.wheelFFBForceCoefLowSpeed = weaker and t.forceCoef / 10 or t.forceCoef
+  end
+  if t.gforceCoef then hydros.GforceCoef = t.gforceCoef end
+  -- This one lets go of the wheel for a moment, so only when it has to.
+  if (t.smoothing or t.softlockForce) and hydros.setFFBConfig then hydros.setFFBConfig({ smoothing = t.smoothing, softlockForce = t.softlockForce }) end
+end
+function M.try(t) if mine() then guard(try, t) end end
 
 function M.tell()
   local on = not failed and mine()
-  obj:queueGameEngineLua(string.format("local w = rawget(_G, 'pfs_wheel') if w then w.told(%d, { on = %s, failed = %s, force = %.4f, peak = %.4f, full = %.4f }) end", objectId, tostring(on == true), tostring(failed),
-    on and number(hydros.forceAtDriverNorm, 0) or 0, seen.peak, seen.frames > 0 and seen.full / seen.frames or 0))
-  seen.peak, seen.frames, seen.full = 0, 0, 0
+  obj:queueGameEngineLua(string.format("local w = rawget(_G, 'pfs_wheel') if w then w.told(%d, { on = %s, failed = %s, force = %.4f, full = %.4f, speed = %.2f }) end", objectId, tostring(on == true), tostring(failed),
+    on and number(hydros.forceAtDriverNorm, 0) or 0, seen.frames > 0 and seen.full / seen.frames or 0, electrics and number(electrics.values.airspeed, 0) or 0))
+  seen.frames, seen.full = 0, 0
 end
 
 function M.onReset() loads = {} quiet() end

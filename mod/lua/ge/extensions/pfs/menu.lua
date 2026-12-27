@@ -609,28 +609,35 @@ end
 -- ---------------------------------------------------------------- force feedback
 
 local wheelPage = 'main'
--- The game's own settings of the wheel. { key, label, 'check' | min, max, step, format, shown times, hint }. One the game doesn't have isn't shown.
+-- The game's own settings of the wheel. { key, label, 'check' or a list of choices | min, max, step, format, shown times, hint }
 local WHEEL = {
   main = {
     { 'isForceEnabled', 'Force feedback', 'check' },
-    { 'ffb.forceCoef', 'Strength', 0, 1000, 5, '%.0f', 1, 'The most important one. Turn it up until fast corners feel heavy, and down again when the wheel is at its limit too often' },
-    { 'ffb.smoothing', 'Smoothing', 0, 500, 5, '%.0f', 1, 'Higher is calmer and later, lower is sharper and rougher' },
-    { 'ffb.smoothing2automatic', 'Second smoothing set by the game', 'check' },
-    { 'ffb.smoothing2', 'Second smoothing', 0, 500, 5, '%.0f', 1 },
-    { 'ffb.softlockForce', 'Steering lock force', 0, 1, 0.05, '%.0f%%', 100, 'How hard the wheel stops where the car\'s steering ends' },
-    { 'ffb.gforceCoef', 'Side acceleration', 0, 1, 0.01, '%.0f%%', 100, 'Adds the pull of a corner to the wheel. Not something a real wheel does' },
-    { 'ffb.lowspeedCoef', 'Weaker while parked', 'check', 'Stops the wheel from shaking while the car stands' },
-    { 'isForceInverted', 'Turn the force around', 'check', 'Only when the wheel pulls away from the middle by itself' },
-    { 'ffb.responseCorrected', 'Use the wheel\'s response curve', 'check', 'Needs a curve measured for this wheel in the game\'s controls' },
+    { 'ffb.forceCoef', 'Strength', 0, 500, 5, '%.0f', 1, 'The most important one. Turn it up until fast corners feel heavy, and down again when the wheel is at its limit too often' },
+    { 'ffb.smoothing', 'Smoothing', 0, 500, 5, '%.0f', 1, 'Lower is sharper and quicker, higher is calmer and later. Too high can make the wheel swing' },
+    { 'ffb.softlockForce', 'Steering lock strength', 0, 1, 0.01, '%.0f%%', 100, 'How hard the wheel pushes back where the car\'s steering ends. Needs the rotation on the Steering page' },
+    { 'ffb.gforceCoef', 'Side acceleration', 0, 0.2, 0.01, '%.0f%%', 100, 'Adds the pull of a corner to the wheel. Not something a real wheel does' },
+    { 'ffb.lowspeedCoef', 'Weaker while parked', 'check', 'Keeps the wheel from shaking while the car stands. Off suits rock crawling' },
   },
   steering = {
-    { 'angle', 'Rotation of the wheel', 0, 1800, 10, '%.0f degrees', 1, 'The same as in the wheel\'s own software' },
-    { 'linearity', 'Linearity', 0.2, 3, 0.05, '%.2f', 1, '1 is like a real car. Higher is calmer around the middle' },
-    { 'deadzoneResting', 'Dead zone in the middle', 0, 0.3, 0.005, '%.1f%%', 100 },
-    { 'deadzoneEnd', 'Dead zone at the ends', 0, 0.3, 0.005, '%.1f%%', 100 },
+    { 'angle', 'Rotation of the wheel', 0, 2520, 10, '%.0f degrees', 1, 'The same as in the wheel\'s own software. 0 turns 1:1 steering off' },
+    { 'lockType', '1:1 steering when the car turns further or less', { { 1, 'Normal', 'Always 1:1' }, { 2, 'Faster', 'Steers faster in cars that turn further than your wheel' }, { 3, 'Off if needed', 'Not 1:1 in cars that turn further than your wheel' }, { 0, 'Off' } } },
+    { 'linearity', 'Linearity', 0.1, 5, 0.1, '%.1f', 1, '1 for a steering wheel. Higher is calmer around the middle' },
+    { 'deadzoneResting', 'Dead zone in the middle', 0, 1, 0.005, '%.1f%%', 100, '0 for a steering wheel' },
+    { 'deadzoneEnd', 'Dead zone at the ends', 0, 1, 0.005, '%.1f%%', 100 },
     { 'isInverted', 'Steer the other way', 'check' },
   },
+  more = {
+    { 'isForceInverted', 'Turn the force around', 'check', 'Change this when a parked car steers itself all the way to one side' },
+    { 'ffb.updateType', 'Update type', { { 0, 'Fast', 'If in doubt, this one' }, { 1, 'Full (slow)', 'For a few wheels that don\'t work with Fast. Can cost frame rate' } } },
+  },
+  logitech = {
+    { 'useLogitechSDK', 'Use Logitech features', 'check', 'Trueforce, on wheels that have it. A G29 or G920 doesn\'t' },
+    { 'logitechVibrotactileCoef', 'Trueforce sound strength', 0, 10, 0.05, '%.0f%%', 100 }, { 'logitechVibrotactileFreqMax', 'Trueforce highest sound', 20, 150, 1, '%.0f Hz', 1 },
+  },
 }
+local RATES = { { 0, 'Automatic' } }
+for _, r in ipairs({ 30, 50, 60, 75, 100, 150, 200, 250, 333, 400, 500, 600, 750, 1000, 1250, 1500, 2000 }) do RATES[#RATES + 1] = { r, r .. ' Hz' } end
 local function wheelOwn(list)
   local w = extensions.pfs_wheel
   for _, o in ipairs(list) do
@@ -640,7 +647,10 @@ local function wheelOwn(list)
         local on = check('whl' .. key, o[2], v, o[4])
         if on ~= nil then w.set(key, on) end
       end
-    elseif type(v) == 'number' and not (key == 'ffb.smoothing2' and w.get('ffb.smoothing2automatic') == true) then
+    elseif type(o[3]) == 'table' then
+      local p = choice('whl' .. key, o[3], v, o[2])
+      if p ~= nil then w.set(key, p) end
+    elseif type(v) == 'number' then
       -- A value beyond the slider stays what it is until it is moved.
       local n = slider('whl' .. key, o[2], v * o[7], o[3] * o[7], math.max(o[4], v) * o[7], o[6], o[8])
       if n then w.set(key, step(n / o[7], o[5])) end
@@ -695,11 +705,25 @@ local function tabWheel()
   muted(name)
   wheelNow()
   if w.lost then text('The game didn\'t keep the last change. Make it in Options > Controls instead.', WARN) end
-  local p = choice('whlpage', { { 'main', 'Main' }, { 'feel', 'Feel' }, { 'effects', 'Vibrations' }, { 'steering', 'Steering' } }, wheelPage)
+  local p = choice('whlpage', { { 'main', 'Main' }, { 'feel', 'Feel' }, { 'effects', 'Vibrations' }, { 'steering', 'Steering' }, { 'more', 'More' } }, wheelPage)
   if p then wheelPage = p end
-  if wheelPage == 'main' or wheelPage == 'steering' then
+  if WHEEL[wheelPage] then
     wheelOwn(WHEEL[wheelPage])
-    muted('These are the game\'s own settings for this wheel, the same as in Options > Controls. They count for every car.')
+    if wheelPage == 'main' then
+      local least = w.least()
+      if least then
+        local v = slider('whlleast', 'Smallest force', least * 100, 0, math.max(30, least * 100), '%.1f%%', 'Brings out weak forces that get lost inside the wheel. Raise it until the wheel starts to rattle in the middle, then go back a little')
+        if v then w.setLeast(step(v, 0.5) / 100) end
+      else muted('A response curve measured for this wheel is in use.') end
+    elseif wheelPage == 'more' then
+      local v = tonumber(w.get('ffb.frequency')) or 0
+      local r = cycle('whlrate', 'Update rate limit', withCurrent(RATES, v, v .. ' Hz'), v)
+      if r then w.set('ffb.frequency', r) end
+      muted('Automatic is right for most wheels. The game never goes above what it measured as safe.')
+      if w.logitech() then wheelOwn({ WHEEL.logitech[1] }) if w.get('useLogitechSDK') == true then wheelOwn({ WHEEL.logitech[2], WHEEL.logitech[3] }) end end
+    end
+    if w.unsaved() then text('You feel this now. It\'s saved as soon as the car stands still.', GOOD) end
+    muted('These are the game\'s own settings for this wheel, the same as in Options > Controls. They count for every car. After some changes the force fades out and comes back within a few seconds.')
     if w.canUndo() and im.Button('Back to how the wheel was before##whlundo') then say(w.undo() and 'The wheel is set as it was before you first changed it here.' or 'There is nothing to put back.') end
     return
   end
@@ -719,7 +743,7 @@ local function tabWheel()
     end
   else
     wheelFine(EFFECTS)
-    muted('Small forces the game doesn\'t give a wheel by itself. All are off at 0%. High Smoothing on the Main page dulls them.')
+    muted('Small forces the game doesn\'t give a wheel by itself. All are off at 0%.')
   end
   im.Spacing()
   if im.Button('Fine tuning back to standard##whlreset') then w.reset(); say('The fine tuning is back to the game\'s own feel.') end

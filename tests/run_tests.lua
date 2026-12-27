@@ -431,9 +431,9 @@ do
   pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'wheel') draw()
   check(said('No steering wheel found'), 'a gamepad is no wheel')
   core_input_bindings.bindings[2] = wheel()
-  draw() check(said('Test wheel') and pfs_wheel.get('ffb.forceCoef') == 200 and pfs_wheel.get('ffb.softlockForce') == 0.5 and pfs_wheel.get('ffb.smoothing2') == nil, 'the wheel and its settings are found')
+  draw() check(said('Test wheel') and pfs_wheel.get('ffb.forceCoef') == 200 and pfs_wheel.get('ffb.softlockForce') == 0.5 and pfs_wheel.get('ffb.smoothing2') == nil and pfs_wheel.get('isForceInverted') == false, 'the wheel and its settings are found')
   im_mouse = true slides['whlffb.forceCoef'] = 312 draw()
-  run(1) check(REQ == 0 and sent_('w.try({ forceCoef = 310.0000 })'), 'the car feels a slider while it moves')
+  run(1) check(REQ == 0 and sent_('w.try({ forceCoef = 310.0000, lowspeedCoef = false })'), 'the car feels a slider while it moves')
   im_mouse = false run(1)
   steer = core_input_bindings.bindings[2].contents.bindings[2]
   check(REQ == 1 and steer.ffb.forceCoef == 310 and steer.ffb.smoothing == 150 and steer.angle == 900 and #last.bindings == 2, 'the game saves it once it is let go, with everything else as it was')
@@ -441,8 +441,20 @@ do
   checks_['Weaker while parked'] = true draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].ffb.lowspeedCoef == true, 'a tick box')
   clicks['Back to how the wheel was before'] = true draw() run(1)
   steer = core_input_bindings.bindings[2].contents.bindings[2] check(steer.ffb.forceCoef == 200 and steer.ffb.lowspeedCoef == false and steer.control == 'xaxis', 'and comes back')
-  keeps = false slides['whlffb.smoothing'] = 60 draw() run(5) draw() check(pfs_wheel.lost and said('didn\'t keep') and pfs_wheel.get('ffb.smoothing') == 150, 'a change the game refuses is said') keeps = true
-  clicks.Steering = true draw() slides.whlangle = 540 draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].angle == 540 and not pfs_wheel.lost, 'the rotation')
+  -- While driving the car already has it, and saving waits
+  local function drive(speed) pfs_wheel.told(7, { on = true, failed = false, force = 0.1, full = 0, speed = speed }) end
+  drive(20) REQ = 0 slides['whlffb.forceCoef'] = 400 draw() run(3) draw() check(REQ == 0 and said('as soon as the car stands') and pfs_wheel.get('ffb.forceCoef') == 400, 'no pause in the force while driving')
+  pfs_menu.setOpen(false) run(2) check(REQ == 0, 'also with the menu closed') drive(0.2) run(1) check(REQ == 1 and core_input_bindings.bindings[2].contents.bindings[2].ffb.forceCoef == 400, 'saved when the car stands') pfs_menu.setOpen(true)
+  drive(20) slides['whlffb.forceCoef'] = 300 draw() run(1) pfs_wheel.told(8, { on = true, force = 0, speed = 20 }) run(0.2) check(REQ == 2, 'and when the car is another one')
+  pfs_wheel.told(7, { on = true, force = 0, speed = 20 }) slides['whlffb.forceCoef'] = 200 draw() pfs_main.onExit() check(REQ == 3, 'or the game ends') run(0.2)
+  slides.whlleast = 6 draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(steer.ffb.responseCorrected == true and near(steer.ffb.responseCurve[2][1], 0.06) and near(pfs_wheel.least(), 0.06) and not pfs_wheel.lost, 'the smallest force is a response curve')
+  slides.whlleast = 0 draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2] check(steer.ffb.responseCorrected == false and #steer.ffb.responseCurve == 2 and pfs_wheel.least() == 0, 'and goes')
+  steer.ffb.responseCorrected, steer.ffb.responseCurve = true, { { 0, 0 }, { 0.2, 0.1 }, { 0.6, 0.5 }, { 1, 1 } } draw() check(pfs_wheel.least() == nil and said('measured for this wheel'), 'a measured curve is left alone') steer.ffb.responseCorrected = false
+  clicks.More = true draw() clicks['Full (slow)'] = true draw() run(1) clicks['>'] = true draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(steer.ffb.updateType == 1 and steer.ffb.frequency == 30, 'update type and rate') clicks.Main = true draw()
+  pfs_wheel.info = nil keeps = false slides['whlffb.smoothing'] = 60 draw() run(5) draw() check(pfs_wheel.lost and said('didn\'t keep') and pfs_wheel.get('ffb.smoothing') == 150, 'a change the game refuses is said') keeps = true
+  clicks.Steering = true draw() clicks.Faster = true draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].lockType == 2, '1:1 steering') slides.whlangle = 540 draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].angle == 540 and not pfs_wheel.lost, 'the rotation')
   told = {} clicks.Feel = true draw() slides.whltyres = 121 draw() check(near(pfs_core.get('wheel', 'tyres'), 1.2) and sent_('tyres = 1.2000'), 'fine tuning reaches the cars at once')
   slides.whlcar = 80 draw() check(pfs_core.get('wheel', 'cars') == '|etk800=0.80|' and pfs_wheel.trim('etk800') == 0.8 and pfs_wheel.trim('etk') == 1, 'a strength for one car')
   pfs_wheel.setTrim('my-car.2', 1.5) check(pfs_wheel.trim('my-car.2') == 1.5 and pfs_wheel.trim('etk800') == 0.8, 'and another') pfs_wheel.setTrim('my-car.2', 1)
