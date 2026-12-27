@@ -1476,6 +1476,9 @@ void install_split() {
     if (pcl && !install(pcl, reinterpret_cast<void*>(&hk_pcl_marker), g_pcl_marker_orig, "slPCLSetMarker")) g_pcl_marker_orig = nullptr;
     void* reflex = feature(sl::kFeatureReflex, "slReflexSetMarker");
     if (reflex && reflex != pcl) install(reflex, reinterpret_cast<void*>(&hk_reflex_marker), g_reflex_marker_orig, "slReflexSetMarker");
+    api.marker = g_pcl_marker_orig ? reinterpret_cast<decltype(api.marker)>(g_pcl_marker_orig) : reinterpret_cast<decltype(api.marker)>(pcl);
+    api.sleep = reinterpret_cast<decltype(api.sleep)>(feature(sl::kFeatureReflex, "slReflexSleep"));
+    api.reflex = reinterpret_cast<decltype(api.reflex)>(feature(sl::kFeatureReflex, "slReflexSetOptions"));
     split::set_api(api);
 }
 

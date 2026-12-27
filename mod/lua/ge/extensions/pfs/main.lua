@@ -56,6 +56,9 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('control tool', extensions.pfs_control.tick, dt)
   guard('split screen', extensions.pfs_split.tick, dt)
   guard('lod', extensions.pfs_lod.tick, dt)
+  guard('engine starts', extensions.pfs_cold.tick, dt)
+  guard('force feedback', extensions.pfs_wheel.tick, dt)
+  guard('tires', extensions.pfs_tires.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
   if not guest() then guard('overlay', extensions.pfs_overlay.render) end
   guard('menu', extensions.pfs_menu.render, dt)
@@ -82,7 +85,10 @@ end
 
 local function leave()
   guard('save', C().save)
+  guard('engine starts', extensions.pfs_cold.save)
   guard('add-on settings', extensions.pfs_remote.onExit)
+  guard('force feedback', extensions.pfs_wheel.onExit)
+  guard('tires', extensions.pfs_tires.onExit)
   guard('lod', extensions.pfs_lod.restore)
   guard('control tool', extensions.pfs_control.onExit)
 end

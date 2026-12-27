@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.5
+
+- Looks the same farther away. Contact shadows from the sun faded out at 15 to 30 m on a flat road (since 0.4.3), and traced light between 80 and 160 m, so both came into view while driving up to things. Contact shadows now reach well over 100 m where the ground is seen at an angle, fade slowly between about 20 and 65 m on a flat road, and get longer with distance; traced light reaches 240 m in full and ends at 480 m (Quality), with slower changes in between. Other presets grew as well.
+- Reflections remember more of the scenery: finer pieces, and 600 m instead of 400 m in Quality.
+- Saved settings: distances that were still a preset's own are raised, values you chose stay.
+- More pixels are traced, so it costs some speed; how much on an RTX card hasn't been measured. Measured in a new test scene with one block at 15 to 180 m. Tested automatically only.
+
+## 0.4.4
+
+- A black rectangle on the ground around a car. A plate stands in for the underside of cars, which is hardly ever seen, and it filled the open space of karts and crawlers as well. It is left out now where the picture, seen from above, shows something behind it, and rays to the sun ignore it: the game's shadow has the real shape.
+- The road inside a car's box, under it and 12 cm around it, was remembered as a part of the car and carried along. It counts as road again.
+- In a new test scene with a moving kart, the ground in its gaps had 8% of its light left and now has 94%. Under a closed car it is as dark as before. Reported from the game; tested automatically only.
+
+## 0.4.3
+
+- Dark, bluish patches with speckled edges inside the game's own shadows, moving with the camera. The sun rays only know the sides of things that are in view, so their long shadows had holes, and where the game had a shadow already it was darkened again. The traced sun shadows now add contact and fine detail up to 2 m from what casts them (`sunShadowReach`), fade out smoothly beyond, and leave places alone that the game has in shade, told by sunlit ground next to them. Long shadows are the game's own.
+- No traced sun shadows where light only grazes a surface or the screen's triangles are too coarse for it. There the surface shaded itself, differently every frame.
+- In a new test scene (low sun, rough ground, driving past a car, posts and a wall) wrongly darkened places went from 2.9% of the picture to 0.03%, and the change between frames to an eighth. Tested automatically only.
+
 ## 0.4.2
 
 - Flickering shadows on trees, grass and bushes. The sun and lamp shadows are traced against triangles made from the picture, and between leaves these are different ones every frame. Places where the picture is broken up like that now keep the game's own shadows; solid things keep the traced ones. In a test scene with plants in the wind the change from frame to frame went from 0.024 to 0.0003. Tested automatically only.

@@ -128,8 +128,10 @@ struct Game {
     ScenePacket packet;
     float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
     float sign = 1;
-    bool night = false, mountain = false, plants = false, still = false;
+    bool night = false, mountain = false, plants = false, rough = false, still = false;
     int wheels = 0;
+    float zoom = 1;   // above 1: as many pixels per degree as on a real screen
+    Vehicle open;   // with a size: a car whose box isn't one of the drawn ones, open between its wheels
     int frame = 0;
     float jx = 0, jy = 0;
 
@@ -172,8 +174,8 @@ struct Game {
         cam.fwd = {std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
         cam.right = {std::cos(yaw), -std::sin(yaw), 0};
         cam.up = cross(cam.right, cam.fwd);
-        cam.tan_x = 0.9f;
-        cam.tan_y = 0.9f * float(H) / float(W);
+        cam.tan_x = 0.9f / zoom;
+        cam.tan_y = 0.9f / zoom * float(H) / float(W);
     }
     static float halton(int i, int b) { float f = 1, r = 0; for (; i; i /= b) { f /= float(b); r += f * float(i % b); } return r; }
     void draw() {
@@ -186,7 +188,7 @@ struct Game {
         c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, still ? 0.f : float(frame), 0};
         c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
         c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
-        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : 0.f};
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : rough ? 3.f : 0.f};
         std::copy(boxes.begin(), boxes.end(), c.box);
         std::memcpy(cb_map, &c, sizeof(c));
         list->SetDescriptorHeaps(1, &heap);
@@ -208,6 +210,7 @@ struct Game {
             x.id = 10 + packet.vehicles; x.centre = {b.centre.x, b.centre.y, b.centre.z}; x.half = {b.half_size.x, b.half_size.y, b.half_size.z};
             x.centre.z -= b.centre.w * 0.5f; x.half.z += b.centre.w * 0.5f;   // centre.w: how far the wheels reach below the body
         }
+        if (open.half.x > 0) packet.vehicle[packet.vehicles++] = open;
         for (auto* r : {colour, depth, motion}) barrier(r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, kSrv);
     }
     void next() {

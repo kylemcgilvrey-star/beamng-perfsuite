@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -315,6 +315,23 @@ do
   check(sent[#sent]:find('^PFV1 %d+ 1 0 %d 2560 1440 0%.1 8 ') ~= nil and #sent[#sent] < 4000, 'nine players: no frame generation, a packet that fits')
   on = false pfs_split.onPreRender() check(sent[#sent]:find('^PFV1 %d+ 0 0 0 1 1 0%.1 0$') ~= nil, 'the end is told')
   for _ = 1, 9 do pfs_split.onPreRender() end n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.error == nil, 'a few times only')
+  views = { view(0), view(1) }
+  files[FWS].split = { on = true, running = false, state = 'no view runs DLSS' }
+  on = true files['/settings/perfsuite/split_report.json'] = nil tick(25)
+  local r = files['/settings/perfsuite/split_report.json']
+  check(r and r.works == false and r.text:find('no view runs DLSS') and r.text:find('View 2: splitscreen1 at 1280 0 1280 1440'), 'the report is kept in a file')
+  files[FWS].split = { on = true, running = true, views = 2, pictures = 3, state = 'x' } tick(3)
+  check(files['/settings/perfsuite/split_report.json'].works == true, 'and brought up to date')
+  -- another version of the game: other functions, the same names of the views
+  local rvs = { view(0).rv, view(1).rv }
+  for i, rv in ipairs(rvs) do rv.compositeRect = { point = { x = (i - 1) * 1280, y = 0 }, extent = { x = 1280, y = 1440 } } end
+  render_splitScreen = {} RenderViewManagerInstance = { getView = function(_, n) if n == 'main' then return main end return rvs[(tonumber(n:match('%d+$')) or 9) + 1] end }
+  tick(2) check(#pfs_split.list() == 0 and pfs_split.report() == nil, 'one player: no views are looked for')
+  game.multiseat = true tick(2) pfs_split.onPreRender()
+  check(pfs_split.views == 2 and sent[#sent]:find(' 2 0 0 1280 1440 10 20 3 ') and sent[#sent]:find(' 1280 0 1280 1440 %-5 '), 'the views are found by name when the script is another one')
+  rvs = {} tick(2) draw()
+  check(pfs_split.views == 0 and pfs_split.report():find('hides its views') and said('hides its views'), 'and when they aren\'t, there is still a report')
+  game.multiseat = nil tick(2) check(pfs_split.report() == nil, 'and nothing after the split screen') pfs_split.onPreRender()
   render_splitScreen, RenderViewManagerInstance, core_camera.getFovRad, scenetree.findObject = nil, nil, oldFov, oldFind
   game.BeamNGNativeFG, game.GraphicAntialiasType, game.GraphicHDREnabled = fg, aa, hdr
   pfs_menu.setOpen(false) tick(6)
@@ -345,6 +362,111 @@ MPCoreNetwork = { isMPSession = function() return true end } run(0.05) MPCoreNet
 check(#activated == 0, 'a mod the user had switched off stays off')
 core_modmanager = oldManager tick(3)
 
+-- engine sound
+do
+  local told = {}
+  be = { queueAllObjectLua = function(_, s) assert(loadstring(s)) told[#told + 1] = s end }
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'sound') draw() check(said('no engine sound yet'), 'without a sound the menu says where to make one')
+  pfs_core.set('sound', 'volume', 0.5) check(#told == 0, 'and nothing is sent')
+  files['/art/sound/pfs/sound.json'] = { sounds = { { name = 'Test V8' }, { name = 'Test Six' } } }
+  slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
+  clicks['>'] = true draw() check(#told == 2 and told[2]:find('pick = 2', 1, true), 'another engine is picked')
+  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 2, 'other settings don\'t')
+  check(told[2]:find('every = false, cars = ""', 1, true), 'cars keep their own sound at first')
+  be.getPlayerVehicle = function() return { getJBeamFilename = function() return 'etk800' end } end
+  pfs_sound.give('pickup', true) pfs_sound.give('etk800', true) pfs_sound.give('etk800', true)
+  check(pfs_core.get('sound', 'cars') == '|pickup|etk800|' and pfs_sound.has('etk800') and not pfs_sound.has('etk'), 'a car is switched on once')
+  check(pfs_sound.model() == 'etk800' and told[#told]:find('|pickup|etk800|', 1, true), 'and told') draw() check(said('Use it in this car') or said('Other cars'), 'the menu has it')
+  pfs_sound.give('pickup', false) pfs_sound.give('etk800', false) check(pfs_core.get('sound', 'cars') == '', 'and off again')
+  pfs_core.set('sound', 'cars', 'x" os.exit()') check(pfs_core.get('sound', 'cars') == '', 'nothing but names gets through')
+  be = nil
+end
+
+-- engine starts
+do
+  local told, FILE = {}, '/settings/perfsuite/cars.json'
+  local vehicle = { queueLuaCommand = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local warm = 15
+  local old = core_environment
+  core_environment = { getTemperatureK = function() return warm + 273.15 end, getState = function() return { temperatureProfile = { averageC = 10 } } end,
+    setTemperatureProfile = function(t) warm = 15 + t.averageC - 10 end, resetTemperatureProfile = function() warm = 15 end }
+  be = { queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end, getPlayerVehicle = function() return vehicle end, getObjectByID = function(_, i) return i == 7 and vehicle or nil end }
+  core_gamestate = { state = { state = 'freeroam' } }
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'cold') draw() check(said('Sit in a car') and told[#told]:find('c.tell()', 1, true), 'the menu asks the car')
+  pfs_cold.told(7, { litres = 3, cylinders = 6, inline = true, kind = 'injection', block = -10, oil = -10, outside = -10, charge = 0.98, running = false, rest = 10, need = 2.4, rpm = 140, recorded = 'BMW straight six' })
+  draw() check(said('3.0 L, 6 cylinders in line, petrol injection') and said('2.4 seconds at 140 rpm') and said('stood for 10 hours') and said('recorded from: BMW straight six'), 'and shows its next start')
+  clicks['Overnight'] = true draw() check(told[#told]:find('c.stand(10', 1, true) or told[#told - 1]:find('c.stand(10', 1, true), 'let it stand')
+  slides.coldair, im_mouse = -20, true draw() check(warm == 15, 'the air waits for the mouse') im_mouse = false draw() check(near(warm, -20), 'then it is as cold as asked')
+  clicks['The map\'s own temperature'] = true draw() check(near(warm, 15), 'and back')
+  told = {} slides.coldhard = 52 draw() local sent_ = false for _, s in ipairs(told) do sent_ = sent_ or s:find('hard = 0.500', 1, true) ~= nil end check(sent_, 'a change reaches the cars')
+  told = {} pfs_core.set('warp', 'edgeBlur', 1.2) check(#told == 0, 'other settings don\'t')
+
+  told = {} pfs_cold.arrive(7, 'etk', true) check(told[1]:find('c.arrive(nil, true)', 1, true), 'an unknown car arrives with its engine off')
+  core_gamestate.state.state = 'scenario' pfs_cold.arrive(7, 'etk', true) check(told[2]:find('c.arrive(nil, false)', 1, true), 'not in a scenario')
+  core_gamestate.state.state = 'freeroam' gameplay_missions_missionManager = { getForegroundMissionId = function() return 'race' end }
+  pfs_cold.arrive(7, 'etk', true) check(told[3]:find('false)', 1, true), 'nor in a mission') gameplay_missions_missionManager = nil
+  pfs_cold.keep(7, 'etk', { rest = 1, charge = 0.9, heat = { engineBlockTemperature = 80, ['os.exit()'] = 1 } }) run(31)
+  check(files[FILE] and files[FILE].etk.heat.engineBlockTemperature == 80, 'cars are remembered on disk')
+  files[FILE].etk.at = os.time() - 7200
+  pfs_cold.onExtensionLoaded = nil extensions.pfs_cold = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/cold.lua'))()
+  told = {} extensions.pfs_cold.arrive(7, 'etk', false) check(told[1]:find('hours = 2.0', 1, true) and told[1]:find('engineBlockTemperature = 80.0', 1, true) and not told[1]:find('os', 1, true), 'and come back as they were: ' .. told[1])
+  pfs_core.set('cold', 'keep', false) extensions.pfs_cold.arrive(7, 'etk', false) check(told[#told]:find('c.arrive(nil', 1, true), 'unless that is off') pfs_core.set('cold', 'keep', true)
+  for i = 1, 70 do extensions.pfs_cold.keep(7, 'car' .. i, { heat = {} }) end extensions.pfs_cold.save() local n = 0 for _ in pairs(files[FILE]) do n = n + 1 end check(n == 60, 'sixty at most: ' .. n)
+  extensions.pfs_cold.arrive(8, 'gone', true)
+  extensions.pfs_cold = pfs_cold be, core_gamestate, core_environment = nil, nil, old
+end
+
+-- force feedback
+do
+  local REQ, told, steer = 0, {}, nil
+  local function wheel() return { devname = 'wheel0', contents = { name = 'Test wheel', vidpid = 'abc', devicetype = 'wheel', bindings = { { action = 'accelerate', control = 'yaxis' },
+    { action = 'steering', control = 'xaxis', angle = 900, linearity = 1, isForceEnabled = true, isInverted = false, ffb = { forceCoef = 200, smoothing = 150, lowspeedCoef = false } } } } } end
+  local keeps, last = true, nil
+  core_input_bindings = { assignedPlayers = { wheel0 = 0, xinput0 = 0 }, bindings = { { devname = 'xinput0', contents = { bindings = { { action = 'steering', control = 'thumblx', isForceEnabled = true, ffb = {} } } } } },
+    saveBindingsToDisk = function(d) REQ = REQ + 1 last = d if keeps then core_input_bindings.bindings[2].contents = json.decode(json.encode(d)) end end }
+  local car = { getJBeamFilename = function() return 'etk800' end, queueLuaCommand = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local oldBe = be
+  be = { getPlayerVehicle = function() return car end, queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
+  local function sent_(p) for _, s in ipairs(told) do if s:find(p, 1, true) then return true end end return false end
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'wheel') draw()
+  check(said('No steering wheel found'), 'a gamepad is no wheel')
+  core_input_bindings.bindings[2] = wheel()
+  draw() check(said('Test wheel') and pfs_wheel.get('ffb.forceCoef') == 200 and pfs_wheel.get('ffb.softlockForce') == 0.5 and pfs_wheel.get('ffb.smoothing2') == nil and pfs_wheel.get('isForceInverted') == false, 'the wheel and its settings are found')
+  im_mouse = true slides['whlffb.forceCoef'] = 312 draw()
+  run(1) check(REQ == 0 and sent_('w.try({ forceCoef = 310.0000, lowspeedCoef = false })'), 'the car feels a slider while it moves')
+  im_mouse = false run(1)
+  steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(REQ == 1 and steer.ffb.forceCoef == 310 and steer.ffb.smoothing == 150 and steer.angle == 900 and #last.bindings == 2, 'the game saves it once it is let go, with everything else as it was')
+  check(files[pfs_wheel.FILE].abc.ffb.forceCoef == 200, 'what it was before is kept')
+  checks_['Weaker while parked'] = true draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].ffb.lowspeedCoef == true, 'a tick box')
+  clicks['Back to how the wheel was before'] = true draw() run(1)
+  steer = core_input_bindings.bindings[2].contents.bindings[2] check(steer.ffb.forceCoef == 200 and steer.ffb.lowspeedCoef == false and steer.control == 'xaxis', 'and comes back')
+  -- While driving the car already has it, and saving waits
+  local function drive(speed) pfs_wheel.told(7, { on = true, failed = false, force = 0.1, full = 0, speed = speed }) end
+  drive(20) REQ = 0 slides['whlffb.forceCoef'] = 400 draw() run(3) draw() check(REQ == 0 and said('as soon as the car stands') and pfs_wheel.get('ffb.forceCoef') == 400, 'no pause in the force while driving')
+  pfs_menu.setOpen(false) run(2) check(REQ == 0, 'also with the menu closed') drive(0.2) run(1) check(REQ == 1 and core_input_bindings.bindings[2].contents.bindings[2].ffb.forceCoef == 400, 'saved when the car stands') pfs_menu.setOpen(true)
+  drive(20) slides['whlffb.forceCoef'] = 300 draw() run(1) pfs_wheel.told(8, { on = true, force = 0, speed = 20 }) run(0.2) check(REQ == 2, 'and when the car is another one')
+  pfs_wheel.told(7, { on = true, force = 0, speed = 20 }) slides['whlffb.forceCoef'] = 200 draw() pfs_main.onExit() check(REQ == 3, 'or the game ends') run(0.2)
+  slides.whlleast = 6 draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(steer.ffb.responseCorrected == true and near(steer.ffb.responseCurve[2][1], 0.06) and near(pfs_wheel.least(), 0.06) and not pfs_wheel.lost, 'the smallest force is a response curve')
+  slides.whlleast = 0 draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2] check(steer.ffb.responseCorrected == false and #steer.ffb.responseCurve == 2 and pfs_wheel.least() == 0, 'and goes')
+  steer.ffb.responseCorrected, steer.ffb.responseCurve = true, { { 0, 0 }, { 0.2, 0.1 }, { 0.6, 0.5 }, { 1, 1 } } draw() check(pfs_wheel.least() == nil and said('measured for this wheel'), 'a measured curve is left alone') steer.ffb.responseCorrected = false
+  clicks.More = true draw() clicks['Full (slow)'] = true draw() run(1) clicks['>'] = true draw() run(1) steer = core_input_bindings.bindings[2].contents.bindings[2]
+  check(steer.ffb.updateType == 1 and steer.ffb.frequency == 30, 'update type and rate') clicks.Main = true draw()
+  pfs_wheel.info = nil keeps = false slides['whlffb.smoothing'] = 60 draw() run(5) draw() check(pfs_wheel.lost and said('didn\'t keep') and pfs_wheel.get('ffb.smoothing') == 150, 'a change the game refuses is said') keeps = true
+  clicks.Steering = true draw() clicks.Faster = true draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].lockType == 2, '1:1 steering') slides.whlangle = 540 draw() run(1) check(core_input_bindings.bindings[2].contents.bindings[2].angle == 540 and not pfs_wheel.lost, 'the rotation')
+  told = {} clicks.Feel = true draw() slides.whltyres = 121 draw() check(near(pfs_core.get('wheel', 'tyres'), 1.2) and sent_('tyres = 1.2000'), 'fine tuning reaches the cars at once')
+  slides.whlcar = 80 draw() check(pfs_core.get('wheel', 'cars') == '|etk800=0.80|' and pfs_wheel.trim('etk800') == 0.8 and pfs_wheel.trim('etk') == 1, 'a strength for one car')
+  pfs_wheel.setTrim('my-car.2', 1.5) check(pfs_wheel.trim('my-car.2') == 1.5 and pfs_wheel.trim('etk800') == 0.8, 'and another') pfs_wheel.setTrim('my-car.2', 1)
+  clicks.Vibrations = true draw() slides.whlroad = 50 draw() check(near(pfs_core.get('wheel', 'road'), 0.5), 'vibrations')
+  for _ = 1, 100 do pfs_wheel.told(7, { on = true, failed = false, force = 0.9, peak = 1, full = 0.5 }) end
+  clicks.Main = true draw() check(said('Turn Strength down') and #pfs_wheel.graph <= 120, 'the limit is explained')
+  pfs_wheel.told(7, { on = false, force = 0 }) draw() check(said('no force feedback right now'), 'a car without it is named')
+  clicks.Feel = true draw() clicks['Fine tuning back to standard'] = true draw() check(pfs_core.get('wheel', 'tyres') == 1 and pfs_core.get('wheel', 'cars') == '', 'back to standard')
+  clicks.Main = true draw() told = {} pfs_menu.setOpen(false) run(1) check(#told == 0 and pfs_wheel.info == nil, 'nothing is asked while the menu is closed')
+  be, core_input_bindings = oldBe, nil
+end
+
 -- keys and menu
 pfs_menu.setOpen(false) run(1)
 im_f3 = true pfs_main.onUpdate(0.05, 0.05, 0.05) pfs_main.toggleMenu('key') im_f3 = false
@@ -369,7 +491,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 11, 'all eleven parts are loaded')
+check(count == 16, 'all sixteen parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
@@ -424,6 +546,67 @@ do
   pfs_core.session = oldMp run(1)
   files[REQ], files[RES] = nil, nil
   be, freeroam_freeroam, core_environment, spawn, vec3, quatFromDir, getMissionFilename = unpack(old, 1, 7)
+end
+-- tires
+do
+  local TIRES, old = '/settings/perfsuite/tires.json', { be, core_vehicle_manager, package.loaded['jbeam/loader'], pfs_core.session }
+  local queued, cleared, reloads, vdata, online = {}, 0, 0, nil, false
+  package.loaded['jbeam/loader'] = { onFileChanged = function() cleared = cleared + 1 end }
+  local car = { getID = function() return 5 end, getJBeamFilename = function() return 'etk800' end, queueLuaCommand = function(_, s) assert(loadstring(s), s) queued[#queued + 1] = s end }
+  be = { getPlayerVehicle = function() return car end, queueAllObjectLua = function(_, s) assert(loadstring(s), s) queued[#queued + 1] = s end }
+  local function row(name) return { name = name, hasTire = true, radius = 0.32, hubRadius = 0.21, tireWidth = 0.205, numRays = 16, nodeWeight = 0.15, pressurePSI = 30, frictionCoef = 1, slidingFrictionCoef = 1, treadCoef = 0.7, softnessCoef = 0.6,
+    noLoadCoef = 1.35, fullLoadCoef = 0.5, loadSensitivitySlope = 0.00017, stribeckExponent = 1.5, stribeckVelMult = 1, wheelSideBeamSpring = 12000, wheelSideBeamDamp = 20, wheelSideBeamSpringExpansion = 261000, wheelSideBeamDampExpansion = 45,
+    wheelReinfBeamSpring = 21000, wheelReinfBeamDamp = 90, wheelTreadBeamSpring = 100000, wheelTreadBeamDamp = 60, wheelPeripheryBeamSpring = 50000, wheelPeripheryBeamDamp = 40 } end
+  -- What the game does with a car: the hook, the wheels, the other hook
+  local function make(model)
+    local d = { pressureWheels = { row('FR'), row('FL'), row('RR'), row('RL'), { name = 'X', hasTire = false } },
+      flexbodies = { { mesh = 'tire_01a_16x8', ['[group]:'] = { 'tire_FR' } }, { mesh = 'steelwheel_01', ['[group]:'] = { 'wheel_FR', 'tire_FR' } }, { mesh = 'tire_01a_16x8', ['[group]:'] = 'tire_RL', scale = { x = 2, y = 1, z = 1 } } } }
+    pfs_tires.onJbeamLoadingPhase1(0.1, 5, d, nil, { model = model }, {})
+    check(d.pfsTires == nil, 'nothing extra while the game reads the car')
+    pfs_tires.onJbeamLoadingPhase2(0.2, 5, d, nil, { model = model }, {})
+    return d
+  end
+  core_vehicle_manager = { getVehicleData = function() return vdata and { vdata = vdata } end, reloadVehicle = function() reloads = reloads + 1 vdata = make('etk800') end }
+  local function same(a, b) for k, x in pairs(a) do if x ~= b[k] then return false end end return true end
+  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'tires') draw() check(said('loaded before the editor'), 'a car from before the editor')
+  vdata = make('etk800') check(same(vdata.pressureWheels[1], row('FR')) and vdata.pfsTires.on == false and vdata.flexbodies[1].scale == nil, 'a car nobody changed stays as it is')
+  for _, p in ipairs({ 'Rubber', 'Sidewall', 'Tread', 'Air, size', 'Now', 'Ready-made' }) do clicks[p] = true draw() draw() end
+  check(said('dry same') and not said('Part of this comes') and files[TIRES] == nil, 'the pages open and change nothing')
+  clicks.Rubber = true draw() cleared, queued = 0, {} slides.tirhardness = 50.3 draw() draw()
+  check(near(pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec.hardness, 50) and cleared > 0 and said('dry +') and said('Part of this comes'), 'hardness, for both axles')
+  run(1) check(files[TIRES].models.etk800.front.hardness == 50 and #queued > 0, 'saved, and sent to the car')
+  local sentTo = false for _, s in ipairs(queued) do sentTo = sentTo or s:find('w.set(true, {', 1, true) ~= nil and s:find('["RL"]', 1, true) ~= nil end check(sentTo, 'every wheel is told')
+  clicks['Fit the tires'] = true draw() draw()
+  check(reloads == 1 and vdata.pressureWheels[1].noLoadCoef > 1.4 and vdata.pfsTires.on and not said('Part of this comes'), 'fitted')
+  check(same(make('pickup').pressureWheels[1], row('FR')), 'other cars keep theirs')
+  checks_['Same front and rear'] = false draw() clicks.Rear = true draw() clicks['Air, size'] = true draw() slides.tirwidth = 110 draw() slides.tirpsi = 25.2 draw()
+  local f, b = pfs_tires.look(vdata.pfsTires, 'etk800', 'front').spec, pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec
+  check(near(b.width, 1.1) and near(b.psi, 25) and f.width == 1 and f.psi == 30, 'front and rear on their own')
+  pfs_tires.fit() check(near(vdata.pressureWheels[3].tireWidth, 0.2255) and vdata.pressureWheels[1].tireWidth == 0.205 and near(vdata.flexbodies[3].scale.x, 2.2) and vdata.flexbodies[1].scale == nil and vdata.flexbodies[2].scale == nil, 'a wider tire looks wider')
+  clicks.Sidewall = true draw() slides.tirside = 9.6 draw() clicks['Bias-ply'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.side == 9.5 and b.build == 'bias', 'the sidewall')
+  clicks.Tread = true draw() slides.tirdepth = 3 draw() clicks['>'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.pattern == 'rain' and b.depth == 8, 'another pattern comes with its own depth')
+  clicks['Ready-made'] = true draw() clicks['Save this tire'] = true draw() check(#pfs_tires.saved() == 1 and said('Saved as 1. All-season, Rain'), 'a tire is saved')
+  clicks['Racing slick'] = true draw() b = pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec check(b.compound == 'slick' and near(b.psi, 25.5) and b.width == 1, 'a ready-made one')
+  draw() clicks['Use it'] = true draw() check(pfs_tires.look(vdata.pfsTires, 'etk800', 'rear').spec.pattern == 'rain', 'and the saved one again')
+  clicks['Delete it'] = true draw() check(#pfs_tires.saved() == 0, 'deleted')
+  checks_['Same front and rear'] = true draw() check(pfs_tires.look(vdata.pfsTires, 'etk800', 'front').spec.pattern == 'rain', 'the axle on screen counts for both')
+  clicks.Now = true draw() check(said('Waiting for the car'), 'live values')
+  pfs_tires.told(5, { on = true, failed = false, wheels = { FL = { skin = 80, core = 60, psi = 33, left = 0.9, depth = 7, grip = 1, warmth = 0.99, hydro = 0.5, whole = true }, FR = { whole = false } } }) draw()
+  check(said('FL   80 C outside, 60 C inside   33.0 psi   7.0 mm   grip 99') and said('floating') and said('FR   flat'), 'arrive')
+  queued = {} checks_.Heat = false slides.tirwear = 10.2 draw() local opt = false for _, s in ipairs(queued) do opt = opt or s:find('heat = false', 1, true) ~= nil and s:find('wear = 10', 1, true) ~= nil end check(opt and pfs_core.get('tires', 'wear') == 10, 'the options reach the cars')
+  checks_['Own tires on: etk800'] = false draw() check(same(make('etk800').pressureWheels[1], row('FR')) and pfs_tires.tuned('etk800'), 'off gives the car its own back and keeps the rest')
+  checks_['Own tires on: etk800'] = true draw() check(not same(make('etk800').pressureWheels[1], row('FR')), 'and on again')
+  pfs_core.session = function() return true end draw() check(same(make('etk800').pressureWheels[1], row('FR')) and said('Off on multiplayer servers'), 'nothing on a server') pfs_core.session = old[4]
+  checks_['Tire editor'] = false draw() check(same(make('etk800').pressureWheels[1], row('FR')), 'the whole editor off') pfs_core.set('tires', 'enabled', true)
+  clicks.Rubber = true draw() clicks["Back to the car's own tires"] = true draw() draw() check(not pfs_tires.tuned('etk800') and said('dry same'), 'back to the car\'s own')
+  -- a broken file, and a car with odd rows
+  files[TIRES] = { models = { etk800 = { on = true, front = { compound = 5, hardness = 'x', psi = 20 }, rear = 7 }, y = 3 }, saved = { 1, { name = 'a', own = { junk = 1, psi = 9 } } } }
+  pfs_tires.onExtensionLoaded() check(near(make('etk800').pressureWheels[1].pressurePSI, 20) and pfs_tires.saved()[1].own.junk == nil, 'a broken file')
+  local d = { pressureWheels = { 5, { name = 'FL' }, row('FL') }, flexbodies = { 3, { mesh = 1 } } } pfs_tires.onJbeamLoadingPhase1(0, 5, d, nil, { model = 'etk800' }) check(near(d.pressureWheels[3].pressurePSI, 20), 'odd rows')
+  pfs_tires.onJbeamLoadingPhase1(0, 5, {}, nil, nil) pfs_tires.onJbeamLoadingPhase2(0, 5, {})
+  pfs_tires.back('etk800') pfs_core.set('tires', 'heat', true) pfs_core.set('tires', 'wear', 1) pfs_menu.setOpen(false) run(1)
+  check(#errors == 0, 'tires: no errors: ' .. tostring(errors[1]))
+  be, core_vehicle_manager, package.loaded['jbeam/loader'] = old[1], old[2], old[3]
 end
 -- Every setting the add-ons take has a control in the F3 menu.
 do

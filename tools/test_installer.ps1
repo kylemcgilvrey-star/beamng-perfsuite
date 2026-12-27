@@ -27,7 +27,7 @@ New-Item -ItemType Directory $root | Out-Null
 Invoke-Setup selftest @()
 $pictures = Join-Path (Get-Location) 'pictures'
 Invoke-Setup pictures @("`"$pictures`"")
-Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 22) 'every page of the window can be drawn'
+Test-That (@(Get-ChildItem $pictures -Filter *.png -ErrorAction Ignore | Where-Object Length -gt 10000).Count -eq 27) 'every page of the window can be drawn'
 function New-Dlss5($name, $mod, $version, [string[]]$more) {
     $z = "$root\$name"
     foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -309,6 +309,36 @@ $ray = Get-Content "$b\BeamRT\active.json" -Raw | ConvertFrom-Json; $s = Get-Con
 Test-That ($ray.name -eq 'Performance' -and $ray.giRays -eq 3 -and $s.lod.mesh -eq 2 -and $s.lod.preset -eq 'Custom' -and $s.warp.reduction -eq 0.8) 'settings come back from a file'
 Invoke-Setup import (@("`"$root\dl\photos.zip`"") + $at) 1
 
+# An engine sound: made, packed, installed, and replaced by the next one
+Invoke-Setup sound (@('"Street Race V8"') + $at)
+Invoke-Setup mods $at
+Test-That ($text -match 'hub_engine_sound  Sound  5 engine sounds') 'the engine sounds are made and in the mods folder'
+Expand-Archive "$u\mods\hub_engine_sound.zip" "$root\sound"
+$sounds = @((Get-Content "$root\sound\art\sound\pfs\sound.json" -Raw | ConvertFrom-Json).sounds); $info = $sounds[4]
+Test-That ($sounds.Count -eq 5 -and $sounds[0].name -eq 'Street Race V8' -and $sounds[4].name -eq 'Screaming V10') 'all five are in it'
+$blend = Get-Content "$root\sound\$($info.exhaust)" -Raw | ConvertFrom-Json
+$wavs = @($blend.samples | ForEach-Object { $_ } | ForEach-Object { $_[0] }) + @($info.bangs.bang) + @($info.bangs.crackle)
+Test-That ($wavs.Count -gt 25 -and -not ($wavs | Where-Object { -not (Test-Path "$root\sound\$_") })) 'every loop and bang it names is in it'
+Test-That (Test-Path "$root\sound\lua\vehicle\extensions\auto\pfsSound.lua") 'with its script'
+Test-That ($blend.samples[0][0][0] -match 'exhaustoff_' -and $blend.samples[1][0][0] -match 'exhauston_') 'off the pedal first, as in the game''s own lists'
+Invoke-Setup sound (@('"Rally Four"') + $at)
+Invoke-Setup mods $at
+Test-That (@([regex]::Matches($text, 'hub_engine_sound')).Count -eq 1 -and (Get-Content "$u\settings\perfsuite\suite.json" -Raw | ConvertFrom-Json).sound.pick -eq 4) 'another one is picked, and the mod is there once'
+Invoke-Setup sound (@('"No such engine"') + $at) 1
+
+# Engines, made from the cars of the game. The sounds come along when they aren't there
+Invoke-Setup engines $at 1
+Test-That (-not (Test-Path "$u\mods\hub_engines.zip")) 'without the game''s cars nothing is made'
+New-Mod "$g\content\vehicles\car.zip" @{ 'vehicles\car\engine.jbeam' = '{"car_engine_i4":{"information":{"name":"I4"}, "slotType":"car_engine", "slots":[["type","default","description"],["car_intake","car_intake_i4","Intake"]], "powertrain":[["type","name","inputName","inputIndex"],["combustionEngine","mainEngine","dummy",0]], "mainEngine":{"torque":[["rpm","torque"],[0,0],[5000,150]],"requiredEnergyType":"gasoline","maxRPM":6000}, "nodes":[["id","posX","posY","posZ"],["e1",0,0,0,{"nodeWeight":90}]]}, "car_intake_i4":{"slotType":"car_intake","mainEngine":{}}}' }
+Remove-Item "$u\mods\hub_engine_sound.zip"
+Invoke-Setup engines $at
+Test-That ($text -match '5 engines for 1 kinds of engine bay' -and (Test-Path "$u\mods\hub_engine_sound.zip")) 'the engines are made for the car, with their sounds'
+Invoke-Setup mods $at
+Test-That ($text -match 'hub_engines  Vehicle  5 engines with upgrades') 'and are with the mods'
+Expand-Archive "$u\mods\hub_engines.zip" "$root\engines"
+$part = (Get-Content "$root\engines\vehicles\car\hub_engines\hub_v10_car_engine.jbeam" -Raw | ConvertFrom-Json).hub_v10_car_engine
+Test-That ($part.slotType -eq 'car_engine' -and $part.mainEngine.pfsSound -eq 'Screaming V10' -and $part.nodes[1][4].nodeWeight -gt 90) 'an engine sits in the car''s own place and weighs what it should'
+
 $env:PERFSUITE_TEST_FEED = "$root\hubfeed"; New-Item -ItemType Directory $env:PERFSUITE_TEST_FEED | Out-Null
 Copy-Item "$root\dl\car.zip" "$root\hubfeed\car.zip"; $sum = (Get-FileHash "$root\dl\car.zip").Hash.ToLower(); $long = (Get-Item "$root\dl\car.zip").Length
 function Set-Feed($hash) { Set-File "$root\hubfeed\releases-someone-car.json" "[{`"tag_name`":`"v3`",`"prerelease`":true,`"assets`":[]},{`"tag_name`":`"v2`",`"assets`":[{`"name`":`"car.zip`",`"size`":$long,`"browser_download_url`":`"https://x`",`"digest`":`"sha256:$hash`"}]}]" }
@@ -354,6 +384,13 @@ Set-Kart '2.0'
 Invoke-Setup update $at
 Invoke-Setup mods $at
 Test-That ($text -match 'my_kart  Vehicle  My kart  2\.1') 'an older one never replaces a newer one'
+
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":false,"text":"Suite x\nState: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'State: y') "the game's split screen report is found"
+Set-File "$u\settings\perfsuite\split_report.json" '{"works":true,"text":"State: y"}'
+Invoke-Setup split-report $at
+Test-That ($text -match 'Nothing to report') 'and not shown when it works'
 
 # the maker's mods: found by themselves, updated only when they are installed
 $repos = '[{"full_name":"kylemcgilvrey-star/beamng-trail-truck","name":"beamng-trail-truck","description":"A crawler"},{"full_name":"kylemcgilvrey-star/hill","name":"hill","topics":["beamng-mod"]},{"full_name":"kylemcgilvrey-star/website","name":"website","topics":[]}]'

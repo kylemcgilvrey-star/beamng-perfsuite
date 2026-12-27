@@ -6,6 +6,7 @@
 #include <sl.h>
 #include <sl_consts.h>
 #include <sl_dlss_g.h>
+#include <sl_reflex.h>
 #include <cstdarg>
 #include <cstdio>
 #include <map>
@@ -107,7 +108,8 @@ static std::map<uint32_t, Viewport> seen;
 static uint32_t token_number = 0;
 static int refuse = 0;
 static uint32_t trouble = 0;
-static int fake_token(sl::FrameToken*& t, const uint32_t* index) { token_number = *index; t = reinterpret_cast<sl::FrameToken*>(&token_number); return 0; }
+static int shown_now = 2;
+static int fake_token(sl::FrameToken*& t, const uint32_t* index) { token_number = index ? *index : token_number + 1; t = reinterpret_cast<sl::FrameToken*>(&token_number); return 0; }
 static int fake_tag(const sl::FrameToken&, const sl::ViewportHandle& v, const sl::ResourceTag* tags, uint32_t n, void*) {
     Viewport& o = seen[v];
     for (uint32_t i = 0; i < n; ++i) {
@@ -120,7 +122,12 @@ static int fake_tag(const sl::FrameToken&, const sl::ViewportHandle& v, const sl
 }
 static int fake_constants(const sl::Constants& c, const sl::FrameToken&, const sl::ViewportHandle& v) { seen[v].constants = c; seen[v].set = token_number; return 0; }
 static int fake_options(const sl::ViewportHandle& v, const sl::DLSSGOptions& o) { if (refuse && uint32_t(v) >= 0x5F10 && o.mode != sl::DLSSGMode::eOff) return refuse; seen[v].options = o; ++seen[v].calls; return 0; }
-static int fake_state(const sl::ViewportHandle&, sl::DLSSGState& s, const sl::DLSSGOptions*) { s.status = sl::DLSSGStatus(trouble); s.numFramesActuallyPresented = 2; return 0; }
+static int fake_state(const sl::ViewportHandle&, sl::DLSSGState& s, const sl::DLSSGOptions*) { s.status = sl::DLSSGStatus(trouble); s.numFramesActuallyPresented = uint32_t(shown_now); return 0; }
+static std::vector<std::pair<uint32_t, uint32_t>> marks;   // marker, frame
+static int sleeps = 0, reflex_on = 0;
+static int fake_marker(uint32_t m, const sl::FrameToken&) { marks.push_back({m, token_number}); return 0; }
+static int fake_sleep(const sl::FrameToken&) { ++sleeps; return 0; }
+static int fake_reflex(const sl::ReflexOptions& o) { reflex_on += o.mode == sl::ReflexMode::eLowLatency; return 0; }
 static bool runs(uint32_t v) { return seen.count(v) && seen[v].options.mode == sl::DLSSGMode::eOn; }
 
 // ---------------------------------------------------------------- the stand-in for the game
@@ -171,6 +178,7 @@ int main(int argc, char** argv) {
 
     static int handles[4];
     int n = 0;
+    bool announce = true;   // the mod's own markers
     // The game draws the right view first: only the pictures tell whose is whose.
     const auto upscale = [&](int view, const void* handle) {
         split::Upscaled u;
@@ -186,7 +194,7 @@ int main(int argc, char** argv) {
             if (only < 0 || only == view) upscale(view, &handles[one_handle ? 0 : k]);
         }
         submit();
-        split::on_present_start(uint32_t(1000 + n));
+        if (announce) split::on_present_start(uint32_t(1000 + n));
         split::on_present(queue, back);
     };
     const auto play = [&](int frames, int pictures, auto... rest) { for (int i = 0; i < frames; ++i) { ++n; frame(packet(n, pictures), rest...); Sleep(12); } };
@@ -285,6 +293,43 @@ int main(int argc, char** argv) {
         check(facts.find("functions found") != std::string::npos && facts.find("DLSS 0.0") == std::string::npos && facts.find("split screen: frame generation for 2 views") != std::string::npos, "the report holds the counts and the log");
         std::printf("%s\n", facts.substr(0, facts.find('\n')).c_str());
         check(!split::on_options(sl::ViewportHandle(theirs), mod, instead), "and its options pass again");
+    }
+    {   // The mod stops announcing frames in split screen: the add-on does it.
+        announce = false;
+        play(100, 3);
+        check(!runs(A) && marks.empty() && split::status().state.find("announces no frames") != std::string::npos, "without announced frames and without the means nothing is made up");
+        api.marker = fake_marker; api.sleep = fake_sleep; api.reflex = fake_reflex;
+        split::set_api(api);
+        for (int i = 0; i < 400 && !runs(A); ++i) play(1, 3);
+        play(5, 3);
+        check(runs(A) && runs(B) && reflex_on == 1 && sleeps > 5, "the add-on announces the frames itself, with Reflex on");
+        check(seen[A].tagged == token_number && seen[B].set == token_number, "the views belong to the announced frame");
+        bool order = marks.size() >= 12 && marks.size() % 6 == 5;   // the last one is still on its way
+        for (size_t i = 0; i < marks.size(); ++i) order = order && marks[i].first == i % 6;
+        check(order, "every frame has its marks once and in order");
+        const uint32_t f = token_number;
+        play(3, 3, true, false, 0);
+        check(token_number == f, "a frame with a missing view isn't announced");
+        shown_now = 1;
+        for (int i = 0; i < 560; ++i) play(1, 3);
+        check(split::status().state.find("no generated pictures") != std::string::npos && split::status().feeding && !split::status().works, "no generated pictures is told");
+        shown_now = 2;
+        play(100, 3);
+        check(split::status().works, "and forgotten when they come");
+        announce = true;
+        play(3, 3);
+        const size_t m = marks.size();
+        play(3, 3);
+        check(runs(A) && marks.size() == m && marks.back().first == 5 && seen[A].tagged == uint32_t(1000 + n), "when the mod announces frames again, only it does");
+        announce = false;
+        for (int i = 0; i < 200 && marks.size() == m; ++i) play(1, 3);
+        pfs::SplitPacket p;
+        p.n = unsigned(++n);
+        split::on_packet(p);
+        check(marks.back().first == 5 && !runs(A) && seen[theirs].options.mode == sl::DLSSGMode::eOn, "the end of the split screen ends the last frame and gives the mod its options back");
+        announce = true;
+        api.marker = nullptr; api.sleep = nullptr; api.reflex = nullptr;
+        split::set_api(api);
     }
     refuse = 5;
     for (int i = 0; i < 200 && split::status().state.find("refused") == std::string::npos; ++i) play(1, 1);

@@ -110,7 +110,7 @@ void write_status(const std::wstring& folder) {
         json_lite::quote(st.calibration_result).c_str(), double(g_settings.latency_reduction), yes(g_settings.mouse_turns), double(st.vfov_deg));
     const split::Status sp = split::status();
     char s[160];
-    std::snprintf(s, sizeof(s), ",\"split\":{\"on\":%s,\"running\":%s,\"views\":%d,\"pictures\":%d,\"shown\":%d,\"state\":", yes(sp.on), yes(sp.feeding), sp.views, sp.pictures, sp.shown);
+    std::snprintf(s, sizeof(s), ",\"split\":{\"on\":%s,\"running\":%s,\"views\":%d,\"pictures\":%d,\"shown\":%d,\"state\":", yes(sp.on), yes(sp.feeding && sp.works), sp.views, sp.pictures, sp.shown);
     pfs::write_file(folder + L"framewarp_status.json", std::string(b) + s + json_lite::quote(sp.state) + ",\"facts\":" + json_lite::quote(split::facts()) + "}" + ",\"advancedSeq\":" + json_lite::quote(seq) + ",\"advanced\":" + advanced_json() + "}");
 }
 

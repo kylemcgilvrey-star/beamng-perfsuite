@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..12]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..15]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include <sstream>
 
@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
     Game g;
     Preset p;
     p.gi_scale = 1;
+    p.sun_shadow_reach = 100;   // the rays themselves are tested against shadows the scene doesn't have
     if (const char* o = std::getenv("BRT_OFF")) { p.gi = !std::strchr(o, 'g'); p.reflections = !std::strchr(o, 'r'); p.sun_shadows = !std::strchr(o, 's'); }
     const auto step = [&](Renderer& rr, const Preset& pp) {
         g.draw();
@@ -416,10 +417,153 @@ int main(int argc, char** argv) {
         const double sun = flicker(10, q), all = flicker(0, q);
         check(sun < 0.005, "shadows on plants in the wind hold still: change of their brightness", sun, 0.005);
         check(all < 0.016, "and so does the picture against the game's own", all, 0.016);
-        const f4 post = near_point(average(g, n, q, BRT_T_OUTPUT, 8, 10), g.cam, {-3.6f, 3.6f, 0}, 0.006f);
-        check(post.x < 0.3f, "a post on open ground keeps its shadow", post.x, 0.3);
+        // At its usual length the shadow is a bit lighter here: the post's side facing this spot is out of view, and its far side is 1.5 m off.
+        for (const float reach : {100.f, q.sun_shadow_reach}) {
+            Preset l = q;
+            l.sun_shadow_reach = reach;
+            const f4 post = near_point(average(g, n, l, BRT_T_OUTPUT, 8, 10), g.cam, {-3.6f, 3.6f, 0}, 0.006f);
+            const float limit = reach > 50 ? 0.3f : 0.45f;
+            check(post.x < limit, reach > 50 ? "a post on open ground keeps its shadow" : "also with the usual length of traced shadows", post.x, limit);
+        }
         n.release();
         g.sun = noon; g.plants = false;
+        g.day();
+    }
+    // --- 13. Low sun over rough ground, driving past posts, a wall and a car. The game's own shadows are complete here, so whatever
+    // gets darker than its picture is a false shadow, and whatever changes from one group of frames to the next is flicker.
+    if (part(13)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.boxes = {{{-1.5f, 9, 0.8f, 0}, {0.9f, 2.1f, 0.55f, 1}, {0.5f, 0.5f, 0.5f, 0}, {}}, {{12, 45, 2, 0}, {8, 0.2f, 2, 0}, {0.5f, 0.45f, 0.4f, 0}, {}}};
+        for (int i = 0; i < 6; ++i) g.boxes.push_back({{i % 2 ? 4.f : -5.f, 6 + 7 * float(i), 1.2f, 0}, {0.08f, 0.08f, 1.2f, 0}, {0.4f, 0.3f, 0.2f, 0}, {}});
+        g.rough = true;
+        Preset q = quality();
+        q.gi = q.reflections = false;   // the sun alone
+        for (const bool low : {false, true}) {
+            g.sun = low ? float3{0.79f, 0.56f, 0.25f} : float3{0.55f, 0.48f, 0.683f};
+            const std::string tag = low ? "low sun" : "high sun";
+            float at = 0;
+            const auto drive = [&] { g.look(0, {0, at, 1.6f}, -0.08f); at += 0.12f; };
+            drive(); g.prev = g.cam;
+            for (int i = 0; i < 6; ++i) { step(n, q); drive(); }
+            save(average(g, n, q, BRT_T_OUTPUT, 8, 10), out + "/K_rough_" + (low ? "low" : "high") + "_sun.bmp");
+            std::vector<std::vector<double>> t;
+            double darker = 0, places = 0;
+            for (int i = 0; i < 8; ++i) {
+                std::vector<double> ours, theirs;
+                for (int k = 0; k < 4; ++k) {
+                    g.draw();
+                    std::string e;
+                    if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    if (!i && !k) { save(b, out + "/K_rough_" + (low ? "low" : "high") + "_game.bmp"); save(a, out + "/K_rough_" + (low ? "low" : "high") + "_result.bmp"); }
+                    g.next(); drive();
+                    size_t cell = 0;
+                    for (int y = 0; y + 4 <= a.h; y += 4) for (int x = 0; x + 4 <= a.w; x += 4, ++cell) {
+                        if (ours.size() <= cell) { ours.push_back(0); theirs.push_back(0); }
+                        for (int v = 0; v < 16; ++v) { ours[cell] += a.at(x + v % 4, y + v / 4)[1]; theirs[cell] += b.at(x + v % 4, y + v / 4)[1]; }
+                    }
+                }
+                for (size_t k = 0; k < ours.size(); ++k) { ours[k] /= std::max(theirs[k], 1e-6); darker += ours[k] < 0.8; ++places; }
+                t.push_back(ours);
+            }
+            double moves = 0;
+            for (size_t k = 0; k < t[0].size(); ++k) for (size_t i = 1; i < t.size(); ++i) moves += std::fabs(t[i][k] - t[i - 1][k]);
+            moves /= double(t[0].size() * (t.size() - 1));
+            check(darker / places < 0.002, (tag + ": no shadows the game doesn't have: share of the picture").c_str(), darker / places, 0.002);
+            check(moves < 0.01, (tag + ": and the light holds still while driving: change").c_str(), moves, 0.003);
+            save(average(g, n, quality(), BRT_T_OUTPUT, 24), out + "/K_rough_" + (low ? "low" : "high") + "_all.bmp");
+        }
+        n.release();
+        g.sun = noon; g.rough = false;
+        g.day();
+    }
+    // --- 14. A kart: a narrow frame between four wheels, open in between, driving with the camera behind it. The ground seen through
+    // the gaps lies inside the car's box; no dark rectangle of that box's shape may show on it.
+    if (part(14)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.rough = true;
+        const Preset q = quality();
+        for (const bool low : {false, true}) {
+            g.sun = low ? float3{0.86f, 0.3f, 0.41f} : float3{0.3f, 0.25f, 0.92f};
+            const std::string tag = low ? "low" : "high";
+            float at = 0;
+            const auto place = [&](float moved) {
+                g.look(0, {0, at - 3.2f, 2.3f}, -0.6f);
+                const f4 m{0, moved, 0, 0};
+                g.boxes = {{{0, at, 0.2f, 0}, {0.18f, 0.75f, 0.05f, 0}, {0.1f, 0.1f, 0.1f, 0}, m}, {{0, at - 0.2f, 0.45f, 0}, {0.18f, 0.15f, 0.2f, 0}, {0.3f, 0.1f, 0.1f, 0}, m}};
+                for (int i = 0; i < 4; ++i) g.boxes.push_back({{i & 1 ? 0.7f : -0.7f, at + (i & 2 ? 0.75f : -0.75f), 0.18f, 0}, {0.09f, 0.18f, 0.18f, 0}, {0.03f, 0.03f, 0.03f, 0}, m});
+                g.open.id = 30; g.open.centre = {0, at, 0.4f}; g.open.half = {0.8f, 1, 0.45f};
+                g.wheels = 4;
+                for (int i = 0; i < 4; ++i) { Wheel w; w.pos = {i & 1 ? 0.7f : -0.7f, i & 2 ? 0.75f : -0.75f, -0.22f}; w.radius = 0.18f; w.half_width = 0.09f; g.packet.wheel[i] = w; }
+            };
+            place(0); g.prev = g.cam;
+            Image ours, theirs;
+            for (int i = 0; i < 44; ++i) {
+                g.draw();
+                std::string e;
+                if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+                if (i < 20) submit();
+                else {
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    if (ours.px.empty()) { ours = a; theirs = b; } else for (size_t k = 0; k < a.px.size(); ++k) { ours.px[k] += a.px[k]; theirs.px[k] += b.px[k]; }
+                }
+                g.next(); at += 0.1f; place(0.1f);
+            }
+            for (Image* i : {&ours, &theirs}) for (float& v : i->px) v /= 24;
+            save(theirs, out + "/L_kart_" + tag + "_game.bmp"); save(ours, out + "/L_kart_" + tag + "_result.bmp");
+            const auto ratio = [&](float x, float y) { const f4 a = near_point(ours, g.cam, {x, at + y, 0}, 0.012f), b = near_point(theirs, g.cam, {x, at + y, 0}, 0.012f); return a.y / b.y; };
+            const float gap = std::min(std::min(ratio(-0.45f, 0), ratio(0.45f, 0)), std::min(ratio(-0.45f, -0.3f), ratio(0.45f, -0.3f))), beside = std::min(ratio(-1.3f, 0), ratio(1.3f, 0));
+            check(gap > 0.7f, (tag + " sun: the ground in a kart's gaps keeps its light: ratio").c_str(), gap, 0.7);
+            check(beside > 0.88f, (tag + " sun: and the ground beside it: ratio").c_str(), beside, 0.88);
+        }
+        n.release();
+        g.sun = noon; g.rough = false; g.wheels = 0; g.open = {};
+        g.day();
+    }
+    // --- 15. The same block at six distances, with as many pixels per degree as a screen of 1080 lines. The light at its foot is the
+    // same everywhere, so what BeamRT adds must not fade in while one drives up to it.
+    if (part(15)) {
+        const float3 noon = g.sun;
+        g.zoom = 5;
+        const float far_[6] = {15, 30, 50, 80, 120, 180};
+        g.boxes.clear();
+        for (int i = 0; i < 6; ++i) g.boxes.push_back({{0, 0, 0.6f, 0}, {1.2f, 0.6f, 0.6f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}});
+        for (const bool sun : {false, true}) {
+            Preset q = quality();
+            q.reflections = false;
+            (sun ? q.gi : q.sun_shadows) = false;
+            g.sun = sun ? float3{0.3f, 0.62f, 0.725f} : float3{0, 0.5f, -0.8660254f};   // from behind the blocks: their shadows fall towards the camera. Below the horizon for the sky's light
+            float effect[6];
+            for (int i = 0; i < 6; ++i) {   // one at a time: they would stand in each other's light
+                Renderer n;
+                if (!n.init(dev, error)) return 2;
+                g.boxes = {{{0, far_[i], 0.6f, 0}, {1.2f, 0.6f, 0.6f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}}};
+                g.zoom = 1;   // a look at the sky all round: its light is learned from what was seen of it
+                for (int k = 0; k < 6; ++k) { g.look(1.05f * float(k), {0, 0, 0.25f * far_[i]}, 0.5f); g.prev = g.cam; step(n, q); }
+                g.zoom = 5;
+                g.look(0, {0, 0, 0.25f * far_[i]}, -std::atan(0.25f)); g.prev = g.cam;
+                for (int k = 0; k < 3; ++k) step(n, q);
+                const Image a = average(g, n, q, BRT_T_OUTPUT, 24), b = average(g, n, q, BRT_T_HDR, 16);
+                const float3 foot{0, far_[i] - 0.6f - 0.4f, 0};
+                float u, v;
+                where(g.cam, foot, u, v);
+                const float w = 0.5f / far_[i] / (2 * g.cam.tan_x);   // half a metre to both sides, one or two lines high
+                effect[i] = 1 - mean(a, u - w, v - 0.006f, u + w, v + 0.006f).y / mean(b, u - w, v - 0.006f, u + w, v + 0.006f).y;
+                if (i == 3) save(a, out + (sun ? "/M_far_sun.bmp" : "/M_far_gi.bmp"));
+                n.release();
+            }
+            for (float& e : effect) e = std::max(e, 0.f);
+            std::printf("      %s taken away at the foot, 15 to 180 m:", sun ? "sunlight" : "sky light");
+            for (float e : effect) std::printf(" %.3f", e);
+            std::printf("\n");
+            check(effect[3] > 0.6f * effect[0], sun ? "contact shadows at 80 m are like those at 15 m: share" : "traced sky light at 80 m is like that at 15 m: share", effect[3] / effect[0], 0.6);
+            check(effect[4] > 0.4f * effect[0], "and most of it is there at 120 m: share", effect[4] / effect[0], 0.4);
+        }
+        g.zoom = 1; g.sun = noon;
         g.day();
     }
     UINT64 hz = 0;

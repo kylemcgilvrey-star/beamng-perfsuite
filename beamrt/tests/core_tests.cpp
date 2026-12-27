@@ -212,6 +212,10 @@ int main(int argc, char** argv) {
         now.gi_scale = 4;
         now.update_from(fresh);
         CHECK(now.gi_scale == 4);
+        Preset four;
+        CHECK(four.load("{\"version\":4,\"name\":\"Quality\",\"giRange\":200,\"sunShadowRange\":120,\"cacheRange\":400,\"giBounces\":1,\"rayBudgetMs\":0}"));
+        four.update_from(Preset{});
+        CHECK(four.gi_range == 300 && four.cache_range == 600 && four.sun_shadow_range == 120 && four.gi_bounces == 1 && four.ray_budget_ms == 0);   // 120, 1 and 0 were the user's own
     }
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

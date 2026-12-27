@@ -59,11 +59,12 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 l = to_vehicle(i, rel);
         if (all(abs(l) <= F.veh_half[i].xyz + 0.12)) { mask = i + 1; height = l.z / max(F.veh_half[i].z, 0.1); break; }
     }
-    if (!mask) {
-        float3 q = to_prev_screen(rel);
-        float2 expect = (q.xy - pixel_uv(p)) * F.size.xy;
-        if (length(expect - mv) > 1.5 + 0.1 * length(expect)) mask = 254;
-    }
+    float2 expect = (to_prev_screen(rel).xy - pixel_uv(p)) * F.size.xy;
+    bool still = length(expect - mv) <= 1.5 + 0.1 * length(expect);   // moves like the scenery
+    // The box reaches down to the road. Taken for a part of the car, the road under and around it would be remembered with the
+    // car and carried along, in the shape of the box.
+    if (mask && still && (height + 1) * F.veh_half[mask - 1].z < 0.3 && dot(gn, veh_z(mask - 1)) > 0.7) mask = 0;
+    else if (!mask && !still) mask = 254;
 
     // Materials. Without the game's own buffers these are estimates, and the overlay says so.
     float3 mean = game_ambient(float3(0, 0, 1));
