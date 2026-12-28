@@ -5,6 +5,7 @@ import { Engine } from '../src/core/sim.js';
 import { dyno, steady, together, loudest, rawLoop, finishLoops } from '../src/core/render.js';
 import { readFileSync } from 'node:fs';
 import { describe, readWav, fft } from '../src/core/dsp.js';
+import { oneCycle, calm, CALM } from '../src/core/loops.js';
 import { need, pace, dies, missing, raised } from '../src/core/cold.js';
 import { fitBoost } from '../src/core/fit.js';
 import { STARTERS, starterOf, cranking } from '../src/core/starter.js';
@@ -147,7 +148,19 @@ test('no engine hisses like a radio between stations', () => {
 test('cold starts: longer, slower, rougher, faster idle, and as they are set', () => {
   const s = preset('Coyote'), big = preset('Big block'), oil = PRESETS.find((p) => p.fuel.type === 'diesel'); for (const p of [s, big, oil]) assert.ok(need(p, -20) > need(p, 0) && need(p, 0) > need(p, 20) && need(p, 20) >= need(p, 80), p.name);
   assert.ok(need(big, -20) > need(s, -20) * 1.5 && need(change(s, { 'cold.hard': 0 }), -20) === need(s, 20) && need(change(s, { 'cold.hard': 2 }), -20) > need(s, -20) * 1.5 && need(change(s, { 'cold.choke': 0 }), -20) > need(s, -20) && need(change(s, { 'fuel.type': 'e85' }), -20) > need(s, -20));
-  assert.ok(pace(s, -20) < 0.6 && pace(change(s, { 'block.oil': 'race' }), -20) < pace(s, -20) && pace(change(s, { 'cold.starter': 150 }), -20) > pace(s, -20) && dies(change(s, { 'cold.stall': 100 }), -20) > 0.9 && dies(s, 70) === 0 && missing(s, 90, 0) === 0 && missing(s, -20, 1) > missing(s, -20, 60) && raised(s, -20) === 0.5);
+  assert.ok(pace(s, -20) < 0.6 && pace(change(s, { 'block.oil': 'race' }), -20) < pace(s, -20) && pace(change(s, { 'cold.starter': 150 }), -20) > pace(s, -20) && dies(change(s, { 'cold.stall': 100 }), -20) > 0.9 && dies(s, 70) === 0 && missing(s, 90, 0) === 0 && missing(s, -20, 1) > missing(s, -20, 60) && raised(s, 20) === 0.5 && raised(s, -20) > 0.6 && raised(s, 75) === 0);
   const start = (o, T) => { const x = change(s, { 'air.start': 'cold', 'air.temp': T, 'air.warmup': 1, 'ecu.chop': 0, ...o }), e = new Engine(x, 24000), dry = need(x, T); e.cranked = 150; e.ignition = false; e.starter = true; let turns = 0, sum = 0, n = 0, wild = 0, t = 0; for (; t < (dry + 4) * 24000; t++) { if (t > dry * 24000) e.ignition = true; else turns = Math.max(turns, e.rpm); if (e.ignition && e.rpm > x.ecu.idle * 0.75) break; e.step(); } e.starter = false; for (let i = 0; i < 24000 * 11; i++) { e.step(); if (i > 24000 * 7) { sum += e.rpm; n++; wild += e.rpm ** 2; } } const mean = sum / n; return { turns, idle: mean, wild: Math.sqrt(wild / n - mean * mean) }; };
   const winter = start({}, -25), smooth = start({ 'cold.rough': 0 }, -25), low = start({ 'cold.idle': 0, 'cold.rough': 0 }, -25), mild = start({}, 25); assert.ok(winter.idle > 800 && winter.turns < mild.turns * 0.75 && smooth.idle > low.idle * 1.2 && winter.wild > smooth.wild * 1.5, JSON.stringify({ winter, smooth, low, mild }));
+});
+
+test('loops for the game: no static at light gas, and neighbours that fade into each other run in step', () => {
+  const s = preset('Supercar V10'), full = 460, raw = [[3410, 0.4], [3410, 1], [3770, 1]].map(([rpm, load]) => rawLoop(s, rpm, load, full)), made = finishLoops(s, raw), of = (rpm, load) => made.find((l) => l.rpm === rpm && l.load === load);
+  // Everything above 1.5 kHz, at light gas, in all places together, against the whole.
+  const bands = (x) => { const d = describe(x, 44100), e = (l) => l.reduce((a, b) => a + 10 ** (d.bands[b + ' Hz'] / 10), 0) * d.rms ** 2; return [e([2000, 4000, 8000, 16000]), d.rms ** 2]; }, l = of(3410, 0.4); let high = 0, all = 0; for (const k of ['exhaust', 'intake', 'engine', 'pipe']) { const [h, a] = bands(l[k]); high += h; all += a; }
+  assert.ok(10 * Math.log10(high / all) < -13, `static ${10 * Math.log10(high / all)}`);
+  const a = oneCycle(of(3410, 1).exhaust, of(3410, 1).count), b = oneCycle(of(3770, 1).exhaust, of(3770, 1).count); let both = 0, each = 0; for (let k = 1; k < 1024; k++) { const f = k * 3770 / 120; if (f < 250 || f > 800) continue; both += (a.re[k] + b.re[k]) ** 2 + (a.im[k] + b.im[k]) ** 2; each += a.re[k] ** 2 + a.im[k] ** 2 + b.re[k] ** 2 + b.im[k] ** 2; }
+  assert.ok(10 * Math.log10(both / each) > 1, `in step ${10 * Math.log10(both / each)}`);
+  // Hiss goes, tones stay.
+  const n = 44100, x = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(2 * Math.PI * 3000 * i / n) + 0.3 * (Math.random() - 0.5)), y = calm(x, 30, 44100, CALM.other); let tone = 0, rest = 0; for (let i = 0; i < n; i++) tone += y[i] * Math.sin(2 * Math.PI * 3000 * i / n) * 2 / n; for (let i = 0; i < n; i++) rest += (y[i] - tone * Math.sin(2 * Math.PI * 3000 * i / n)) ** 2 / n;
+  assert.ok(Math.abs(tone - 0.3) < 0.02 && Math.sqrt(rest) < 0.03, `${tone} ${Math.sqrt(rest)}`);
 });

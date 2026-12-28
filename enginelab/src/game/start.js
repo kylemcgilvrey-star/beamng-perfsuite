@@ -184,17 +184,22 @@ local function own(engine, key, mine, value, none)   -- values others may set as
   if engine[key] == none or engine[key] == mine[key] then engine[key], mine[key] = value, value end
 end
 
-local function idle(car, on)
+local function idle(car, on, dt)
   local engine, T = car.engine, block(car)
-  local cold = coldness(T)
-  if not on or cold < 0.03 then
+  local cold, up = coldness(T), line(car.e.idle or { { 0, 0 } }, T)
+  -- A stumble takes the spark away for a blink. That is not an engine that was switched off.
+  car.away = on and 0 or (car.away or 1) + (dt or 1)
+  on = on or car.away < 0.4 and not car.crank and car.engine.outputAV1 > car.engine.starterMaxAV * 0.5
+  if not on or up < 0.01 then
     own(engine, 'idleAVOverwrite', car.mine, 0, 0) own(engine, 'maxIdleThrottleOverwrite', car.mine, 0, 0)
+    if not on then car.ran = 0 end
     return
   end
-  local up = line(car.e.idle or { { 0, 0 } }, T)
-  if car.run then up = up + 0.2 * cold * math.exp(-car.run.time / 8) end
+  -- It races for a moment after the start, and half of it goes within the first minutes.
+  car.ran = (car.ran or 0) + dt
+  up = up * (0.5 + 0.5 * math.exp(-car.ran / 80) + 0.35 * math.exp(-car.ran / 6))
   own(engine, 'idleAVOverwrite', car.mine, engine.idleAV * (1 + up), 0)
-  own(engine, 'maxIdleThrottleOverwrite', car.mine, clamp(engine.maxIdleThrottle + 0.35 * cold, 0, 0.8), 0)
+  own(engine, 'maxIdleThrottleOverwrite', car.mine, clamp(engine.maxIdleThrottle + 0.35 * math.max(cold, up), 0, 0.8), 0)
 end
 
 local function thickOil(car, on)
@@ -338,7 +343,7 @@ local function frame(car, dt)
   local on = running(car)
   heat(car, dt, on)
   thickOil(car, true)
-  idle(car, on)
+  idle(car, on, dt)
   if car.crank and engine.starterEngagedCoef > 0 then
     car.shown = (car.shown or 0) + (engine.outputAV1 * RPM - (car.shown or 0)) * math.min(dt / 0.06, 1)
     starterSound(car, car.shown)

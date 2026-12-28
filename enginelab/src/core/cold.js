@@ -28,8 +28,12 @@ export function need(s, T) {
 const THICK = [[-40, 0.33], [-30, 0.44], [-20, 0.58], [-10, 0.69], [0, 0.78], [20, 0.92], [40, 0.97], [80, 1]], BATTERY = [[-40, 0.66], [-30, 0.75], [-20, 0.84], [0, 0.95], [20, 1]], OIL = { thin: 0.7, mid: 1, thick: 1.3, race: 1.7 };
 export const pace = (s, T) => clamp(line(THICK, T) ** OIL[s.block.oil] * line(BATTERY, T) * s.cold.starter / 100, 0.22, 1.5);
 
-// How much higher it idles, and how likely it is to fire, run a moment and die.
-export const raised = (s, T) => s.cold.idle / 100 * Math.min(1.2, coldness(T));
+// How much higher it idles. Every engine that has stood overnight does, in summer too: it only stops when the coolant is nearly warm.
+const FAST = [[-40, 1.35], [-20, 1.25], [0, 1.12], [20, 1], [40, 0.75], [55, 0.4], [70, 0]];
+export const raised = (s, T) => s.cold.idle / 100 * line(FAST, T);
+// How much of that is left after running for this many seconds: it races for a moment after the start, and half of it goes within the first minutes.
+export const settled = (ran) => 0.5 + 0.5 * Math.exp(-ran / 80) + 0.35 * Math.exp(-ran / 6);
+// How likely it is to fire, run a moment and die.
 export const dies = (s, T) => clamp(s.cold.stall / 100 * coldness(T) ** 2.5, 0, 0.95);
 
 // Share of the charges that don't burn while it idles, after running for this many seconds. It is worst right after the start.
@@ -38,7 +42,7 @@ export function missing(s, T, ran) {
   return clamp(s.cold.rough * c * (0.03 + 0.2 * left) + c * (0.22 * lean + 0.16 * wet) * (0.35 + 0.65 * left), 0, 0.45);
 }
 
-const TEMPS = [-40, -30, -20, -10, 0, 10, 20, 40, 60, 90], round = (x, k = 1000) => Math.round(x * k) / k;
+const TEMPS = [-40, -30, -20, -10, 0, 10, 20, 30, 40, 55, 70, 90], round = (x, k = 1000) => Math.round(x * k) / k;
 // The same for the game's script: what it needs to know, in tables.
 export function forGame(s) {
   const row = (f) => TEMPS.map((T) => [T, round(f(T))]), id = starterOf(s);
