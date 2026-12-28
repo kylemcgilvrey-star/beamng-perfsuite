@@ -9,6 +9,7 @@
 import { layout, displacement, FUELS, DIESEL, INJECTION, injectionOf, twinPipes } from './spec.js';
 
 const P0 = 101325, T0 = 293, R = 287, G = 1.33, PI = Math.PI, RAD = PI / 180;
+const LEAK = 0.12; // share of the pipe's area
 const LEN = 4096, MASK = LEN - 1;
 const wrap = (a) => ((a % 720) + 720) % 720;
 // Did the crank go past angle x in this step?
@@ -199,7 +200,7 @@ export class Engine {
       const size = s.boost.size * mm;
       ends = ends.map((e) => { const after = pipe(0.25, d, 0, 0.74); const t = { kind: 'turbine', a: e, b: after, area: 0.30 * PI / 4 * size * size * (ends.length < s.boost.count ? 2 : 1), m: 0, gate: 0, K: e.K }; this.nodes.push(t); this.turbines.push(t); return after; });
     }
-    const clean = (e, wide = 1) => { const c = pipe(0.13, d * wide * 1.55, X.cat === 'stock' ? 1.6 : 0.7, 0.72, 0.4); join(e, c, X.cat === 'stock' ? 5 : 1.8); return c; };
+    const clean = (e, wide = 1) => { const c = pipe(0.13, d * wide * 1.55, X.cat === 'stock' ? 1.1 : 0.6, 0.72, 0.4); join(e, c, X.cat === 'stock' ? 5 : 1.8); return c; };
     const late = X.catAt === 'joined' && X.crossover === 'y' && ends.length === 2;
     if (X.cat !== 'none' && !late) ends = ends.map((e) => clean(e));
     const L = X.pipeLength * mm;
@@ -227,9 +228,11 @@ export class Engine {
       };
       // The skin of a silencer lets some of it through. That is most of what is left of a very quiet one.
       if (X.muffler !== 'none') this.shells.push({ a: e, bank: second.length === 1 ? 2 : i, r: dd / 2, share: { straight: 0.02, chambered: 0.03, turbo: 0.035, stock: 0.05 }[X.muffler], lp: 0, y: 0 });
+      // The tubes of a standard silencer are full of holes, so a little goes straight through.
+      const open = Math.max(X.flap, X.muffler === 'stock' ? LEAK : 0);
       if (X.muffler === 'none') join(e, tail);
-      else if (X.flap > 0.01) {
-        const split = pipe(0.05, dd, 0, 0.55), last = pipe(0.05, dd, 0, 0.5), way = pipe(ml + 0.1, dd * Math.sqrt(X.flap), 0, 0.52);
+      else if (open > 0.01) {
+        const split = pipe(0.05, dd, 0, 0.55), last = pipe(0.05, dd, 0, 0.5), way = pipe(ml + 0.1, dd * Math.sqrt(open), 0, 0.52);
         meet([e], [split, way]); meet([inside(split), way], [last]); join(last, tail, 0.2);
       } else join(inside(e), tail, 0.8);
       const end = pipe(0.12, X.tipDia * mm * (wide > 1 ? 1.15 : 1), 0, 0.45); join(tail, end);

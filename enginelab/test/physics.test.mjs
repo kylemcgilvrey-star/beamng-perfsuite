@@ -4,6 +4,7 @@ import { PRESETS, PARAMS, clone, clean, layout, displacement, check, get } from 
 import { Engine } from '../src/core/sim.js';
 import { dyno, steady, together, loudest, rawLoop, finishLoops } from '../src/core/render.js';
 import { describe } from '../src/core/dsp.js';
+import { hear } from '../src/core/hear.js';
 
 const preset = (n) => clone(PRESETS.find((p) => p.name.startsWith(n))), change = (s, o) => { const c = clone(s); for (const [k, v] of Object.entries(o)) { const [a, b] = k.split('.'); c[a][b] = v; } return clean(c); }, order = (s, rpm) => { const r = steady(s, rpm, 1, { seconds: 1 }); return describe(r.ch[0], r.fs, rpm / 120); };
 
@@ -47,8 +48,15 @@ test('the GM 3.1 V6 is the real one', () => {
   const s = PRESETS.find((p) => p.name.includes('LH0')), L = layout(s); assert.equal(L.order.join('-'), '1-2-3-4-5-6'); assert.equal(L.note, ''); assert.ok(L.even && L.right); assert.ok(Math.abs(displacement(s) * 1e6 - 3135) < 4);
   assert.equal(layout(change(s, { 'block.firstBank': 'auto' })).order.join('-'), '1-2-3-4-5-6', 'finds the bank by itself'); assert.match(layout(change(s, { 'block.firstBank': 'left' })).note, /can't run/);
   const d = dyno(s, { points: 11, from: 1200, to: 5700 }), lbft = d.peakTorque.nm * 0.7376; assert.ok(Math.abs(d.peakPower.hp - 140) < 6, `${d.peakPower.hp} hp`); assert.ok(Math.abs(lbft - 185) < 7, `${lbft} lb-ft`); assert.ok(d.peakTorque.rpm > 2700 && d.peakTorque.rpm < 3900, `at ${d.peakTorque.rpm}`); assert.ok(d.peakPower.rpm > 3800 && d.peakPower.rpm < 4900, `at ${d.peakPower.rpm}`);
-  const growl = (mm) => orders(change(s, { 'exhaust.bankOffset': mm }), 3000)['x1.5']; assert.ok(growl(600) > growl(0) + 3, 'the longer way from the front bank is its growl');
+  const growl = (mm) => orders(change(s, { 'exhaust.bankOffset': mm }), 3000)['x4.5']; assert.ok(growl(600) > growl(0) + 5, // a millisecond late: much for this tone, little for lower ones
+    'the longer way from the front bank is its growl');
   const loud = (o) => { let n = 0; for (const v of steady(change(s, o), 1000, 0.3, { seconds: 0.6 }).ch[3]) n += v * v; return n; }; assert.ok(loud({ 'block.clearance': 0.2 }) > loud({}) * 1.5, 'loose pistons slap');
+});
+test('where one stands decides what one hears', () => {
+  const places = { exhaustL: [0.2, 0.45, -4], exhaustR: [-0.2, 0.45, -4], intake: [0, 1.5, 0.5], mech: [0, 1.1, 0], boost: [0.4, 0.9, 0] }, db = (x) => 20 * Math.log10(x), front = hear(places, [1.2, 1.5, 1.6]), tail = hear(places, [0.3, 0.6, -4.5]), near = hear(places, [0.2, 0.5, -4.2]);
+  assert.ok(db(tail.exhaustL.gain / front.exhaustL.gain) > 25, 'the exhaust is far louder behind the car'); assert.ok(db(front.mech.gain / tail.mech.gain) > 12 && db(front.intake.gain / tail.intake.gain) > 12, 'intake and valves are heard at the front');
+  assert.ok(near.exhaustL.gain > tail.exhaustL.gain * 1.3, 'and it goes on getting louder up close'); assert.ok(front.exhaustL.cut < 2500 && tail.exhaustL.cut > 15000, 'from the front it is muffled');
+  const stack = hear({ exhaustL: [0.5, 1.4, 0] }, [1, 1.5, 1]).exhaustL; assert.equal(stack.cut, 20000, 'open stacks have no shadow');
 });
 test('starts, idles, revs to the limiter and comes back', () => { for (const s of [preset('Coyote'), preset('Rally'), preset('V-twin')]) { const e = new Engine(s, 48000), run = (sec, f) => { for (let i = 0; i < sec * 48000; i++) { const o = e.step(); if (!Number.isFinite(o[0])) throw new Error('NaN'); f?.(); } }; e.ignition = true; e.starter = true; run(0.9); e.starter = false; run(4); assert.ok(Math.abs(e.rpm / s.ecu.idle - 1) < 0.35, `${s.name} idles at ${e.rpm}`); e.pedal = 1; let top = 0; run(2, () => { top = Math.max(top, e.rpm); }); assert.ok(top > s.ecu.redline * 0.96 && top < s.ecu.redline * 1.08, `${s.name} ${top}`); e.pedal = 0; run(3.5); assert.ok(e.rpm < s.ecu.idle * 1.6 && e.rpm > s.ecu.idle * 0.5, `${s.name} back at ${e.rpm}`); } });
 test('any build runs without breaking', () => { let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let n = 0; n < 14; n++) { const raw = {}; for (const [p, d] of Object.entries(PARAMS)) { const [a, b, c] = p.split('.'); if (c) continue; (raw[a] ||= {})[b] = d.options ? Object.keys(d.options)[Math.floor(rnd() * Object.keys(d.options).length)] : d.flag ? rnd() < 0.5 : d.text ? '' : d.min + rnd() * (d.max - d.min); } const s = clean(raw), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.target = e.rpm = s.ecu.redline * (0.2 + 0.8 * rnd()); e.pedal = rnd(); for (let i = 0; i < 24000; i++) { const o = e.step(); for (const v of o) if (!Number.isFinite(v) || Math.abs(v) > 1e5) throw new Error(`Build ${n} gives ${v}: ${JSON.stringify(s)}`); } } });
