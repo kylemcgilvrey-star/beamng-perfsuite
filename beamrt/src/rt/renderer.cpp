@@ -404,6 +404,9 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
     return clear;
 }
 
+// The player's car every frame. The others move with their transform, and new pieces of them can wait three frames.
+bool Renderer::vehicle_due(uint32_t i, uint32_t fresh) const { return constants_.veh_half[i].w > 0 && (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0); }
+
 void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
     const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
@@ -437,8 +440,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
         auto& d = inst[2 + i];
         d.InstanceID = BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS;
         if (c.veh_half[i].w == 0) continue;   // no structure: never hit
-        // The player's car every frame. The others move with their transform, and new pieces of them can wait three frames.
-        if (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0) {
+        if (vehicle_due(i, fresh)) {
             const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
             as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
             veh_built_[i] = true;
@@ -473,7 +475,10 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
 
     FrameConstants& c = constants_;
     c = {};
-    const bool world = !world_built_ || in.forget || frame_ % uint64_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)) == 0;
+    // The world's table is large. One part of it is gone through per frame, and with the last part its structure is built anew:
+    // all of it at once made every such frame longer than its neighbours.
+    const uint32_t parts = uint32_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)), part_ = uint32_t(frame_ % parts);
+    const bool whole = !world_built_ || in.forget || first_, world = whole || part_ + 1 == parts;
     const bool judging = in.judge != NormalCode::none;
     const bool normals = in.normal && !judging && in.normal_code != NormalCode::none;
     c.size = {in.width, in.height, uint32_t(frame_),
@@ -539,8 +544,13 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!first_ && !in.forget) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
     uav({BRT_T_SKY, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT, BRT_B_AABB});
     run(l, kSkyAverage, 1, 1);
-    if (world || in.forget || first_) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
-    else run(l, kCacheMaintain, (BRT_SLOTS - BRT_WORLD_SLOTS + 63) / 64, 1, clear, BRT_WORLD_SLOTS);
+    if (whole) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
+    else {
+        // These write to separate places, so they need no barrier in between.
+        const uint32_t share = (BRT_WORLD_SLOTS / parts + 63) & ~63u, from = share * part_;
+        run(l, kCacheMaintain, std::min(share, BRT_WORLD_SLOTS - from + 63) / 64, 1, clear, from);
+        for (uint32_t i = 0; i < BRT_VEHICLES; ++i) if (vehicle_due(i, clear) || clear >> i & 1) run(l, kCacheMaintain, BRT_VEHICLE_SLOTS / 64, 1, clear, BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS);
+    }
     build(l, world, clear);
     world_built_ = true;
 

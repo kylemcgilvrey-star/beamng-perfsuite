@@ -17,6 +17,25 @@ float3 depth_normal(int2 p, float c, float3 at) {
     return dot(n, at) > 0 ? -n : n;
 }
 
+// Close by, single triangles of a seat or a dashboard cover many pixels, and each came out as a flat facet with a light of its own.
+// Averaged over a centimetre or two of the same surface they bend like the game's do; real edges stay.
+float3 round_normal(int2 p, float c, float3 at, float3 n) {
+    float reach = clamp(0.008 * c * F.size.y / (2 * F.cam_up.w), 2, 14);   // 8 mm, in pixels
+    float3 sum = n;
+    for (uint i = 0; i < 12; ++i) {
+        float a = i * 2.399963, r = reach * sqrt((i + 1) / 6.0);
+        int2 q = p + int2(round(float2(cos(a), sin(a)) * r));
+        if (any(q < 1) || any(q >= int2(F.size.xy) - 1)) continue;
+        float ic = inv_distance(q);
+        float3 there = position(q, ic);
+        if (abs(ic - c) > 0.05 * c) continue;
+        float3 m = depth_normal(q, ic, there);
+        float k = saturate(dot(m, n)); k *= k; k *= k;
+        sum += m * k * k;
+    }
+    return normalize(sum);
+}
+
 float3 decode_normal(float4 t, uint code) {
     float3 v = code == 1 || code == 3 || code == 7 ? t.xyz * 2 - 1 : t.xyz;
     if (code == 5 || code == 6) v = unoct(t.xy * 2 - 1);
@@ -59,6 +78,7 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 l = to_vehicle(i, rel);
         if (all(abs(l) <= F.veh_half[i].xyz + 0.12)) { mask = i + 1; height = l.z / max(F.veh_half[i].z, 0.1); break; }
     }
+    if (mask && !F.buffers.x && 1 / inv < 4) n = round_normal(p, inv, rel, gn);
     float2 expect = (to_prev_screen(rel).xy - pixel_uv(p)) * F.size.xy;
     bool still = length(expect - mv) <= 1.5 + 0.1 * length(expect);   // moves like the scenery
     // The box reaches down to the road. Taken for a part of the car, the road under and around it would be remembered with the

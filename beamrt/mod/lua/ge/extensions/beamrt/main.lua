@@ -5,7 +5,7 @@ local STATUS, REQUEST = '/settings/beamrt/status.json', '/settings/beamrt/reques
 local VEHICLES, LIGHTS, WHEELS = 8, 16, 32
 
 local udp, port, frame = nil, nil, 0
-local stamp, age, readIn, slowIn = nil, 99, 0, 0
+local stamp, age, readIn, skyIn, lampIn, adviceIn = nil, 99, 0, 0, 0, 1
 local failures = {}
 local sun, clip, mapLamps, lamps, sizes, wheels, note = nil, { near = 0.1, far = 0 }, {}, {}, {}, {}, nil
 M.sent, M.errors = 0, {}
@@ -67,16 +67,20 @@ function M.split()
 end
 
 -- Two still seconds while frame generation, HDR or the upscaler is switched: the picture chain is rebuilt then.
-local lastChain, holdUntil = nil, 0
+local CHAIN = { 'BeamNGNativeFG', 'BeamNGNativeFGMode', 'GraphicHDREnabled', 'GraphicAntialiasType', 'GraphicUpscalingQuality' }
+local chain, chained, holdUntil = {}, false, 0
 function M.hold()
-  local s = ''
-  for _, k in ipairs({ 'BeamNGNativeFG', 'BeamNGNativeFGMode', 'GraphicHDREnabled', 'GraphicAntialiasType', 'GraphicUpscalingQuality' }) do s = s .. tostring(game(k)) .. ' ' end
-  if lastChain and s ~= lastChain then holdUntil = os.clock() + 2 end
-  lastChain = s
+  local changed = false
+  for i = 1, #CHAIN do
+    local v = game(CHAIN[i])
+    if v ~= chain[i] then chain[i], changed = v, true end
+  end
+  if changed and chained then holdUntil = os.clock() + 2 end
+  chained = true
   return os.clock() < holdUntil
 end
 
--- ---------------------------------------------------------------- sun and clip planes, twice a second
+-- ---------------------------------------------------------------- sun and clip planes
 
 local function readSky()
   sun = nil
@@ -97,15 +101,28 @@ end
 
 -- ---------------------------------------------------------------- lamps
 
-local function readMapLamps()
-  mapLamps = {}
-  for _, class in ipairs({ 'PointLight', 'SpotLight' }) do
-    for _, name in ipairs(scenetree.findClassObjects(class) or {}) do
-      local o = #mapLamps < 2000 and scenetree.findObject(name)
-      local p = o and o:getPosition()
-      if p and finite(p.x, p.y, p.z) then mapLamps[#mapLamps + 1] = { o = o, x = p.x, y = p.y, z = p.z, spot = class == 'SpotLight' } end
-    end
+-- A city has thousands of lamps. Looking at all of them at once took long enough to be felt, so it is a few per frame: the names of
+-- one kind, then of the other, then the lamps themselves.
+local search
+local function searchLamps()
+  if not search then search = { found = {}, names = {}, at = 1, class = 0 } end
+  local s = search
+  if s.at > #s.names then
+    s.class = s.class + 1
+    local class = s.class == 1 and 'PointLight' or s.class == 2 and 'SpotLight' or nil
+    if not class or #s.found >= 2000 then mapLamps, search = s.found, nil return true end
+    s.names, s.at, s.spot = scenetree.findClassObjects(class) or {}, 1, s.class == 2
+    return false
   end
+  for _ = 1, 40 do
+    local name = s.names[s.at]
+    if not name or #s.found >= 2000 then s.at = #s.names + 1 break end
+    s.at = s.at + 1
+    local o = scenetree.findObject(name)
+    local p = o and o:getPosition()
+    if p and finite(p.x, p.y, p.z) then s.found[#s.found + 1] = { name = name, x = p.x, y = p.y, z = p.z, spot = s.spot } end
+  end
+  return false
 end
 
 local function nearestMapLamps(pos, room)
@@ -117,8 +134,9 @@ local function nearestMapLamps(pos, room)
   table.sort(near, function(a, b) return a[1] < b[1] end)
   for i = 1, #near do
     if #out >= room then break end
-    local l, o = near[i][2], near[i][2].o
-    local on = tostring(o:getField('isEnabled', 0))
+    local l = near[i][2]
+    local o = scenetree.findObject(l.name)   -- by its name: one that was deleted since must not be touched
+    local on = o and tostring(o:getField('isEnabled', 0)) or '0'
     if on ~= '0' and on ~= 'false' then
       local r, g, b = tostring(o:getField('color', 0)):match('([%d%.eE%-]+)%s+([%d%.eE%-]+)%s+([%d%.eE%-]+)')
       local bright = num(o, 'brightness') or 1
@@ -136,9 +154,13 @@ local function nearestMapLamps(pos, room)
   return out
 end
 
--- Asked from each nearby car four times a second; it answers through electrics() below.
-local ASK = [[local v = electrics and electrics.values or {}
+-- What a nearby car is asked for its lamps and wheels; it answers through electrics() below. The car gets the script once and is only called after that.
+local AGAIN = 'if beamrtTell then beamrtTell(%s) end'
+local ASK = [[local tyres = {}
+function beamrtTell(all)
+local v = electrics and electrics.values or {}
 obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.electrics(%d,%g,%g,%g) end', objectId, tonumber(v.lowbeam) or 0, tonumber(v.highbeam) or 0, tonumber(v.brakelights or v.brake) or 0))
+if not all then return end
 pcall(function()
   local f, u = obj:getDirectionVector(), obj:getDirectionVectorUp()
   local r = { x = f.y * u.z - f.z * u.y, y = f.z * u.x - f.x * u.z, z = f.x * u.y - f.y * u.x }
@@ -149,16 +171,16 @@ pcall(function()
       local ax, ay, az = own(obj:getNodePosition(w.node1))
       local bx, by, bz = own(obj:getNodePosition(w.node2))
       local x, y, z, dx, dy, dz, width = (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, bx - ax, by - ay, bz - az, tonumber(w.tireWidth) or 0
-      -- Offset wheels don't sit in the middle of their axle: the tyre's own nodes say where it is.
+      -- Offset wheels don't sit in the middle of their axle: the tyre's own nodes say where it is. It stays there, so once is enough.
       local l, lo, hi = math.sqrt(dx * dx + dy * dy + dz * dz), 1e9, -1e9
-      for _, n in pairs(type(w.treadNodes) == 'table' and w.treadNodes or type(w.nodes) == 'table' and w.nodes or {}) do
+      if tyres[w] then lo, hi = tyres[w][1], tyres[w][2] else for _, n in pairs(type(w.treadNodes) == 'table' and w.treadNodes or type(w.nodes) == 'table' and w.nodes or {}) do
         n = type(n) == 'table' and n.cid or n
         if type(n) == 'number' and l > 0.01 then
           local nx, ny, nz = own(obj:getNodePosition(n))
           local along = ((nx - x) * dx + (ny - y) * dy + (nz - z) * dz) / l
           lo, hi = math.min(lo, along), math.max(hi, along)
         end
-      end
+      end tyres[w] = { lo, hi } end
       if hi - lo > 0.05 and hi - lo < 1.5 and math.abs(hi + lo) < 2 then
         local m = (hi + lo) / 2 / l
         x, y, z, width = x + dx * m, y + dy * m, z + dz * m, math.max(width, hi - lo)
@@ -167,7 +189,19 @@ pcall(function()
     end
   end
   obj:queueGameEngineLua(string.format('if beamrt_main then beamrt_main.wheels(%d,{%s}) end', objectId, table.concat(t, ',')))
-end)]]
+end)
+end
+beamrtTell(true)]]
+local asked, turn = {}, 0
+local function ask(cars)
+  -- One car per call, the player's (the first) every third time: its wheels steer in view.
+  turn = turn + 1
+  local c = cars[turn % 3 == 0 and 1 or (turn - math.floor(turn / 3)) % math.max(#cars, 1) + 1]
+  if not c then return end
+  local now, e = os.clock(), lamps[c.id]
+  if not asked[c.id] or (now - asked[c.id] > 3 and (not e or now - e.at > 3)) then asked[c.id] = now c.veh:queueLuaCommand(ASK)   -- new, or its Lua started over
+  else c.veh:queueLuaCommand(string.format(AGAIN, 'true')) end
+end
 function M.electrics(id, low, high, brake) lamps[id] = { low = low, high = high, brake = brake, at = os.clock() } end
 -- Wheels, in the car's axes from its reference node: the add-on treats rubber as rubber, not as shiny paint.
 function M.wheels(id, list)
@@ -198,7 +232,9 @@ function M.cars(pos)
     if v and v:getActive() then
       local id = v:getID()
       local x, y, z = be:getObjectOOBBCenterXYZ(id)
-      local f, u, s = v:getDirectionVector(), v:getDirectionVectorUp(), half(v, id)
+      local near = finite(x, y, z) and (id == own or (x - pos.x) ^ 2 + (y - pos.y) ^ 2 + (z - pos.z) ^ 2 < 200 * 200)   -- before the calls that make new objects
+      local f, u, s
+      if near then f, u, s = v:getDirectionVector(), v:getDirectionVectorUp(), half(v, id) end
       if s and f and u and finite(x, y, z, f.x, f.y, f.z, u.x, u.y, u.z) then
         local d = id == own and -1 or (x - pos.x) ^ 2 + (y - pos.y) ^ 2 + (z - pos.z) ^ 2
         local fl = math.sqrt(f.x * f.x + f.y * f.y + f.z * f.z)
@@ -229,7 +265,7 @@ local function carLamps(cars)
   end
   for _, c in ipairs(cars) do
     local e = lamps[c.id]
-    if e and os.clock() - e.at < 1.5 then
+    if e and os.clock() - e.at < 1.8 then
       local head = e.high > 0.1 and 120 or e.low > 0.1 and 60 or 0
       for side = -0.75, 0.75, 1.5 do
         if head > 0 then add(c, side, 1, -0.15, 1, 0.82, e.high > 0.1 and 150 or 80, head, head * 0.93, head * 0.8, 1) end
@@ -246,7 +282,7 @@ local function carWheels(cars, room)
   local t = {}
   for i, c in ipairs(cars) do
     local w = wheels[c.id]
-    local p = w and os.clock() - w.at < 1.5 and c.veh:getPosition()
+    local p = w and os.clock() - w.at < 1.8 and c.veh:getPosition()
     if p then
       local u = { c.r[2] * c.f[3] - c.r[3] * c.f[2], c.r[3] * c.f[1] - c.r[1] * c.f[3], c.r[1] * c.f[2] - c.r[2] * c.f[1] }
       local x, y, z = p.x - c.c[1], p.y - c.c[2], p.z - c.c[3]
@@ -275,13 +311,15 @@ function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
   return s .. ' ' .. #w .. (#w > 0 and ' ' .. table.concat(w, ' ') or '')
 end
 
-local static = {}
+local static, around = {}, {}
+local askIn, clipIn, nearIn = 0, 0, 0
 function M.onPreRender()
   if not udp or age > 3 or not core_camera then return end
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
   if not (pos and r and u and f) then return end
   frame = frame + 1
   local cars = try('cars', M.cars, pos) or {}
+  around = cars
   local lights = try('car lamps', carLamps, cars) or {}
   for i = 1, math.min(#static, LIGHTS - #lights) do lights[#lights + 1] = static[i] end
   local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0) + (M.split() and 8 or 0)
@@ -311,38 +349,51 @@ function M.advice()
   return table.concat(t, '\n')
 end
 
+-- Never two of these in one frame: each is short, together they were a hitch four times a second.
 function M.onUpdate(_, _, dtRaw)
   local dt = dtRaw or 0.016
-  age, readIn, slowIn = age + dt, readIn - dt, slowIn - dt
+  age, readIn, skyIn, lampIn, adviceIn, askIn = age + dt, readIn - dt, skyIn - dt, lampIn - dt, adviceIn - dt, askIn - dt
   if readIn <= 0 then
-    readIn = 0.25
+    readIn = 0.5
     local s = jsonReadFile(STATUS)
     if type(s) == 'table' and s.tick ~= stamp then
       if stamp ~= nil then age = 0 end   -- the first one may be left over from the last session
       stamp = s.tick
       if tonumber(s.port) and s.port > 0 and s.port ~= port then connect(s.port) end
     end
-    if age < 3 and core_camera then
-      try('sky', readSky)
-      try('clip planes', readClip)
-      local pos = core_camera.getPosition()
-      if pos then
-        static = try('map lamps', nearestMapLamps, pos, 8) or {}
-        for _, c in ipairs(try('cars', M.cars, pos) or {}) do try('electrics', function() c.veh:queueLuaCommand(ASK) end) end
-      end
-    end
+    return
   end
-  if slowIn <= 0 then
-    slowIn = 10
-    try('map lamps', readMapLamps)
+  if adviceIn <= 0 then
+    adviceIn = 1e9   -- only after a start, a new map, or a change of the settings or mods
     local n = try('advice', M.advice) or ''
     if n ~= note then note = n; try('request', jsonWriteFile, REQUEST, { note = n }, true) end
+    return
+  end
+  if age >= 3 or not core_camera then return end
+  if askIn <= 0 then askIn = 0.07 try('electrics', ask, around) return end
+  if skyIn <= 0 then
+    skyIn = 0.5
+    try('sky', readSky)
+    if clipIn <= 0 then clipIn = 10 try('clip planes', readClip) end
+    clipIn = clipIn - 1
+    return
+  end
+  if lampIn <= 0 and try('map lamps', searchLamps) ~= false then lampIn = 60 return end
+  nearIn = nearIn - dt
+  if nearIn <= 0 and #mapLamps > 0 then
+    nearIn = 0.25
+    local pos = core_camera.getPosition()
+    if pos then static = try('near lamps', nearestMapLamps, pos, 8) or {} end
   end
 end
 
-function M.onVehicleSpawned(id) sizes[id] = nil end
-function M.onVehicleDestroyed(id) sizes[id], lamps[id], wheels[id] = nil, nil, nil end
-function M.onClientStartMission() slowIn = 0; clip = { near = 0.1, far = 0 } end
+local function again(id) sizes[id], asked[id] = nil, nil end
+M.onVehicleSpawned, M.onVehicleResetted = again, function(id) asked[id] = nil end
+function M.onVehicleDestroyed(id) again(id) lamps[id], wheels[id] = nil, nil end
+function M.onSettingsChanged() adviceIn = math.min(adviceIn, 2) end
+M.onModActivated, M.onModDeactivated = M.onSettingsChanged, M.onSettingsChanged
+function M.onClientStartMission() adviceIn, lampIn, clipIn, search, mapLamps, static = 2, 0, 0, nil, {}, {}; clip = { near = 0.1, far = 0 } end
+function M.onClientEndMission() search, mapLamps, static, around, asked = nil, {}, {}, {}, {} end
 function M.onExtensionLoaded() log('I', 'BeamRT', 'Loaded') end
 
 return M

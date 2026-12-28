@@ -1,8 +1,42 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
 // Usage: beamrt_selftest [output folder] [--warp] [--part 1..15]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
+#include "blur_generated.h"
 #include "../../src/core/budget.hpp"
 #include <sstream>
+
+// A denoiser that blurs everything, in place of NVIDIA's.
+struct Blur {
+    ID3D12RootSignature* root;
+    ID3D12PipelineState* pso = nullptr;
+    ID3D12DescriptorHeap* heap = nullptr;
+    explicit Blur(const Game& g) : root(g.root) {
+        D3D12_COMPUTE_PIPELINE_STATE_DESC cd{};
+        cd.pRootSignature = root;
+        cd.CS = {kBlur, sizeof(kBlur)};
+        HR(dev->CreateComputePipelineState(&cd, IID_PPV_ARGS(&pso)));
+        const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 3, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
+        HR(dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+    }
+    void run(ID3D12GraphicsCommandList* l, const DenoiseInputs& d) {
+        auto at = cpu_start(heap);
+        for (auto* r : {d.noisy, d.output, d.output}) { dev->CreateUnorderedAccessView(r, nullptr, nullptr, at); at.ptr += dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); }
+        barrier(d.noisy, kSrv, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        l->SetDescriptorHeaps(1, &heap);
+        l->SetComputeRootSignature(root);
+        l->SetPipelineState(pso);
+        D3D12_GPU_DESCRIPTOR_HANDLE g;
+#if defined(_MSC_VER)
+        g = heap->GetGPUDescriptorHandleForHeapStart();
+#else
+        heap->GetGPUDescriptorHandleForHeapStart(&g);
+#endif
+        l->SetComputeRootDescriptorTable(1, g);
+        l->Dispatch((d.width + 7) / 8, (d.height + 7) / 8, 1);
+        barrier(d.noisy, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, kSrv);
+    }
+    void release() { pso->Release(); heap->Release(); }
+};
 
 int main(int argc, char** argv) {
     std::string out = ".";
@@ -93,7 +127,7 @@ int main(int argc, char** argv) {
     check(wall > 0.9 * rays, "the clear coat's rays reach the wall behind the camera at the right distance: share", double(wall) / rays, 0.9);
     check(single > 20 && red > 0.95 * single, "and find it red: share", double(red) / std::max(single, 1), 0.95);
 
-    const Image gi = average(g, r, p, BRT_T_GI, 32);
+    const Image gi = average(g, r, p, BRT_T_GI, 64);
     save(gi, out + "/3_gi.bmp");
     const f4 by_green = near_point(gi, g.cam, {6.3f, 12, 0}, 0.012f), open_ = near_point(gi, g.cam, {-3, 16, 0}, 0.012f);
     check(by_green.y / by_green.z > 1.15 * open_.y / open_.z, "the green wall colours the ground next to it: green over blue, compared with open ground", double(by_green.y / by_green.z) / double(open_.y / open_.z), 1.15);
@@ -687,6 +721,34 @@ int main(int argc, char** argv) {
         const double got = grain("everything", full);
         check(got < 0.085, "the cabin's grain before Ray Reconstruction: share of its brightness", got, 0.085);
         save(average(g, n, full, BRT_T_OUTPUT, 12), out + "/N_cockpit.bmp");
+        // Cloth and grained plastic: what is left of their pattern when the denoiser takes all of it for noise.
+        g.cloth = true;
+        Blur blur(g);
+        const auto smooth = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { blur.run(l, d); return true; };
+        double same = 0, own = 0, bright = 0, was = 0;
+        for (int k = 0; k < 24; ++k) {
+            g.look(0.12f + 0.002f * std::sin(float(k)), {-0.36f, -0.1f, 1.12f}, -0.3f); if (k == 0) g.prev = g.cam;
+            g.draw();
+            std::string e;
+            if (!n.record(list, g.inputs(), full, 0, smooth, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+            if (k < 22) { submit(); g.next(); continue; }
+            const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(n.texture(BRT_T_HDR));
+            g.next();
+            const auto fine = [](const Image& i, int u, int v) { return double(i.at(u, v)[1] - 0.25f * (i.at(u - 2, v)[1] + i.at(u + 2, v)[1] + i.at(u, v - 2)[1] + i.at(u, v + 2)[1])); };
+            for (int v = 2; v + 2 < x.h; ++v) for (int u = 2; u + 2 < x.w; ++u) {
+                const float3 d = g.cam.fwd + g.cam.right * ((2 * (float(u) + 0.5f) / float(x.w) - 1) * g.cam.tan_x) + g.cam.up * ((1 - 2 * (float(v) + 0.5f) / float(x.h)) * g.cam.tan_y);
+                const double a = fine(plain, u, v), c = plain.at(u, v)[1];
+                if (plain.at(u, v)[3] > 0.5f || d.z > -0.2f || std::fabs(a) > 0.9 * c) continue;
+                same += a * fine(x, u, v); own += a * a; bright += x.at(u, v)[1]; was += c;
+            }
+            if (k == 23) { save(x, out + "/N_cloth.bmp"); save(plain, out + "/N_cloth_game.bmp"); }
+        }
+        const double level = bright / was, kept = same / own / level;
+        std::printf("      cloth: %.3f of the game's brightness\n", level);
+        check(kept > 0.85, "the pattern of the cabin's surfaces stays: share of the game's", kept, 0.85);
+        check(level > 0.6 && level < 1.1, "the cabin doesn't sink into the dark: share of the game's brightness", level, 0.6);
+        blur.release();
+        g.cloth = false;
         n.release();
         g.still = false; g.cabin = false; g.sun = noon; g.open = {};
         g.day();

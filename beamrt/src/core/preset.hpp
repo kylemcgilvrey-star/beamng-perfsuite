@@ -9,7 +9,7 @@
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 5;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 6;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. 6: lighter. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
@@ -31,10 +31,10 @@ struct Preset {
     float paint_roughness = 0.08f, world_roughness = 0.65f, wetness = 0;
     // Acceleration structures
     int mesh_step = 3;             // pixels between the vertices of the screen mesh
-    int cache_refresh = 2;         // frames between world cache rebuilds
+    int cache_refresh = 3;         // frames between world cache rebuilds; each does its share of the table
     float cache_range = 600;
     float vram_budget_mb = 10240;
-    float ray_budget_ms = 10;      // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
+    float ray_budget_ms = 7;       // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
 
     template <class F> static void fields(F&& f) {
         f("enabled", &Preset::enabled, 0, 1); f("rayReconstruction", &Preset::rr, 0, 1);
@@ -94,6 +94,11 @@ struct Preset {
         const auto grow = [](float& at, float to, std::initializer_list<float> old) { for (float o : old) if (at == o) { at = std::max(at, to); return; } };
         grow(reflection_range, fresh.reflection_range, {300, 600}); grow(gi_range, fresh.gi_range, {200, 400});
         grow(sun_shadow_range, fresh.sun_shadow_range, {50, 80, 150}); grow(cache_range, fresh.cache_range, {250, 400, 600});
+        if (version < 6) {
+            if (cache_refresh >= 2 && cache_refresh <= 3) cache_refresh = std::max(cache_refresh, fresh.cache_refresh);
+            grow(second_bounce_range, fresh.second_bounce_range, {5});
+            for (float o : {10.f, 6.f, 4.f}) if (ray_budget_ms == o) { ray_budget_ms = std::min(ray_budget_ms, fresh.ray_budget_ms > 0 ? fresh.ray_budget_ms : o); break; }
+        }
         version = kVersion;
     }
 };

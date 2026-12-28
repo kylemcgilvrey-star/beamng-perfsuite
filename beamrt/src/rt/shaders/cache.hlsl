@@ -79,7 +79,7 @@ void insert(uint2 block : SV_DispatchThreadID) {
 // Drops what is no longer there and writes the boxes for the acceleration structures. P.a: vehicles whose slots start over.
 [numthreads(64, 1, 1)]
 void maintain(uint slot : SV_DispatchThreadID) {
-    slot += P.b;   // between world rebuilds only the vehicles' part
+    slot += P.b;   // a part of the scenery or one vehicle per dispatch
     if (slot >= BRT_SLOTS) return;
     UBUF(uint, BRT_B_KEYS); UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT); UBUF(float, BRT_B_AABB);
     SRV2(float, BRT_T_LINEAR);

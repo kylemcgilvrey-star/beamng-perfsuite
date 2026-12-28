@@ -79,11 +79,11 @@ void destroyed(ID3D12Resource* r) {
     if (g_all.erase(r)) number();
 }
 void barrier(ID3D12Resource* r, bool from_target, bool readable, bool to_target) {
+    if (to_target || (!from_target && readable)) return;   // nothing new, and a frame has thousands of these
     std::lock_guard<std::mutex> lock(g_mutex);
     const auto i = g_all.find(r);
     if (i == g_all.end()) return;
     Entry& e = i->second;
-    if (to_target) return;
     if (from_target) e.left_target = true;
     if (!readable) e.bad = true;   // one path that leaves it in another state is enough not to touch it
     e.t.readable = e.left_target && !e.bad;
@@ -105,7 +105,7 @@ Pick pick(unsigned w, unsigned h) {
     Entry* next = nullptr;
     for (auto& [r, e] : g_all) {
         if (e.t.width != w || e.t.height != h || !e.t.readable) continue;
-        const std::string id = e.t.id();
+        const std::string id = g_roles.albedo.empty() && g_roles.material.empty() ? std::string() : e.t.id();   // every frame, for dozens of buffers
         if (!g_roles.albedo.empty() && id == g_roles.albedo) p.albedo = r;
         if (!g_roles.material.empty() && id == g_roles.material) { p.material = r; p.roughness = g_roles.roughness; p.metal = g_roles.metal; }
         if (r == g_normal) { p.normal = r; p.code = e.t.code; }

@@ -168,9 +168,9 @@ float sunlit(uint2 p, Surface s) {
         float3 q = to_screen(s.rel + (t * cos(a) + b * sin(a)) * r);
         if (q.z < 0.05 || any(q.xy < 0) || any(q.xy >= 1)) continue;
         int3 at = int3(q.xy * F.size.xy, 0);
-        float w = t_BRT_T_LINEAR.Load(at);
+        [branch] if (abs(t_BRT_T_LINEAR.Load(at) - q.z) > 0.1 * q.z + 0.1) continue;   // another surface
         float3 n = t_BRT_T_NORMAL.Load(at).xyz;
-        if (abs(w - q.z) > 0.1 * q.z + 0.1 || dot(n, s.normal) < 0.7 || t_BRT_T_MASK.Load(at) != s.mask) continue;   // another surface
+        [branch] if (dot(n, s.normal) < 0.7 || t_BRT_T_MASK.Load(at) != s.mask) continue;
         most = max(most, luminance(t_BRT_T_HDR.Load(at).rgb) / max(dot(n, F.sun.xyz), 0.2));
     }
     return smoothstep(0.4, 0.65, here / max(most, 1e-5));
@@ -312,6 +312,13 @@ uint gi_rays(Surface s, uint2 p) {
     SRV2(float2, BRT_T_SHADOW);
     if (flag(BRT_F_SUN) && F.sun_color.w > 0 && dot(s.normal, F.sun.xyz) > 0.1 && s.dist < F.ranges.w * 0.8 && t_BRT_T_SHADOW.Load(int3(p, 0)).y > 0.75
         && luminance(s.lit) > 0.35 * luminance(game_ambient(s.normal))) dark = 0;
+    // In shade but under an open sky, like the far side of a hill: earlier frames found as much light there as nothing in the way
+    // would let through. One ray does, and a forest or a cloudy day no longer costs four times as much as a sunny field.
+    float3 before;
+    if (dark > 0 && remembered(p, dot(s.rel, F.cam_fwd.xyz), before)) {
+        float r = luminance(before) / max(luminance(game_ambient(s.normal)), 1e-5);
+        dark *= 1 - smoothstep(0.7, 0.9, r) * (1 - smoothstep(1.3, 2, r));
+    }
     for (uint i = 0; i < F.counts.x; ++i) {
         if (F.veh_half[i].w == 0) continue;
         float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
@@ -332,23 +339,30 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
     Surface s = surface(p);
     if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
     uint seed = seed_of(p, 5), rays = gi_rays(s, p);
+    bool cabin = in_cabin(s.rel), rest = scale == 1 && ((p.x + p.y + F.size.z) & 1) != 0;   // rest: the other pixels' turn
+    if (rest && !cabin && rays <= F.rays.x) { u_BRT_T_GI[cell] = float4(0, 0, 0, -1); return; }   // the combine pass asks a neighbour
+    float4 had = 0;
+    if (cabin) {
+        SRV2(float4, BRT_T_KEEP_OLD); SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
+        float w = dot(s.rel, F.cam_fwd.xyz); float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
+        if (F.rays.z == scale && all(q >= 0) && all(q < float2(F.size.xy))) {
+            int3 c = int3(uint2(q) / scale, 0);
+            if (abs(t_BRT_T_LIGHT_OLD.Load(c).w - w) < 0.03 * w + 0.01) had = t_BRT_T_KEEP_OLD.Load(c);
+        }
+        if (rest && had.w >= 4) { u_BRT_T_KEEP_NEW[cell] = had; u_BRT_T_GI[cell] = float4(had.rgb, 1); return; }
+        if (had.w >= 4) rays = min(rays, 2);   // it holds enough of them already
+    }
     float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
     float2 start = rnd2(seed);   // the rays of one pixel spread evenly (R2 sequence); from pixel to pixel it stays white noise
     // In a car few rays find a window. There each pixel goes on with its own sequence from frame to frame and keeps the last ones:
     // the same rays then show far more of the windows, which leaves Ray Reconstruction something to work with. Nothing is
     // mixed between pixels, that is its job.
-    bool cabin = in_cabin(s.rel);
-    if (cabin) { uint h = p.x + p.y * 16381u; pcg(h); h ^= p.y * 0xC2B2AE35u; pcg(h); start = frac(rnd2(h) + (F.size.z & 1023) * rays * float2(0.7548776662, 0.5698402910)); }
+    if (cabin) { uint h = p.x + p.y * 16381u; pcg(h); h ^= p.y * 0xC2B2AE35u; pcg(h); start = frac(rnd2(h) + ((F.size.z >> (scale == 1 ? 1 : 0)) & 1023) * rays * float2(0.7548776662, 0.5698402910)); }
     for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t); first = min(first, t); }
     sum /= rays;
     if (cabin) {
-        SRV2(float4, BRT_T_KEEP_OLD); SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
-        float n = 1, w = dot(s.rel, F.cam_fwd.xyz); float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
-        if (F.rays.z == scale && all(q >= 0) && all(q < float2(F.size.xy))) {
-            int3 c = int3(uint2(q) / scale, 0);
-            float4 had = t_BRT_T_KEEP_OLD.Load(c);
-            if (had.w > 0 && abs(t_BRT_T_LIGHT_OLD.Load(c).w - w) < 0.03 * w + 0.01) { n = min(had.w + 1, 12); sum = lerp(had.rgb, sum, 1 / n); }
-        }
+        float n = min(had.w + 1, 14);
+        sum = lerp(had.rgb, sum, 1 / n);
         u_BRT_T_KEEP_NEW[cell] = float4(sum, n);
     }
     u_BRT_T_GI[cell] = float4(sum, first);
@@ -370,9 +384,12 @@ void remember(uint2 cell : SV_DispatchThreadID) {
         int2 c = int2(cell) + int2(x, y);
         if (any(c < 0) || any(c > last)) continue;
         if (abs(t_BRT_T_LINEAR.Load(int3(pick_pixel(c, scale, 4), 0)) - w) > 0.05 * w + 0.05) continue;
-        now += t_BRT_T_GI.Load(int3(c, 0)).rgb; ++n;
+        float4 g = t_BRT_T_GI.Load(int3(c, 0));
+        if (g.w < 0) continue;
+        now += g.rgb; ++n;
     }
-    now /= max(n, 1);
-    if (remembered(p, w, before)) now = lerp(before, now, 0.12);
+    bool known = remembered(p, w, before);
+    if (n > 0) now = known ? lerp(before, now / n, 0.12) : now / n;
+    else { SRV2(float4, BRT_T_NORMAL); now = known ? before : game_ambient(t_BRT_T_NORMAL.Load(int3(p, 0)).xyz); }
     u_BRT_T_LIGHT_NEW[cell] = float4(min(now, 1000), w);
 }
