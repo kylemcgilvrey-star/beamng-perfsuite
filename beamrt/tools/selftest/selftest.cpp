@@ -669,16 +669,16 @@ int main(int argc, char** argv) {
                 std::string e;
                 if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
                 if (k < 15) { submit(); g.next(); continue; }
-                const Image x = read(n.texture(BRT_T_OUTPUT)), game = read(n.texture(BRT_T_HDR));
+                const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(n.texture(BRT_T_HDR));
                 g.next();
                 for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
                     const float3 d = g.cam.fwd + g.cam.right * ((2 * (float(u) + 0.5f) / float(x.w) - 1) * g.cam.tan_x) + g.cam.up * ((1 - 2 * (float(v) + 0.5f) / float(x.h)) * g.cam.tan_y);
-                    const float c = game.at(u, v)[1], l = game.at(u - 1, v)[1], r = game.at(u + 1, v)[1], t = game.at(u, v - 1)[1], o = game.at(u, v + 1)[1];
-                    if (game.at(u, v)[3] > 0.5f || d.z > -0.15f || std::max({std::fabs(l - c), std::fabs(r - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
+                    const float c = plain.at(u, v)[1], l = plain.at(u - 1, v)[1], rt = plain.at(u + 1, v)[1], t = plain.at(u, v - 1)[1], o = plain.at(u, v + 1)[1];
+                    if (plain.at(u, v)[3] > 0.5f || d.z > -0.15f || std::max({std::fabs(l - c), std::fabs(rt - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
                     off += std::fabs(x.at(u, v)[1] - 0.25f * (x.at(u - 1, v)[1] + x.at(u + 1, v)[1] + x.at(u, v - 1)[1] + x.at(u, v + 1)[1]));
                     all += x.at(u, v)[1]; was += c;
                 }
-                if (k == 17 && std::strlen(tag) > 5) { save(x, out + "/N_cockpit_frame.bmp"); save(game, out + "/N_cockpit_game.bmp"); }
+                if (k == 17 && std::strlen(tag) > 5) { save(x, out + "/N_cockpit_frame.bmp"); save(plain, out + "/N_cockpit_game.bmp"); }
             }
             std::printf("      %-12s grain %.3f of the brightness, which is %.3f of the game's\n", tag, off / all, all / was);
             return off / all;

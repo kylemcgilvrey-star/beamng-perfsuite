@@ -12,7 +12,7 @@ namespace PerfSuite.Setup
         public static bool Testing;
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
-        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, or kart:name> | /maker | /split-report | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page> | /engines
+        //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, kart:name or app:name> | /maker | /split-report | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /sound <name of a sound on the Sounds page> | /engines
         //   | /selftest | /pictures <folder>
         //   [/game <folder>] [/user <folder>] [/log <file>]
         [STAThread]
@@ -77,6 +77,7 @@ namespace PerfSuite.Setup
                 case "/mod-on": case "/mod-off": Mods.Switch(g, new Dictionary<string, bool> { { One().Key, action == "/mod-on" } }); return true;
                 case "/get":
                     if (Need().StartsWith("kart:")) { Karts.Install(g, Karts.Online().FirstOrDefault(k => k.Id == value.Substring(5)) ?? throw new Exception("There is no such kart."), ui, default); return true; }
+                    if (Need().StartsWith("app:")) { Apps.Install(Apps.Online().FirstOrDefault(a => a.Id == value.Substring(4)) ?? throw new Exception("There is no such app."), ui, default); return true; }
                     var repo = Releases.RepoFrom(Need()) ?? throw new Exception("That isn't a GitHub project.");
                     var r = Releases.Of(repo).FirstOrDefault(x => !x.Early) ?? throw new Exception("There is no release.");
                     Releases.Install(g, repo, r, r.Files.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("The release has no zip."), ui, default);
@@ -87,7 +88,8 @@ namespace PerfSuite.Setup
                 case "/engines": MainWindow.InstallEngines(g, ui, default); return true;
                 case "/split-report": ui.Log(MainWindow.SplitReport(g) ?? "Nothing to report"); return true;
                 case "/maker":
-                    try { foreach (var k in Karts.Online()) ui.Log("kart  " + k.Name + "  " + k.Version); } catch (Exception) { }
+                    try { foreach (var k in Karts.Online()) ui.Log("kart  " + k.Name + "  " + k.Version + string.Concat(k.Cars.Select(c => ", " + c.Name))); } catch (Exception) { }
+                    try { foreach (var a in Apps.Online()) ui.Log("app  " + a.Name + "  " + a.Version + "  " + (Apps.Here(a)?.Version.ToString() ?? "-")); } catch (Exception) { }
                     foreach (var m in Maker.All(g)) ui.Log((m.Outdated ? "update  " : m.Have != null ? "have  " : "new  ") + m.Name + "  " + (m.New?.Tag ?? "-") + "  " + (m.Repo ?? m.Link) + "  " + m.About); return true;
                 case "/update-mods": foreach (var m in Maker.Update(g, Maker.All(g), ui, default)) ui.Log("Updated " + m); return true;
                 case "/set": case "/look": case "/export": case "/import":
@@ -188,7 +190,11 @@ namespace PerfSuite.Setup
             var rel = Releases.Read("[{\"tag_name\":\"v2\",\"draft\":true},{\"tag_name\":\"v1\",\"name\":\"\",\"published_at\":\"2026-12-20T10:00:00Z\",\"assets\":[{\"name\":\"m.zip\",\"size\":5,\"browser_download_url\":\"https://x\",\"digest\":\"sha256:ab\"}]}]");
             Is(rel.Count == 1 && rel[0].Title == "v1" && rel[0].Files[0].Sha == "ab" && rel[0].Files[0].Size == 5 && rel[0].Date.Year == 2026, "releases are read");
             string KartFeed(string karts) => "{\"tag_name\":\"karts\",\"prerelease\":true,\"body\":" + Json.Text("Hello\n<!-- karts:" + karts + "-->") + ",\"assets\":[{\"name\":\"a-2.0.zip\",\"size\":5,\"digest\":\"sha256:ab\"},{\"name\":\"nosum.zip\"}]}";
-            var kart = Karts.Read(KartFeed("[{\"id\":\"a_b\",\"name\":\"A\",\"version\":\"2.0\",\"file\":\"a-2.0.zip\"},{\"id\":\"../x\",\"version\":\"1.0\",\"file\":\"a-2.0.zip\"},{\"id\":\"b\",\"version\":\"1.0\",\"file\":\"nosum.zip\"},{\"id\":\"c\",\"version\":\"new\",\"file\":\"a-2.0.zip\"}]"));
+            var kart = Karts.Read(KartFeed("[{\"id\":\"a_b\",\"name\":\"A\",\"version\":\"2.0\",\"file\":\"a-2.0.zip\",\"cars\":[{\"id\":\"c_d\",\"name\":\"C\"},{\"id\":\"../y\",\"name\":\"Y\"}]},{\"id\":\"../x\",\"version\":\"1.0\",\"file\":\"a-2.0.zip\"},{\"id\":\"b\",\"version\":\"1.0\",\"file\":\"nosum.zip\"},{\"id\":\"c\",\"version\":\"new\",\"file\":\"a-2.0.zip\"}]"));
+            Is(kart[0].Cars.Count == 1 && kart[0].Cars[0].Name == "C", "the other cars in the same mod");
+            string AppFeed(string from, string sum) => "{\"tag_name\":\"apps\",\"body\":" + Json.Text("<!-- apps:[{\"id\":\"lab\",\"name\":\"Lab\",\"version\":\"1.2.0\",\"file\":\"lab-1.2.0-setup.exe\"}]-->") + ",\"assets\":[{\"name\":\"lab-1.2.0-setup.exe\",\"browser_download_url\":\"https://github.com/" + from + "/releases/download/apps/lab-1.2.0-setup.exe\"" + sum + "}]}";
+            Is(Apps.Read(AppFeed(Releases.Own, ",\"digest\":\"sha256:ab\"")).Count == 1 && Apps.Read(AppFeed(Releases.Own, "")).Count == 0 && Apps.Read(AppFeed("some/one", ",\"digest\":\"sha256:ab\"")).Count == 0 && Apps.Read("{\"message\":\"Not Found\"}").Count == 0, "apps only come from this project, with a checksum");
+            Is(Apps.Installed("Lab", "Lab 1.2.0", "1.2.0", "C:\\x\\Lab.exe,0")?.Exe == @"C:\x\Lab.exe" && Apps.Installed("Lab", "Laboratory", "1.2.0", "C:\\x\\Lab.exe") == null && Apps.Installed("Lab", "Lab", "1.2.0", "C:\\x\\un.ico") == null, "an installed app is found");
             Is(kart.Count == 1 && kart[0].Id == "a_b" && kart[0].File.Size == 5 && Karts.Read("{\"message\":\"Not Found\"}").Count == 0, "karts are read, and only whole ones");
             Is(Karts.Older(new Mod { Version = "1.10" }, kart[0]) && !Karts.Older(new Mod { Version = "2.0" }, kart[0]) && !Karts.Older(new Mod { Version = "3.0" }, kart[0]) && !Karts.Older(new Mod { Version = "" }, kart[0]) && !Karts.Older(new Mod { Version = "1.0", Folder = true }, kart[0]) && !Karts.Older(null, kart[0]), "only an older kart with a number is updated");
             Is(Releases.News("{\"appnews\":{\"newsitems\":[{\"title\":\"T\",\"url\":\"https://s\",\"date\":1766000000},{\"title\":\"bad\",\"url\":\"file://x\"}]}}").Count == 1, "news are read, and only web addresses");

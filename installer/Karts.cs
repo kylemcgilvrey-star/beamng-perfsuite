@@ -7,7 +7,8 @@ using System.Threading;
 
 namespace PerfSuite.Setup
 {
-    class Kart { public string Id, Name, About, Notes; public Version Version; public DateTime Date; public Asset File; }
+    class Kart { public string Id, Name, About, Notes; public Version Version; public DateTime Date; public Asset File; public List<Car> Cars = new List<Car>(); }
+    class Car { public string Id, Name, About; }   // another one in the same mod
     class Waiting { public Kart Kart; public string File; }   // downloaded and checked, until the game is closed
 
     // The hub's own karts. One release, "karts", carries their zips, and its text says which version is out (tools/publish_kart.py writes
@@ -31,6 +32,7 @@ namespace PerfSuite.Setup
                 all.Add(new Kart
                 {
                     Id = Json.Str(k, "id"), Name = Json.Str(k, "name"), About = Json.Str(k, "about"), Notes = Json.Str(k, "notes"), Version = v, File = file,
+                    Cars = Json.List(Json.Get(k, "cars")).Where(c => Regex.IsMatch(Json.Str(c, "id"), "^[a-z0-9_]{1,60}$") && Json.Str(c, "name").Length > 0).Select(c => new Car { Id = Json.Str(c, "id"), Name = Json.Str(c, "name"), About = Json.Str(c, "about") }).ToList(),
                     Date = DateTime.TryParse(Json.Str(k, "date"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : r.Date,
                 });
             }

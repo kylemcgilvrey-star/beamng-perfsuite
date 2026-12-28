@@ -9,6 +9,11 @@ A tire editor, force feedback tuning while you drive, engine sounds, engines to 
 - **Engines:** five engines with upgrades for the game's petrol cars, one for each sound. The hub makes them from your own game; pick one under Engine in the parts selector
 - **Engine starts:** how an engine starts depends on its size, fuel system and temperature, the battery and how long it stood. Under Engine start in F3, where it can be switched off
 
+**New in 1.14.0**
+
+- **Ray tracing from the driver's seat:** the inside of the car is no longer grainy and smeared. Tested automatically, not confirmed in the real game yet
+- **From the maker:** shows every project now. The Baja Kart has its own card, and Engine Lab, the engine simulator for Windows, installs, updates and opens from the hub
+
 **Ray tracing and split screen**
 
 - **Ray tracing, brightness:** the picture no longer flashes or changes its brightness after a stutter while driving

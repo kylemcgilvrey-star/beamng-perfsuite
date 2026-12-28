@@ -1,5 +1,7 @@
 {
   "about": "mods: public GitHub projects of others, shown to everyone under New mods. maker: the page From the maker, see docs/PUBLISHING.md. Changes on main reach everyone within minutes, without a new version of the hub.",
-  "maker": { "name": "kylemcgilvrey", "hide": ["beamng-framewarp"], "mods": [] },
+  "maker": { "name": "kylemcgilvrey", "hide": ["beamng-framewarp"], "mods": [
+    { "link": "https://github.com/kylemcgilvrey-star/soundstage-3d", "name": "Soundstage 3D", "about": "Not for BeamNG: a Windows app that plays your music in a speaker room you build yourself, heard on headphones." }
+  ] },
   "mods": []
 }

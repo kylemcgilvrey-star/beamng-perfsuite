@@ -40,12 +40,12 @@ namespace PerfSuite.Setup
                     var had = made;
                     var now = await Task.Run(() => everything ? Maker.All(g) : Maker.Changed(g, had));
                     if (g == game) made = now;
-                    if (everything) await LookForKarts();
+                    if (everything) { await LookForKarts(); await LookForApps(); }
                     if (everything)
                     {
                         madeProblem = null;
                         // GitHub allows 60 of these questions an hour. This makes about 40, however many mods there are.
-                        madeNext = DateTime.UtcNow.AddMinutes((made.Count + 2) * 1.5);
+                        madeNext = DateTime.UtcNow.AddMinutes((made.Count + 3) * 1.5);
                     }
                     madeAt = DateTime.Now;
                 }
@@ -66,7 +66,7 @@ namespace PerfSuite.Setup
 
         async void Pictures()
         {
-            foreach (var a in (made ?? new List<MakerMod>()).Select(Picture).Where(a => a != null).Concat(karts.Select(k => new Asset { Url = Picture(k.Kart) })).Where(a => !pictures.ContainsKey(a.Url)).ToList())
+            foreach (var a in (made ?? new List<MakerMod>()).Select(Picture).Where(a => a != null).Concat(karts.SelectMany(k => new[] { Picture(k.Kart) }.Concat(k.Kart.Cars.Select(c => Picture(k.Kart, c.Id)))).Select(u => new Asset { Url = u })).Concat(apps.Select(a => a.App.Picture).Where(a => a != null)).Where(a => !pictures.ContainsKey(a.Url)).ToList())
             {
                 pictures[a.Url] = null;
                 try
@@ -86,7 +86,7 @@ namespace PerfSuite.Setup
         // A picture attached to the release.
         static Asset Picture(MakerMod m) => m.New?.Files.FirstOrDefault(a => a.Size < 8 << 20 && a.Url.StartsWith("https://github.com/") && new[] { ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(a.Name).ToLowerInvariant()));
 
-        static string Picture(Kart k) => "https://raw.githubusercontent.com/" + Releases.Own + "/main/karts/" + k.Id + "/vehicles/" + k.Id + "/default.jpg";
+        static string Picture(Kart k, string car = null) => "https://raw.githubusercontent.com/" + Releases.Own + "/main/karts/" + k.Id + "/vehicles/" + (car ?? k.Id) + "/default.jpg";
 
         // Installed ones only, only while the game is closed, and never while the user is doing something else here.
         async Task UpdateQuietly(Game g)
@@ -105,7 +105,7 @@ namespace PerfSuite.Setup
         }
         void MadeChanged()
         {
-            var all = (made ?? new List<MakerMod>()).Where(m => m.New != null || m.Link != null).Select(m => m.Mark).Concat(karts.Select(k => k.Mark)).ToList();
+            var all = (made ?? new List<MakerMod>()).Where(m => m.New != null || m.Link != null).Select(m => m.Mark).Concat(karts.Select(k => k.Mark).Concat(apps.Select(a => a.Mark))).ToList();
             if (game != null && Installed && !Program.Testing && all.Count > 0)
             {
                 var n = new HubNotes(game);
@@ -114,11 +114,11 @@ namespace PerfSuite.Setup
                 else fresher = new HashSet<string>(all.Except(n.Names("makerSeen")));
                 madeKnown = true;
             }
-            var count = (made ?? new List<MakerMod>()).Count(m => m.Outdated || fresher.Contains(m.Mark)) + karts.Count(k => Karts.Older(k.Mine, k.Kart) || fresher.Contains(k.Mark));
+            var count = (made ?? new List<MakerMod>()).Count(m => m.Outdated || fresher.Contains(m.Mark)) + karts.Count(k => Karts.Older(k.Mine, k.Kart) || fresher.Contains(k.Mark)) + apps.Count(a => a.Older || fresher.Contains(a.Mark));
             navMakerNew.Text = count.ToString();
             navMakerDot.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Drawn again only when there is something new to see: it would take the keyboard's place on the page away.
-            var now = string.Join("|", (made ?? new List<MakerMod>()).Select(m => m.Mark + m.Have + m.Outdated + m.Name + m.About + m.Problem + fresher.Contains(m.Mark)).Concat(karts.Select(k => k.Mark + k.Mine?.Version + k.Mine?.Folder + fresher.Contains(k.Mark)))) + newer + madeProblem + madeSaid + Game.Running;
+            var now = string.Join("|", (made ?? new List<MakerMod>()).Select(m => m.Mark + m.Have + m.Outdated + m.Name + m.About + m.Problem + fresher.Contains(m.Mark)).Concat(karts.Select(k => k.Mark + k.Mine?.Version + k.Mine?.Folder + k.Kart.Cars.Count + fresher.Contains(k.Mark))).Concat(apps.Select(a => a.Mark + a.Here?.Version + fresher.Contains(a.Mark)))) + newer + madeProblem + madeSaid + Game.Running;
             if (now == madeDrawn) { if (page == maker) MakerText(); return; }
             madeDrawn = now;
             if (page == maker) MakerRows(); else if (page == start && running == null) ShowStart();
@@ -137,17 +137,17 @@ namespace PerfSuite.Setup
             if (game != null) foreach (var m in made ?? new List<MakerMod>()) Maker.Look(m, game);
             MakerRows();
             KartsAgain();
-            if (game != null && Installed && !Program.Testing && (made?.Count > 0 || karts.Count > 0)) Seen((made ?? new List<MakerMod>()).Select(m => m.Mark).Concat(karts.Select(k => k.Mark)));   // the marks stay on the page until the next look
+            if (game != null && Installed && !Program.Testing && (made?.Count > 0 || karts.Count > 0 || apps.Count > 0)) Seen((made ?? new List<MakerMod>()).Select(m => m.Mark).Concat(karts.Select(k => k.Mark).Concat(apps.Select(a => a.Mark))));   // the marks stay on the page until the next look
             if (made == null || (DateTime.Now - madeAt).TotalSeconds > 20) Live();
         }
 
         // Every line under the start page's title about these mods.
-        IEnumerable<string> MakerNews() => (made ?? new List<MakerMod>()).Where(m => fresher.Contains(m.Mark) && m.Have == null).Select(m => m.Name + (m.New != null ? " " + m.New.Tag : "") + " is out.").Concat(karts.Where(k => fresher.Contains(k.Mark) && k.Mine == null).Select(k => k.Kart.Name + " " + k.Kart.Version + " is out.")).Take(2);
+        IEnumerable<string> MakerNews() => (made ?? new List<MakerMod>()).Where(m => fresher.Contains(m.Mark) && m.Have == null).Select(m => m.Name + (m.New != null ? " " + m.New.Tag : "") + " is out.").Concat(karts.Where(k => fresher.Contains(k.Mark) && k.Mine == null).Select(k => k.Kart.Name + " " + k.Kart.Version + " is out.").Concat(apps.Where(a => fresher.Contains(a.Mark) && a.Here == null).Select(a => a.App.Name + " " + a.App.Version + " is out."))).Take(2);
 
         void MakerRows()
         {
             makerRows.Children.Clear();
-            makerTitle.Text = "Mods by " + Maker.Name;
+            makerTitle.Text = "Made by " + Maker.Name;
             var open = Game.Running && !Program.Testing;
             var all = made ?? new List<MakerMod>();
             MakerText();
@@ -163,7 +163,8 @@ namespace PerfSuite.Setup
             if (newer != null) suite.Add(Small("Update", () => UpdateSelf()));
             makerRows.Children.Add(MakerCard("BeamNG Performance Suite", "Ray tracing, DLSS, Frame Warp, the F3 menu and this hub", newer != null ? "Version " + newer + " is out. You have " + Util.AppVersion : "Version " + Util.AppVersion + ". Installed", null, newer != null ? "Update" : null, suite, null));
 
-            foreach (var k in karts) makerRows.Children.Add(KartCard(k));
+            foreach (var a in apps) makerRows.Children.Add(AppCard(a));
+            foreach (var k in karts) { makerRows.Children.Add(KartCard(k)); foreach (var c in k.Kart.Cars) makerRows.Children.Add(CarCard(k, c)); }
             foreach (var m in all)
             {
                 var r = m.New;
@@ -189,7 +190,7 @@ namespace PerfSuite.Setup
                 if (Picture(m) is Asset p) pictures.TryGetValue(p.Url, out image);
                 makerRows.Children.Add(MakerCard(m.Name, m.About, state, image, m.Outdated ? "Update" : fresher.Contains(m.Mark) ? "New" : null, act, m.Repo != null && notesOpen.Contains(m.Repo) ? m.All.Where(x => !x.Early || x == r).Take(5).ToList() : null));
             }
-            if (all.Count + karts.Count == 0) makerRows.Children.Add(Text(made == null || (madeAt == default && madeProblem == null && !Program.Testing) ? "Looking for mods" : "More mods show up here as soon as they are out.", 13.5, (Brush)Resources["Muted"]));
+            if (all.Count + karts.Count + apps.Count == 0) makerRows.Children.Add(Text(made == null || (madeAt == default && madeProblem == null && !Program.Testing) ? "Looking for mods" : "More mods show up here as soon as they are out.", 13.5, (Brush)Resources["Muted"]));
         }
 
         static string Ago(DateTime d)

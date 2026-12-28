@@ -79,15 +79,32 @@ def pack(kart, said, out):
     return file
 
 
-def listed(body):
-    m = re.search(r'<!--\s*karts:(.*?)-->', body or '', re.S)
+def listed(body, tag=TAG):
+    m = re.search(rf'<!--\s*{tag}:(.*?)-->', body or '', re.S)
     return json.loads(m[1]) if m else []
 
 
-def text(karts):
+def text(karts, tag=TAG, intro=INTRO):
     # A > would let the notes end the comment early.
     data = json.dumps(karts).replace('<', '\\u003c').replace('>', '\\u003e')
-    return INTRO + ''.join(f'\n\n### {k["name"]} {k["version"]}\n\n{k["notes"]}' for k in karts) + f'\n\n<!-- karts:{data} -->\n'
+    return intro + ''.join(f'\n\n### {k["name"]} {k["version"]}\n\n{k["notes"]}' for k in karts) + f'\n\n<!-- {tag}:{data} -->\n'
+
+
+def listing(karts, tag, intro, out):
+    with open(os.path.join(out, 'notes.md'), 'w', encoding='utf-8') as f:
+        f.write(text(karts, tag, intro))
+    gh('release', 'edit', tag, '--repo', REPO, '--prerelease', '--notes-file', f.name)
+
+
+def cars(kart):
+    """The other cars in the same mod. The hub shows each of them."""
+    all_ = []
+    for c in sorted(os.listdir(f'karts/{kart}/vehicles')):
+        file = f'karts/{kart}/vehicles/{c}/info.json'
+        if c != kart and re.fullmatch(r'[a-z0-9_]{1,60}', c) and os.path.exists(file):
+            i = json.load(open(file, encoding='utf-8'))
+            all_.append({'id': c, 'name': i['Name'], 'about': i.get('Description', '')})
+    return all_
 
 
 def gh(*args):
@@ -97,11 +114,11 @@ def gh(*args):
     return r.stdout
 
 
-def release(ready=None):
+def release(ready=None, tag=TAG):
     # From the whole list, so that a failed question never looks like a release that isn't there. GitHub shows a change after a moment:
     # with ready, it is asked again until that is true.
     for _ in range(12):
-        r = next((r for r in json.loads(gh('api', f'repos/{REPO}/releases?per_page=100')) if r['tag_name'] == TAG), None)
+        r = next((r for r in json.loads(gh('api', f'repos/{REPO}/releases?per_page=100')) if r['tag_name'] == tag), None)
         if not ready or r and ready(r):
             return r
         time.sleep(5)
@@ -114,6 +131,7 @@ def publish(dry):
     if dry:
         for kart, said in karts.items():
             pack(kart, said, out)
+            print('Also in it:', ', '.join(c['name'] for c in cars(kart)) or 'nothing')
         return
     now = release()
     if not now:   # never "latest": that is the suite's
@@ -124,6 +142,10 @@ def publish(dry):
         old = next((k for k in all_ if k['id'] == kart), None)
         if old and number(old['version']) >= number(said['version']):
             print(f'{kart} {old["version"]} is out already')
+            if old['version'] == said['version'] and old.get('cars', []) != cars(kart):
+                listing([{**k, 'cars': cars(kart)} if k is old else k for k in all_], TAG, INTRO, out)
+                now = release(lambda r: any(k['id'] == kart and k.get('cars') == cars(kart) for k in listed(r['body'])))
+                print('Its list of cars is new')
             continue
         file = pack(kart, said, out)
         name = os.path.basename(file)
@@ -132,10 +154,8 @@ def publish(dry):
         up = next(a for a in now['assets'] if a['name'] == name)
         if up['state'] != 'uploaded' or up['size'] != os.path.getsize(file) or not (up.get('digest') or '').startswith('sha256:'):
             sys.exit(f'The upload went wrong: {up}')   # the hub needs the checksum
-        new = {'id': kart, 'name': said['name'], 'about': said['about'], 'version': said['version'], 'date': datetime.date.today().isoformat(), 'file': name, 'notes': said['notes']}
-        with open(os.path.join(out, 'notes.md'), 'w', encoding='utf-8') as f:
-            f.write(text([k for k in all_ if k['id'] != kart] + [new]))
-        gh('release', 'edit', TAG, '--repo', REPO, '--prerelease', '--notes-file', f.name)
+        new = {'id': kart, 'name': said['name'], 'about': said['about'], 'version': said['version'], 'date': datetime.date.today().isoformat(), 'file': name, 'cars': cars(kart), 'notes': said['notes']}
+        listing([k for k in all_ if k['id'] != kart] + [new], TAG, INTRO, out)
         print(f'{said["name"]} {said["version"]} is out')
         # The version before stays for hubs that are downloading it right now.
         for a in now['assets']:

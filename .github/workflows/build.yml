@@ -8,12 +8,17 @@ on:
   workflow_dispatch:
     inputs:
       show: { description: "Pictures of the window to print to the log as base64, e.g. 13-play", default: "" }
+      enginelab: { description: "Build and try Engine Lab too, without publishing it", type: boolean, default: false }
 permissions:
   contents: write
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  enginelab:
+    name: Engine Lab
+    if: inputs.enginelab
+    uses: ./.github/workflows/enginelab.yml
   mod:
     name: Game mod (Lua tests)
     runs-on: ubuntu-latest
