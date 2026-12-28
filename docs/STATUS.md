@@ -219,6 +219,18 @@ engine temperature and a better mix in the game.
 
 Tested automatically, the script with a stand-in for the game. **Nobody has heard 1.4.0, and the new mix has not run in the real game.**
 
+## Engine Lab 1.4.1, December 28, 2026
+
+The owner missed cars under the BeamNG tab. The app only read the game's own cars, and only those with a petrol engine and an intake part of their own.
+
+- Cars from mods are listed, zipped or unpacked. Those whose mod is switched off in the game come last and say so.
+- The D-Series, Roamer, ETK 800, K-Series, Bastion, Pigeon and Wigeon share their engines. They stood there together as one entry called "common"; now each is a car of its own.
+- Trucks and buses with diesel engines are listed. A new engine then runs on the diesel in their tank.
+- Engines in one piece, as in most car mods, can be swapped. The intake with the turbo gets a slot of its own.
+- Cars have the names they have in the game. *Look for new cars* reads the mods again.
+
+The list was checked on the owner's computer against their own game and mods: 63 cars, 16 of them switched off. How the parts are made was tested with made-up cars. **No engine has been driven in a modded car or a truck yet.**
+
 ## Engine Lab 1.3.2, December 28, 2026
 
 - **Ford 5.2 Voodoo (GT350R)** as a ready-made engine, from the owner's data sheet and Ford's spec sheet. 526 hp at 7500 and 429 lb-ft at 4750 rpm are met
