@@ -167,8 +167,9 @@ async function ignition(on) {
   await wake(); on ??= !running(); clearTimeout(ignition.t); if (!on) { control({ ignition: false, starter: false, pedal: 0, pull: 0 }); return; }
   await fitStarter(); if (lab.live?.rpm > 200) { control({ ignition: true }); return; }
   // First it only turns. Fuel and spark come once it has turned for a while, as they do in a real one.
-  control({ ignition: false, starter: true }); const t0 = Date.now(), dry = crankTime(lab.spec) * 1000; let lit = false;
-  const watch = () => { const t = Date.now() - t0; if (!lit && t >= dry) { lit = true; control({ ignition: true }); } if (lit && (lab.live?.rpm > lab.spec.ecu.idle * 0.75 || t > dry + 4000)) control({ starter: false }); else ignition.t = setTimeout(watch, 30); }; ignition.t = setTimeout(watch, 30);
+  // Timed by the sound card's clock: on a busy PC the engine runs slower than the clock on the wall, and the starter would let go too early.
+  control({ ignition: false, starter: true }); const now = () => sound.ctx.currentTime * 1000, t0 = now(), dry = crankTime(lab.spec) * 1000; let lit = false;
+  const watch = () => { const t = now() - t0; if (!lit && t >= dry) { lit = true; control({ ignition: true }); } if (lit && (lab.live?.rpm > lab.spec.ecu.idle * 0.75 || t > dry + 4000)) control({ starter: false }); else ignition.t = setTimeout(watch, 30); }; ignition.t = setTimeout(watch, 30);
 }
 function pedal(v) { const p = $('pedal'); if (Number(p.value) !== v) p.value = v; paint(p); control({ pedal: v }); }
 let blipT = 0;
