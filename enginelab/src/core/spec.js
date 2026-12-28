@@ -14,7 +14,7 @@ export const PARAMS = {
   'block.layout': pick('Layout', { I: 'Inline', V: 'V', F: 'Flat (boxer)' }, 'V', 'How the cylinders are arranged. Changes the firing spacing, and with it the note.'),
   'block.cylinders': n('Cylinders', '', 1, 16, 1, 8, 'More cylinders fire more often: a higher, smoother note.'),
   'block.bankAngle': n('Bank angle', '°', 15, 180, 1, 90, 'Angle between the banks of a V. With shared crank pins the wrong angle fires unevenly, and you hear it.'),
-  'block.crank': pick('Crankshaft', { cross: 'Cross-plane', flat: 'Flat-plane' }, 'cross', 'V8 and four-cylinder engines. A cross-plane V8 burbles, a flat-plane V8 screams.'),
+  'block.crank': pick('Crankshaft', { cross: 'Cross-plane', flat: 'Flat-plane (up-down-down-up)', alt: 'Flat-plane (up-down-up-down)' }, 'cross', 'V8 and four-cylinder engines. A cross-plane V8 burbles, a flat-plane V8 screams. Up-down-down-up is the usual flat crank, up-down-up-down the one in the Ford Voodoo.'),
   'block.splitPins': flag('Split crank pins', true, 'Gives a V6 or V10 even firing at any bank angle.'),
   'block.firing': { label: 'Firing order', text: true, def: '', help: 'Like 1-8-4-3-6-5-7-2. Empty: the usual one for this layout. In a V, odd cylinders are in one bank and even ones in the other.' },
   'block.firstBank': pick('Cylinder 1 is in the', { auto: 'Bank that fits the order', left: 'Left bank', right: 'Right bank' }, 'auto', 'Seen from the front of the engine turning clockwise. Some firing orders only run on one of the two: 1-2-3-4-5-6 needs the right bank.'),
@@ -221,7 +221,7 @@ export const displacement = (s) => Math.PI / 4 * (s.block.bore / 1000) ** 2 * (s
 const mod = (a, b) => ((a % b) + b) % b;
 const USUAL = {
   I1: '1', I2: '1-2', I3: '1-3-2', I4: '1-3-4-2', I5: '1-2-4-5-3', I6: '1-5-3-6-2-4', I7: '1-3-5-7-2-4-6', I8: '1-6-2-5-8-3-7-4',
-  V2: '1-2', V4: '1-3-4-2', V6: '1-4-3-6-5-2', V8cross: '1-8-4-3-6-5-7-2', V8flat: '1-6-3-8-7-4-5-2', V10: '1-10-9-4-3-6-5-8-7-2', V12: '1-4-9-8-5-2-11-10-3-6-7-12',
+  V2: '1-2', V4: '1-3-4-2', V6: '1-4-3-6-5-2', V8cross: '1-8-4-3-6-5-7-2', V8flat: '1-6-3-8-7-4-5-2', V8alt: '1-2-7-8-5-6-3-4', V10: '1-10-9-4-3-6-5-8-7-2', V12: '1-4-9-8-5-2-11-10-3-6-7-12',
   F2: '1-2', F4: '1-3-2-4', F6: '1-6-2-4-3-5',
 };
 
@@ -238,8 +238,8 @@ function arrange(s, right) {
   const cyl = Array.from({ length: N }, (_, i) => ({ bank: L === 'I' ? 0 : i % 2, row: L === 'I' ? i : i >> 1 }));
   // Crank pins along the crank.
   const throwsOf = () => {
-    if (L === 'I') return { 1: [0], 2: [0, crank === 'flat' ? 180 : 0], 3: [0, 240, 120], 4: crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180], 5: [0, 144, 216, 288, 72], 6: [0, 240, 120, 120, 240, 0], 7: Array.from({ length: 7 }, (_, i) => i * 360 / 7), 8: [0, 270, 90, 180, 180, 90, 270, 0] }[N];
-    if (rows === 4) return crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180];
+    if (L === 'I') return { 1: [0], 2: [0, crank !== 'cross' ? 180 : 0], 3: [0, 240, 120], 4: crank === 'alt' ? [0, 180, 0, 180] : crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180], 5: [0, 144, 216, 288, 72], 6: [0, 240, 120, 120, 240, 0], 7: Array.from({ length: 7 }, (_, i) => i * 360 / 7), 8: [0, 270, 90, 180, 180, 90, 270, 0] }[N];
+    if (rows === 4) return crank === 'alt' ? [0, 180, 0, 180] : crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180];
     if (rows === 6) return [0, 240, 120, 120, 240, 0];
     if (rows === 5) return [0, 72, 288, 144, 216];
     if (rows === 3) return [0, 120, 240];
@@ -306,6 +306,11 @@ export const PRESETS = [
   P('Flat-plane V8 4.5', 'Italian-style: short stroke, flat crank, 9000 rpm.', {
     'fuel.injection': 'direct', 'block.crank': 'flat', 'block.bore': 94, 'block.stroke': 81, 'block.rod': 137, 'block.compression': 12.5, 'block.inertia': 0.07, 'head.intakeValve': 38, 'head.exhaustValve': 32, 'head.flow': 0.92, 'head.intakeLift': 13.5, 'head.exhaustLift': 12, 'head.intakeDuration': 276, 'head.exhaustDuration': 270, 'head.vvt': 30, 'head.lobeSeparation': 111,
     'intake.runnerLength': 230, 'intake.runnerDia': 50, 'intake.plenum': 9, 'intake.throttle': 100, 'intake.openness': 0.7, 'ecu.chop': 0.21, 'ecu.idle': 1000, 'ecu.redline': 9000, 'exhaust.primaryLength': 620, 'exhaust.primaryDia': 46, 'exhaust.crossover': 'x', 'exhaust.pipeLength': 900, 'exhaust.muffler': 'straight', 'exhaust.packing': 0.3, 'exhaust.tailLength': 350, 'exhaust.unequal': 2 }),
+  // Ford counts 1 to 4 on the right and 5 to 8 on the left, so its 1-5-4-8-3-7-2-6 is 1-2-7-8-5-6-3-4 here.
+  P('Ford 5.2 Voodoo (GT350R)', 'The 2016 Mustang GT350R: flat-plane V8, 526 hp at 7500, no resonators, flaps open as in Sport. Ports, cam timing, runners and header sizes are estimates, set so that power and torque meet the factory figures.', {
+    'block.crank': 'alt', 'block.firstBank': 'right', 'block.bore': 94, 'block.stroke': 93, 'block.rod': 150.7, 'block.compression': 12, 'block.inertia': 0.12, 'block.clearance': 0.035, 'head.intakeValve': 38.3, 'head.exhaustValve': 32.5, 'head.flow': 0.82, 'head.intakeLift': 14, 'head.exhaustLift': 14, 'head.intakeDuration': 270, 'head.exhaustDuration': 270, 'head.lobeSeparation': 113.5, 'head.camAdvance': 0.5, 'head.vvt': 24, 'head.lash': 0.3,
+    'intake.runnerLength': 252, 'intake.runnerDia': 50.5, 'intake.plenum': 8, 'intake.throttle': 87, 'intake.openness': 0.7, 'fuel.injectorSize': 363, 'ecu.idle': 900, 'ecu.chop': 0, 'ecu.redline': 8250, 'ecu.cutTime': 60, 'ecu.pops': 0.2,
+    'exhaust.header': 'pairs', 'exhaust.primaryLength': 360, 'exhaust.primaryDia': 48, 'exhaust.unequal': 12, 'exhaust.collectorLength': 400, 'exhaust.collectorDia': 63, 'exhaust.crossover': 'x', 'exhaust.crossoverAt': 35, 'exhaust.crossoverDia': 60, 'exhaust.pipeLength': 2400, 'exhaust.pipeDia': 70, 'exhaust.cat': 'sport', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 450, 'exhaust.mufflerVolume': 14, 'exhaust.packing': 0.25, 'exhaust.flap': 1, 'exhaust.tailLength': 500, 'exhaust.tipDia': 100 }),
   P('GM 3.1 V6 (LH0)', 'The 1990s front-wheel-drive V6: iron block, pushrods, 140 hp. One muffled pipe. Cam timing, ports and exhaust sizes are estimates, set so that power and torque meet the factory figures.', {
     'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 1.68,
     'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 43.7, 'head.exhaustValve': 36.1, 'head.flow': 0.525, 'head.intakeLift': 10.02, 'head.exhaustLift': 10.4, 'head.intakeDuration': 270, 'head.exhaustDuration': 276, 'head.lobeSeparation': 113, 'head.camAdvance': -5, 'head.vvt': 0, 'head.lash': 0.3,

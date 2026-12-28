@@ -116,3 +116,7 @@ test('a turbo at its top speed is held there without pulsing', () => {
 test('a chopping idle never dies', () => {
   for (const luck of [13, 7932, 15851]) { const e = new Engine(preset('Coyote'), 48000); e.luck = (e.luck ^ luck) >>> 0; e.ignition = true; e.starter = true; for (let i = 0; i < 52800; i++) e.step(); e.starter = false; for (let i = 0; i < 480000; i++) e.step(); assert.ok(e.rpm > 200, `luck ${luck}: ${e.rpm}`); }
 });
+test('the Ford Voodoo is the real one', () => {
+  const s = preset('Ford 5.2'), L = layout(s), ford = (n) => (n % 2 ? (n + 1) / 2 : n / 2 + 4); assert.equal(L.order.map(ford).join('-'), '1-5-4-8-3-7-2-6'); assert.ok(L.even && !L.refused); assert.deepEqual([0, 2, 4, 6].map((i) => L.cyl[i].pin), [0, 180, 0, 180]); assert.ok(Math.abs(displacement(s) * 1e6 - 5163) < 1);
+  const d = dyno(s, { points: 12, from: 4750, to: 7500 }); assert.ok(Math.abs(d.torque[0] * 0.7376 - 429) < 10, `${d.torque[0] * 0.7376} lb-ft`); assert.ok(Math.abs(d.power.at(-1) * 1.341 - 526) < 12, `${d.power.at(-1) * 1.341} hp`);
+});

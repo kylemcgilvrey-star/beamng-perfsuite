@@ -203,6 +203,14 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.3.2, December 28, 2026
+
+- **Ford 5.2 Voodoo (GT350R)** as a ready-made engine, from the owner's data sheet and Ford's spec sheet. 526 hp at 7500 and 429 lb-ft at 4750 rpm are met
+  within 2 %. Cam timing, port flow, runners and header sizes are estimates. Its sound was not compared with a recording.
+- **Crankshaft:** the up-down-up-down flat crank it has, next to the usual up-down-down-up one.
+
+Tested automatically. The same engine, still with the usual flat crank, was built in the owner's running 1.3.1.
+
 ## Engine Lab 1.3.1, December 28, 2026
 
 The owner sent two recordings from the app: a boxer that buzzes at idle and a flat-plane V8 that pulses while boost builds. Both were reproduced with
