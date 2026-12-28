@@ -67,7 +67,7 @@ namespace PerfSuite.Setup
             };
             // After closing the game, starting it once, or changing something in it.
             Activated += (o, e) => { if (live.IsEnabled && (DateTime.Now - madeAt).TotalSeconds > 20) Live(); };
-            Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (Replaced()) return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options || page == sound) && Stamp() != stamp) Show(page); };
+            Activated += async (o, e) => { if (running != null || homeTitle.Text == "Looking at your PC") return; if (Replaced()) return; if (page == home) await Recheck(); else if ((page == start || page == mods || page == options) && Stamp() != stamp || page == lab) Show(page); };
         }
 
         bool Behind => !IsActive && Game.Running;

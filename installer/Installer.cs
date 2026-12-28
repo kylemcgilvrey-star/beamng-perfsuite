@@ -272,6 +272,9 @@ namespace PerfSuite.Setup
             foreach (var f in OldVersions.Files) Retire("file", f, "an older version's file");
             foreach (var f in OldVersions.Bridges)
                 foreach (var dir in OldVersions.Folders) Retire("user", dir + f, "an older version's mod");
+            // Engine Lab took the place of the hub's own engine sounds and engine starts. Without the F3 menu's pages nothing could switch them any more.
+            if (ZipHolds(G.InUser(@"mods\hub_engine_sound.zip"), "art/sound/pfs/")) Retire("user", @"mods\hub_engine_sound.zip", "the hub's old engine sounds");
+            Retire("user", @"settings\perfsuite\cars.json", "the old engine starts' notes");
             if (!M.Existed)
             {
                 foreach (var f in OldVersions.SameNames) Retire("file", f, "an older version's file");

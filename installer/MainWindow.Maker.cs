@@ -78,7 +78,7 @@ namespace PerfSuite.Setup
                         return i;
                     });
                     pictures[a.Url] = image;
-                    if (page == maker) MakerRows();
+                    if (page == maker) MakerRows(); else if (page == lab) LabRows();
                 }
                 catch (Exception) { }   // the card has a letter then
             }

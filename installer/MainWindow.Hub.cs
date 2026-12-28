@@ -24,7 +24,7 @@ namespace PerfSuite.Setup
         readonly DispatcherTimer saving = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         readonly DispatcherTimer around = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         Grid last;   // the page in the sidebar the user is on; steps like downloads come back to it
-        Grid[] Pages => new[] { start, mods, maker, fresh, sound, engines, options, home, files, mp, busy, dlss, steam, done, ask };
+        Grid[] Pages => new[] { start, mods, maker, fresh, lab, engines, options, home, files, mp, busy, dlss, steam, done, ask };
         bool Installed => sample || (game != null && File.Exists(game.In(Manifest.Name)));
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -39,10 +39,10 @@ namespace PerfSuite.Setup
 
         void Mark()
         {
-            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navMaker, maker), (navFresh, fresh), (navSound, sound), (navEngines, engines), (navOptions, options), (navMp, mp), (navHome, home) })
+            foreach (var (b, p) in new[] { (navStart, start), (navMods, mods), (navMaker, maker), (navFresh, fresh), (navLab, lab), (navEngines, engines), (navOptions, options), (navMp, mp), (navHome, home) })
             {
                 b.Tag = p == last ? "on" : null;
-                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == maker || p == sound || p == engines);
+                b.IsEnabled = page != busy && (p == home || Installed || p == fresh || p == maker || p == lab || p == engines);
             }
         }
 
@@ -51,7 +51,7 @@ namespace PerfSuite.Setup
             if (running != null || !Flush()) return;
             if (o != navMaker) madeSaid = null;
             walking = false;
-            Show(o == navStart ? start : o == navMods ? mods : o == navMaker ? maker : o == navFresh ? fresh : o == navSound ? sound : o == navEngines ? engines : o == navOptions ? options : o == navMp ? mp : home);
+            Show(o == navStart ? start : o == navMods ? mods : o == navMaker ? maker : o == navFresh ? fresh : o == navLab ? lab : o == navEngines ? engines : o == navOptions ? options : o == navMp ? mp : home);
         }
 
         // Changes when the game, or anyone else, changed what the pages show. Otherwise coming back to the window leaves them alone.
@@ -61,14 +61,13 @@ namespace PerfSuite.Setup
         async void Show(Grid to)
         {
             last = to;
-            if (to != sound) Hush();
             stamp = Stamp();
             if (to != home) Parts();   // a step that failed left its own mark on the counter
             if (to == start) ShowStart();
             else if (to == mods) await ShowMods();
             else if (to == maker) ShowMaker();
             else if (to == fresh) await ShowFresh();
-            else if (to == sound) ShowSound();
+            else if (to == lab) ShowLab();
             else if (to == engines) ShowEngines();
             else if (to == options) ShowOptions();
             else if (to == mp) ShowMp();
@@ -673,8 +672,8 @@ namespace PerfSuite.Setup
                 apps = new List<AppNow> { new AppNow { App = new App { Id = "enginelab", Name = "Engine Lab", About = "An engine simulator: build an engine in 3D, hear it run and drive it in BeamNG", Notes = "", Version = new Version(1, 3, 0), Date = DateTime.Today, File = new Asset { Name = "enginelab-1.3.0-setup.exe", Size = 98 << 20 } } } };
                 made = new List<MakerMod> { K("Canyon trails", "A rocky map with slow, steep trails", "v1.2", 0, null, 48), K("Trail truck", "A light crawler with long arms", "v2.0", 3, "v1.4", 312), K("Workshop lights", "Work lights to put next to the car", "v1.0", 40, "v1.0", 95) };
                 fresher = new HashSet<string> { made[0].Mark }; notesOpen.Add(made[0].Repo); madeAt = DateTime.Today.AddHours(12); MadeChanged();
-                Show(maker); shot("17-maker"); made = null; karts.Clear(); apps.Clear(); fresher.Clear(); notesOpen.Clear(); MadeChanged();
-                tone = SoundSpec.Presets[0].Copy(); game = g; Show(sound); shot("18-sounds"); Show(engines); shot("19-engines");
+                Show(maker); shot("17-maker"); Show(lab); shot("18-engine-lab"); made = null; karts.Clear(); apps.Clear(); fresher.Clear(); notesOpen.Clear(); MadeChanged();
+                game = g; Show(engines); shot("19-engines");
                 foreach (var p in Options.Pages) { optionPage = p; ShowOptions(); shot("16-settings-" + p.Replace(" ", "-").ToLowerInvariant()); }
             }
             finally { game = had; set = null; try { Directory.Delete(tmp, true); } catch (Exception) { } }

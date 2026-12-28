@@ -26,7 +26,7 @@ namespace PerfSuite.Setup
     // One engine. Curve is what comes out at the flywheel without boost, in Nm.
     class EngineSpec
     {
-        public string Key, Name, Size, Sound, About;
+        public string Key, Name, Size, About;
         public int Cylinders, Idle, Redline, SportRedline, TopRedline, Mass, Value;
         public bool Inline;
         public double Inertia, Friction, Drag, Brake;
@@ -40,12 +40,12 @@ namespace PerfSuite.Setup
         static FeedSpec Blower(FeedSpec.How how, string id, string name, double psi, double min, double max, int value, double look) => new FeedSpec { Id = id, Name = name, Kind = how, Psi = psi, Min = min, Max = max, Value = value, Look = look };
         const FeedSpec.How Roots = FeedSpec.How.Roots, Centrifugal = FeedSpec.How.Centrifugal;
 
-        // One for each sound in SoundSpec.Presets. The first of the blocks and feeds is what the engine comes with.
+        // The first of the blocks and feeds is what the engine comes with.
         public static readonly EngineSpec[] All =
         {
             new EngineSpec
             {
-                Key = "sv8", Name = "Street Race V8", Size = "5.0L", Sound = "Street Race V8", About = "High-revving race V8. Likes to be kept above 5000 rpm",
+                Key = "sv8", Name = "Street Race V8", Size = "5.0L", About = "High-revving race V8. Likes to be kept above 5000 rpm",
                 Cylinders = 8, Idle = 900, Redline = 8000, SportRedline = 8300, TopRedline = 9500, Mass = 205, Value = 18500, Inertia = 0.13, Friction = 20, Drag = 0.030, Brake = 48,
                 Curve = new double[,] { { 500, 150 }, { 1000, 300 }, { 2000, 392 }, { 3000, 452 }, { 4000, 500 }, { 5000, 530 }, { 5500, 535 }, { 6500, 520 }, { 7500, 478 }, { 8000, 445 }, { 8500, 408 }, { 9500, 318 }, { 11000, 170 } },
                 Blocks = new[] { B("stock", "Stock 5.0L Block", 1, 920, 0, 3500), B("forged", "Forged 5.0L Block", 1, 1200, 300, 8900, 1.05, 1.04), B("stroker", "Forged 5.4L Stroker Block", 1.08, 1300, 0, 11800, 1.08, 1.08), B("race", "Billet 5.0L Race Block", 1, 2100, 900, 24500, 1.1, 0.95) },
@@ -58,7 +58,7 @@ namespace PerfSuite.Setup
             },
             new EngineSpec
             {
-                Key = "bb8", Name = "Big Block V8", Size = "8.2L", Sound = "Big Block V8", About = "Huge torque from idle, done early. The one for burnouts and drag strips",
+                Key = "bb8", Name = "Big Block V8", Size = "8.2L", About = "Huge torque from idle, done early. The one for burnouts and drag strips",
                 Cylinders = 8, Idle = 750, Redline = 5800, SportRedline = 6100, TopRedline = 7600, Mass = 305, Value = 12500, Inertia = 0.27, Friction = 30, Drag = 0.045, Brake = 75,
                 Curve = new double[,] { { 500, 330 }, { 1000, 560 }, { 2000, 682 }, { 3000, 752 }, { 3800, 770 }, { 4500, 745 }, { 5300, 672 }, { 5800, 598 }, { 6500, 490 }, { 7500, 345 }, { 9000, 170 } },
                 Blocks = new[] { B("stock", "Stock 8.2L Block", 1, 1050, 0, 3200), B("forged", "Forged 8.2L Block", 1, 1700, 300, 7900, 1.05, 1.04), B("stroker", "Forged 9.4L Stroker Block", 1.15, 1900, 200, 12900, 1.1, 1.12), B("race", "Billet 10.3L Drag Block", 1.26, 3600, 800, 32000, 1.2, 1.1) },
@@ -71,7 +71,7 @@ namespace PerfSuite.Setup
             },
             new EngineSpec
             {
-                Key = "ts6", Name = "Tuner Straight Six", Size = "3.0L", Sound = "Tuner Straight Six", About = "Twin-turbo iron six. Mild as it comes, takes more boost than anything its size",
+                Key = "ts6", Name = "Tuner Straight Six", Size = "3.0L", About = "Twin-turbo iron six. Mild as it comes, takes more boost than anything its size",
                 Cylinders = 6, Inline = true, Idle = 800, Redline = 7000, SportRedline = 7400, TopRedline = 9000, Mass = 225, Value = 11500, Inertia = 0.15, Friction = 17, Drag = 0.026, Brake = 40,
                 Curve = new double[,] { { 500, 95 }, { 1000, 165 }, { 2000, 220 }, { 3000, 250 }, { 4000, 266 }, { 4800, 270 }, { 5600, 258 }, { 6500, 236 }, { 7200, 213 }, { 8000, 183 }, { 9000, 142 }, { 10500, 80 } },
                 Blocks = new[] { B("stock", "Stock 3.0L Iron Block", 1, 780, 0, 2900), B("forged", "Forged 3.0L Block", 1, 1200, 400, 8200, 1.05, 1.03), B("stroker", "Forged 3.4L Stroker Block", 1.13, 1350, 200, 11900, 1.09, 1.08), B("race", "Billet 3.2L Race Block", 1.07, 2100, 1100, 27500, 1.12, 1) },
@@ -83,7 +83,7 @@ namespace PerfSuite.Setup
             },
             new EngineSpec
             {
-                Key = "rf4", Name = "Rally Four", Size = "2.0L", Sound = "Rally Four", About = "Turbo four from the special stages, with anti-lag for the exits of hairpins",
+                Key = "rf4", Name = "Rally Four", Size = "2.0L", About = "Turbo four from the special stages, with anti-lag for the exits of hairpins",
                 Cylinders = 4, Inline = true, Idle = 900, Redline = 7000, SportRedline = 7400, TopRedline = 8800, Mass = 150, Value = 9800, Inertia = 0.10, Friction = 13, Drag = 0.020, Brake = 32,
                 Curve = new double[,] { { 500, 65 }, { 1000, 108 }, { 2000, 152 }, { 3000, 180 }, { 4000, 191 }, { 5000, 188 }, { 6000, 175 }, { 7000, 153 }, { 8000, 126 }, { 9000, 97 }, { 10500, 55 } },
                 Blocks = new[] { B("stock", "Stock 2.0L Block", 1, 500, 0, 2400), B("forged", "Forged 2.0L Block", 1, 760, 400, 6200, 1.05, 1.03), B("stroker", "Forged 2.3L Stroker Block", 1.14, 850, 100, 8400, 1.09, 1.08), B("race", "Billet 2.1L Race Block", 1.05, 1300, 1000, 19500, 1.12, 0.97) },
@@ -95,7 +95,7 @@ namespace PerfSuite.Setup
             },
             new EngineSpec
             {
-                Key = "v10", Name = "Screaming V10", Size = "5.2L", Sound = "Screaming V10", About = "Supercar V10. Power keeps climbing all the way to the limiter",
+                Key = "v10", Name = "Screaming V10", Size = "5.2L", About = "Supercar V10. Power keeps climbing all the way to the limiter",
                 Cylinders = 10, Idle = 950, Redline = 8700, SportRedline = 9000, TopRedline = 10500, Mass = 220, Value = 34000, Inertia = 0.13, Friction = 22, Drag = 0.030, Brake = 52,
                 Curve = new double[,] { { 500, 150 }, { 1000, 300 }, { 2000, 392 }, { 3000, 440 }, { 4000, 490 }, { 5000, 530 }, { 6500, 560 }, { 7500, 550 }, { 8250, 527 }, { 8700, 498 }, { 9500, 428 }, { 10500, 335 }, { 12000, 190 } },
                 Blocks = new[] { B("stock", "Stock 5.2L Block", 1, 1080, 0, 6900), B("forged", "Forged 5.2L Block", 1, 1450, 300, 14900, 1.05, 1.03), B("stroker", "Forged 5.7L Stroker Block", 1.09, 1550, 0, 18900, 1.08, 1.08), B("race", "Billet 5.2L Race Block", 1, 2400, 1000, 39500, 1.1, 0.94) },
@@ -271,10 +271,10 @@ namespace PerfSuite.Setup
             Add("heads", "race", "Race Heads and Camshafts", 9800, Map("torqueModMult", Table(Scale(Race, s.Redline, 1)), "$+maxRPM", 900, "$+idleRPM", 200, "$+idleRPMRoughness", 60, "$*instantAfterFireCoef", 1.3, "$*sustainedAfterFireCoef", 1.3));
 
             JMap Shift(object rpm) => Map("highShiftUpRPM", rpm);
-            Add("ecu", "stock", "Stock ECU", 850, Map("revLimiterRPM", s.Redline, "revLimiterType", "soft", "pfsPops", 0.6), "vehicleController", Shift(new JNum(s.Redline - 200)));
-            Add("ecu", "sport", "Sport ECU", 2600, Map("revLimiterRPM", s.SportRedline, "revLimiterType", "timeBased", "revLimiterCutTime", 0.08, "pfsPops", 1, "$*instantAfterFireCoef", 1.5, "$*sustainedAfterFireCoef", 1.5), "vehicleController", Shift(new JNum(s.SportRedline - 150)));
+            Add("ecu", "stock", "Stock ECU", 850, Map("revLimiterRPM", s.Redline, "revLimiterType", "soft"), "vehicleController", Shift(new JNum(s.Redline - 200)));
+            Add("ecu", "sport", "Sport ECU", 2600, Map("revLimiterRPM", s.SportRedline, "revLimiterType", "timeBased", "revLimiterCutTime", 0.08, "$*instantAfterFireCoef", 1.5, "$*sustainedAfterFireCoef", 1.5), "vehicleController", Shift(new JNum(s.SportRedline - 150)));
             Add("ecu", "race", "Adjustable Race ECU", 7200,
-                Map("revLimiterRPM", "$hubLimit", "revLimiterType", "timeBased", "revLimiterCutTime", "$hubCut", "idleRPM", "$hubIdle", "pfsPops", "$hubPops", "instantAfterFireCoef", "$=$hubPops*2", "sustainedAfterFireCoef", "$=$hubPops*1.6"),
+                Map("revLimiterRPM", "$hubLimit", "revLimiterType", "timeBased", "revLimiterCutTime", "$hubCut", "idleRPM", "$hubIdle", "instantAfterFireCoef", "$=$hubPops*2", "sustainedAfterFireCoef", "$=$hubPops*1.6"),
                 "variables", Variables(
                     Range("$hubLimit", "rpm", s.SportRedline, s.Redline * 0.6, s.TopRedline, 50, "Rev Limit", "Above what the block and camshafts allow, the engine loses power and breaks"),
                     Range("$hubCut", "s", 0.08, 0.02, 0.4, 0.01, "Rev Limit Cut Time", "Short is a fast stutter, long is a slow bang"),
@@ -429,7 +429,7 @@ namespace PerfSuite.Setup
             var m = part.Map("mainEngine");
             m.Drop(k => k.Contains("torqueMod") || k.StartsWith("revLimiter") || k == "hasRevLimiter" || k == "maxPhysicalRPM" || k == "redlineTorqueDropOffRange" || k == "starterTorque" || k == "maxIdleThrottle" || k == "idleRPMRoughnessRate" || k == "torqueCompressionBrake");
             foreach (var x in Map("torque", Torque(s, s.Blocks[0]), "idleRPM", s.Idle, "idleRPMRoughness", 40, "maxRPM", s.MaxRpm, "inertia", s.Inertia, "friction", s.Friction, "dynamicFriction", s.Drag, "engineBrakeTorque", s.Brake,
-                "maxTorqueRating", s.Blocks[0].Rating, "maxOverTorqueDamage", s.Blocks[0].Rating * 0.6, "instantAfterFireCoef", 0.8, "sustainedAfterFireCoef", 0.7, "particulates", 0.03, "revLimiterRPM", s.Redline, "pfsSound", s.Sound, "pfsPops", 0.6).Items) m[x.Key] = x.Value;
+                "maxTorqueRating", s.Blocks[0].Rating, "maxOverTorqueDamage", s.Blocks[0].Rating * 0.6, "instantAfterFireCoef", 0.8, "sustainedAfterFireCoef", 0.7, "particulates", 0.03, "revLimiterRPM", s.Redline).Items) m[x.Key] = x.Value;
             var v = part.Map("vehicleController") ?? new JMap();
             v.Drop(k => k.Contains("RPM") || k == "revMatchThrottle");
             v["clutchLaunchStartRPM"] = new JNum(s.Idle + 500); v["clutchLaunchTargetRPM"] = new JNum(Math.Round(s.Redline * 0.33 / 50) * 50);

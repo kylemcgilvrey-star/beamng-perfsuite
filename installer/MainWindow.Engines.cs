@@ -8,27 +8,10 @@ using Path = System.IO.Path;
 
 namespace PerfSuite.Setup
 {
-    // The Engines page: engines to fit to the game's cars, one for each sound.
+    // The Engines page: engines to fit to the game's cars.
     public partial class MainWindow
     {
-        // The script in the installed sounds has to know that an engine can bring its own sound. One from an older hub doesn't.
-        static bool SoundsReady(Game g)
-        {
-            var file = g.InUser(@"mods\" + SoundMod.File_);
-            if (!File.Exists(file)) return false;
-            try
-            {
-                using (var z = ZipFile.OpenRead(file))
-                {
-                    var e = z.GetEntry("lua/vehicle/extensions/auto/pfsSound.lua");
-                    if (e == null) return false;
-                    using (var r = new StreamReader(e.Open())) return r.ReadToEnd().Contains("pfsSound')");
-                }
-            }
-            catch (InvalidDataException) { return false; }
-        }
-
-        // Makes the engines from the cars of the installed game and puts them with the mods, and the sounds with them when they aren't there yet.
+        // Makes the engines from the cars of the installed game and puts them with the mods.
         internal static void InstallEngines(Game g, IUi ui, System.Threading.CancellationToken stop)
         {
             var folder = Path.Combine(Path.GetTempPath(), "hub-engines-" + Guid.NewGuid().ToString("N"));
@@ -44,9 +27,7 @@ namespace PerfSuite.Setup
                 ui.Log(EngineSpec.All.Length + " engines for " + bays + " kinds of engine bay");
             }
             finally { try { Directory.Delete(folder, true); } catch (IOException) { } }
-            if (SoundsReady(g)) { ui.Step(100, "Done"); return; }
-            var now = Picked(g);
-            Install(g, now >= 1 && now <= SoundSpec.Presets.Length ? SoundSpec.Presets[now - 1] : ReadOwn(g) ?? SoundSpec.Presets[0], ui, stop);
+            ui.Step(100, "Done");
         }
 
         void ShowEngines()
@@ -63,7 +44,7 @@ namespace PerfSuite.Setup
             enginesText.Text = open ? "BeamNG is running. Close it to put the engines in the game."
                 : old ? "Your engines were made for BeamNG " + made + ", and the game is " + now + " now. Make them again, so they fit its cars."
                 : there ? "They are in the game. In the game open Vehicle Config, then Parts, and pick one under Engine. Its upgrades are below it, and boost, rev limit and launch control are under Tuning."
-                : "Five engines for the game's petrol cars, each with its own sound, and parts to build it up. They are fitted to the cars of your own game.";
+                : "Five engines for the game's petrol cars, and parts to build them up. They are fitted to the cars of your own game and sound like the car's own. For an engine with a sound of its own, use Engine Lab.";
             enginesRows.Children.Clear();
             foreach (var s in EngineSpec.All)
             {

@@ -3,10 +3,8 @@
 set -euo pipefail
 sudo apt-get update -qq || true
 sudo apt-get install -y -qq luajit zip > /dev/null
-for f in $(find mod tests installer/data -name '*.lua'); do luajit -bl "$f" > /dev/null; done
+for f in $(find mod tests -name '*.lua'); do luajit -bl "$f" > /dev/null; done
 luajit tests/run_tests.lua mod
-luajit tests/sound_tests.lua
-luajit tests/cold_tests.lua
 luajit tests/wheel_tests.lua
 luajit tests/tire_tests.lua
 luajit tests/enginelab_tests.lua enginelab/src/game/script.js

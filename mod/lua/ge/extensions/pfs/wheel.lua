@@ -64,6 +64,12 @@ function M.name()
   local d = M.find()
   return d and tostring(d.contents.name or d.devname)
 end
+-- The model of the player's car, for a strength of its own
+function M.model()
+  local vehicle = be and be.getPlayerVehicle and be:getPlayerVehicle(0)
+  local ok, name = pcall(function() return vehicle:getJBeamFilename() end)
+  return ok and type(name) == 'string' and name:find('^[%w_%-%. ]+$') and name or nil
+end
 local function id(d) return tostring(d.contents.vidpid or d.devname) end
 
 function M.get(key)

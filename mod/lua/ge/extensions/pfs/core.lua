@@ -8,7 +8,7 @@ M.FILE = M.DIR .. 'suite.json'
 -- default, then either { min, max }, a list of allowed values or the pattern a text has to match
 local SCHEMA = {
   menu = {
-    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'sound', 'cold', 'wheel', 'tires', 'help' } },
+    tab = { 'dlss', { 'dlss', 'rt', 'warp', 'lod', 'overlay', 'wheel', 'tires', 'help' } },
     opacity = { 0.94, min = 0.5, max = 1 },
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
@@ -41,26 +41,6 @@ local SCHEMA = {
     corner = { 'topright', { 'topleft', 'topright', 'bottomleft', 'bottomright' } },
     rendered = { true }, shown = { true }, frametime = { true }, latency = { true },
     gpu = { true }, vram = { true }, cpu = { true }, graph = { true },
-  },
-  sound = { -- the engine sound made in the hub. Its script reads the same names
-    enabled = { true },
-    match = { true }, -- an engine made by the hub plays its own
-    every = { false }, -- in every petrol car, not only in those below
-    cars = { '', match = '^[%w_%-%. |]*$' }, -- the models that were switched on: |one|another|
-    pick = { 1, min = 1, max = 20 }, -- its place in the mod's list
-    volume = { 1, min = 0, max = 1 }, -- the game plays engines at 0 dB at most
-    pops = { 0.8, min = 0, max = 1 },
-    bangs = { 1, min = 0, max = 2 },
-    diesel = { false },
-  },
-  cold = { -- how engines start. pfsCold.lua in the cars reads the same names
-    enabled = { true },
-    hard = { 1, min = 0, max = 2 }, -- how much cold and standing count
-    volume = { 1, min = 0, max = 2 }, -- of the starter
-    battery = { true },
-    keep = { true }, -- a car stays as warm as it was left, over a reset and until the next time
-    off = { true }, -- in free roam a car arrives with its engine off
-    sound = { true }, -- recordings of starters, where a mod brings them
   },
   tires = { -- what each car's tires are made of is in tires.json. pfsTires.lua in the cars reads the same names
     enabled = { true },
