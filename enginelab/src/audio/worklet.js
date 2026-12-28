@@ -1,6 +1,7 @@
 // Runs the engine on the sound card's own clock. Everything heard and shown comes from here.
 import { Engine } from '../core/sim.js';
-import { Strip, Loudness, soften } from '../core/dsp.js';
+import { Strip, Loudness, Sides, soften } from '../core/dsp.js';
+import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
 
 const NAMES = ['exhaust', 'exhaust', 'intake', 'mech', 'boost'];
@@ -8,8 +9,8 @@ const NAMES = ['exhaust', 'exhaust', 'intake', 'mech', 'boost'];
 class EngineNode extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.engine = null; this.strips = null; this.loud = new Loudness(sampleRate); this.gain = 0; this.speed = 1; this.frac = 0; this.a = new Float64Array(6); this.b = new Float64Array(6);
-    this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
+    this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.exRms = 0; this.tame = 1; this.gain = 0; this.speed = 1; this.frac = 0; this.a = new Float64Array(6); this.b = new Float64Array(6);
+    this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
     this.port.onmessage = ({ data }) => this.take(data);
   }
   take(d) {
@@ -18,7 +19,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (d.physics) this.engine.build(d.spec);
       else this.engine.s.sound = d.spec.sound;
       NAMES.forEach((n, i) => this.strips[i].set(d.spec.sound[n])); this.strips[5].set(d.spec.sound.record);
-      if (d.fresh) { this.loud.top = 0; }
+      if (d.fresh) this.loud.tune(loudest(d.spec, sampleRate));
     }
     const e = this.engine; if (!e) return;
     if (d.control) for (const [k, v] of Object.entries(d.control)) {
@@ -35,32 +36,37 @@ class EngineNode extends AudioWorkletProcessor {
   tick(o) {
     const e = this.engine, r = e.step(), S = e.s.sound;
     for (let i = 0; i < 5; i++) o[i] = r[i];
+    if (e.twin) { this.sides.run(r[0], r[1]); o[0] = this.sides.left; o[1] = this.sides.right; }
     o[5] = this.sampler && S.blend > 0 && e.rpm > 60 ? this.sampler.step(e.rpm, Math.max(0, (e.throttle - 0.02) * 1.6)) : 0;
   }
   process(_, outputs) {
     const e = this.engine; if (!e) return true;
     const t0 = Date.now(), n = outputs[0][0].length, blend = this.sampler ? e.s.sound.blend / 100 : 0, cosb = Math.cos(blend * Math.PI / 2), sinb = Math.sin(blend * Math.PI / 2), g0 = this.gain, g1 = this.goal || 0, dt = n / sampleRate;
-    let sum = 0, exE = 0, reE = 0;
+    let sum = 0, bare = 0, exE = 0, reE = 0;
     if (this.pull) { // a full-throttle run on the dyno
       const p = this.pull; e.mode = 'hold'; e.pedal = 1; p.rpm += p.rate * dt * this.speed; e.target = p.rpm; if (p.rpm >= e.s.ecu.redline) { this.pull = null; e.pedal = 0; e.mode = 'free'; this.port.postMessage({ pulled: true }); }
     }
     for (let i = 0; i < n; i++) {
       this.frac += this.speed; let k = 0;
       while (this.frac >= 1 && k++ < 2) { this.frac -= 1; const t = this.a; this.a = this.b; this.b = t; this.tick(this.b); }
+      bare += e.bare * e.bare;
       const w = this.speed === 1 ? 1 : Math.min(1, this.frac), g = g0 + (g1 - g0) * i / n, a = this.a, b = this.b;
       for (let c = 0; c < 5; c++) {
         let x = a[c] * (1 - w) + b[c] * w; sum += c === 4 ? 0 : x * x; if (c < 2) exE += x * x;
-        x = this.strips[c].run(x * g) * (c < 2 ? cosb : 1);
+        x = this.strips[c].run(x * (c < 2 ? g * this.tame : g)) * (c < 2 ? cosb : 1);
         if (c < 2 && blend > 0) { const rec = a[5] * (1 - w) + b[5] * w; if (!c) reE += rec * rec; x += (c ? this.lastRec : (this.lastRec = this.strips[5].run(rec * this.recGain * g))) * sinb; }
         outputs[c][0][i] = soften(x * 0.9);
       }
     }
     if (blend > 0) { this.exE += (exE / n / 2 - this.exE) * 0.01; this.reE += (reE / n - this.reE) * 0.01; this.recGain = Math.sqrt(this.exE / (this.reE + 1e-9)); }
-    this.gain = g1; this.goal = this.loud.update(sum / n, dt, e.s.sound.dynamics / 100);
+    this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.dynamics / 100);
+    // An open exhaust fitted to a quiet engine would drown everything. Only the exhaust itself is held back for that, by half of what it is too loud.
+    this.exRms += (exE / n - this.exRms) * Math.min(1, dt / 0.1); const over = Math.sqrt(this.exRms) * g1 / 0.26; this.tame += ((over > 1 ? over ** -0.5 : 1) - this.tame) * Math.min(1, dt / 0.05);
+    this.heard += (sum / n - this.heard) * Math.min(1, dt / 0.12);
     this.busy += Date.now() - t0; this.since += dt; this.sent += dt;
     if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
     if (this.sent > 1 / 40) {
-      this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.loud.fast) / 2e-5 + 1e-9);
+      this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.heard) / 2e-5 + 1e-9);
       this.port.postMessage({ t: currentTime, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, idle: e.idleAir,
         cyl: e.cyl.map((c) => [c.p, c.T, c.on ? c.xb : -1, c.ring > 1e4 ? 1 : 0]), trace: this.wantTrace !== false ? { p: e.trace.p.slice(), v: e.trace.v.slice(), ex: e.trace.ex.slice(), in: e.trace.in.slice() } : null, load: this.since > 1 ? this.busy / this.since / 1000 : undefined, pull: this.pull ? this.pull.rpm : 0 });
       if (this.since > 1) { this.busy = 0; this.since = 0; }

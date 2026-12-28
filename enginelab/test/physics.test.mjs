@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS, PARAMS, clone, clean, layout, displacement, check, get } from '../src/core/spec.js';
 import { Engine } from '../src/core/sim.js';
-import { dyno, steady } from '../src/core/render.js';
+import { dyno, steady, together, loudest, rawLoop, finishLoops } from '../src/core/render.js';
 import { describe } from '../src/core/dsp.js';
 
 const preset = (n) => clone(PRESETS.find((p) => p.name.startsWith(n))), change = (s, o) => { const c = clone(s); for (const [k, v] of Object.entries(o)) { const [a, b] = k.split('.'); c[a][b] = v; } return clean(c); }, order = (s, rpm) => { const r = steady(s, rpm, 1, { seconds: 1 }); return describe(r.ch[0], r.fs, rpm / 120); };
@@ -22,6 +22,26 @@ test('tuning does what it does on a real engine', () => {
 test('the build is in the sound', () => {
   const s = change(preset('Coyote'), { 'exhaust.crossover': 'none' }), c = order(s, 3000), f = order(change(s, { 'block.crank': 'flat' }), 3000); assert.equal(c.orders['x1.5'], 0, 'each bank of a cross-plane V8 fires off the beat: the burble'); assert.equal(f.orders['x2'], 0, 'a bank of a flat-plane one fires evenly'); assert.ok(f.orders['x1.5'] < -10); const h = order(change(s, { 'exhaust.crossover': 'h' }), 3000), x = order(change(s, { 'exhaust.crossover': 'x' }), 3000), even = (d) => d.orders['x4'] - d.orders['x1.5']; assert.ok(even(x) > even(h) && even(h) > even(c), 'an X-pipe evens the banks out more than an H-pipe');
   const loud = (o) => { const r = steady(change(s, o), 3000, 1, { seconds: 0.5 }); let e = 0; for (const v of r.ch[0]) e += v * v; return 10 * Math.log10(e / r.ch[0].length); }; assert.ok(loud({ 'exhaust.muffler': 'none' }) > loud({}) + 3, 'louder without a silencer'); assert.ok(order(change(s, { 'exhaust.muffler': 'none', 'exhaust.cat': 'none' }), 3000).brightness > c.brightness, 'and brighter');
+});
+const orders = (s, rpm, gas = 1) => { const r = steady(s, rpm, gas, { seconds: 1 }); return describe(together(r), r.fs, rpm / 120).orders; };
+test('every crossover sounds different, with both tail pipes in one ear', () => {
+  const s = preset('Coyote'), uneven = (x) => { const o = orders(change(s, { 'exhaust.crossover': x }), 3000); return Math.max(o['x0.5'], o['x1.5'], o['x2.5']) - o['x4']; }, [none, h, x, y] = ['none', 'h', 'x', 'y'].map(uneven);
+  assert.ok(none > h + 1, `an H-pipe takes some of the burble: ${none} ${h}`); assert.ok(h > x + 6, `an X-pipe takes most of it: ${h} ${x}`); assert.ok(h > y + 6, `${h} ${y}`);
+  const near = orders(change(s, { 'exhaust.crossoverAt': 10 }), 3000), far = orders(change(s, { 'exhaust.crossoverAt': 90 }), 3000); assert.ok(Object.keys(near).some((k) => near[k] > -25 && Math.abs(near[k] - far[k]) >= 4), 'where it sits matters');
+});
+test('a silencer is only heard at the tail pipe', () => {
+  const s = preset('Coyote'), e = (x) => { let n = 0; for (const v of x) n += v * v; return 10 * Math.log10(n / x.length); }, run = (m) => steady(change(s, { 'exhaust.muffler': m }), 3000, 0.6, { seconds: 0.6 }), open = run('none'), quiet = run('stock');
+  assert.ok(e(open.ch[0]) > e(quiet.ch[0]) + 12, 'the exhaust gets quieter'); assert.ok(Math.abs(e(open.ch[3]) - e(quiet.ch[3])) < 1.5, 'the engine does not'); assert.ok(Math.abs(e(open.ch[2]) - e(quiet.ch[2])) < 3, 'nor the intake'); assert.ok(Math.abs(10 * Math.log10(open.bare / quiet.bare)) < 1.5, 'and the volume stays where it was');
+  // In the game as well: the loops of the engine keep their level next to those of the exhaust.
+  const ratio = (m) => { const q = change(s, { 'exhaust.muffler': m }), [l] = finishLoops(q, [rawLoop(q, 3000, true)]); return e(l.engine) - e(l.exhaust); }; assert.ok(ratio('stock') > ratio('none') + 10);
+  for (const p of PRESETS) { const l = loudest(p); assert.ok(l.heard > 0.5 && l.bare > 0.5 && Number.isFinite(l.heard + l.bare), p.name); }
+});
+test('each kind of injection does its own thing', () => {
+  const s = change(preset('Coyote'), { 'block.compression': 13 }), port = at(s, 4000), run = (o, rpm = 4000) => at(change(s, o), rpm), direct = run({ 'fuel.injection': 'direct' });
+  assert.ok(direct.torque[0] > port.torque[0] * 1.02, 'direct injection cools the cylinder and makes more torque'); assert.ok(run({ 'fuel.injectorSize': 150 }, 6500).lambda[0] > 1.1, 'small injectors run out'); assert.ok(run({ 'fuel.injection': 'direct', 'fuel.railPressure': 50 }, 6500).torque[0] < run({ 'fuel.injection': 'direct' }, 6500).torque[0] * 0.97, 'a coarse spray burns worse');
+  const mech = (o) => { const r = steady(change(s, o), 900, 0.05, { seconds: 0.6 }); let n = 0; for (const v of r.ch[3]) n += v * v; return n; }; assert.ok(mech({ 'fuel.injection': 'direct' }) > mech({}) * 2, 'and it ticks');
+  const d = preset('Turbo diesel'), clatter = (o) => { const r = steady(change(d, o), 1000, 0.2, { seconds: 0.6 }); let n = 0; for (const v of r.ch[3]) n += v * v; return n; }; assert.ok(clatter({ 'fuel.pilot': 0 }) > clatter({ 'fuel.pilot': 3 }) * 1.3, 'pilot shots take the clatter off');
+  assert.equal(change(s, { 'fuel.injection': 'shower' }).fuel.injection, 'port', 'no throttles to spray into'); assert.equal(change(s, { 'fuel.injection': 'shower', 'intake.type': 'itb' }).fuel.injection, 'shower');
 });
 test('starts, idles, revs to the limiter and comes back', () => { for (const s of [preset('Coyote'), preset('Rally'), preset('V-twin')]) { const e = new Engine(s, 48000), run = (sec, f) => { for (let i = 0; i < sec * 48000; i++) { const o = e.step(); if (!Number.isFinite(o[0])) throw new Error('NaN'); f?.(); } }; e.ignition = true; e.starter = true; run(0.9); e.starter = false; run(4); assert.ok(Math.abs(e.rpm / s.ecu.idle - 1) < 0.35, `${s.name} idles at ${e.rpm}`); e.pedal = 1; let top = 0; run(2, () => { top = Math.max(top, e.rpm); }); assert.ok(top > s.ecu.redline * 0.96 && top < s.ecu.redline * 1.08, `${s.name} ${top}`); e.pedal = 0; run(3.5); assert.ok(e.rpm < s.ecu.idle * 1.6 && e.rpm > s.ecu.idle * 0.5, `${s.name} back at ${e.rpm}`); } });
 test('any build runs without breaking', () => { let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let n = 0; n < 14; n++) { const raw = {}; for (const [p, d] of Object.entries(PARAMS)) { const [a, b, c] = p.split('.'); if (c) continue; (raw[a] ||= {})[b] = d.options ? Object.keys(d.options)[Math.floor(rnd() * Object.keys(d.options).length)] : d.flag ? rnd() < 0.5 : d.text ? '' : d.min + rnd() * (d.max - d.min); } const s = clean(raw), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.target = e.rpm = s.ecu.redline * (0.2 + 0.8 * rnd()); e.pedal = rnd(); for (let i = 0; i < 24000; i++) { const o = e.step(); for (const v of o) if (!Number.isFinite(v) || Math.abs(v) > 1e5) throw new Error(`Build ${n} gives ${v}: ${JSON.stringify(s)}`); } } });

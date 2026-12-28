@@ -1,15 +1,10 @@
+import { ROOMS } from '../core/rooms.js';
+export { ROOMS };
 // From the engine to the ears: every part of it sounds from where it is in the room, and the room answers.
-export const ROOMS = {
-  dyno: { name: 'Dyno cell', size: [9, 7, 4], rt: 0.45, bright: 0.45, wet: 0.35, early: 0.5 },
-  garage: { name: 'Workshop', size: [18, 14, 6], rt: 1.3, bright: 0.6, wet: 0.45, early: 0.55 },
-  tunnel: { name: 'Tunnel', size: [160, 9, 6], rt: 3.4, bright: 0.55, wet: 0.8, early: 0.8 },
-  track: { name: 'Open air', size: [220, 160, 0], rt: 0.9, bright: 0.25, wet: 0.12, early: 0.25 },
-  studio: { name: 'Dead quiet', size: [8, 8, 4], rt: 0.05, bright: 0.2, wet: 0, early: 0 },
-};
 export const MICS = { camera: 'Where the camera is', tail: 'Behind the tailpipe', bay: 'Over the engine', cabin: 'In the cabin', pass: 'Trackside, 15 m' };
 
 function impulse(ctx, r) {
-  const fs = ctx.sampleRate, n = Math.max(256, Math.floor(fs * Math.min(4, r.rt * 1.3))), buf = ctx.createBuffer(2, n, fs);
+  const fs = ctx.sampleRate, n = Math.max(256, Math.floor(fs * Math.min(5, Math.max(r.rt * 1.3, ...r.echo.map(([m]) => 2 * m / 343 + 0.05))))), buf = ctx.createBuffer(2, n, fs);
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
   for (let c = 0; c < 2; c++) {
     const x = buf.getChannelData(c); let lp = 0;
@@ -19,6 +14,8 @@ function impulse(ctx, r) {
       const order = Math.abs(i) + Math.abs(j) + k; if (!order || order > 5) continue;
       const d = Math.hypot(i * L + (c ? 0.3 : -0.3), j * W + 1.7, k * H + 1), at = Math.floor(d / 343 * fs); if (at < n) x[at] += r.early * (0.82 ** order) * (order & 1 ? 1 : -1) * 2.2 / d;
     }
+    // A wall far away answers on its own, a little blurred.
+    for (const [m, much] of r.echo) { const at = Math.floor((2 * m + (c ? 0.7 : 0)) / 343 * fs), len = Math.floor(0.018 * fs); let y = 0; for (let i = 0; i < len && at + i < n; i++) { y += (0.12 + r.bright * 0.5) * (rnd() - y); x[at + i] += y * much * 0.16 * Math.exp(-5 * i / len) * Math.min(1, i / 40); } }
     for (let i = 0; i < n; i++) {
       const t = i / fs, a = Math.exp(-6.9 * t / r.rt), cut = 0.08 + r.bright * Math.exp(-3.2 * t / r.rt); lp += cut * (rnd() - lp);
       x[i] += lp * a * 0.09 * Math.min(1, t / 0.012);

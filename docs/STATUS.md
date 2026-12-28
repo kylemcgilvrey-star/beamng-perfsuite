@@ -203,6 +203,18 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.1.0, December 28, 2026
+
+The owner ran 1.0.0 and found that H-pipe and X-pipe changed nothing and that a silencer muffled everything. Both were true.
+
+- **Crossover:** left and right exhaust were added up at the far microphone and in the game's loops, which cancelled exactly what a crossover
+  changes. They are now added without cancelling. An X-pipe takes most of the uneven V8 burble away, an H-pipe a little. Position and size count.
+  With one turbo on both banks there is nothing to cross over, so the setting is hidden.
+- **Silencer:** the automatic volume followed the whole sound and turned everything up or down with the exhaust. It now follows the engine
+  without its exhaust. Intake and mechanical noise are louder.
+- **New:** six kinds of petrol injection, three of diesel, and ten more places (15 in all).
+- Only tested automatically, by measuring the sound and with pictures. **Nobody has heard 1.1.0 yet, and nothing of it was seen in the game.**
+
 ## Engine Lab 1.0.0, December 27, 2026
 
 Only tested automatically, on Linux and on a Windows build machine. **Nobody has heard it yet, and nothing of it was seen in the game.**

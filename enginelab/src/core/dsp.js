@@ -32,16 +32,30 @@ export class Strip {
 }
 
 // From pascals to something a loudspeaker can play. range 1 keeps the real difference between idle and full throttle, 0 takes it away.
+// Two tail pipes as somebody hears them who doesn't stand exactly in the middle.
+// Added up as they are, whatever one bank does against the other cancels out, and with it the burble and all that a crossover changes.
+// Two chains of all-pass filters put a quarter turn between the sides at every frequency, so both what they share and what they don't is heard.
+const QUARTER = [[0.6923878, 0.9360654322959, 0.988229522686, 0.9987488452737], [0.4021921162426, 0.856171088242, 0.9722909545651, 0.9952884791278]].map((c) => c.map((a) => a * a));
+export class Sides {
+  constructor() { this.z = [0, 1].map(() => Array.from({ length: 4 }, () => new Float64Array(4))); this.late = 0; this.left = 0; this.right = 0; }
+  chain(k, x) { for (let i = 0; i < 4; i++) { const z = this.z[k][i], y = QUARTER[k][i] * (x + z[3]) - z[1]; z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y; x = y; } return x; }
+  run(l, r) { this.left = this.late; this.late = this.chain(0, l); this.right = this.chain(1, r); }
+}
+
+// Sets the volume, so that idle can be heard and full throttle doesn't hurt.
+// It goes by how loud the bare engine is, without its exhaust. So a silencer takes away from the exhaust and nothing else changes.
 export class Loudness {
-  constructor(fs) { this.fs = fs; this.fast = 0; this.top = 0; this.fixed = 0; this.gain = 0; }
-  // energy: mean square of now. seconds: how long this block is.
+  constructor() { this.fast = 0; this.top = 1; this.gain = 0; }
+  // heard and bare: the loudest this engine gets, in pascals, as it is and without an exhaust.
+  tune({ heard, bare }) {
+    this.top = Math.max(bare, 0.1);
+    // An engine that is quiet as it is stays quieter than an open one, though not by as much as it really is.
+    this.level = 0.2 / Math.max(heard, 0.1) * Math.max(0.35, Math.min(1, (heard / 25) ** 0.4));
+  }
+  // energy: mean square of the bare engine now. seconds: how long this block is. range: 1 is as it really is.
   update(energy, seconds, range) {
     this.fast += (energy - this.fast) * (1 - Math.exp(-seconds / (energy > this.fast ? 0.05 : 0.25)));
-    const rms = Math.sqrt(this.fast);
-    if (!this.fixed) this.top = Math.max(rms, this.top * Math.exp(-seconds / 45), 0.02);
-    const top = this.fixed || this.top;
-    this.goal = 0.2 * Math.max(rms / top, 1e-3) ** (range - 1) / top;
-    return this.goal;
+    return this.gain = this.level * Math.max(Math.sqrt(this.fast) / this.top, 1e-3) ** (range - 1);
   }
 }
 

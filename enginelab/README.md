@@ -5,10 +5,13 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
 - **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, burning, knock, pressure waves in the
   intake and in each exhaust pipe. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
   change the engine.
-- **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, timing, rev limit, pops,
-  headers, crossover, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
+- **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, injection, timing, rev limit, pops,
+  headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
+- **Injection:** port, direct, both together, shower, throttle body and constant-flow mechanical; common rail, unit injectors and an inline pump on
+  diesels. Each cools, mixes, ticks and runs out of fuel in its own way.
+- **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
-- **In 3D:** closed, cut open, x-ray or only the moving parts, in five rooms that one sees and hears.
+- **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
 - **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
   sound are the engine's own.
 
@@ -34,5 +37,6 @@ npm run test:app     # the whole app; needs playwright, and xvfb-run on Linux
 npm run dist         # Windows installer, on Windows
 ```
 
-`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`.
+`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`, `rooms.js` (how
+each place sounds; how it looks is in `src/ui/rooms.js`).
 `src/audio` plays it, `src/ui` shows it, `src/app` is what the buttons and Claude share, `electron` is the Windows side.
