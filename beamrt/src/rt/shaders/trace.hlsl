@@ -340,7 +340,10 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
     if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
     uint seed = seed_of(p, 5), rays = gi_rays(s, p);
     bool cabin = in_cabin(s.rel), rest = scale == 1 && ((p.x + p.y + F.size.z) & 1) != 0;   // rest: the other pixels' turn
-    if (rest && !cabin && rays <= F.rays.x) { u_BRT_T_GI[cell] = float4(0, 0, 0, -1); return; }   // the combine pass asks a neighbour
+    // Far away the dark line where something meets the ground is only a pixel or two wide, and a neighbour's light would wash it out:
+    // there every pixel is traced. The change is scattered over 50 to 80 m, so it doesn't draw a line on the ground.
+    uint side = p.x * 7919u + p.y * 16381u; side = pcg(side);
+    if (rest && !cabin && rays <= F.rays.x && dot(s.rel, F.cam_fwd.xyz) < 50 + 30 * float(side & 1023) / 1023) { u_BRT_T_GI[cell] = float4(0, 0, 0, -1); return; }   // the combine pass asks a neighbour
     float4 had = 0;
     if (cabin) {
         SRV2(float4, BRT_T_KEEP_OLD); SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
