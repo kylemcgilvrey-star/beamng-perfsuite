@@ -3,7 +3,9 @@
 // blades pass, how much air goes through and how hard it is pushed.
 //
 // Flows in kg/s, pressures in pascals above the air outside, sounds in pascals at one metre.
-const P0 = 101325, T0 = 293, R = 287, CP = 1005, PI = Math.PI, TAU = 2 * PI;
+import { P0, T0 } from './air.js';
+
+const R = 287, CP = 1005, PI = Math.PI, TAU = 2 * PI;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const TIP = 620;        // m/s: about as fast as the edge of a wheel cut from one piece can go
 const WHEEL = 1.32;     // outer against inner diameter of a compressor wheel

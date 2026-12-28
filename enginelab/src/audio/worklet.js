@@ -4,12 +4,13 @@ import { Strip, Loudness, Sides, soften } from '../core/dsp.js';
 import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
 
-const NAMES = ['exhaust', 'exhaust', 'intake', 'mech', 'boost'];
+const NAMES = ['exhaust', 'exhaust', 'intake', 'mech', 'boost', 'pipe'];
+const REC = NAMES.length; // the recording comes after them
 
 class EngineNode extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.exRms = 0; this.tame = 1; this.gain = 0; this.speed = 1; this.frac = 0; this.a = new Float64Array(6); this.b = new Float64Array(6);
+    this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.exRms = 0; this.tame = 1; this.gain = 0; this.speed = 1; this.frac = 0; this.a = new Float64Array(REC + 1); this.b = new Float64Array(REC + 1);
     this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
     this.port.onmessage = ({ data }) => this.take(data);
   }
@@ -18,7 +19,7 @@ class EngineNode extends AudioWorkletProcessor {
       if (!this.engine) { this.engine = new Engine(d.spec, sampleRate); this.strips = NAMES.map(() => new Strip(sampleRate)).concat(new Strip(sampleRate)); }
       else if (d.physics) this.engine.build(d.spec);
       else this.engine.s.sound = d.spec.sound;
-      NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth } : d.spec.sound[n])); this.strips[5].set(d.spec.sound.record);
+      NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth } : d.spec.sound[n])); this.strips[REC].set(d.spec.sound.record);
       if (d.fresh) this.loud.tune(loudest(d.spec, sampleRate));
     }
     const e = this.engine; if (!e) return;
@@ -36,9 +37,9 @@ class EngineNode extends AudioWorkletProcessor {
   }
   tick(o) {
     const e = this.engine, r = e.step(), S = e.s.sound;
-    for (let i = 0; i < 5; i++) o[i] = r[i];
+    for (let i = 0; i < REC; i++) o[i] = r[i];
     if (e.twin) { this.sides.run(r[0], r[1]); o[0] = this.sides.left; o[1] = this.sides.right; }
-    o[5] = this.sampler && S.blend > 0 && e.rpm > 60 ? this.sampler.step(e.rpm, Math.max(0, (e.throttle - 0.02) * 1.6)) : 0;
+    o[REC] = this.sampler && S.blend > 0 && e.rpm > 60 ? this.sampler.step(e.rpm, Math.max(0, (e.throttle - 0.02) * 1.6)) : 0;
   }
   // The recorded starter: from its click on while it turns, and running down in a blink when it lets go.
   crank(out, n) {
@@ -63,10 +64,10 @@ class EngineNode extends AudioWorkletProcessor {
       while (this.frac >= 1 && k++ < 2) { this.frac -= 1; const t = this.a; this.a = this.b; this.b = t; this.tick(this.b); }
       bare += e.bare * e.bare;
       const w = this.speed === 1 ? 1 : Math.min(1, this.frac), g = g0 + (g1 - g0) * i / n, a = this.a, b = this.b;
-      for (let c = 0; c < 5; c++) {
+      for (let c = 0; c < REC; c++) {
         let x = a[c] * (1 - w) + b[c] * w; sum += c === 4 ? 0 : x * x; if (c < 2) exE += x * x;
         x = this.strips[c].run(x * (c < 2 ? g * this.tame : g)) * (c < 2 ? cosb : 1);
-        if (c < 2 && blend > 0) { const rec = a[5] * (1 - w) + b[5] * w; if (!c) reE += rec * rec; x += (c ? this.lastRec : (this.lastRec = this.strips[5].run(rec * this.recGain * g))) * sinb; }
+        if (c < 2 && blend > 0) { const rec = a[REC] * (1 - w) + b[REC] * w; if (!c) reE += rec * rec; x += (c ? this.lastRec : (this.lastRec = this.strips[REC].run(rec * this.recGain * g))) * sinb; }
         outputs[c][0][i] = soften(x * 0.9);
       }
     }

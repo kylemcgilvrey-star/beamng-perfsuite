@@ -2,6 +2,7 @@
 // how it sounds comes from the app. The hub makes its engines the same way (installer/Engines.cs).
 import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
+import { LOADS } from './render.js';
 import SCRIPT from '../game/script.js';
 import { credit } from './starter.js';
 
@@ -112,7 +113,7 @@ function enginePart(g, fit, s, made) {
   drop(m, (k) => k.includes('torqueMod') || k.startsWith('revLimiter') || k.startsWith('soundConfig') || ['hasRevLimiter', 'maxPhysicalRPM', 'redlineTorqueDropOffRange', 'starterTorque', 'maxIdleThrottle', 'idleRPMRoughnessRate', 'torqueCompressionBrake', 'pfsSound', 'pfsPops', 'burnEfficiency'].includes(k));
   const chop = clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
   Object.assign(m, { torque: [['rpm', 'torque'], ...torque(s, made.charge ? made.natural : made.curve)], idleRPM: idle, idleRPMRoughness: Math.round(clamp(20 + (chop - 14) * 3 - s.head.vvt, 10, 130)), maxRPM: Math.round(red * 1.04), inertia: s.block.inertia, friction: Math.round(l.still * 10) / 10, dynamicFriction: Math.round(l.drag * 1e4) / 1e4, engineBrakeTorque: Math.round(l.brake),
-    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
+    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, engineLabSounds: made.folder + made.key, engineLabLow: LOADS[1], engineLabHigh: LOADS[2], rpmSmootherInRate: 40, rpmSmootherOutRate: 40, loadSmootherInRate: 38, loadSmootherOutRate: 26, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
   if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarter: made.starter.file, engineLabStarterRPM: made.starter.rpm }); }
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range(limit, 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -24, 0, 0.5, 'Engine Volume', 'At 0 it is as loud as the game can play it')];
   const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 0.95, minLoadMix: 0, lowShelfGain: 0, lowShelfFreq: 90, highShelfGain: 0, highShelfFreq: 8000, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
@@ -129,7 +130,12 @@ export function modFiles(g, mod, cars = []) {
   for (const f of all) { const file = enginePart(g, f, s, made); if (!file) { skipped.push({ id: f.folder, why: 'its intake could not be read' }); continue; } out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }
   if (!done.length) throw new Error('This engine fits none of these cars.');
   if (made.starter) { out[made.starter.file] = mod.starter.wav; out[`${folder}credits.txt`] = credit(s); }
-  for (const which of ['engine', 'exhaust']) { const row = (on) => mod.loops.filter((l) => l.on === on).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${on ? 'on' : 'off'}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; }); out[`${folder}${key}_${which}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples: [row(false), row(true)] }, null, 1); }
+  // One recording for each place, load and speed. The two sounds that the game knows run from no load to full. Those that the script adds have the loads
+  // in between as well, in pairs, because the game fades between two rows and no more.
+  const wavs = (which, load) => mod.loops.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${load === 0 ? 'off' : load === 1 ? 'on' : 'l' + Math.round(load * 100)}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; });
+  const blend = (name, which, from, to) => { out[`${folder}${key}_${name}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples: [wavs(which, from), wavs(which, to)] }, null, 1); };
+  for (const which of ['engine', 'exhaust', 'pipe']) blend(which, which, 0, 1);
+  for (const which of ['exhaust', 'intake']) { blend(which + '_low', which, 0, LOADS[1]); blend(which + '_high', which, LOADS[2], 1); }
   const tag = ('LAB' + id.replace(/_/g, '')).toUpperCase().slice(0, 24); out[`mod_info/${tag}/info.json`] = JSON.stringify({ title: `${s.name} (Engine Lab)`, name: `${s.name} (Engine Lab)`, tagid: tag, version_string: '1.0', username: 'Engine Lab', tag_line: `${Math.round(mod.curve.peakPower.hp)} hp. Pick it under Engine in the parts selector` });
   out[`enginelab/${id}.engine`] = JSON.stringify(s, null, 1); return { file: `enginelab_${id}.zip`, files: out, cars: done, skipped, key };
 }

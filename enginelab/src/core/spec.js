@@ -1,5 +1,6 @@
 // What an engine is: every value one can tune, its limits, and the ready-made engines.
 // The interface, Claude's tools and the file format are all made from PARAMS, so a new value only has to be added here.
+import { METALS } from './air.js';
 
 const n = (label, unit, min, max, step, def, help) => ({ label, unit, min, max, step, def, help });
 const pick = (label, options, def, help) => ({ label, options, def, help });
@@ -7,9 +8,10 @@ const flag = (label, def, help) => ({ label, flag: true, def, help });
 
 export const SECTIONS = {
   block: 'Block and crank', head: 'Heads and cams', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
-  ecu: 'Engine management', exhaust: 'Exhaust', sound: 'Sound',
+  ecu: 'Engine management', exhaust: 'Exhaust', air: 'Air and heat', sound: 'Sound',
 };
 
+const metals = Object.fromEntries(Object.entries(METALS).map(([k, m]) => [k, m.label]));
 export const PARAMS = {
   'block.layout': pick('Layout', { I: 'Inline', V: 'V', F: 'Flat (boxer)' }, 'V', 'How the cylinders are arranged. Changes the firing spacing, and with it the note.'),
   'block.cylinders': n('Cylinders', '', 1, 16, 1, 8, 'More cylinders fire more often: a higher, smoother note.'),
@@ -25,6 +27,8 @@ export const PARAMS = {
   'block.inertia': n('Flywheel inertia', 'kg·m²', 0.01, 1.5, 0.005, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
   'block.friction': n('Friction', '×', 0.4, 2, 0.01, 1, 'Mechanical losses compared to a usual engine of this size.'),
   'block.clearance': n('Piston clearance', 'mm', 0.01, 0.3, 0.001, 0.04, 'Room between piston and bore. Worn or loose pistons slap against the wall.'),
+  'block.spread': n('Cylinder differences', '%', 0, 15, 0.5, 3, 'No two cylinders of a real engine breathe and burn quite alike. Those differences are the tones between the firing notes: 0 sounds like a machine, 10 like a tired or race-worn engine.'),
+  'block.oil': pick('Oil', { thin: '0W-20', mid: '5W-30', thick: '10W-40', race: '20W-50' }, 'mid', 'Thick oil costs a little power, and a lot of it while the engine is cold.'),
   'block.material': pick('Block material', { alu: 'Aluminium', iron: 'Cast iron' }, 'alu', 'Iron is heavier and its mechanical noise is duller.'),
 
   'head.train': pick('Valve train', { ohc: 'Overhead cams', push: 'Pushrods' }, 'ohc', 'Pushrods, lifters and rockers rattle lower and duller than overhead cams, and the short chain hums less.'),
@@ -96,8 +100,12 @@ export const PARAMS = {
 
   'exhaust.header': pick('Header', { merge: 'All into one', pairs: 'Pairs, then one (4-2-1)', log: 'Log manifold', open: 'Open stacks' }, 'merge', 'Open stacks give every cylinder its own pipe straight to the air.'),
   'exhaust.primaryLength': n('Primary length', 'mm', 60, 1400, 5, 760, 'The pipe from each port. Its echo helps empty the cylinder at one engine speed: long low down, short high up.'),
+  'exhaust.secondaryLength': n('Secondary length', 'mm', 0, 1200, 5, 0, 'Pairs only: the pipes between the two joints of a 4-2-1 header. 0 is 60% of the primaries.'),
   'exhaust.primaryDia': n('Primary diameter', 'mm', 18, 80, 0.5, 44.5),
   'exhaust.unequal': n('Unequal lengths', '%', 0, 60, 1, 4, 'How much the primaries differ. A lot of it is the boxer rumble.'),
+  'exhaust.headerMetal': pick('Header material', metals, 's409', 'Light and thin metal rings and lets heat out, cast iron swallows both. Its roughness also slows the gas.'),
+  'exhaust.headerWall': n('Header wall', 'mm', 0.6, 9, 0.1, 1.6, 'Thin walls warm up fast and let more of the sound through, thick ones are quiet. Cast manifolds have 4 to 6.'),
+  'exhaust.headerWrap': pick('Header cover', { none: 'Bare', coat: 'Ceramic coating', wrap: 'Heat wrap' }, 'none', 'Keeps the heat in the gas. Hot gas is faster, so the header is tuned for a higher speed, and a turbo gets more to live on.'),
   'exhaust.collectorLength': n('Collector length', 'mm', 50, 1200, 10, 400),
   'exhaust.collectorDia': n('Collector diameter', 'mm', 25, 140, 1, 63),
   'exhaust.crossover': pick('Crossover', { none: 'None', h: 'H-pipe', x: 'X-pipe', y: 'Into one pipe' }, 'h', 'Joins the two banks. None: each side burbles on its own. H-pipe: takes the edge off the burble. X-pipe: both sides mix, smoother and higher. One pipe: the evenest.'),
@@ -106,14 +114,25 @@ export const PARAMS = {
   'exhaust.bankOffset': n('Longer way for one bank', 'mm', 0, 2000, 10, 0, 'Extra pipe behind the second bank. A V6 across the car leads the front bank around the engine to the rear one: the two arrive out of step, which is its growl.'),
   'exhaust.pipeLength': n('Pipe length', 'mm', 100, 5000, 50, 2200, 'From the collector to the silencer.'),
   'exhaust.pipeDia': n('Pipe diameter', 'mm', 25, 140, 1, 63),
+  'exhaust.metal': pick('Pipe material', metals, 's304', 'What the pipes behind the header and the silencer are made of. Titanium is light, so it moves more with every pulse: the tinny ring of a race exhaust.'),
+  'exhaust.wall': n('Pipe wall', 'mm', 0.5, 6, 0.1, 1.5, 'Thinner walls let more sound out along the car and ring higher in the sound; thick ones only let it out at the tip. They also lose heat at another pace.'),
+  'exhaust.bends': n('Bends', '× 90°', 0, 14, 1, 4, 'Every bend costs a little pressure.'),
+  'exhaust.bend': pick('Bends are', { mandrel: 'Mandrel bent', crush: 'Crush bent' }, 'mandrel', 'Crush bending flattens the pipe, which chokes a strong engine.'),
   'exhaust.cat': pick('Catalyst', { none: 'None', sport: 'Sport', stock: 'Standard' }, 'sport'),
   'exhaust.catAt': pick('Catalyst sits', { bank: 'Behind each bank', joined: 'Behind the junction, one for all' }, 'bank'),
   'exhaust.resonator': n('Resonator tuned to', 'Hz', 0, 500, 5, 0, 'A closed side pipe that takes out one frequency, to cure drone. 0 is off.'),
   'exhaust.muffler': pick('Silencer', { none: 'None', straight: 'Straight-through', chambered: 'Chambered', turbo: 'Folded (turbo style)', stock: 'Standard' }, 'chambered'),
   'exhaust.mufflerLength': n('Silencer length', 'mm', 100, 1200, 10, 450),
   'exhaust.mufflerVolume': n('Silencer volume', 'L', 1, 40, 0.5, 11),
+  'exhaust.shell': n('Silencer shell', 'mm', 0.5, 5, 0.1, 1.2, 'The skin of the silencer. A thin one hums and lets the low notes through its sides.'),
   'exhaust.packing': n('Silencer packing', '', 0, 1, 0.01, 0.35, 'Sound-absorbing wool. Takes off the rasp.'),
   'exhaust.flap': n('Exhaust flap', '', 0, 1, 0.01, 0, 'A way around the silencer. 0 is closed, 1 is wide open.'),
+  'air.temp': n('Air temperature', '°C', -30, 50, 1, 20, 'Cold air is dense: more power, and slower waves in the intake.'),
+  'air.altitude': n('Altitude', 'm', 0, 4500, 50, 0, 'Thin air makes less power and a quieter engine. A turbo makes up for some of it.'),
+  'air.humidity': n('Humidity', '%', 0, 100, 5, 40, 'Water in the air takes the place of oxygen.'),
+  'air.start': pick('Engine starts', { warm: 'Warmed up', cold: 'Cold' }, 'warm', 'A cold engine idles faster, rubs more, slaps its pistons and burns badly until it is warm.'),
+  'air.warmup': n('Warm-up speed', '×', 1, 40, 1, 8, '1 is as slow as in real life: about ten minutes.'),
+  'air.coolant': n('Coolant temperature', '°C', 50, 120, 1, 90, 'What the thermostat keeps. Hot engines rub less, cold ones stand more compression.'),
   'exhaust.tailLength': n('Tail pipe length', 'mm', 50, 3000, 10, 600),
   'exhaust.tipDia': n('Tip diameter', 'mm', 25, 180, 1, 76),
 };
@@ -122,7 +141,7 @@ export const PARAMS = {
 export const twinPipes = (s) => s.block.layout !== 'I' && s.exhaust.header !== 'open' && !((s.boost.type === 'turbo' || s.boost.type === 'twin') && s.boost.count === 1);
 
 // The mixer: what is heard of each part of the engine. Shared by the live sound and the export, so both are the same.
-export const CHANNELS = { exhaust: 'Exhaust', intake: 'Intake', mech: 'Mechanical', boost: 'Boost', record: 'Recording' };
+export const CHANNELS = { exhaust: 'Exhaust', pipe: 'Pipe walls', intake: 'Intake', mech: 'Mechanical', boost: 'Boost', record: 'Recording' };
 for (const [c, label] of Object.entries(CHANNELS)) {
   PARAMS[`sound.${c}.level`] = n(`${label} level`, 'dB', -40, 18, 0.5, 0);
   PARAMS[`sound.${c}.low`] = n(`${label} low`, 'dB', -18, 18, 0.5, 0);

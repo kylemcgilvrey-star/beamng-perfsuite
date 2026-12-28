@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { parse, text, turbo } from '../src/core/beamng.js';
-import { dyno, rawLoop, finishLoops } from '../src/core/render.js';
+import { dyno, rawLoop, finishLoops, LOADS, PLACES } from '../src/core/render.js';
 import { wav, readWav } from '../src/core/dsp.js';
 import { PRESETS, clone } from '../src/core/spec.js';
 import * as game from '../electron/game.js';
@@ -16,8 +16,8 @@ fs.mkdirSync(path.join(root, 'game/content/vehicles'), { recursive: true }); fs.
 fs.writeFileSync(path.join(root, 'game/content/vehicles/tcar.zip'), zipSync({ 'vehicles/tcar/info.json': strToU8('{"Name":"Tester", "Brand":"Civetta",}'), 'vehicles/tcar/engine.jbeam': strToU8(CAR), 'vehicles/tcar/broken.jbeam': strToU8(BROKEN), 'vehicles/tcar/x.dae': new Uint8Array(9) })); fs.writeFileSync(path.join(root, 'game/content/vehicles/bad.zip'), 'no zip'); fs.writeFileSync(path.join(root, 'game/startup.ini'), '[other]\nUserPath=no\n[filesystem]\nUserPath = "../user"\n');
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-const starter = { wav: wav(new Float32Array(900), 44100), rpm: 180, after: 0.8 }, mod = (spec) => { const small = (s) => dyno(s, { points: 10 }), bare = clone(spec); bare.boost.type = 'none'; const raw = [1000, 4000].flatMap((rpm) => [false, true].map((on) => rawLoop(spec, rpm, on))); return { spec, starter, curve: small(spec), natural: spec.boost.type === 'none' ? null : small(bare), loops: finishLoops(spec, raw).map((l) => ({ rpm: l.rpm, on: l.on, exhaust: wav(l.exhaust, 44100), engine: wav(l.engine, 44100) })) }; };
 const at = (rows, r) => { for (let i = 1; i < rows.length; i++) if (r <= rows[i][0]) return rows[i - 1][1] + (rows[i][1] - rows[i - 1][1]) * (r - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]); return 0; };
+const starter = { wav: wav(new Float32Array(900), 44100), rpm: 180, after: 0.8 }, mod = (spec) => { const small = (s) => dyno(s, { points: 10 }), bare = clone(spec); bare.boost.type = 'none'; const curve = small(spec), raw = [1000, 4000].flatMap((rpm) => LOADS.map((load) => rawLoop(spec, rpm, load, at(curve.rpm.map((r, i) => [r, curve.torque[i]]), rpm)))); return { spec, starter, curve, natural: spec.boost.type === 'none' ? null : small(bare), loops: finishLoops(spec, raw).map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })) }; };
 
 test('reads the game\'s loose JSON and writes strict JSON', () => { const p = parse(CAR); assert.equal(p.tcar_engine_v8.slots.length, 6); assert.equal(p.tcar_engine_v8.nodes[6][4].nodeWeight, 20); assert.deepEqual(JSON.parse(text(p)), JSON.parse(JSON.stringify(p))); assert.throws(() => parse('{"a" 1}')); });
 test('finds the user folder that startup.ini names', () => assert.equal(game.userFolder(bin), user));
@@ -29,6 +29,9 @@ test('puts a V8 into the car', async () => {
   // What the game makes of it: the table less the friction it takes off.
   const q = e.mainEngine; for (const [i, rpm] of m.curve.rpm.entries()) if (rpm > 1000) { const got = at(q.torque.slice(1), rpm) - q.friction - q.dynamicFriction * rpm * Math.PI / 30; assert.ok(Math.abs(got - m.curve.torque[i]) < m.curve.peakTorque.nm * 0.03, `${rpm}: ${got} for ${m.curve.torque[i]}`); }
   for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]], b = JSON.parse(strFromU8(z[`${c.sampleFolder}${c.sampleName}.sfxBlend2D.json`])); assert.equal(b.samples.length, 2); for (const l of b.samples) { assert.equal(l.length, 2); for (const [f, rpm] of l) { const s = readWav(z[f]); assert.equal(s.fs, 44100); assert.ok(s.x.length / s.fs * rpm / 120 > 5); } } }
+  // What the script plays on top: every list of loops is there, with every loop in it, and the loads follow each other.
+  for (const w of ['exhaust_low', 'exhaust_high', 'intake_low', 'intake_high', 'pipe']) { const b = JSON.parse(strFromU8(z[`${q.engineLabSounds}_${w}.sfxBlend2D.json`])); assert.ok(b.samples.length === 2 && b.samples.every((l) => l.length === 2 && l.every(([f]) => z[f])), w); }
+  const loud = (load) => { const x = readWav(z[`${q.engineLabSounds}_exhaust_${load}_04000.wav`]).x; return Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length); }; assert.ok(loud('off') * 1.6 < loud('l40') && loud('l40') < loud('l62') && loud('l62') < loud('on'), 'louder with every step');
   for (const s of JSON.stringify(e).matchAll(/\$lab\w+/g)) assert.ok(e.variables.some((v) => v[0] === s[0]), s[0] + ' is declared'); assert.ok(z[q.starterSample], 'its starter is in the mod'); assert.ok(Object.keys(z).some((k) => k.endsWith('/credits.txt'))); assert.equal(q.starterSampleExhaust, undefined); assert.match(strFromU8(z['lua/vehicle/extensions/auto/engineLab.lua']), /base_muffled = 0/); assert.ok(Object.values(z).length > 8); assert.equal(fs.readdirSync(path.join(user, 'mods')).length, 1);
 });
 test('puts a four into the other kind of slots, and a big turbo into a V8', async () => {
