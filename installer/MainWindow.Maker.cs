@@ -134,11 +134,22 @@ namespace PerfSuite.Setup
         {
             last = maker;
             Go(maker);
-            if (game != null) foreach (var m in made ?? new List<MakerMod>()) Maker.Look(m, game);
             MakerRows();
+            MadeAgain();
             KartsAgain();
             if (game != null && Installed && !Program.Testing && (made?.Count > 0 || karts.Count > 0 || apps.Count > 0)) Seen((made ?? new List<MakerMod>()).Select(m => m.Mark).Concat(karts.Select(k => k.Mark).Concat(apps.Select(a => a.Mark))));   // the marks stay on the page until the next look
             if (made == null || (DateTime.Now - madeAt).TotalSeconds > 20) Live();
+        }
+
+        // What is installed may have changed since the last look. It reads files, so the window doesn't wait for it.
+        async void MadeAgain()
+        {
+            var g = game; var now = made;
+            if (g == null || now == null || now.Count == 0) return;
+            string Mark() => string.Join("|", now.Select(m => m.Have + m.Outdated));
+            var was = Mark();
+            await Task.Run(() => { foreach (var m in now) Maker.Look(m, g); });
+            if (was != Mark() && page == maker) MakerRows();
         }
 
         // Every line under the start page's title about these mods.

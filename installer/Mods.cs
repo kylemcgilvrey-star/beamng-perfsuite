@@ -47,7 +47,8 @@ namespace PerfSuite.Setup
             var known = Json.Sub(Json.File_(Db(g)), "mods") ?? new Dictionary<string, object>();
             var on = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in known) if (Json.Get(m.Value, "active") is bool b) on[m.Key] = b;
-            void Add(string path, bool folder)
+            var paths = new List<(string, bool)>();
+            Mod Read(string path, bool folder)
             {
                 var rel = path.Substring(root.Length + 1);
                 Mod m;
@@ -56,16 +57,17 @@ namespace PerfSuite.Setup
                 m.File = path; m.Rel = rel; m.Folder = folder; m.Key = KeyOf(rel);
                 m.Active = on.TryGetValue(m.Key, out var a) ? a : (bool?)null;
                 m.Suite = BeamMp.Mods.Any(n => m.Key.Is(n)) || Dlss5.IsMod(Path.GetFileName(path));
-                all.Add(m);
+                return m;
             }
             // What BeamMP gets from a server is its own business.
             foreach (var f in Directory.GetFiles(root, "*.zip", SearchOption.AllDirectories))
             {
                 var rel = f.Substring(root.Length + 1);
-                if (!rel.StartsWith("multiplayer\\", StringComparison.OrdinalIgnoreCase) && !rel.StartsWith("unpacked\\", StringComparison.OrdinalIgnoreCase)) Add(f, false);
+                if (!rel.StartsWith("multiplayer\\", StringComparison.OrdinalIgnoreCase) && !rel.StartsWith("unpacked\\", StringComparison.OrdinalIgnoreCase)) paths.Add((f, false));
             }
             var unpacked = Path.Combine(root, "unpacked");
-            if (Directory.Exists(unpacked)) foreach (var d in Directory.GetDirectories(unpacked)) Add(d, true);
+            if (Directory.Exists(unpacked)) foreach (var d in Directory.GetDirectories(unpacked)) paths.Add((d, true));
+            all.AddRange(paths.AsParallel().WithDegreeOfParallelism(4).Select(p => Read(p.Item1, p.Item2)));   // the first look opens every zip
             return all.OrderBy(m => m.Suite ? 0 : 1).ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ToList();
         }
 

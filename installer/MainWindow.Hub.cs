@@ -343,13 +343,50 @@ namespace PerfSuite.Setup
             {
                 if (list.Count == 0) modsText.Text = "Looking through your mods folder";
                 var g = game; var mine = ++asked;
-                try { var l = await Task.Run(() => Mods.List(g)); if (mine != asked) return; list = l; } catch (Exception e) { modsText.Text = "The mods folder can't be read: " + e.Message; return; }
+                try { var l = await Task.Run(() => { var all = Mods.List(g); all.AsParallel().ForAll(m => Pictured(m)); return all; }); if (mine != asked) return; list = l; } catch (Exception e) { modsText.Text = "The mods folder can't be read: " + e.Message; return; }
                 if (page != mods) return;
             }
             ModRows();
         }
 
-        void SearchMods(object o, TextChangedEventArgs e) { if (page == mods) ModRows(); }
+        // Once for each icon, not again for every letter in the search field.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], BitmapSource> icons = new System.Runtime.CompilerServices.ConditionalWeakTable<byte[], BitmapSource>();
+        static BitmapSource Pictured(Mod m)
+        {
+            if (m.Icon == null) return null;
+            try
+            {
+                return icons.GetValue(m.Icon, bytes =>
+                {
+                    var i = new BitmapImage();
+                    i.BeginInit(); i.CacheOption = BitmapCacheOption.OnLoad; i.DecodePixelHeight = 92; i.StreamSource = new MemoryStream(bytes); i.EndInit(); i.Freeze();
+                    return i;
+                });
+            }
+            catch (Exception) { m.Icon = null; return null; }
+        }
+
+        int typed;
+        async void SearchMods(object o, TextChangedEventArgs e)
+        {
+            var mine = ++typed;
+            if (!Program.Testing) await Task.Delay(120);
+            if (mine == typed && page == mods) ModRows();
+        }
+
+        // A few rows at once and the rest while the window stays usable.
+        int rowsFor;
+        async void Fill(List<Mod> shown, bool open, Action last)
+        {
+            var mine = ++rowsFor;
+            var server = game != null ? BeamMp.Server(game) : null;
+            for (int i = 0; i < shown.Count; i++)
+            {
+                if (i >= 20 && i % 10 == 0 && !Program.Testing) { await Dispatcher.Yield(DispatcherPriority.Background); if (mine != rowsFor) return; }
+                modRows.Children.Add(ModRow(shown[i], open, server));
+            }
+            last();
+        }
 
         void ModRows()
         {
@@ -393,28 +430,20 @@ namespace PerfSuite.Setup
             var some = modKind == "All" ? list : modKind == "Switched off" ? list.Where(m => m.Active == false) : list.Where(m => m.Kind == modKind && !m.Suite);
             if (modOrder != "Name") some = modOrder == "Newest" ? some.OrderByDescending(m => m.Changed) : some.OrderByDescending(m => m.Size);
             var shown = some.Where(m => find.Length == 0 || m.Title.Has(find) || m.Author.Has(find) || m.Kind.Has(find) || m.Rel.Has(find)).ToList();
-            foreach (var m in shown.Take(400)) modRows.Children.Add(ModRow(m, open));
+            Fill(shown.Take(400).ToList(), open, () =>
+            {
             if (shown.Count > 400) modRows.Children.Add(Text("And " + (shown.Count - 400) + " more. Search for them by name.", 13, (Brush)Resources["Muted"]));
             if (shown.Count == 0 && find.Length > 0) modRows.Children.Add(Text("Nothing found for \u201C" + find + "\u201D.", 13.5, (Brush)Resources["Muted"]));
+            });
         }
 
         static string Size(long b) => b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0") + " GB" : b >= 1 << 20 ? (b >> 20) + " MB" : Math.Max(1, b >> 10) + " KB";
 
-        FrameworkElement ModRow(Mod m, bool locked)
+        FrameworkElement ModRow(Mod m, bool locked, string server)
         {
             var box = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center, Background = (Brush)Resources["Raised"] };
-            try
-            {
-                if (m.Icon != null)
-                {
-                    var i = new BitmapImage();
-                    i.BeginInit(); i.CacheOption = BitmapCacheOption.OnLoad; i.DecodePixelHeight = 92; i.StreamSource = new MemoryStream(m.Icon); i.EndInit();
-                    box.Background = new ImageBrush(i) { Stretch = Stretch.UniformToFill };
-                }
-            }
-            catch (Exception) { m.Icon = null; }
+            if (Pictured(m) is BitmapSource icon) box.Background = new ImageBrush(icon) { Stretch = Stretch.UniformToFill };
             if (m.Icon == null) box.Child = new TextBlock { Text = m.Kind.Substring(0, 1), FontFamily = (FontFamily)Resources["Display"], FontSize = 20, Foreground = (Brush)Resources["Muted"], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var server = game != null ? BeamMp.Server(game) : null;
             var shared = server != null && !m.Folder && !m.Suite && Mods.Shared(game, m);
             var note = string.Join("  \u00B7  ", new[] { m.Suite ? "Part of the suite" : m.Kind, m.Author, m.Version, m.Folder ? "Unpacked" : Size(m.Size), shared ? "On your server" : "", m.Active == null ? "New: the game switches it on at the next start" : "" }.Where(x => x.Length > 0));
             var act = new List<UIElement>();
