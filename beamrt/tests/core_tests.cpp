@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
         SpeedGovernor g;
         for (int i = 0; i < 60; ++i) g.tick(6, 8, 0.016);
         CHECK(g.step == 0);
-        for (int i = 0; i < 140; ++i) g.tick(14, 8, 0.016);
+        for (int i = 0; i < 140; ++i) g.tick(10, 8, 0.016);
         CHECK(g.step == 1);
         for (int i = 0; i < 1000; ++i) g.tick(7, 8, 0.016);
         CHECK(g.step == 1);
@@ -198,12 +198,23 @@ int main(int argc, char** argv) {
         CHECK(g.step == 1);
         for (int i = 0; i < 400; ++i) g.tick(3, 8, 0.016);
         CHECK(g.step == 0);
-        for (int i = 0; i < 140; ++i) g.tick(14, 8, 0.016);
+        for (int i = 0; i < 180; ++i) g.tick(10, 8, 0.016);
         CHECK(g.step == 1 && g.wait == 40);
         Preset p;
         g.step = 3; g.ease(p);
         CHECK(p.gi_dark_rays == 1 && p.gi_scale == 2 && p.reflections && p.reflection_scale == 1);
         CHECK(g.tick(14, 0, 0.016) && g.step == 0);
+    }
+    {   // Far over the limit it goes down at once, and under 60 pictures a second the limit is lower.
+        SpeedGovernor g;
+        for (int i = 0; i < 260; ++i) g.tick(20, 7, 0.016, 12);
+        CHECK(g.step == 4);
+        SpeedGovernor fast, slow;
+        for (int i = 0; i < 300; ++i) { fast.tick(6, 7, 0.016, 12); slow.tick(6, 7, 0.022, 22); }
+        CHECK(fast.step == 0 && slow.step > 0);
+        SpeedGovernor none;
+        for (int i = 0; i < 300; ++i) none.tick(20, 0, 0.022, 40);
+        CHECK(none.step == 0);
     }
     {
         SpeedGovernor g;
@@ -233,6 +244,13 @@ int main(int argc, char** argv) {
         CHECK(four.load("{\"version\":4,\"name\":\"Quality\",\"giRange\":200,\"sunShadowRange\":120,\"cacheRange\":400,\"giBounces\":1,\"rayBudgetMs\":0}"));
         four.update_from(Preset{});
         CHECK(four.gi_range == 300 && four.cache_range == 600 && four.sun_shadow_range == 120 && four.gi_bounces == 1 && four.ray_budget_ms == 0);   // 120, 1 and 0 were the user's own
+        Preset five;
+        CHECK(five.load("{\"version\":5,\"name\":\"Quality\",\"cacheRefresh\":2,\"rayBudgetMs\":10,\"giDarkRays\":6}"));
+        five.update_from(Preset{});
+        CHECK(five.cache_refresh == 3 && five.ray_budget_ms == 7 && five.gi_dark_rays == 6);
+        CHECK(five.load("{\"version\":5,\"name\":\"Quality\",\"cacheRefresh\":1,\"rayBudgetMs\":8}"));
+        five.update_from(Preset{});
+        CHECK(five.cache_refresh == 1 && five.ray_budget_ms == 8);
     }
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

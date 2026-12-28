@@ -7,7 +7,7 @@ local function S() return extensions.pfs_status end
 local REQUEST, RESULT = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
 local MAX_AGE = 20   -- seconds: an older request is left over from another session
 
-local last, readIn, waiting = nil, 0, nil
+local last, readIn, waiting, quiet = nil, 0, nil, 99
 local driving = nil
 M.commands = {}
 local cmd = M.commands
@@ -206,12 +206,12 @@ function M.tick(dt)
     end
   end
   sample(dt)
-  readIn = readIn - dt
+  readIn, quiet = readIn - dt, quiet + dt
   if readIn > 0 then return end
-  readIn = 0.1
+  readIn = quiet < 60 and 0.1 or 0.5   -- often only while the tool is in use
   local r = C().readJson(REQUEST)
   if not r or type(r.seq) ~= 'string' or r.seq == last then return end
-  last = r.seq
+  last, quiet, readIn = r.seq, 0, 0.1
   if math.abs(os.time() - (tonumber(r.at) or 0)) <= MAX_AGE then handle(r) end
 end
 function M.onExit() if driving then release() end end

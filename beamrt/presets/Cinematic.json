@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "name": "Cinematic",
   "enabled": true,
   "rayReconstruction": true,
@@ -27,7 +27,7 @@
   "worldRoughness": 0.65,
   "wetness": 0,
   "meshStep": 2,
-  "cacheRefresh": 1,
+  "cacheRefresh": 2,
   "cacheRange": 1000,
   "rayBudgetMs": 0,
   "vramBudgetMB": 10240

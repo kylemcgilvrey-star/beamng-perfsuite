@@ -77,6 +77,7 @@ private:
     void flush(ID3D12GraphicsCommandList* l);
     void run(ID3D12GraphicsCommandList* l, int pso, uint32_t x, uint32_t y, uint32_t a = 0, uint32_t b = 0);
     void write_descriptors(const FrameInputs& in);
+    bool vehicle_due(uint32_t i, uint32_t fresh) const;
     void build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh);
     void stamp(ID3D12GraphicsCommandList* l, int which);
     uint32_t assign_vehicles(const FrameInputs& in, FrameConstants& c);

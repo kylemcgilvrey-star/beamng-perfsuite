@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.8
+
+- Interiors keep their detail. Ray Reconstruction turned the pattern of seats, stitching and switches into flat colour. On car surfaces without clear coat, the traced light is now put under the game's own picture of the surface, so its texture stays as sharp as the game draws it. In the self-test 96% of a fine cloth pattern is left (part 17). Cabins are also less dark, 70% of the game's brightness instead of 50%, and round trim no longer shows facets when the game gives no normals.
+- Faster. Light on open ground is traced for every second pixel in turns up to about 65 m (beyond that every pixel, or far contact shadows would fade), places in shade under an open sky get one ray instead of four, and rays inside a car are halved once a pixel has some history. The table of remembered surroundings is updated in parts, one per frame, where all of it at once was a hitch. In a software renderer the ray work took 56% less time inside a car and about the same in a sunny street; that says nothing exact about an RTX card.
+- The time limit for the rays reacts sooner, and is lower while the game runs below 60 fps.
+- The Lua part no longer does its reading, lamp search and questions to cars in the same frame. A car gets its script once instead of four times a second.
+- Once a minute the log has a line with the frame rate, the longest frame, the number of stutters and the cost of the rays.
+- Tested automatically only.
+
+## 0.4.7
+
+- A clean picture from the driver's seat. Inside a car nearly all light comes through a few windows, so most rays found nothing and the dashboard was covered in grain that smeared as it moved. While the camera is in the car, each pixel now also uses the light it gathered over up to 12 frames, dark parts of the cabin get more rays, and the cabin is remembered in 5 cm pieces instead of 12 cm.
+- Only frames of the same pixel are combined, nothing is blurred across the picture. Ray Reconstruction is still the only denoiser.
+- Trim close to the camera no longer gets the clear coat meant for the paint outside.
+- In a new test scene (part 17, a closed cabin with a sunlit world outside) the grain of a single frame went from 0.243 to 0.057. It costs more rays inside cars and about 25 MB of video memory; how much speed on an RTX card hasn't been measured. Tested automatically only.
+
 ## 0.4.6
 
 - Brightness holds still while driving. After every stutter of more than half a second, and whenever the game restarted its picture, BeamRT forgot the sky and the scenery seen so far: places in shade flashed 36% brighter for a frame and settled at another brightness (measured in the self-test, part 16; now under 1%). They are kept now, except for a new map or a jump in the time of day.

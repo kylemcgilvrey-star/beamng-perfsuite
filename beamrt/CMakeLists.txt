@@ -23,7 +23,10 @@ add_custom_command(OUTPUT ${GEN}/shaders_generated.h
 add_custom_command(OUTPUT ${GEN}/scene_generated.h
     COMMAND ${DXC} -nologo -T cs_6_0 -E main -HV 2021 -O3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/selftest/scene.hlsl -Fh ${GEN}/scene_generated.h -Vn kScene
     DEPENDS tools/selftest/scene.hlsl VERBATIM)
-add_custom_target(shaders DEPENDS ${GEN}/shaders_generated.h ${GEN}/scene_generated.h)
+add_custom_command(OUTPUT ${GEN}/blur_generated.h
+    COMMAND ${DXC} -nologo -T cs_6_0 -E blur -HV 2021 -O3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/selftest/scene.hlsl -Fh ${GEN}/blur_generated.h -Vn kBlur
+    DEPENDS tools/selftest/scene.hlsl VERBATIM)
+add_custom_target(shaders DEPENDS ${GEN}/shaders_generated.h ${GEN}/scene_generated.h ${GEN}/blur_generated.h)
 
 add_library(minhook STATIC ${BRT_DEPS}/minhook/src/buffer.c ${BRT_DEPS}/minhook/src/hook.c ${BRT_DEPS}/minhook/src/trampoline.c ${BRT_DEPS}/minhook/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC ${BRT_DEPS}/minhook/include)

@@ -26,8 +26,9 @@ void insert(uint2 block : SV_DispatchThreadID) {
         float level = clamp(floor(log2(max(dist / 18, 1))), 0, 4);
         cell = 0.25 * exp2(level); at = rel + F.cam_pos.xyz; nn = n; base = 0; count = BRT_WORLD_SLOTS; salt = uint(level);
     } else {
-        cell = 0.12; at = to_vehicle(mask - 1, rel); nn = veh_dir_in(mask - 1, n);
-        base = BRT_WORLD_SLOTS + (mask - 1) * BRT_VEHICLE_SLOTS; count = BRT_VEHICLE_SLOTS; salt = 7 + mask;
+        bool close = mask == 1 && in_cabin(rel) && dist < 2.5;   // 12 cm pieces stick out over every edge of a dashboard
+        cell = close ? 0.05 : 0.12; at = to_vehicle(mask - 1, rel); nn = veh_dir_in(mask - 1, n);
+        base = BRT_WORLD_SLOTS + (mask - 1) * BRT_VEHICLE_SLOTS; count = BRT_VEHICLE_SLOTS; salt = (close ? 40 : 7) + mask;
     }
     // The two sides of a thin wall must not share a disc.
     float3 m = abs(nn);
@@ -78,7 +79,7 @@ void insert(uint2 block : SV_DispatchThreadID) {
 // Drops what is no longer there and writes the boxes for the acceleration structures. P.a: vehicles whose slots start over.
 [numthreads(64, 1, 1)]
 void maintain(uint slot : SV_DispatchThreadID) {
-    slot += P.b;   // between world rebuilds only the vehicles' part
+    slot += P.b;   // a part of the scenery or one vehicle per dispatch
     if (slot >= BRT_SLOTS) return;
     UBUF(uint, BRT_B_KEYS); UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT); UBUF(float, BRT_B_AABB);
     SRV2(float, BRT_T_LINEAR);
@@ -95,7 +96,7 @@ void maintain(uint slot : SV_DispatchThreadID) {
         float r = unpack_rgbr(l.rgb_radius).w;
         float3 rel = veh ? F.veh_pos[veh - 1].xyz - F.cam_pos.xyz + veh_dir_out(veh - 1, pos) : pos - F.cam_pos.xyz;
         bool gone = flag(BRT_F_RESET) || l.stamp == 0 || length(rel) > F.strength.w * 1.25;
-        if (veh) gone = gone || (P.a >> (veh - 1) & 1) || F.size.z + 1 - l.stamp > 600;
+        if (veh) gone = gone || (P.a >> (veh - 1) & 1) || (F.size.z + 1 - l.stamp > 600 && !(veh == 1 && flag(BRT_F_INSIDE)));   // from inside, the roof and the outside are only remembered
         // Pieces up to 6 m across, taken from far away, stick out of rough ground once the camera is near. Finer ones are there by then.
         gone = gone || (!veh && r > 0.2 && length(rel) < 6 * (r / 0.1875));
         float3 q = to_screen(rel);
@@ -106,6 +107,9 @@ void maintain(uint slot : SV_DispatchThreadID) {
             float3 wn = veh ? veh_dir_out(veh - 1, n) : n;
             gone = seen > q.z + 2 * r + 0.03 * q.z && dot(wn, -normalize(rel)) > 0.15;
         }
+        // The coarse pieces make room where the camera sees the place from inside: fine ones follow.
+        if (veh == 1 && r > 0.05 && in_cabin(rel) && length(rel) < 2.3 && q.z > 0.05 && all(q.xy > 0) && all(q.xy < 1))
+            gone = gone || abs(t_BRT_T_LINEAR.Load(int3(q.xy * F.size.xy, 0)) - q.z) < 0.04 + r * 0.5;
         if (gone) { b_BRT_B_KEYS[slot] = 0; b_BRT_B_LIGHT[slot].stamp = 0; }
         else { float3 e = r * sqrt(saturate(1 - n * n)) + 0.004; lo = pos - e; hi = pos + e; }
     }

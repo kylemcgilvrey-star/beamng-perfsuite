@@ -1,14 +1,15 @@
 name: Engine Lab
-# Builds and tests the app. Nothing is published: the installer is a download of the run.
+# Builds and tests the app. On main, a higher version in enginelab/package.json goes out to every hub (tools/publish_app.py).
 on:
   pull_request:
-    paths: ['enginelab/**', 'tests/enginelab*', '.github/workflows/enginelab.yml']
+    paths: ['enginelab/**', 'tests/enginelab*', 'tools/publish_app.py', '.github/workflows/enginelab.yml']
   push:
     branches: [main]
-    paths: ['enginelab/**', 'tests/enginelab*', '.github/workflows/enginelab.yml']
+    paths: ['enginelab/**', 'tests/enginelab*', 'tools/publish_app.py', '.github/workflows/enginelab.yml']
   workflow_dispatch:
+  workflow_call:   # from a test build (build.yml)
 permissions:
-  contents: read
+  contents: write
 concurrency: { group: 'enginelab-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   scripts: # what the mods run in the game, against a stand-in for it
@@ -37,6 +38,21 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.63.0
           node test/app.e2e.mjs
         env: { ENGINE_LAB_EXE: '${{ github.workspace }}\enginelab\dist\win-unpacked\Engine Lab.exe', ENGINE_LAB_SHOT: '${{ github.workspace }}\enginelab\dist\window.jpg' }
+      - name: Install it as the hub does
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/EngineLab-Setup-*.exe)[0].FullName
+          $p = Start-Process $setup /S -PassThru -Wait
+          if ($p.ExitCode) { throw "The installer stopped with $($p.ExitCode)" }
+          $k = Get-ChildItem HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall | Get-ItemProperty | Where-Object DisplayName -like 'Engine Lab*'
+          $k | Format-List DisplayName, DisplayVersion, DisplayIcon
+          $exe = $k.DisplayIcon -replace ',-?\d+$' -replace '"'
+          if ($k.DisplayName -notin 'Engine Lab', "Engine Lab $($k.DisplayVersion)" -or $exe -notlike '*.exe' -or !(Test-Path $exe)) { throw "The hub wouldn't find it" }
+      - name: ${{ github.event_name == 'push' && 'Publish a higher version' || 'What would be published' }}
+        shell: pwsh
+        working-directory: .
+        run: python tools/publish_app.py enginelab --setup (Get-ChildItem enginelab/dist/EngineLab-Setup-*.exe)[0].FullName --picture enginelab/dist/window.jpg ${{ github.event_name != 'push' && '--dry-run' || '' }}
+        env: { GH_TOKEN: '${{ github.token }}', PYTHONIOENCODING: utf-8 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

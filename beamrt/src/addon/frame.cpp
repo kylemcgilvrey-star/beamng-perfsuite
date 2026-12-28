@@ -448,7 +448,8 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     governor_.budget_mb = budget > 0 ? std::min(limit, budget) : limit;
     if (governor_.tick(used, dt)) warn("video memory %.0f of %.0f MB: GI quality step is now %d (0 is full)", used, governor_.budget_mb, governor_.step);
     const auto t = renderer_.times(hz_);
-    if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt)) info("rays take %.1f of %.1f ms: GI savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);
+    note_times(now, since, t);
+    if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt, since < 0.2 ? since * 1000 : 0)) info("rays take %.1f of %.1f ms: GI savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);
     std::lock_guard<std::mutex> lock(m_);
     status_.width = in.width; status_.height = in.height; status_.out_width = c.out_width; status_.out_height = c.out_height;
     status_.hdr = in.hdr; status_.inverted = inverted; status_.near_z = near_z;
@@ -462,6 +463,17 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     if (warm_ < 2) { ++warm_; if (!view) out = nullptr; }   // nothing is known in the first picture, and it would be far too bright
     output_ = out;
     return out;
+}
+
+// One line a minute with what a report about stutter or a low frame rate needs.
+void Frame::note_times(double now, double since, const Renderer::Times& t) {
+    auto& m = minute_;
+    if (since < 1) { ++m.n; m.sum += since; m.worst = std::max(m.worst, since); if (m.sum > 0 && since > 2.5 * m.sum / m.n && since > 0.025) ++m.hitches; }
+    m.rays += t.rt; m.worst_rays = std::max(m.worst_rays, t.rt); m.rr += t.denoise;
+    if (m.at <= 0) m.at = now;
+    if (now - m.at < 60 || !m.n) return;
+    info("the last minute: %.0f fps, longest picture %.0f ms, %d stutter(s); rays %.1f ms (longest %.1f), Ray Reconstruction %.1f ms, savings step %d", m.n / m.sum, m.worst * 1000, m.hitches, m.rays / m.n, m.worst_rays, m.rr / m.n, speed_.step);
+    m = {}; m.at = now;
 }
 
 // A packet that isn't here yet is worth a moment. After that the camera goes on as it moved, instead of a frame without ray tracing.

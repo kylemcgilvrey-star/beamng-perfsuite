@@ -7,6 +7,14 @@ The hub's page **From the maker** shows the mods of the GitHub account `kylemcgi
 The karts live in this repository, under `karts/`. `python tools/publish_kart.py add kyle_gokart.zip 11.0 --notes "- What changed"` puts
 a new version in. Commit it; it goes out to everyone once it is on `main`. Mods with a repository of their own work as below.
 
+Each car in the mod's `vehicles/` folder has a card of its own, with the name and text of its `info.json`.
+
+## Engine Lab
+
+The app lives under `enginelab/`. Raise `version` in its `package.json`, say what's new in `enginelab/hub.json`, and once that is on `main`
+the *Engine Lab* workflow builds, installs and tries it, then publishes it under the release `apps`. The hub's card says Install, Update or
+Open. Nobody's Engine Lab is updated without a click.
+
 ## A new mod
 
 1. Make a **public** repository. Either start its name with `beamng-` (like `beamng-trail-truck`), or give it any name and add the

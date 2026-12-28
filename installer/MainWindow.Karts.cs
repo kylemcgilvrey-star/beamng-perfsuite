@@ -73,6 +73,21 @@ namespace PerfSuite.Setup
             return MakerCard(k.Name, k.About, state, image, older ? "Update" : fresher.Contains(n.Mark) ? "New" : null, act, n.Notes ? new List<Release> { new Release { Title = "Version " + k.Version, Date = k.Date, Notes = k.Notes } } : null);
         }
 
+        // Another car in the same mod: its own card, and the same button.
+        FrameworkElement CarCard(KartNow n, Car c)
+        {
+            var k = n.Kart;
+            var act = new List<UIElement>();
+            if (Installed && n.Mine == null)
+            {
+                var b = Small("Install", () => GetKart(k), "Comes with " + k.Name + ", " + k.File.Name + ", " + Size(k.File.Size));
+                b.IsEnabled = !Game.Running || Program.Testing;
+                act.Add(b);
+            }
+            pictures.TryGetValue(Picture(k, c.Id), out var image);
+            return MakerCard(c.Name, c.About, "In the same mod as " + k.Name + (n.Mine != null ? ". Installed" : ""), image, null, act, null);
+        }
+
         async void GetKart(Kart k)
         {
             if (quiet != null || !await Job("Installing " + k.Name, c => Karts.Install(game, k, this, c))) return;

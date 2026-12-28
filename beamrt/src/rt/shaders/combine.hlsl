@@ -27,6 +27,23 @@ int2 choose(uint2 p, uint scale, uint salt, float dist, float3 n, float rough, i
     return best;
 }
 
+// In the open every second pixel is traced, in turns. The others take the light of a neighbour on the same surface, again one of them and no average.
+float3 neighbour(int2 p, float dist, float3 n, inout uint seed) {
+    SRV2(float4, BRT_T_GI); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL);
+    float3 best = game_ambient(n); float total = 0;
+    for (int i = 0; i < 4; ++i) {
+        int2 q = p + (i < 2 ? int2(i * 2 - 1, 0) : int2(0, i * 2 - 5));
+        if (any(q < 0) || any(q >= int2(F.size.xy))) continue;
+        float4 g = t_BRT_T_GI.Load(int3(q, 0));
+        if (g.w < 0) continue;
+        float w = pow(saturate(dot(n, t_BRT_T_NORMAL.Load(int3(q, 0)).xyz)), 16) * exp(-abs(t_BRT_T_LINEAR.Load(int3(q, 0)) - dist) / (0.05 * dist + 0.02));
+        if (w < 1e-3) continue;
+        total += w;
+        if (rnd(seed) * total < w) best = g.rgb;
+    }
+    return best;
+}
+
 [numthreads(8, 8, 1)]
 void main(uint2 p : SV_DispatchThreadID) {
     if (any(p >= F.size.xy)) return;
@@ -43,8 +60,12 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 added = 0, removed = 0, budget = c.rgb;
     float3 ambient = diff * game_ambient(n), gi = game_ambient(n); float hit = SKY_DISTANCE;
     if (flag(BRT_F_GI)) {
-        gi = t_BRT_T_GI.Load(int3(choose(p, F.trace.y, 4, w, n, nr.w, seed), 0)).rgb;
+        float4 got = t_BRT_T_GI.Load(int3(choose(p, F.trace.y, 4, w, n, nr.w, seed), 0));
+        gi = got.w < 0 ? neighbour(p, w, n, seed) : got.rgb;
         gi = lerp(game_ambient(n), gi, traced_share(w));
+        // The game's cabin is already darker than the open, and of the surfaces behind the camera hardly anything is known: they
+        // count as nearly black. With the traced light alone it all sank into the dark, and its surfaces with it.
+        if (in_cabin(view_ray(pixel_uv(p)) * w)) gi = lerp(gi, game_ambient(n), 0.4);
         // The game's flat ambient light goes, traced light comes. Out in the open the two cancel; under a car or in a
         // garage the traced one is darker or coloured. This is also the ambient occlusion, so there is no second one.
         float3 out_ = min(ambient * F.strength.y, 0.85 * budget);

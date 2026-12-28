@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "name": "Quality",
   "enabled": true,
   "rayReconstruction": true,
@@ -27,8 +27,8 @@
   "worldRoughness": 0.65,
   "wetness": 0,
   "meshStep": 3,
-  "cacheRefresh": 2,
+  "cacheRefresh": 3,
   "cacheRange": 600,
-  "rayBudgetMs": 10,
+  "rayBudgetMs": 7,
   "vramBudgetMB": 10240
 }

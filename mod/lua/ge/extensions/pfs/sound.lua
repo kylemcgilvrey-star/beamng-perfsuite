@@ -5,7 +5,13 @@ local C = function() return extensions.pfs_core end
 local INFO = '/art/sound/pfs/sound.json'
 
 -- The sounds in the mod, nil without it
+local known, askedAt
 function M.installed()
+  if known and os.clock() - askedAt < 2 then return known end   -- the menu asks in every frame
+  known, askedAt = M.look(), os.clock()
+  return known
+end
+function M.look()
   local t = C().readJson(INFO)
   if t and type(t.sounds) == 'table' and #t.sounds > 0 then return t.sounds end
 end
@@ -25,7 +31,7 @@ function M.give(model, on)
 end
 
 local function push()
-  if not M.installed() then return end
+  if not M.look() then return end
   local s = C().get('sound')
   -- Only cars whose sound is from the mod know this name.
   be:queueAllObjectLua(string.format("local s = rawget(_G, 'pfsSound') if s then s.set({ enabled = %s, match = %s, every = %s, cars = %q, pick = %d, volume = %.3f, pops = %.3f, bangs = %.3f, diesel = %s }) end",

@@ -128,7 +128,7 @@ struct Game {
     ScenePacket packet;
     float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
     float sign = 1;
-    bool night = false, mountain = false, plants = false, rough = false, glow = false, still = false;
+    bool night = false, mountain = false, plants = false, rough = false, glow = false, cabin = false, cloth = false, still = false;
     int wheels = 0;
     float zoom = 1;   // above 1: as many pixels per degree as on a real screen
     Vehicle open;   // with a size: a car whose box isn't one of the drawn ones, open between its wheels
@@ -188,7 +188,7 @@ struct Game {
         c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, still ? 0.f : float(frame), 0};
         c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
         c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
-        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : rough ? 3.f : glow ? 4.f : 0.f};
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, mountain ? 1.f : plants ? 2.f : rough ? 3.f : cabin ? (cloth ? 6.f : 5.f) : glow ? 4.f : 0.f};
         std::copy(boxes.begin(), boxes.end(), c.box);
         std::memcpy(cb_map, &c, sizeof(c));
         list->SetDescriptorHeaps(1, &heap);
@@ -231,6 +231,7 @@ struct Game {
 // Averages `n` frames of a slot, which stands in for a perfect denoiser. The self-test has no NVIDIA files.
 [[maybe_unused]] static Image average(Game& g, Renderer& r, const Preset& p, int slot, int n, int view = 0) {
     Image sum;
+    std::vector<float> seen;   // GI pixels that weren't their turn have w below zero and don't count
     for (int i = 0; i < n; ++i) {
         g.draw();
         FrameInputs in = g.inputs();
@@ -239,9 +240,10 @@ struct Game {
         if (!r.record(list, in, p, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
         const Image a = read(r.texture(slot));
         g.next();
-        if (sum.px.empty()) sum = a; else for (size_t k = 0; k < a.px.size(); ++k) sum.px[k] += a.px[k];
+        if (sum.px.empty()) { sum = a; std::fill(sum.px.begin(), sum.px.end(), 0.f); seen.assign(a.px.size() / 4, 0.f); }
+        for (size_t k = 0; k < seen.size(); ++k) if (slot != BRT_T_GI || a.px[k * 4 + 3] >= 0) { ++seen[k]; for (size_t c = 0; c < 4; ++c) sum.px[k * 4 + c] += a.px[k * 4 + c]; }
     }
-    for (float& v : sum.px) v /= float(n);
+    for (size_t k = 0; k < sum.px.size(); ++k) sum.px[k] /= std::max(seen[k / 4], 1.f);
     return sum;
 }
 [[maybe_unused]] static f4 mean(const Image& i, float x0, float y0, float x1, float y1) {

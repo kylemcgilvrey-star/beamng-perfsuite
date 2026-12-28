@@ -26,6 +26,7 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"},
     {DXGI_FORMAT_R8_UNORM, L"BeamRT foliage"},
+    {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT cabin light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT cabin light"},
 };
 constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};
 
@@ -403,6 +404,9 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
     return clear;
 }
 
+// The player's car every frame. The others move with their transform, and new pieces of them can wait three frames.
+bool Renderer::vehicle_due(uint32_t i, uint32_t fresh) const { return constants_.veh_half[i].w > 0 && (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0); }
+
 void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
     const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
@@ -436,8 +440,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
         auto& d = inst[2 + i];
         d.InstanceID = BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS;
         if (c.veh_half[i].w == 0) continue;   // no structure: never hit
-        // The player's car every frame. The others move with their transform, and new pieces of them can wait three frames.
-        if (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0) {
+        if (vehicle_due(i, fresh)) {
             const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
             as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
             veh_built_[i] = true;
@@ -467,11 +470,15 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!make_targets(in, p.mesh_step, error)) return nullptr;
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;
     std::swap(tex_[BRT_T_LIGHT_NEW], tex_[BRT_T_LIGHT_OLD]);
+    std::swap(tex_[BRT_T_KEEP_NEW], tex_[BRT_T_KEEP_OLD]);
     if (in.reset || in.forget || first_) light_scale_ = 0;
 
     FrameConstants& c = constants_;
     c = {};
-    const bool world = !world_built_ || in.forget || frame_ % uint64_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)) == 0;
+    // The world's table is large. One part of it is gone through per frame, and with the last part its structure is built anew:
+    // all of it at once made every such frame longer than its neighbours.
+    const uint32_t parts = uint32_t(p.cache_refresh * (gi_step >= 3 ? 2 : 1)), part_ = uint32_t(frame_ % parts);
+    const bool whole = !world_built_ || in.forget || first_, world = whole || part_ + 1 == parts;
     const bool judging = in.judge != NormalCode::none;
     const bool normals = in.normal && !judging && in.normal_code != NormalCode::none;
     c.size = {in.width, in.height, uint32_t(frame_),
@@ -495,6 +502,10 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
     c.buffers = {normals ? uint32_t(in.normal_code) : 0, in.albedo ? 1u : 0u, in.material ? uint32_t(in.roughness_channel) : 0, in.material ? uint32_t(in.metal_channel) : 0};
     const uint32_t clear = assign_vehicles(in, c);
+    if (c.veh_half[0].w > 0) {
+        const float3 d = in.cam.pos - float3{c.veh_pos[0].x, c.veh_pos[0].y, c.veh_pos[0].z}, x{c.veh_x[0].x, c.veh_x[0].y, c.veh_x[0].z}, y{c.veh_y[0].x, c.veh_y[0].y, c.veh_y[0].z};
+        if (std::fabs(dot(d, x)) < c.veh_half[0].x && std::fabs(dot(d, y)) < c.veh_half[0].y && std::fabs(dot(d, cross(x, y))) < c.veh_half[0].z) c.size.w |= BRT_F_INSIDE;
+    }
     c.counts.y = uint32_t(in.scene ? in.scene->lights : 0);
     c.counts.z = uint32_t(p.shadow_scope);
     c.counts.w = uint32_t(in.debug_view);
@@ -533,8 +544,13 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!first_ && !in.forget) run(l, kCacheInsert, (in.width / 4 + 7) / 8, (in.height / 4 + 7) / 8);
     uav({BRT_T_SKY, BRT_B_KEYS, BRT_B_GEOM, BRT_B_LIGHT, BRT_B_AABB});
     run(l, kSkyAverage, 1, 1);
-    if (world || in.forget || first_) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
-    else run(l, kCacheMaintain, (BRT_SLOTS - BRT_WORLD_SLOTS + 63) / 64, 1, clear, BRT_WORLD_SLOTS);
+    if (whole) run(l, kCacheMaintain, (BRT_SLOTS + 63) / 64, 1, clear);
+    else {
+        // These write to separate places, so they need no barrier in between.
+        const uint32_t share = (BRT_WORLD_SLOTS / parts + 63) & ~63u, from = share * part_;
+        run(l, kCacheMaintain, std::min(share, BRT_WORLD_SLOTS - from + 63) / 64, 1, clear, from);
+        for (uint32_t i = 0; i < BRT_VEHICLES; ++i) if (vehicle_due(i, clear) || clear >> i & 1) run(l, kCacheMaintain, BRT_VEHICLE_SLOTS / 64, 1, clear, BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS);
+    }
     build(l, world, clear);
     world_built_ = true;
 
@@ -544,6 +560,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     srv({BRT_T_SHADOW});
     if (p.reflections) run(l, kTraceReflections, part(in.width, c.trace.x), part(in.height, c.trace.x));
     if (p.gi) {
+        srv({BRT_T_KEEP_OLD}); uav({BRT_T_KEEP_NEW});
         run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
         srv({BRT_T_GI}); uav({BRT_T_LIGHT_NEW});
         run(l, kTraceRemember, part(in.width, gi_scale), part(in.height, gi_scale));

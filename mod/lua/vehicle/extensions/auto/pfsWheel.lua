@@ -143,10 +143,18 @@ local function push(dt)
   hydros.setExternalForce(coef > 1 and share * MOST * math.min(1, BOTH / math.max(sum, 1e-6)) * set.limit * FULL / coef or 0)
 end
 
-function M.onPhysicsStep(dt) if pushing and not failed then guard(push, dt) end end
-function M.updateGFX(dt) if not failed and dt > 0 and playerInfo then if playerInfo.anyPlayerSeated then guard(frame, dt) elseif next(kept) or pushing then guard(letGo) end end end
+-- The settings, once somebody sits in the car. Traffic never needs them.
+local known = false
+local function read() known = true guard(function() local t = jsonReadFile(SETTINGS) take(type(t) == 'table' and t.wheel or {}) end) end
 
-function M.set(t) guard(take, t) end
+function M.onPhysicsStep(dt) if pushing and not failed then guard(push, dt) end end
+function M.updateGFX(dt) if not failed and dt > 0 and playerInfo then if playerInfo.anyPlayerSeated then if not known then read() end guard(frame, dt) elseif next(kept) or pushing then guard(letGo) end end end
+
+function M.set(t)
+  if not known and not (playerInfo and playerInfo.anyPlayerSeated) then return end   -- it reads them itself once somebody gets in
+  if not known then read() end
+  guard(take, t)
+end
 
 -- The game's own settings while a slider moves. They are saved, and sent by the game itself, once it is let go.
 local function try(t)
@@ -174,7 +182,6 @@ function M.onReset() loads = {} quiet() end
 
 function M.onExtensionLoaded()
   rawset(_G, 'pfsWheel', M)
-  guard(function() local t = jsonReadFile(SETTINGS) take(type(t) == 'table' and t.wheel or {}) end)
 end
 
 return M

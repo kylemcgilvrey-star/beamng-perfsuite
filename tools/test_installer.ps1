@@ -385,6 +385,28 @@ Invoke-Setup update $at
 Invoke-Setup mods $at
 Test-That ($text -match 'my_kart  Vehicle  My kart  2\.1') 'an older one never replaces a newer one'
 
+# The hub's apps: a small program that puts itself where Windows lists programs, as Engine Lab's installer does
+function Set-App($version, $hash) {
+    $name = "test_app-$version-setup.exe"
+    Set-File "$root\app.cs" "class P { static int Main(string[] a) { if (a.Length != 1 || a[0] != `"/S`") return 3; var me = @`"$root\Test App.exe`"; System.IO.File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location, me, true); using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\PerfSuiteTestApp`")) { k.SetValue(`"DisplayName`", `"Test App $version`"); k.SetValue(`"DisplayVersion`", `"$version`"); k.SetValue(`"DisplayIcon`", me + `",0`"); } return 0; } }"
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$feed\$name" "$root\app.cs" | Out-Host
+    $f = Get-Item "$feed\$name"; if (-not $hash) { $hash = (Get-FileHash $f).Hash.ToLower() }
+    Set-File "$feed\apps.json" (ConvertTo-Json -Depth 5 @{ tag_name = 'apps'; prerelease = $true; assets = @(@{ name = $name; size = $f.Length; browser_download_url = "https://github.com/kylemcgilvrey-star/beamng-perfsuite/releases/download/apps/$name"; digest = "sha256:$hash" })
+        body = "Apps`n<!-- apps:[{`"id`":`"test_app`",`"name`":`"Test App`",`"about`":`"-`",`"version`":`"$version`",`"file`":`"$name`",`"notes`":`"- New`"}]-->" })
+}
+$listed = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PerfSuiteTestApp'
+try {
+    Set-App '1.0.0' ('0' * 64)
+    Invoke-Setup get (@('app:test_app') + $at) 1
+    Test-That ($text -match 'checksum' -and -not (Test-Path $listed)) 'an app with the wrong checksum is never started'
+    Set-App '1.0.0'
+    Invoke-Setup get (@('app:test_app') + $at)
+    Test-That ($text -match 'Installed Test App 1\.0\.0' -and (Test-Path "$root\Test App.exe")) 'an app is installed without questions'
+    Set-App '1.1.0'
+    Invoke-Setup get (@('app:test_app') + $at)
+    Test-That ($text -match 'Installed Test App 1\.1\.0' -and (Get-ItemProperty $listed).DisplayVersion -eq '1.1.0') 'and updated in its place'
+} finally { Remove-Item $listed -Recurse -ErrorAction SilentlyContinue }
+
 Set-File "$u\settings\perfsuite\split_report.json" '{"works":false,"text":"Suite x\nState: y"}'
 Invoke-Setup split-report $at
 Test-That ($text -match 'State: y') "the game's split screen report is found"
@@ -461,6 +483,23 @@ Start-Sleep 2
 Invoke-Setup uninstall $at
 $diff = Compare-Object $before (Get-Tree $g)
 Test-That (-not $diff) "uninstall removes the updater and what the hub made too: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+
+# ---- the real thing: what is on GitHub now, downloaded and installed as on a player's PC
+$g = New-Game live; $u = "$g\user\current"
+$online = $null; try { $online = (Invoke-RestMethod https://api.github.com/repos/kylemcgilvrey-star/beamng-perfsuite/releases -Headers $(if ($env:GH_TOKEN) { @{ Authorization = "Bearer $env:GH_TOKEN" } } else { @{} })) } catch { "GitHub didn't answer: $_" }
+foreach ($kind in 'karts', 'apps') {
+    $r = $online | Where-Object tag_name -eq $kind
+    if (-not $r -or $r.body -notmatch "(?s)<!--\s*${kind}:(.*?)-->") { "Nothing online under $kind"; continue }
+    foreach ($thing in ($Matches[1] | ConvertFrom-Json)) {
+        $log = "$root\live.txt"; Remove-Item $log -ErrorAction Ignore
+        $what = "$($kind.TrimEnd('s')):$($thing.id)"
+        $p = Start-Process $exe -ArgumentList @('/get', $what, '/game', "`"$g`"", '/log', "`"$log`"") -Wait -PassThru
+        $text = Get-Content $log -Raw -ErrorAction Ignore; "== live $what"; $text
+        if ($text -match 'so many questions') { 'GitHub is counting this runner''s questions; not tested'; continue }
+        Test-That ($p.ExitCode -eq 0 -and $text -match [regex]::Escape($thing.version)) "$($thing.name) $($thing.version) installs from GitHub"
+        if ($kind -eq 'karts') { Test-That ((Get-ChildItem "$u\mods" -Filter "$($thing.id)*.zip").Count -eq 1) 'and is with the mods' }
+    }
+}
 
 Remove-Item $root -Recurse -Force
 "$ok passed, $($bad.Count) failed"

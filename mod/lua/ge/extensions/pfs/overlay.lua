@@ -25,6 +25,7 @@ function M.push(dt)
   M.fps = 1000 / M.ms
   M.low = 1000 / sorted[math.max(1, math.ceil(count * 0.99))]
 end
+function M.onExtensionLoaded() C().onChange('overlay', function(section) if section == 'overlay' then M.again() end end) end
 
 -- Frames reaching the screen, generated ones included.
 function M.shownFps()
@@ -66,10 +67,16 @@ function M.graph(w, h)
   im.PlotLines1('##pfsGraph', buf, SIZE, 0, nil, 0, top * 1.1, im.ImVec2(w, h))
 end
 
+local flags
+local kept, linesIn = {}, 0
+function M.again() linesIn = 0 end
 function M.render()
   local cfg = C().get('overlay')
   if not cfg.enabled then return end
-  local list = M.lines()
+  -- The numbers change four times a second at most, so the lines are only put together then.
+  linesIn = linesIn - 1
+  if linesIn <= 0 or kept.cfg ~= cfg then kept.list, kept.cfg, linesIn = M.lines(), cfg, math.max(1, math.min(math.floor(M.fps / 4), 60)) end
+  local list = kept.list
   local io = im.GetIO()
   local w, lineH = 268, im.GetTextLineHeightWithSpacing()
   local h = 20 + #list * lineH + (cfg.graph and 42 or 0)
@@ -78,9 +85,11 @@ function M.render()
   local y = cfg.corner:find('top') and pad + 34 or io.DisplaySize.y - h - pad - 60
   im.SetNextWindowPos(im.ImVec2(x, y))
   im.SetNextWindowSize(im.ImVec2(w, h))
-  local flags = 0
-  for _, n in ipairs({ 'NoTitleBar', 'NoResize', 'NoMove', 'NoInputs', 'NoSavedSettings', 'NoScrollbar', 'NoDocking', 'NoFocusOnAppearing', 'NoNav' }) do
-    flags = flags + (tonumber(im['WindowFlags_' .. n]) or 0)
+  if not flags then
+    flags = 0
+    for _, n in ipairs({ 'NoTitleBar', 'NoResize', 'NoMove', 'NoInputs', 'NoSavedSettings', 'NoScrollbar', 'NoDocking', 'NoFocusOnAppearing', 'NoNav' }) do
+      flags = flags + (tonumber(im['WindowFlags_' .. n]) or 0)
+    end
   end
   im.PushStyleColor2(im.Col_WindowBg, im.ImVec4(0.055, 0.063, 0.078, 0.72))
   im.PushStyleColor2(im.Col_FrameBg, im.ImVec4(1, 1, 1, 0.04))
