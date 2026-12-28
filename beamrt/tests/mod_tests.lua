@@ -27,6 +27,7 @@ local function car(id, x, y) return { id = id, x = x, y = y, getPosition = funct
   getInitialWidth = function() return 2 end, getInitialLength = function() return 4.6 end, getInitialHeight = function() return 1.5 end, queueLuaCommand = function(_, s) asked[#asked + 1] = { id, s } end } end
 cars[1] = car(11, 50, 0) cars[2] = car(12, 1, 8) cars[3] = car(13, 5000, 0)
 be = { getPlayerVehicleID = function() return 11 end, getObjectCount = function() return #cars end, getObject = function(_, i) return cars[i + 1] end,
+  getObjectByID = function(_, id) for _, c in ipairs(cars) do if c.id == id then return c end end end,
   getObjectOOBBCenterXYZ = function(_, id) for _, c in ipairs(cars) do if c.id == id then return c.x, c.y, 0.8 end end end }
 
 local m = assert(loadfile(here .. '/../mod/lua/ge/extensions/beamrt/main.lua'))()

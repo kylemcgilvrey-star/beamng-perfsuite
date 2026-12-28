@@ -197,10 +197,11 @@ local function ask(cars)
   -- One car per call, the player's (the first) every third time: its wheels steer in view.
   turn = turn + 1
   local c = cars[turn % 3 == 0 and 1 or (turn - math.floor(turn / 3)) % math.max(#cars, 1) + 1]
-  if not c then return end
+  local veh = c and be:getObjectByID(c.id)   -- the list is from the last frame, and the car may be gone by now
+  if not veh then return end
   local now, e = os.clock(), lamps[c.id]
-  if not asked[c.id] or (now - asked[c.id] > 3 and (not e or now - e.at > 3)) then asked[c.id] = now c.veh:queueLuaCommand(ASK)   -- new, or its Lua started over
-  else c.veh:queueLuaCommand(string.format(AGAIN, 'true')) end
+  if not asked[c.id] or (now - asked[c.id] > 3 and (not e or now - e.at > 3)) then asked[c.id] = now veh:queueLuaCommand(ASK)   -- new, or its Lua started over
+  else veh:queueLuaCommand(string.format(AGAIN, 'true')) end
 end
 function M.electrics(id, low, high, brake) lamps[id] = { low = low, high = high, brake = brake, at = os.clock() } end
 -- Wheels, in the car's axes from its reference node: the add-on treats rubber as rubber, not as shiny paint.
@@ -312,7 +313,7 @@ function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
 end
 
 local static, around = {}, {}
-local askIn, clipIn, nearIn = 0, 0, 0
+local askIn, clipIn, nearIn, lampsAgain = 0, 0, 0, 20
 function M.onPreRender()
   if not udp or age > 3 or not core_camera then return end
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
@@ -370,7 +371,7 @@ function M.onUpdate(_, _, dtRaw)
     return
   end
   if age >= 3 or not core_camera then return end
-  if askIn <= 0 then askIn = 0.07 try('electrics', ask, around) return end
+  if askIn <= 0 then askIn = math.max(0.07, 0.25 / math.max(#around, 1)) try('electrics', ask, around) return end
   if skyIn <= 0 then
     skyIn = 0.5
     try('sky', readSky)
@@ -378,7 +379,7 @@ function M.onUpdate(_, _, dtRaw)
     clipIn = clipIn - 1
     return
   end
-  if lampIn <= 0 and try('map lamps', searchLamps) ~= false then lampIn = 60 return end
+  if lampIn <= 0 and try('map lamps', searchLamps) ~= false then lampIn, lampsAgain = lampsAgain, 600 return end   -- once more for what a scenario adds, then hardly ever
   nearIn = nearIn - dt
   if nearIn <= 0 and #mapLamps > 0 then
     nearIn = 0.25
@@ -392,7 +393,7 @@ M.onVehicleSpawned, M.onVehicleResetted = again, function(id) asked[id] = nil en
 function M.onVehicleDestroyed(id) again(id) lamps[id], wheels[id] = nil, nil end
 function M.onSettingsChanged() adviceIn = math.min(adviceIn, 2) end
 M.onModActivated, M.onModDeactivated = M.onSettingsChanged, M.onSettingsChanged
-function M.onClientStartMission() adviceIn, lampIn, clipIn, search, mapLamps, static = 2, 0, 0, nil, {}, {}; clip = { near = 0.1, far = 0 } end
+function M.onClientStartMission() adviceIn, lampIn, lampsAgain, clipIn, search, mapLamps, static = 2, 0, 20, 0, nil, {}, {}; clip = { near = 0.1, far = 0 } end
 function M.onClientEndMission() search, mapLamps, static, around, asked = nil, {}, {}, {}, {} end
 function M.onExtensionLoaded() log('I', 'BeamRT', 'Loaded') end
 
