@@ -11,8 +11,8 @@ RWTexture2D<float4> colour : register(u0);
 RWTexture2D<float> depth : register(u1);
 RWTexture2D<float2> motion : register(u2);
 
-// mode.w 4: seven times as bright around the sun as on the other side, as a clear sky is.
-float glow(float3 d) { return mode.w == 4 ? 1 + 6 * pow(saturate(dot(d, sun.xyz)), 6) : 1; }
+// mode.w 4 and 5: seven times as bright around the sun as on the other side, as a clear sky is.
+float glow(float3 d) { return mode.w >= 4 ? 1 + 6 * pow(saturate(dot(d, sun.xyz)), 6) : 1; }
 float3 sky(float3 d) { return mode.z > 0 ? float3(0.004, 0.005, 0.01) : lerp(float3(0.55, 0.6, 0.65), float3(0.15, 0.3, 0.7), saturate(d.z)); }
 
 // A rough mountainside from 60 m away up to 1.1 km, bumpy at several sizes like real terrain.
@@ -98,8 +98,8 @@ void main(uint2 p : SV_DispatchThreadID) {
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
     float lit = 1;   // the mountain's own shadow, as the game would draw it
     if (mode.w == 1 && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
-    if (mode.w == 3 && shaded(at, n)) lit = 0;
-    float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z) * (mode.w == 3 ? 1.7 : mode.w == 4 ? 1.82 : 1);   // no game's ambient light is exactly what BeamRT takes it for
+    if ((mode.w == 3 || mode.w == 5) && shaded(at, n)) lit = 0;
+    float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z) * (mode.w == 3 ? 1.7 : mode.w >= 4 ? 1.82 : 1);   // no game's ambient light is exactly what BeamRT takes it for
     if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
     float3 c = alb * light;
     if (gloss > 0) { float3 v = normalize(d), m = reflect(v, n); c += (0.04 + 0.96 * pow(1 - saturate(-dot(v, n)), 5)) * (m.z > 0 ? sky(m) : 0.2 * sky(float3(0, 0, 0.5))); }

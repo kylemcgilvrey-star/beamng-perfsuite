@@ -636,6 +636,61 @@ int main(int argc, char** argv) {
         n.release();
         g.sun = noon; g.glow = false;
     }
+    // --- 17. Behind the wheel. Light only comes in through the windows, so most rays find the dark cabin and a few the bright sky.
+    if (part(17)) {
+        const float3 noon = g.sun;
+        g.cabin = true; g.sun = normalize({0.45f, 0.63f, 0.63f});
+        const f4 grey{0.12f, 0.12f, 0.13f, 0};
+        g.boxes = {{{0, 0, 1.38f, 0}, {0.75f, 0.9f, 0.03f, 0}, grey, {}},            // roof
+                   {{-0.8f, 0.4f, 0.6f, 0}, {0.05f, 1.3f, 0.35f, 0}, grey, {}},      // doors, open above
+                   {{0.8f, 0.4f, 0.6f, 0}, {0.05f, 1.3f, 0.35f, 0}, grey, {}},
+                   {{0, 0.95f, 0.65f, 0}, {0.75f, 0.2f, 0.25f, 0}, grey, {}},        // dashboard
+                   {{0, 1.7f, 0.75f, 0}, {0.8f, 0.5f, 0.08f, 0}, {0.5f, 0.08f, 0.05f, 1}, {}},   // bonnet, painted
+                   {{0, -0.95f, 0.8f, 0}, {0.75f, 0.05f, 0.55f, 0}, grey, {}},       // the back
+                   {{0, 0.2f, 0.28f, 0}, {0.8f, 1.9f, 0.04f, 0}, grey, {}},          // floor
+                   {{0.36f, 0.62f, 0.92f, 0}, {0.16f, 0.02f, 0.02f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}};   // the wheel's rim
+        g.open = {}; g.open.id = 77; g.open.centre = {0, 0.2f, 0.75f}; g.open.half = {0.95f, 2.1f, 0.75f};
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const Preset full = quality();
+        for (int k = 0; k < 26; ++k) {   // once round the car from outside, then inside
+            const float a = 0.262f * float(k);
+            g.look(a, {-4.5f * std::sin(a), -4.5f * std::cos(a), 2.2f}, -0.25f); g.prev = g.cam; step(n, full);
+        }
+        for (int k = 0; k < 30; ++k) { g.look(0.209f * float(k), {-0.36f, -0.1f, 1.12f}, -0.2f + 0.3f * float(k % 3 - 1)); g.prev = g.cam; step(n, full); }
+        g.look(0.12f, {-0.36f, -0.1f, 1.12f}, -0.22f); g.prev = g.cam;
+        // How grainy one frame of the cabin is, against its neighbours on the same flat surface. Ray Reconstruction starts from this.
+        const auto grain = [&](const char* tag, const Preset& q) {
+            double off = 0, all = 0, was = 0;
+            for (int k = 0; k < 18; ++k) {
+                g.look(0.12f + 0.002f * std::sin(float(k)), {-0.36f, -0.1f, 1.12f + 0.002f * std::sin(float(k) * 1.7f)}, -0.22f + 0.002f * std::sin(float(k) * 1.3f));   // the car shakes
+                if (k == 0) g.prev = g.cam;
+                g.draw();
+                std::string e;
+                if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+                if (k < 15) { submit(); g.next(); continue; }
+                const Image x = read(n.texture(BRT_T_OUTPUT)), game = read(n.texture(BRT_T_HDR));
+                g.next();
+                for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
+                    const float3 d = g.cam.fwd + g.cam.right * ((2 * (float(u) + 0.5f) / float(x.w) - 1) * g.cam.tan_x) + g.cam.up * ((1 - 2 * (float(v) + 0.5f) / float(x.h)) * g.cam.tan_y);
+                    const float c = game.at(u, v)[1], l = game.at(u - 1, v)[1], r = game.at(u + 1, v)[1], t = game.at(u, v - 1)[1], o = game.at(u, v + 1)[1];
+                    if (game.at(u, v)[3] > 0.5f || d.z > -0.15f || std::max({std::fabs(l - c), std::fabs(r - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
+                    off += std::fabs(x.at(u, v)[1] - 0.25f * (x.at(u - 1, v)[1] + x.at(u + 1, v)[1] + x.at(u, v - 1)[1] + x.at(u, v + 1)[1]));
+                    all += x.at(u, v)[1]; was += c;
+                }
+                if (k == 17 && std::strlen(tag) > 5) { save(x, out + "/N_cockpit_frame.bmp"); save(game, out + "/N_cockpit_game.bmp"); }
+            }
+            std::printf("      %-12s grain %.3f of the brightness, which is %.3f of the game's\n", tag, off / all, all / was);
+            return off / all;
+        };
+        Preset q = full; q.reflections = q.sun_shadows = false; grain("light", q);
+        const double got = grain("everything", full);
+        check(got < 0.085, "the cabin's grain before Ray Reconstruction: share of its brightness", got, 0.085);
+        save(average(g, n, full, BRT_T_OUTPUT, 12), out + "/N_cockpit.bmp");
+        n.release();
+        g.still = false; g.cabin = false; g.sun = noon; g.open = {};
+        g.day();
+    }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);
     const auto t = r.times(hz);

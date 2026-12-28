@@ -26,6 +26,7 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT remembered light"},
     {DXGI_FORMAT_R8_UNORM, L"BeamRT foliage"},
+    {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT cabin light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT cabin light"},
 };
 constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};
 
@@ -467,6 +468,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     if (!make_targets(in, p.mesh_step, error)) return nullptr;
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;
     std::swap(tex_[BRT_T_LIGHT_NEW], tex_[BRT_T_LIGHT_OLD]);
+    std::swap(tex_[BRT_T_KEEP_NEW], tex_[BRT_T_KEEP_OLD]);
     if (in.reset || in.forget || first_) light_scale_ = 0;
 
     FrameConstants& c = constants_;
@@ -495,6 +497,10 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
     c.buffers = {normals ? uint32_t(in.normal_code) : 0, in.albedo ? 1u : 0u, in.material ? uint32_t(in.roughness_channel) : 0, in.material ? uint32_t(in.metal_channel) : 0};
     const uint32_t clear = assign_vehicles(in, c);
+    if (c.veh_half[0].w > 0) {
+        const float3 d = in.cam.pos - float3{c.veh_pos[0].x, c.veh_pos[0].y, c.veh_pos[0].z}, x{c.veh_x[0].x, c.veh_x[0].y, c.veh_x[0].z}, y{c.veh_y[0].x, c.veh_y[0].y, c.veh_y[0].z};
+        if (std::fabs(dot(d, x)) < c.veh_half[0].x && std::fabs(dot(d, y)) < c.veh_half[0].y && std::fabs(dot(d, cross(x, y))) < c.veh_half[0].z) c.size.w |= BRT_F_INSIDE;
+    }
     c.counts.y = uint32_t(in.scene ? in.scene->lights : 0);
     c.counts.z = uint32_t(p.shadow_scope);
     c.counts.w = uint32_t(in.debug_view);
@@ -544,6 +550,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     srv({BRT_T_SHADOW});
     if (p.reflections) run(l, kTraceReflections, part(in.width, c.trace.x), part(in.height, c.trace.x));
     if (p.gi) {
+        srv({BRT_T_KEEP_OLD}); uav({BRT_T_KEEP_NEW});
         run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
         srv({BRT_T_GI}); uav({BRT_T_LIGHT_NEW});
         run(l, kTraceRemember, part(in.width, gi_scale), part(in.height, gi_scale));

@@ -18,7 +18,7 @@ struct u4 { uint32_t x, y, z, w; };
 #ifndef BRT_WORLD_SLOTS          // the self-test uses fewer on a software device
 #define BRT_WORLD_SLOTS 262144
 #endif
-#define BRT_VEHICLE_SLOTS 8192
+#define BRT_VEHICLE_SLOTS 16384
 #define BRT_SLOTS (BRT_WORLD_SLOTS + BRT_VEHICLES * BRT_VEHICLE_SLOTS)
 #define BRT_SKY 64
 #define BRT_PROBE_X 16
@@ -64,7 +64,7 @@ struct FrameConstants {
 #define BRT_F_BOTH_LOBES 32u
 #define BRT_F_RESET 64u
 #define BRT_F_DENOISED 128u
-#define BRT_F_INSIDE 256u
+#define BRT_F_INSIDE 256u    // the camera is in the first vehicle, the player's
 
 // Descriptor slots in the frame's part of the heap.
 #define BRT_D_COLOR 0
@@ -97,15 +97,17 @@ struct FrameConstants {
 #define BRT_T_LIGHT_NEW 15   // indirect light averaged over time, at GI resolution, w: distance. Only bounces read it
 #define BRT_T_LIGHT_OLD 16   // the same from the last frame
 #define BRT_T_FRAY 17       // per 8 x 8 pixels: 1 where leaves, grass or wire break the picture up, 0 on solid things
-#define BRT_T_COUNT 18
-#define BRT_B_VERTEX 18
-#define BRT_B_INDEX 19
-#define BRT_B_KEYS 20
-#define BRT_B_GEOM 21
-#define BRT_B_LIGHT 22
-#define BRT_B_AABB 23
-#define BRT_B_PROBE 24
-#define BRT_B_COUNT 25
+#define BRT_T_KEEP_NEW 18    // indirect light inside the player's car, gathered over a few frames, w: how many
+#define BRT_T_KEEP_OLD 19
+#define BRT_T_COUNT 20
+#define BRT_B_VERTEX 20
+#define BRT_B_INDEX 21
+#define BRT_B_KEYS 22
+#define BRT_B_GEOM 23
+#define BRT_B_LIGHT 24
+#define BRT_B_AABB 25
+#define BRT_B_PROBE 26
+#define BRT_B_COUNT 27
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

@@ -317,6 +317,7 @@ uint gi_rays(Surface s, uint2 p) {
         float3 h = F.veh_half[i].xyz, q = abs(to_vehicle(i, s.rel)) - h;
         if (q.x < 0.6 && q.y < 0.6 && q.z < 0.3 && to_vehicle(i, s.rel).z < 0.1 * h.z) dark = 1;
     }
+    if (in_cabin(s.rel)) dark = 1;
     dark *= 1 - smoothstep(120, 300, s.dist);
     return max(uint(round(lerp(float(F.rays.x), float(F.rays.y), dark))), 1);
 }
@@ -325,15 +326,32 @@ uint gi_rays(Surface s, uint2 p) {
 void diffuse(uint2 cell : SV_DispatchThreadID) {
     uint scale = F.trace.y;
     if (any(cell * scale >= F.size.xy)) return;
-    UAV2(float4, BRT_T_GI);
+    UAV2(float4, BRT_T_GI); UAV2(float4, BRT_T_KEEP_NEW);
+    u_BRT_T_KEEP_NEW[cell] = 0;
     uint2 p = pick_pixel(cell, scale, 4);
     Surface s = surface(p);
     if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
     uint seed = seed_of(p, 5), rays = gi_rays(s, p);
     float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
     float2 start = rnd2(seed);   // the rays of one pixel spread evenly (R2 sequence); from pixel to pixel it stays white noise
+    // In a car few rays find a window. There each pixel goes on with its own sequence from frame to frame and keeps the last ones:
+    // the same rays then show far more of the windows, which leaves Ray Reconstruction something to work with. Nothing is
+    // mixed between pixels, that is its job.
+    bool cabin = in_cabin(s.rel);
+    if (cabin) { uint h = p.x + p.y * 16381u; pcg(h); h ^= p.y * 0xC2B2AE35u; pcg(h); start = frac(rnd2(h) + (F.size.z & 1023) * rays * float2(0.7548776662, 0.5698402910)); }
     for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t); first = min(first, t); }
-    u_BRT_T_GI[cell] = float4(sum / rays, first);
+    sum /= rays;
+    if (cabin) {
+        SRV2(float4, BRT_T_KEEP_OLD); SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
+        float n = 1, w = dot(s.rel, F.cam_fwd.xyz); float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
+        if (F.rays.z == scale && all(q >= 0) && all(q < float2(F.size.xy))) {
+            int3 c = int3(uint2(q) / scale, 0);
+            float4 had = t_BRT_T_KEEP_OLD.Load(c);
+            if (had.w > 0 && abs(t_BRT_T_LIGHT_OLD.Load(c).w - w) < 0.03 * w + 0.01) { n = min(had.w + 1, 12); sum = lerp(had.rgb, sum, 1 / n); }
+        }
+        u_BRT_T_KEEP_NEW[cell] = float4(sum, n);
+    }
+    u_BRT_T_GI[cell] = float4(sum, first);
 }
 
 // Averages the light over time for the bounces of the next frame. The picture itself never shows this average, so what

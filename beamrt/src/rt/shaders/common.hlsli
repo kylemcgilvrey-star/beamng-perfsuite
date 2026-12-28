@@ -147,5 +147,7 @@ float3 unpack_rgb8(uint p) { float3 c = float3(p & 255, (p >> 8) & 255, (p >> 16
 // Vehicles keep their surfels in their own space, so they move with the car.
 float3 veh_z(uint i) { return cross(F.veh_x[i].xyz, F.veh_y[i].xyz); }
 float3 to_vehicle(uint i, float3 rel) { float3 d = rel + F.cam_pos.xyz - F.veh_pos[i].xyz; return float3(dot(d, F.veh_x[i].xyz), dot(d, F.veh_y[i].xyz), dot(d, veh_z(i))); }
+// Inside the car the camera is in. Everything is close by there, and light only comes in through the windows.
+bool in_cabin(float3 rel) { return flag(BRT_F_INSIDE) && all(abs(to_vehicle(0, rel)) <= F.veh_half[0].xyz) && dot(rel, rel) < 9; }
 float3 veh_dir_in(uint i, float3 v) { return float3(dot(v, F.veh_x[i].xyz), dot(v, F.veh_y[i].xyz), dot(v, veh_z(i))); }
 float3 veh_dir_out(uint i, float3 v) { return F.veh_x[i].xyz * v.x + F.veh_y[i].xyz * v.y + veh_z(i) * v.z; }

@@ -103,6 +103,8 @@ void main(uint2 p : SV_DispatchThreadID) {
     if (coat) {
         float3 top = EnvBRDFApprox2(0.04, F.material.x * F.material.x, nov), shown = c / max(top * sky(reflect(-v, n)), 1e-6);
         float gloss = smoothstep(0.35, 0.9, min(shown.r, min(shown.g, shown.b)));
+        // From the driver's seat, trim and dashboard aren't painted. The bonnet is, a little further off.
+        if (in_cabin(rel)) gloss *= smoothstep(1.4, 1.9, length(rel));
         coat = gloss > 0;
         spec = top * gloss + spec * (1 - top.g * gloss);
         rough = lerp(F.buffers.z ? rough : max(rough, 0.5), F.material.x, gloss);
