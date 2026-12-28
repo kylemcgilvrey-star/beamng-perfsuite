@@ -87,6 +87,7 @@ jobs:
           files-folder-filter: exe
       - run: ./tools/test_installer.ps1
         shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }   # only for the list of releases
       - name: Pictures for the log
         if: ${{ !cancelled() && inputs.show != '' }}
         shell: pwsh

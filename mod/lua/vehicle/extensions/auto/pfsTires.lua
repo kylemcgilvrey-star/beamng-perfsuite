@@ -230,9 +230,11 @@ end
 local function start()
   rawset(_G, 'pfsTires', M)
   guard(function()
+    find()
+    if not next(tires) then return end   -- traffic doesn't need the settings, and reading them for every car that appears was felt
     local t = jsonReadFile(SETTINGS)
     M.options(type(t) == 'table' and type(t.tires) == 'table' and t.tires or {})
-    find()
+    for _, x in pairs(tires) do fresh(x) end
   end)
 end
 M.onExtensionLoaded = start

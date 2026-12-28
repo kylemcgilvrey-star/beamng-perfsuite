@@ -91,7 +91,7 @@ end
 function M.recorded() return FS:fileExists('/art/sound/pfscold/starter.json') end
 
 function M.tick(dt)
-  if unsaved then saveIn = saveIn - dt if saveIn <= 0 then saveIn = 30 save() end end
+  if unsaved then saveIn = saveIn - dt if saveIn <= 0 then saveIn = 120 save() end end
   if not (extensions.pfs_menu.isOpen() and C().get('menu', 'tab') == 'cold') then askIn = 0 return end
   askIn = askIn - dt
   if askIn <= 0 then

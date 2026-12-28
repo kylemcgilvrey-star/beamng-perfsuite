@@ -44,7 +44,7 @@ namespace PerfSuite.Setup
         // Where Windows lists the user's programs. The app's own installer writes it. null: not installed.
         public static AppHere Here(App a)
         {
-            if (Program.Testing) return null;
+            if (Program.Testing && !a.Name.StartsWith("Test ")) return null;   // the tests bring an app of their own
             try
             {
                 using (var list = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall"))

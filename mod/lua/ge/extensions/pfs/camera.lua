@@ -23,12 +23,12 @@ function M.packet(n, pos, r, u, f, fov, near, kind, pivot, hold)
 end
 
 -- Frame Warp pauses while frame generation is being switched (see suite_link.cpp).
-local lastFg, holdUntil = nil, 0
+local last, known, holdUntil = {}, false, 0
 function M.hold()
   local c, now = extensions.pfs_core, os.clock()
-  local fg = tostring(c.zip('fg')) .. ' ' .. tostring(c.zip('fgMode')) .. ' ' .. tostring(c.hdrOn()) .. ' ' .. tostring(c.dlssPicked())
-  if lastFg and fg ~= lastFg then holdUntil = now + 2 end
-  lastFg = fg
+  local a, b, x, y = c.zip('fg'), c.zip('fgMode'), c.hdrOn(), c.dlssPicked()
+  if known and (a ~= last[1] or b ~= last[2] or x ~= last[3] or y ~= last[4]) then holdUntil = now + 2 end
+  known, last[1], last[2], last[3], last[4] = true, a, b, x, y
   return now < holdUntil
 end
 

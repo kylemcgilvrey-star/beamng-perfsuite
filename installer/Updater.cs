@@ -32,7 +32,12 @@ namespace PerfSuite.Setup
             catch (Exception) { return true; }
         }
 
-        static void WaitForGame() { while (Game.Running && !Program.Testing) Thread.Sleep(2000); }
+        static void WaitForGame() { while (Game.Running && !Program.Testing) Thread.Sleep(3000); Quiet(false); }
+
+        // While the game runs, this program only gets the processor and the disk when nothing else wants them, so its downloads aren't felt.
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetPriorityClass(IntPtr process, uint kind);
+        static void Quiet(bool on) => SetPriorityClass(GetCurrentProcess(), on ? 0x00100000u : 0x00200000u);
 
         // One at a time, for each user of the PC.
         static void Alone(TimeSpan wait, Action work)
@@ -51,6 +56,7 @@ namespace PerfSuite.Setup
         {
             foreach (var old in Directory.Exists(Folder(g)) ? Directory.GetFiles(Folder(g), "Setup-*.exe") : new string[0]) try { File.Delete(old); } catch (Exception) { }
             if (!Wanted(g)) { ui.Log("Automatic updates are off"); return; }
+            Quiet(true);
             var auto = Maker.Auto(g);   // the switch on the page with the maker's mods
             var karts = auto ? Karts.Fetch(g, ui) : new System.Collections.Generic.List<Waiting>();
             Action after = null;

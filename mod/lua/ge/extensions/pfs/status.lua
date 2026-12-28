@@ -61,11 +61,19 @@ function M.updateFrameGen(dt)
   else fg.state = stalled > 4 and 'failing' or 'waiting' end
 end
 
+-- One file per call, in turns: four at once were a small hitch twice a second.
+local ORDER = { 'suite', 'warp', 'zip', 'rt' }
+local at, round = 0, 0
 function M.read(dt)
-  for name, f in pairs(feeds) do
+  round = round + dt
+  for _, f in pairs(feeds) do f.idle = (f.idle or 0) + dt end
+  at = at % #ORDER + 1
+  do
+    local name = ORDER[at]
+    local f = feeds[name]
     local t = C().readJson(f.file)
     local stamp = t and (t.tick or t.presents or t.frame)
-    f.age = f.age + dt
+    f.age, f.idle = f.age + f.idle, 0
     if t and stamp ~= f.stamp then
       -- The first read may be a file left by the last session: wait until it changes.
       if f.stamp ~= nil then f.age = 0 end
@@ -73,8 +81,10 @@ function M.read(dt)
     end
     M[name] = t and f.age < f.limit and t or nil
   end
+  if at ~= #ORDER then return end
   M.session, M.multiplayer = C().session(), C().multiplayer()
-  M.updateFrameGen(dt)
+  M.updateFrameGen(round)
+  round = 0
 end
 
 function M.write()
@@ -165,8 +175,8 @@ function M.tick(dt)
   followUpdate(dt)
   readIn = readIn - dt
   if readIn <= 0 then
-    M.read(0.5 - readIn)
-    readIn = 0.5
+    M.read(0.125 - readIn)
+    readIn = 0.125
     if M.multiplayer ~= wasMp then
       wasMp = M.multiplayer
       M.requestWrite()
