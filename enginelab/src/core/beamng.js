@@ -1,5 +1,6 @@
 // Turns an engine into parts for BeamNG.drive. Where it sits, its mounts and what hangs on it come from the car's own engine; what it does and
 // how it sounds comes from the app. The hub makes its engines the same way (installer/Engines.cs).
+import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
 
 // ---------------------------------------------------------------- JBeam: JSON with comments where commas may be missing
@@ -85,14 +86,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function intakePart(s, list, standard, type, charge) {
   const T = (p) => isMap(p.body.turbocharger), B = (p) => isMap(p.body.supercharger); let air = list.filter((p) => !T(p) && !B(p)); if (standard && air.includes(standard)) air = [standard, ...air.filter((p) => p !== standard)];
-  const want = s.boost.type === 'turbo' ? list.filter((p) => T(p) && !B(p)) : s.boost.type === 'none' ? air : list.filter(B), from = want[Math.floor((want.length - 1) / 2)] || air[0] || standard || list[0], look = s.boost.type === 'none' ? air[s.intake.openness > 0.6 ? air.length - 1 : 0] || from : from;
+  const want = hasTurbo(s) ? list.filter((p) => T(p) && !B(p)) : s.boost.type === 'none' ? air : list.filter(B), from = want[Math.floor((want.length - 1) / 2)] || air[0] || standard || list[0], look = s.boost.type === 'none' ? air[s.intake.openness > 0.6 ? air.length - 1 : 0] || from : from;
   const part = copy(look.body), charger = part.turbocharger, m = part.mainEngine || {};
   part.information = { authors: 'Engine Lab', name: s.boost.type === 'none' ? 'Intake' : 'Intake and boost', value: 900 }; part.slotType = type;
   drop(part, (k) => ['turbocharger', 'supercharger', 'variables', 'mainEngine'].includes(k) || k.startsWith('soundConfig'));
   drop(m, (k) => /torqueMod|maxRPM|idleRPM|inertia|riction|TorqueRating|revLimiter|FireCoef|^torque$/.test(k) || ['turbocharger', 'supercharger', 'burnEfficiency', 'soundConfig', 'soundConfigExhaust'].includes(k) || (k === 'deformGroups_turbo' && !charge) || k === 'deformGroups_supercharger'); drop(part.vehicleController, (k) => k.includes('RPM'));
   if (charge) {
     const c = charger || { bovSoundFileName: 'event:>Vehicle>Forced_Induction>Turbo_07>turbo_bov_race', hissLoopEvent: 'event:>Vehicle>Forced_Induction>Turbo_07>turbo_hiss_race', whineLoopEvent: 'event:>Vehicle>Forced_Induction>Turbo_07>turbo_spin_race', turboSizeCoef: 0.6, bovSoundVolumeCoef: 0.6, hissVolumePerPSI: 0.035, whineVolumePer10kRPM: 0.01, whinePitchPer10kRPM: 0.05 };
-    drop(c, (k) => /^wastegate/.test(k) || k in charge.body || k === 'maxAntilagPower'); Object.assign(c, charge.body); if (s.boost.valve !== 'bov') c.bovSoundVolumeCoef = s.boost.valve === 'none' ? 0 : 0.2;
+    drop(c, (k) => /^wastegate/.test(k) || k in charge.body || k === 'maxAntilagPower'); Object.assign(c, charge.body, { whineVolumePer10kRPM: Math.round((0.012 + 0.022 * s.boost.whine) * 1e4) / 1e4, hissVolumePerPSI: Math.round((0.03 + 0.04 * s.boost.whine) * 1e4) / 1e4, whinePitchPer10kRPM: Math.round(0.05 * (62 / (s.boost.size * (s.boost.stages === 'compound' ? 1.2 : 1))) ** 0.4 * 1e4) / 1e4, bovSoundVolumeCoef: 0.9 }); if (s.boost.valve !== 'bov') c.bovSoundVolumeCoef = s.boost.valve === 'none' ? 0 : 0.25;
     part.turbocharger = c; m.turbocharger = 'turbocharger'; part.variables = variables(range('$labBoost', 'psi', charge.psi, Math.max(1, Math.round(charge.psi * 0.4)), Math.round(charge.psi * 1.5), 0.5, 'Boost Pressure', 'More boost is more power, and more load on the block'));
     if (s.ecu.antilag) { part.controller = [...(part.controller || [['fileName']]), ['powertrainControl/antiLag', { name: 'antiLag' }]]; part.antiLag = { turboTargetRPM: 125000, minActiveEngineRPM: 2500, minActiveWheelSpeed: 1, maxActiveThrottleInput: 0.2, minActiveBrakeInput: 0.2 }; c.maxAntilagPower = 9000; }
   }
@@ -111,7 +112,7 @@ function enginePart(g, fit, s, made) {
     maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: '$labLimit', revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range('$labLimit', 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -12, 12, 0.5, 'Engine Volume', 'How loud this engine is')];
   const tone = (which, gain) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: `$=$labVolume+(${gain})`, onLoadGain: 1, offLoadGain: 1, maxLoadMix: 0.95, minLoadMix: 0, lowShelfGain: 0, lowShelfFreq: 90, highShelfGain: 0, highShelfFreq: 8000, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
-  drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine', -7), intakeMuffling: Math.round((0.9 - 0.8 * s.intake.openness) * 100) / 100 }; part.soundConfigExhaust = tone('exhaust', -4);
+  drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine', -4), intakeMuffling: Math.round((0.9 - 0.8 * s.intake.openness) * 100) / 100 }; part.soundConfigExhaust = tone('exhaust', 0);
   const v = part.vehicleController || {}; drop(v, (k) => k.includes('RPM') || k === 'revMatchThrottle'); const to = (x) => Math.round(x * red / 50) * 50; Object.assign(v, { clutchLaunchStartRPM: idle + 500, clutchLaunchTargetRPM: Math.max(idle + 700, to(0.33)), highShiftDownRPM: [0, 0, 0, 0.47, 0.53, 0.56, 0.6, 0.6].map(to), highShiftUpRPM: '$=$labLimit-200' }); part.vehicleController = v;
   weigh(part.nodes, mass(s)); return { [name]: part, [own]: intakePart(s, list, standard, own, made.charge) };
 }
@@ -119,7 +120,7 @@ function enginePart(g, fit, s, made) {
 // Everything in the mod: path to text or bytes. mod: what the app rendered { spec, curve, natural, loops }. cars: folders, or empty for all.
 export function modFiles(g, mod, cars = []) {
   const s = mod.spec, id = slug(s.name), key = `${id}_${hash([JSON.stringify({ ...s, about: '' }), ...mod.loops.map((l) => l.exhaust)])}`, folder = `art/sound/enginelab/${key}/`, out = {}, done = [], skipped = [];
-  const made = { id, key, folder, curve: mod.curve, natural: mod.natural, charge: s.boost.type === 'turbo' && mod.natural ? turbo(s, mod.curve, mod.natural) : null, value: Math.round((3000 + mod.curve.peakPower.kw * 28) / 100) * 100 };
+  const made = { id, key, folder, curve: mod.curve, natural: mod.natural, charge: hasTurbo(s) && mod.natural ? turbo(s, mod.curve, mod.natural) : null, value: Math.round((3000 + mod.curve.peakPower.kw * 28) / 100) * 100 };
   const all = fits(g).filter((f) => !cars.length || cars.includes(f.folder)); for (const c of cars) if (!all.some((f) => f.folder === c)) skipped.push({ id: c, why: 'no engine bay it fits' });
   for (const f of all) { const file = enginePart(g, f, s, made); if (!file) { skipped.push({ id: f.folder, why: 'its intake could not be read' }); continue; } out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }
   if (!done.length) throw new Error('This engine fits none of these cars.');

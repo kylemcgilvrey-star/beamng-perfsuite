@@ -203,6 +203,25 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.2.0, December 28, 2026
+
+The owner ran 1.1.0 and put an engine into the game: the app froze, the sound popped and buzzed, all engines sounded alike and weak at idle, and in
+the game they were weaker still. What was behind it:
+
+- **Frozen app:** an error while the sound was starting stopped the picture for good. Fixed in 1.1.1. The test now also runs the app the way a
+  person does: real clicks, camera drags, places, and every engine opened while it runs.
+- **Popping:** leftover fuel went off in the exhaust all the time, about six times a second at idle. Now only after a cut or a lift-off.
+- **Buzzing:** the throttle moved in steps 187 times a second, which put a buzzer at 187 Hz and its multiples into the intake. It glides now. Metal
+  parts, intake runners and light knock rang at one pitch and are damped.
+- **Alike and weak:** where the camera starts, engine-bay noise was as loud as the exhaust, and all of it was very quiet (idle at -37 dBFS, about -20
+  now for a V8). Silencers took off too much of the high tones.
+- **Weak in the game:** the loops were 10 to 20 dB below full scale and played at -4 and -7 dB. They are levelled now and play at 0 and -4 dB: 15 to
+  20 dB more at idle. The idle loops come from an engine that is free to swing.
+- **New:** `src/core/boost.js`, the turbos and superchargers described in the README; *Chop at idle*; three ready-made engines.
+
+All of this was measured and tested automatically. **Nobody has heard 1.2.0 yet, and it was not tried in the real game.** To check there: how loud it
+is next to the game's own cars (*Engine Volume* in the car's tuning menu goes 12 dB both ways), and the volume of the game's own turbo whistle.
+
 ## Engine Lab 1.1.0, December 28, 2026
 
 The owner ran 1.0.0 and found that H-pipe and X-pipe changed nothing and that a silencer muffled everything. Both were true.

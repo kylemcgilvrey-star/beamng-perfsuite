@@ -2,7 +2,7 @@ import { ROOMS } from '../core/rooms.js';
 import { hear } from '../core/hear.js';
 export { ROOMS };
 // From the engine to the ears: every part of it sounds from where it is in the room, and the room answers.
-const LEVEL = 0.72; // room for the tailpipe to be far louder than the rest
+const LEVEL = 2.8; // from beside the engine it fills the speakers; behind the tailpipe it goes into the limiter
 export const MICS = { camera: 'Where the camera is', tail: 'Behind the tailpipe', bay: 'Over the engine', cabin: 'In the cabin', pass: 'Trackside, 15 m' };
 
 function impulse(ctx, r) {

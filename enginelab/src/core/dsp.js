@@ -16,15 +16,17 @@ export class Biquad {
 
 // The channel of the mixer: low, mid, high, drive and level of one part of the engine.
 export class Strip {
-  constructor(fs) { this.fs = fs; this.l = new Biquad(); this.m = new Biquad(); this.h = new Biquad(); this.dc = new Biquad().high(18, 0.707, fs); this.set({}); }
-  set({ level = 0, low = 0, mid = 0, midHz = 700, high = 0, drive = 0 }) {
+  constructor(fs) { this.fs = fs; this.l = new Biquad(); this.m = new Biquad(); this.h = new Biquad(); this.dc = new Biquad().high(18, 0.707, fs); this.deep = new Biquad(); this.set({}); }
+  set({ level = 0, low = 0, mid = 0, midHz = 700, high = 0, drive = 0, depth = 0 }) {
+    // The ground next to a tail pipe throws the low tones back in step with the pipe, so they are twice as strong there as in free air.
+    this.depth = depth; this.deep.shelf(150, depth, this.fs, false);
     this.gain = level <= -40 ? 0 : 10 ** (level / 20); this.drive = drive; this.flat = !low && !mid && !high;
     this.l.shelf(140, low, this.fs, false); this.m.peak(midHz, 0.9, mid, this.fs); this.h.shelf(3200, high, this.fs, true);
     this.push = 1 + 9 * drive * drive; this.back = 1 / (1 + 2.2 * drive);
   }
   // x is about 0.2 on average when loud.
   run(x) {
-    x = this.dc.run(x);
+    x = this.dc.run(x); if (this.depth) x = this.deep.run(x);
     if (!this.flat) x = this.h.run(this.m.run(this.l.run(x)));
     if (this.drive > 0) { const y = x * this.push + 0.08 * this.drive; x = (y / (1 + Math.abs(y)) * 1.6 - 0.08 * this.drive) * this.back; }
     return x * this.gain;
@@ -52,9 +54,10 @@ export class Loudness {
     // An engine that is quiet as it is stays quieter than an open one, though not by as much as it really is.
     this.level = 0.2 / Math.max(heard, 0.1) * Math.max(0.35, Math.min(1, (heard / 25) ** 0.4));
   }
+  // It follows a rise at once and a fall slowly: the beats of a chopping idle and the drop when one lifts off are meant to be heard.
   // energy: mean square of the bare engine now. seconds: how long this block is. range: 1 is as it really is.
   update(energy, seconds, range) {
-    this.fast += (energy - this.fast) * (1 - Math.exp(-seconds / (energy > this.fast ? 0.05 : 0.25)));
+    this.fast += (energy - this.fast) * (1 - Math.exp(-seconds / (energy > this.fast ? 0.06 : 1.5)));
     return this.gain = this.level * Math.max(Math.sqrt(this.fast) / this.top, 1e-3) ** (range - 1);
   }
 }

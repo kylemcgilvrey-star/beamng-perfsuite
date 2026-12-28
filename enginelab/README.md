@@ -9,6 +9,11 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
   headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
 - **Injection:** port, direct, both together, shower, throttle body and constant-flow mechanical; common rail, unit injectors and an inline pump on
   diesels. Each cools, mixes, ticks and runs out of fuel in its own way.
+- **Turbos and superchargers from their own physics:** a compressor map with surge and choke, a turbine on the exhaust pulses, a shaft with inertia
+  and bearing. Up to four turbos, compound stages, housing A/R, blades, a screamer pipe, blow-off, recirculating or flutter; Roots, twin-screw,
+  centrifugal, or a turbo and a supercharger together. The whistle, the flutter and the whine come out of the same numbers.
+- **An idle that chops:** a big cam lopes by itself, and *Chop at idle* tunes any engine to do it. The loops for the game are made of an engine
+  that really idles, so the chop is in there too.
 - **Real engines by their data sheet:** bore and stroke to 0.01 mm, valve lift, the bank of cylinder 1, pushrods, batch-fire injection, US octane,
   piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0) is ready-made and meets its factory figures.
 - **Where you stand is what you hear:** valves and intake at the front, a very loud exhaust behind the tailpipe, muffled from the other end.

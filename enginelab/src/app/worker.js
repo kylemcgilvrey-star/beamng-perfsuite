@@ -9,7 +9,7 @@ const jobs = {
   listen({ spec, rpm, gas }) {
     const s = steady(spec, rpm, gas, { seconds: 1.4 }), n = s.n, S = spec.sound, both = together(s); let e = 0; for (const c of s.ch.slice(0, 4)) for (let i = 0; i < n; i++) e += c[i] * c[i];
     const parts = { exhaust: both, intake: s.ch[2], mech: s.ch[3], boost: s.ch[4] }, full = new Float32Array(n), out = {}; const g = 0.25 / Math.sqrt(e / n + 1e-9);
-    for (const [k, ch] of Object.entries(parts)) { const st = new Strip(s.fs), y = new Float32Array(n); st.set(S[k]); for (let i = 0; i < n; i++) { y[i] = soften(st.run(ch[i] * g)); full[i] += y[i]; } out[k] = describe(y, s.fs, rpm / 120); }
+    for (const [k, ch] of Object.entries(parts)) { const st = new Strip(s.fs), y = new Float32Array(n); st.set(k === 'exhaust' ? { ...S[k], depth: S.depth } : S[k]); for (let i = 0; i < n; i++) { y[i] = soften(st.run(ch[i] * g)); full[i] += y[i]; } out[k] = describe(y, s.fs, rpm / 120); }
     return { rpm, throttle: gas, pascal_at_1m: Math.round(Math.sqrt(e / n) * 100) / 100, decibel_at_1m: Math.round(20 * Math.log10(Math.sqrt(e / n) / 2e-5)), mix: describe(full, s.fs, rpm / 120), parts: out };
   },
   loop: ({ spec, rpm, on }) => rawLoop(spec, rpm, on),

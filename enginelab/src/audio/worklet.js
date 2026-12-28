@@ -18,7 +18,7 @@ class EngineNode extends AudioWorkletProcessor {
       if (!this.engine) { this.engine = new Engine(d.spec, sampleRate); this.strips = NAMES.map(() => new Strip(sampleRate)).concat(new Strip(sampleRate)); }
       else if (d.physics) this.engine.build(d.spec);
       else this.engine.s.sound = d.spec.sound;
-      NAMES.forEach((n, i) => this.strips[i].set(d.spec.sound[n])); this.strips[5].set(d.spec.sound.record);
+      NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth } : d.spec.sound[n])); this.strips[5].set(d.spec.sound.record);
       if (d.fresh) this.loud.tune(loudest(d.spec, sampleRate));
     }
     const e = this.engine; if (!e) return;
@@ -59,7 +59,7 @@ class EngineNode extends AudioWorkletProcessor {
       }
     }
     if (blend > 0) { this.exE += (exE / n / 2 - this.exE) * 0.01; this.reE += (reE / n - this.reE) * 0.01; this.recGain = Math.sqrt(this.exE / (this.reE + 1e-9)); }
-    this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.dynamics / 100);
+    this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.range / 100);
     // An open exhaust fitted to a quiet engine would drown everything. Only the exhaust itself is held back for that, by half of what it is too loud.
     this.exRms += (exE / n - this.exRms) * Math.min(1, dt / 0.1); const over = Math.sqrt(this.exRms) * g1 / 0.26; this.tame += ((over > 1 ? over ** -0.5 : 1) - this.tame) * Math.min(1, dt / 0.05);
     this.heard += (sum / n - this.heard) * Math.min(1, dt / 0.12);
