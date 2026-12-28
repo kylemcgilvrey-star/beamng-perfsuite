@@ -38,9 +38,10 @@ export function loudest(spec, fs = 48000) {
 // Finds the pedal that gives this torque: low down a little of it is nearly full load, so the pedal alone says little about how hard an engine works.
 function reach(e, torque, rpm) {
   let lo = 0, hi = 1; const cycle = 120 / rpm * e.fs, was = e.onCycle; let sum = 0, n = 0; e.onCycle = (s) => { sum += s.torque; n++; };
-  for (let k = 0; k < 9; k++) {
-    e.pedal = (lo + hi) / 2; for (let i = 0, m = Math.max(0.09 * e.fs, 3 * cycle); i < m; i++) e.step(); sum = n = 0; while (n < 3) e.step();
-    if (sum / n > torque) hi = e.pedal; else lo = e.pedal;
+  for (let k = 0; k < 8; k++) {
+    e.pedal = (lo + hi) / 2; for (let i = 0, m = Math.max(0.06 * e.fs, 2 * cycle); i < m; i++) e.step(); sum = n = 0; while (n < 2) e.step();
+    const off = sum / n - torque; if (Math.abs(off) < 0.05 * Math.abs(torque)) break; // nobody hears the difference
+    if (off > 0) hi = e.pedal; else lo = e.pedal;
   }
   e.onCycle = was;
 }
