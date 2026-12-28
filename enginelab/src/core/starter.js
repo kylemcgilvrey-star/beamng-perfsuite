@@ -13,7 +13,7 @@ export const STARTERS = {
   v8_old: { name: 'Flathead V8', cylinders: 8, rpm: 112.1, from: 21568, to: 145443 },
   diesel: { name: 'Cold diesel', cylinders: 4, rpm: 127.4, from: 3287, to: 34433 },
 };
-const old = (s) => s.intake.type === 'carb' || ['mech', 'shower', 'tbi'].includes(s.fuel.injection);
+export const old = (s) => s.intake.type === 'carb' || ['mech', 'shower', 'tbi'].includes(s.fuel.injection);
 
 export function starterOf(s) {
   if (STARTERS[s.sound.starter]) return s.sound.starter; const N = s.block.cylinders, L = displacement(s) * 1000;

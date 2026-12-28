@@ -4,7 +4,8 @@ import { PRESETS, PARAMS, clone, clean, layout, displacement, check, get } from 
 import { Engine } from '../src/core/sim.js';
 import { dyno, steady, together, loudest, rawLoop, finishLoops } from '../src/core/render.js';
 import { readFileSync } from 'node:fs';
-import { describe, readWav } from '../src/core/dsp.js';
+import { describe, readWav, fft } from '../src/core/dsp.js';
+import { need, pace, dies, missing, raised } from '../src/core/cold.js';
 import { fitBoost } from '../src/core/fit.js';
 import { STARTERS, starterOf, cranking } from '../src/core/starter.js';
 import { hear } from '../src/core/hear.js';
@@ -68,7 +69,7 @@ test('nothing pops at idle, and only a chopping idle swings', () => {
   const calm = swing(change(preset('Coyote'), { 'ecu.chop': 0 })), chop = swing(preset('Coyote')); assert.ok(chop > calm * 2 && chop > 200, `${chop} after ${calm}`); assert.ok(swing(preset('Big block')) > 250, 'a big cam lopes by itself'); assert.ok(swing(preset('GM')) < 150, 'a family car does not');
 });
 test('nothing clicks in step with the slow control', () => { // moved in steps, the throttle buzzed at 187 Hz and all its multiples
-  const s = preset('Big block'), by = new Float64Array(256); let last = null; alone(s, 2, (o, e) => { if (last !== null) by[e.w & 255] += (o[2] - last) ** 2; last = o[2]; }); const mid = [...by].sort((a, b) => a - b)[128]; assert.ok(Math.max(...by) < mid * 2.5, `${Math.max(...by) / mid}`);
+  for (const name of ['Big block', 'High-rev']) { const s = preset(name), by = new Float64Array(256); let last = null; alone(s, 2, (o, e) => { if (last !== null) by[e.w & 255] += (o[2] - last) ** 2; last = o[2]; }); const mid = [...by].sort((a, b) => a - b)[128]; assert.ok(Math.max(...by) < mid * 1.6, `${name} ${Math.max(...by) / mid}`); }
 });
 test('turbos and superchargers follow from how they are built', () => {
   const s = preset('Tuner'), psi = (o, rpm, b = s) => at(change(b, o), rpm).boost[0], v8 = change(preset('Coyote'), { 'boost.psi': 10 });
@@ -134,4 +135,19 @@ test('the weather, the height and a cold engine', () => {
   const s = preset('Coyote'), nm = (o) => dyno(change(s, o), { points: 2, from: 4000, to: 4500 }).torque[1], sea = nm({}); assert.ok(nm({ 'air.altitude': 3000 }) < sea * 0.78); assert.ok(nm({ 'air.temp': 45 }) < sea * 0.98 && nm({ 'air.temp': -10 }) > sea * 1.02);
   const go = (start) => { const e = new Engine(change(s, { 'air.start': start, 'air.temp': 5 }), 48000); e.ignition = true; e.starter = true; for (let i = 0; i < 48000 * 6; i++) { if (i > 43000) e.starter = false; e.step(); } return e; }, cold = go('cold'), warm = go('warm');
   assert.ok(cold.rpm > warm.rpm * 1.15, `a cold engine idles faster: ${cold.rpm} ${warm.rpm}`); assert.ok(cold.coolant < 330 && cold.coolant > 278.5, `${cold.coolant}`); assert.ok(cold.frictionTorque() / cold.rpm ** 0.1 > warm.frictionTorque() / warm.rpm ** 0.1 * 1.3, 'thick oil');
+});
+
+test('no engine hisses like a radio between stations', () => {
+  // What is left above 1500 Hz without its strongest tones is noise. Against the whole sound at full throttle, weighted like an ear.
+  const A = (f) => { const q = f * f; return (12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2))) ** 2; };
+  for (const p of PRESETS) { const rpm = Math.round(p.ecu.redline * 0.6), x = finishLoops(p, [rawLoop(p, rpm, 1)])[0].exhaust, N = 65536, re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = x[Math.floor(i * x.length / N)]; fft(re, im);
+    let all = 0; const high = []; for (let k = 1; k < N / 2; k++) { const f = k * 44100 / x.length; if (f > 16000) break; const e = (re[k] ** 2 + im[k] ** 2) * A(f); all += e; if (f > 1500) high.push(e); }
+    const noise = 10 * Math.log10(high.sort((a, b) => a - b).slice(0, Math.floor(high.length * 0.97)).reduce((a, b) => a + b, 0) / all); assert.ok(noise < -10, `${p.name}: ${noise.toFixed(1)} dB`); }
+});
+test('cold starts: longer, slower, rougher, faster idle, and as they are set', () => {
+  const s = preset('Coyote'), big = preset('Big block'), oil = PRESETS.find((p) => p.fuel.type === 'diesel'); for (const p of [s, big, oil]) assert.ok(need(p, -20) > need(p, 0) && need(p, 0) > need(p, 20) && need(p, 20) >= need(p, 80), p.name);
+  assert.ok(need(big, -20) > need(s, -20) * 1.5 && need(change(s, { 'cold.hard': 0 }), -20) === need(s, 20) && need(change(s, { 'cold.hard': 2 }), -20) > need(s, -20) * 1.5 && need(change(s, { 'cold.choke': 0 }), -20) > need(s, -20) && need(change(s, { 'fuel.type': 'e85' }), -20) > need(s, -20));
+  assert.ok(pace(s, -20) < 0.6 && pace(change(s, { 'block.oil': 'race' }), -20) < pace(s, -20) && pace(change(s, { 'cold.starter': 150 }), -20) > pace(s, -20) && dies(change(s, { 'cold.stall': 100 }), -20) > 0.9 && dies(s, 70) === 0 && missing(s, 90, 0) === 0 && missing(s, -20, 1) > missing(s, -20, 60) && raised(s, -20) === 0.5);
+  const start = (o, T) => { const x = change(s, { 'air.start': 'cold', 'air.temp': T, 'air.warmup': 1, 'ecu.chop': 0, ...o }), e = new Engine(x, 24000), dry = need(x, T); e.cranked = 150; e.ignition = false; e.starter = true; let turns = 0, sum = 0, n = 0, wild = 0, t = 0; for (; t < (dry + 4) * 24000; t++) { if (t > dry * 24000) e.ignition = true; else turns = Math.max(turns, e.rpm); if (e.ignition && e.rpm > x.ecu.idle * 0.75) break; e.step(); } e.starter = false; for (let i = 0; i < 24000 * 11; i++) { e.step(); if (i > 24000 * 7) { sum += e.rpm; n++; wild += e.rpm ** 2; } } const mean = sum / n; return { turns, idle: mean, wild: Math.sqrt(wild / n - mean * mean) }; };
+  const winter = start({}, -25), smooth = start({ 'cold.rough': 0 }, -25), low = start({ 'cold.idle': 0, 'cold.rough': 0 }, -25), mild = start({}, 25); assert.ok(winter.idle > 800 && winter.turns < mild.turns * 0.75 && smooth.idle > low.idle * 1.2 && winter.wild > smooth.wild * 1.5, JSON.stringify({ winter, smooth, low, mild }));
 });

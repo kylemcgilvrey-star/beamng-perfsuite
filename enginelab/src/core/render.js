@@ -3,7 +3,7 @@ import { Engine, OUT } from './sim.js';
 import { hasTurbo, hasBlower } from './boost.js';
 import { Biquad, Strip, Loudness, Sides, resample } from './dsp.js';
 
-const AVG = ['torque', 've', 'boost', 'map', 'egt', 'spark', 'lambda', 'residual', 'peak', 'fuel', 'retard', 'back'];
+const AVG = ['torque', 've', 'boost', 'map', 'egt', 'spark', 'lambda', 'residual', 'peak', 'fuel', 'retard', 'back', 'metal'];
 
 // Holds the engine at a row of speeds, from low to high, and measures. gas from 0 to 1.
 export function dyno(spec, { points = 16, from, to, gas = 1, step } = {}) {

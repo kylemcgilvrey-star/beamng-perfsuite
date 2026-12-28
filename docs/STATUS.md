@@ -53,7 +53,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The owner asked for it. Gone: the hub's Sounds page, `mods/hub_engine_sound.zip` with `pfsSound.lua`, *Sound* and *Engine start* in F3, `pfsCold.lua`. They are in the history up to 1.15.0.
 - The hub's *Engine Lab* page installs, updates and opens the app (`installer/MainWindow.Apps.cs`). It needs the release `apps`, which the *Engine Lab* workflow makes once `enginelab/` is on `main`. Until then the page says that it isn't published yet; an Engine Lab that is already installed opens from there anyway.
 - Every install and update moves the old sound mod and `settings/perfsuite/cars.json` to `PerfSuiteBackup`. A mod of that name without the hub's sounds in it stays. Sounds that a user saved as a mod of their own stay too, but do nothing without the F3 page.
-- Only engines from Engine Lab have a sound of their own now, and starts are up to the script in their mods. All other cars have the game's own sound and starter. The map's temperature can no longer be changed in F3.
+- Only engines from Engine Lab have a sound of their own now, and their mods bring cold starts from Engine Lab 1.5.0 on. All other cars have the game's own sound and starter. The map's temperature can no longer be changed in F3.
 - To check in the game: that a car without an Engine Lab engine starts and sounds as the game made it after the update.
 
 ## Engines, new in 1.10.0
@@ -195,6 +195,19 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 4. **HUD:** watch the speedometer while swinging. It must not sway.
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
+
+## Engine Lab 1.5.0, December 28, 2026
+
+Kyle: static on the gas on some engines, an exhaust of about 120 °F after minutes of driving, and a wish for cold starts that depend on the weather and can be tuned in the app.
+
+- **Static.** It was the hiss of the gas leaving the tip: white noise that grew with the square of the gas speed, far too loud for engines with narrow pipes. It is now soft wind that grows with the cube, lower the wider and slower the jet. The noise of the valves and of the intake is halved and duller as well. Noise above 1500 Hz at full throttle and 60 % of the redline, against the whole sound: GM 3.1 V6 from -5 to -12 dB, turbo diesel -5 to -19, big block -6 to -19, straight six -7 to -16, Coyote -10 to -27. A test holds every engine below -10. The Voodoo is a little further from the recordings it was fitted to than in 1.4.0, because part of their hiss is gone (about 4 dB off on average over the bands instead of 2.8).
+  Under the hiss was a faint click of the idle control in the intake, 187 times a second, up to 15 times as strong as the rest at that moment. It is gone too.
+- **Temperatures.** The mods never told the game what share of the fuel becomes work, so the game took all of it, and no heat was left. Each engine now has that table from its own dyno run. The game's exhaust is one lump of steel, which hardly passes 350 °C, so a script brings it to the header temperature that the app measured. In a stand-in with the game's own equations a V8 on a fast road goes from 20 °C before to about 490 °C (910 °F), 680 °C (1250 °F) flat out, and the coolant stays at its thermostat. As long as nothing leaks, the engine brings the cooling it needs, so that a small car's radiator doesn't boil. The game also counts more fuel now.
+- **Cold starts.** A new page, Cold start: how much longer it cranks, starter and battery, choke, fast idle, roughness and for how long, and the chance that it fires and dies once. "Start it cold" tries them at the air temperature that is set. The game uses the same numbers with its own weather and the warmth of the block, in `src/game/start.js`. It no longer needs the hub's engine starts, and takes its engines over from an older hub that still has them.
+- **Older engine mods blocked the new script.** All mods had a script under one name, and the game loads only one of them. So the mix with four places and four loads from 1.4.0 never ran on Kyle's PC. The scripts now carry their version in their name and only look after the engines that came with them.
+- Fixed on the way: the app cut the fuel of a cold engine at its own raised idle, so it hunted.
+
+Measured and tested automatically, the scripts with a stand-in for the game (`tests/enginelab_tests.lua`, `tests/enginelab_start_tests.lua`). **Nothing of 1.5.0 has been heard or driven in the real game yet.** Engines have to be installed again.
 
 ## Engine Lab 1.4.0, December 28, 2026
 

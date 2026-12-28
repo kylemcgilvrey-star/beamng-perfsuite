@@ -2,5 +2,5 @@
   "id": "enginelab",
   "name": "Engine Lab",
   "about": "An engine simulator: build an engine in 3D, hear it run, put it on the dyno, and drive it in BeamNG with its own power and sound.",
-  "notes": "- A flat-plane 5.2 V8 with its own sound\n- Exhaust material, heat, back pressure and the weather change the sound and the power\n- A calmer idle, and in the game the sound is made for four places around the car and four loads\n- Every car is under the BeamNG tab"
+  "notes": "- Cold starts you can tune: longer cranking, a rough and fast idle, harder in cold weather\n- The hiss on the gas is much lower on every engine\n- Exhaust and coolant heat up in the game\n- Install your engines in BeamNG again: those from older versions keep their old sound and don't have these starts"
 }
