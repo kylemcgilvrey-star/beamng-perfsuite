@@ -48,7 +48,8 @@ export class Sound {
   place(places) { if (places) Object.assign(this.places, places); this.pan?.forEach((p) => { const [x, y, z] = this.places[p.name]; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; }); this.listen(this.eye); }
   // eye: where the camera is and looks. The other microphones stand still.
   listen(eye) {
-    this.eye = eye; if (!this.ctx) return; const L = this.ctx.listener, t = this.places.exhaustL, u = this.places.exhaustR, m = [(t[0] + u[0]) / 2, (t[1] + u[1]) / 2, (t[2] + u[2]) / 2];
+    this.eye = eye; if (!this.pan) return; // still starting
+    const L = this.ctx.listener, t = this.places.exhaustL, u = this.places.exhaustR, m = [(t[0] + u[0]) / 2, (t[1] + u[1]) / 2, (t[2] + u[2]) / 2];
     let p = eye?.at || [3, 1.6, 2], f = eye?.dir || [-0.8, -0.2, -0.5];
     if (this.mic === 'tail') { p = [m[0] + 0.4, m[1] + 0.5, m[2] - 0.9]; f = [-0.3, -0.35, 1]; } else if (this.mic === 'bay') { p = [0, 1.9, 0.2]; f = [0, -0.6, -1]; } else if (this.mic === 'cabin') { p = [0.35, 1.2, -1.5]; f = [0, 0, 1]; } else if (this.mic === 'pass') { p = [15, 1.5, m[2]]; f = [-1, 0, 0]; }
     const set = (a, v) => (a.setTargetAtTime ? a.setTargetAtTime(v, this.ctx.currentTime, 0.03) : (a.value = v));

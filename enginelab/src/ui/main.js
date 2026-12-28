@@ -184,7 +184,8 @@ const reads = READ.map(([n]) => [h('span', {}, n), h('b', {}, '0')]); $('read').
 
 let last = performance.now(), charted = 0, texted = 0, frames = 0, slowFrames = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; tick(dt, now); requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(frame); // asked for first: one bad picture must not stop all the next ones
+  try { tick(dt, now); } catch (e) { if (!frame.said) { frame.said = true; console.error(e); toast('Something went wrong in the picture: ' + e.message); } }
   // Too slow a picture for this computer: one step less, once.
   if (++frames > 90 && !document.hidden) { slowFrames = slowFrames * 0.98 + (dt > 0.04 ? 0.02 : 0); if (slowFrames > 0.75 && !memo.get('quality') && scene.quality !== 'low') { scene.setQuality(scene.quality === 'high' ? 'medium' : 'low'); size(); slowFrames = 0; frames = 0; toast('Lowered the picture quality to keep it smooth. You can change it in Settings.'); } }
 }

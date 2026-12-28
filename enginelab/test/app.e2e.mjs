@@ -11,7 +11,7 @@ import { CAR } from './fixture.mjs';
 
 const require = createRequire(import.meta.url), { _electron } = require('playwright'), here = path.resolve(import.meta.dirname, '..'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-app-')), at = (...p) => path.join(t, ...p), step = (n) => console.log('ok', n);
 fs.mkdirSync(at('game/Bin64'), { recursive: true }); fs.mkdirSync(at('game/content/vehicles'), { recursive: true }); fs.mkdirSync(at('user/current'), { recursive: true }); fs.writeFileSync(at('game/Bin64/BeamNG.drive.x64.exe'), ''); fs.writeFileSync(at('game/startup.ini'), '[filesystem]\nUserPath=../user\n'); fs.writeFileSync(at('game/content/vehicles/tcar.zip'), zipSync({ 'vehicles/tcar/info.json': strToU8('{"Name":"Tester"}'), 'vehicles/tcar/e.jbeam': strToU8(CAR) }));
-const env = { ...process.env, ENGINE_LAB_DATA: at('data'), ENGINE_LAB_DOCS: at('docs'), ENGINE_LAB_GAME: at('game'), ENGINE_LAB_STILL: '1' }, exe = process.env.ENGINE_LAB_EXE, app = await _electron.launch({ ...(exe ? { executablePath: exe, args: [] } : { executablePath: require('electron'), args: [here] }), env, args: [...(exe ? [] : [here]), ...(process.platform === 'linux' ? ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
+const env = { ...process.env, ENGINE_LAB_DATA: at('data'), ENGINE_LAB_DOCS: at('docs'), ENGINE_LAB_GAME: at('game'), ENGINE_LAB_STILL: '1' }, exe = process.env.ENGINE_LAB_EXE, start = (more = {}) => _electron.launch({ ...(exe ? { executablePath: exe, args: [] } : { executablePath: require('electron'), args: [here] }), env: { ...env, ...more }, args: [...(exe ? [] : [here]), ...(process.platform === 'linux' ? ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] }), app = await start();
 try {
   const w = await app.firstWindow(); w.on('pageerror', (e) => { console.error(e); process.exitCode = 1; }); w.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|Autofill/.test(m.text())) console.log('  window:', m.text().slice(0, 300)); }); await w.waitForFunction(() => window.engineLab?.lab.dynoNow, null, { timeout: 60000 }); step('starts and runs the dyno');
   assert.equal(await w.evaluate(() => typeof require), 'undefined'); assert.equal(await w.evaluate(() => fetch('lab://app/../main.cjs').then((r) => r.status, () => 404)), 404); step('the window can\'t reach the computer');
@@ -31,3 +31,19 @@ try {
   const zip = unzipSync(fs.readFileSync(at('user/current/mods', fs.readdirSync(at('user/current/mods'))[0]))); assert.ok(Object.keys(zip).filter((x) => x.endsWith('.wav')).length > 60); step(`installs into the game: ${Object.keys(zip).length} files`);
   await w.evaluate(() => engineLab.lab.command('save_engine', { name: 'My "test"/one' })); assert.equal(fs.readdirSync(at('docs/Engines')).length, 1); step('saves engines'); p.kill();
 } finally { await app.close(); fs.rmSync(t, { recursive: true, force: true }); }
+
+// The same app as a person has it: the picture running by itself, worked with mouse and keys only.
+{
+  const t2 = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-live-')), app = await start({ ENGINE_LAB_DATA: path.join(t2, 'data'), ENGINE_LAB_DOCS: path.join(t2, 'docs'), ENGINE_LAB_STILL: '' }), errors = [];
+  try {
+    const w = await app.firstWindow(); w.on('pageerror', (e) => errors.push(e.stack)); w.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
+    await w.waitForFunction(() => window.engineLab?.lab.dynoNow, null, { timeout: 60000 }); await w.selectOption('#room', 'dyno'); const quick = () => w.evaluate(() => { engineLab.scene.setQuality('low'); engineLab.scene.size(480, 300); }); await quick();
+    const pictures = () => w.evaluate(() => engineLab.scene.time), moves = async (what) => { const a = await pictures(); await w.waitForFunction((a) => engineLab.scene.time > a + 0.05, a, { timeout: 30000 }).catch(() => assert.fail('The picture stands still ' + what + '\n' + errors.join('\n'))); };
+    await moves('before the start'); await w.locator('#hello button').click(); await w.waitForFunction(() => engineLab.lab.live?.rpm > 500, null, { timeout: 30000 }); await moves('with the engine running');
+    await w.waitForFunction(() => document.querySelector('#read').textContent.match(/Exhaust[1-9]/), null, { timeout: 30000 }); step('the gauges move');
+    const eye = () => w.evaluate(() => engineLab.scene.cam.position.toArray()), a = await eye(), size = await w.evaluate(() => [innerWidth, innerHeight]), [x, y] = [size[0] / 2, size[1] * 0.4]; await w.mouse.move(x, y); await w.mouse.down(); await w.mouse.move(x + 120, y + 20, { steps: 4 }); await w.mouse.up(); await w.waitForTimeout(1500); const b = await eye(); assert.ok(Math.hypot(...a.map((v, i) => v - b[i])) > 0.2, `the camera stays at ${a}`); step('the mouse moves the camera');
+    for (const r of ['canyon', 'parking', 'tunnel']) { await w.selectOption('#room', r); await moves('in ' + r); assert.equal(await w.evaluate(() => engineLab.sound.room), r); } step('places change while it runs');
+    const names = await w.evaluate(() => engineLab.lab.command('open_engine', {}).then((r) => r.map((e) => e.name))); assert.ok(names.length > 5, 'ready-made engines: ' + names.length); for (const name of names) { await w.evaluate((name) => engineLab.lab.command('open_engine', { name }), name); await w.waitForTimeout(300); await moves('with ' + name); } step(`${names.length} engines opened while it runs`);
+    assert.deepEqual(errors, []);
+  } finally { await app.close(); fs.rmSync(t2, { recursive: true, force: true }); }
+}
