@@ -95,8 +95,9 @@ local function play(mix, dt)
   local most = (engine.torqueCurve and engine.torqueCurve[math.floor(rpm)] or 1) * (engine.intakeAirDensityCoef or 1)
   local base = 0.3 * math.min((engine.idleTorque or 0) / math.max(most, 1), 1)
   local load = clamp(((engine.instantEngineLoad or 0) - base) / (1 - base), 0, 1)
-  mix.rpm = mix.rpm + (rpm - mix.rpm) * (1 - math.exp(-40 * dt))
-  mix.load = mix.load + (load - mix.load) * (1 - math.exp(-(load > mix.load and 38 or 26) * dt))
+  -- The load the game works out trembles all the time, and so would the sound. Small changes come in slowly, a stab at the pedal at once.
+  mix.rpm = mix.rpm + (rpm - mix.rpm) * (1 - math.exp(-25 * dt))
+  mix.load = mix.load + (load - mix.load) * (1 - math.exp(-math.min(6 + 110 * math.abs(load - mix.load), load > mix.load and 38 or 26) * dt))
   mix.slow = mix.slow + (mix.load - mix.slow) * (1 - math.exp(-3.5 * dt))
   local x, r = mix.load, mix.rpm
   local loud = r > 0.1 and (engine.engineVolumeCoef or 1) or 0

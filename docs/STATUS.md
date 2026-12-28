@@ -196,6 +196,22 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.5.1, December 28, 2026
+
+The owner drove 1.5.0 (the V10) in the game: cold engines should idle high until they are warm, the sound was still very processed, and there was static while
+driving. Their mod and the game's log were read: all scripts ran.
+
+- **Static:** with little throttle the intake makes next to no tone, only hiss, and the export turned it up like any other quiet part. Now the hiss is a quarter,
+  such an intake is not turned up that far, and hiss between the engine's own tones is taken out of every loop (`src/core/loops.js`).
+- **Processed sound:** the game plays two neighbouring speeds at once. In ours the tones between 250 and 800 Hz stood against each other, by up to 6 dB below
+  what two strangers would give and at another frequency for each speed, which sounds like a flanger. Every loop now starts where it runs in step with
+  its neighbour. The step that added distortion for more midrange is a plain equaliser now. The mix no longer follows every tremble of the game's load.
+- **Fast idle:** every cold engine idles high, also on a mild day (half more at 20 °C, more in frost), races for a moment after the start, loses half of it in the
+  first minutes and the rest until the coolant has 70 °C. A stumble no longer drops it. *Fast idle* on the page *Cold start* sets how much.
+
+Tested automatically and by measuring the loops. **Not heard, and not run in the real game.** Whether the game starts two loops of one sound at the same moment is
+not known; if it does not, running in step gains nothing.
+
 ## Engine Lab 1.5.0, December 28, 2026
 
 Kyle: static on the gas on some engines, an exhaust of about 120 °F after minutes of driving, and a wish for cold starts that depend on the weather and can be tuned in the app.

@@ -2,6 +2,7 @@
 import { Engine, OUT } from './sim.js';
 import { hasTurbo, hasBlower } from './boost.js';
 import { Biquad, Strip, Loudness, Sides, resample } from './dsp.js';
+import { calm, inStep, CALM } from './loops.js';
 
 const AVG = ['torque', 've', 'boost', 'map', 'egt', 'spark', 'lambda', 'residual', 'peak', 'fuel', 'retard', 'back', 'metal'];
 
@@ -94,7 +95,7 @@ function idling(spec, rpm, fs) {
   const real = count * 120 * fs / n;  if (!(Math.abs(real / rpm - 1) < 0.35)) return null;
   // The game plays two loops at a time and turns each to the same speed. Unless the speed in the name is exact, they drift apart, and that buzzes.
   const name = Math.round(real), by = name / real, whole = Math.round(count * 120 * fs / name), y = ch.map((x) => resample(Float32Array.from(x), 1 / by));
-  return { ch: y.map((x) => x), n: whole, count, fs, rpm: name, twin: e.twin, bare: bare / ch[0].length };
+  return { ch: y.map((x) => x), n: whole, count, fs, rpm: name, free: true, twin: e.twin, bare: bare / ch[0].length };
 }
 
 // How hard the engine works in the loops for the game, as a share of its torque at that speed.
@@ -108,6 +109,7 @@ export function rawLoop(spec, rpm, load, most = 0, fs = 44100) {
   const least = Math.max(rpm < 1600 ? 16 : 12, Math.round(1.7 * rpm / 120)), off = (c) => { const x = c * 120 * fs / rpm; return Math.abs(x - Math.round(x)) / x; }; let cycles = least + (least & 1); for (let c = cycles; c < least * 1.2 + 4; c += 2) if (off(c) < off(cycles) - 1e-9) cycles = c;
   const s = (!on && rpm < spec.ecu.idle * 1.7 && idling(spec, rpm, fs)) || steady(spec, rpm, load === 1 ? 1 : load * 0.5, { fs, cycles, torque: on && load < 1 ? load * most : undefined });
   const loops = { exhaust: seam(together(s), s.n), intake: seam(s.ch[2], s.n), mech: seam(s.ch[3], s.n), boost: seam(s.ch[4], s.n), pipe: seam(s.ch[5], s.n) };
+  if (!s.free) for (const k of ['exhaust', 'intake', 'mech', 'pipe']) loops[k] = calm(loops[k], s.count, fs, k === 'exhaust' ? CALM.exhaust : CALM.other); // a free idle swings, so its tones don't stay in place
   return { rpm: s.rpm, on, load, count: s.count, loops, bare: s.bare };
 }
 
@@ -122,11 +124,11 @@ function limit(y, g, fs) {
   for (let i = 0; i < n; i++) { out[i] = y[i] * sum / (2 * w); sum += need[(i + w) % n] - need[(i - w + n) % n]; } y.set(out);
 }
 
-// Without the ground, the walls and the echoes of the app, a deep exhaust is all bass, and most speakers hardly play that. A pulse that is squeezed on
-// its way out grows harmonics, so this adds as many of its own between 250 and 1500 Hz as are missing up to share, in dB of the whole.
-function growl(y, fs, share) {
-  const n = y.length, rms = Math.sqrt(energy(y)) + 1e-9, chain = () => [new Biquad().high(250, 0.707, fs), new Biquad().low(1500, 0.707, fs), new Biquad().low(1500, 0.707, fs)], pass = (f) => { const c = chain(), z = new Float32Array(n); for (let k = -Math.min(n, 9000); k < n; k++) { let v = f(y[(k + n) % n]); for (const b of c) v = b.run(v); if (k >= 0) z[k] = v; } return z; };
-  const there = energy(pass((v) => v)), want = energy(y) * 10 ** (share / 10); if (there >= want) return; const add = pass((v) => Math.tanh(1.6 * v / rms + 0.4)), g = Math.sqrt((want - there) / (energy(add) + 1e-12)); for (let i = 0; i < n; i++) y[i] += add[i] * g;
+// Without the ground, the walls and the echoes of the app, a deep exhaust is all bass, and most speakers hardly play that. So what there is between 250 and
+// 1500 Hz is turned up to share, in dB of the whole. Only turned up: tones made up by squeezing the sound are what makes it sound processed.
+function presence(y, fs, share) {
+  const n = y.length, pass = (chain) => { const z = new Float32Array(n); for (let k = -Math.min(n, 9000); k < n; k++) { let v = y[(k + n) % n]; for (const b of chain) v = b.run(v); if (k >= 0) z[k] = v; } return z; };
+  const there = 10 * Math.log10(energy(pass([new Biquad().high(250, 0.707, fs), new Biquad().low(1500, 0.707, fs)])) / (energy(y) + 1e-12) + 1e-12); if (there < share) y.set(pass([new Biquad().peak(620, 0.55, Math.min(9, share - there), fs)]));
 }
 
 // All raw loops become what the game plays, one sound for each place on the car: the tips, the pipes under the floor, the mouth of the intake and the
@@ -152,8 +154,14 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
     const intake = run((i) => 3 * strips.intake.run(r.loops.intake[i] * g) + (blower ? 3 * strips.boost.run(r.loops.boost[i] * g) : 0));
     // Valves and injectors tick, and ticks that are turned up are nothing but a buzz.
     let soft = 0; const engine = run((i) => { soft += dull * (strips.mech.run(r.loops.mech[i] * g) - soft); return 1.4 * soft; });
-    growl(exhaust, fs, -13 + 0.25 * past); return { rpm: r.rpm, on: r.on, load: r.load, exhaust, pipe, intake, engine };
+    presence(exhaust, fs, -13 + 0.25 * past); return { rpm: r.rpm, count: r.count, on: r.on, load: r.load, exhaust, pipe, intake, engine };
   });
+  // Full throttle from speed to speed, then every other load with the next one above it.
+  for (const k of PLACES) {
+    let above = [], last = null; for (const load of [...new Set(made.map((l) => l.load))].sort((a, b) => b - a)) {
+      const row = made.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const to = above.length ? above.reduce((a, b) => (Math.abs(b.rpm - l.rpm) < Math.abs(a.rpm - l.rpm) ? b : a)).cycle : last, o = inStep(l[k], l.count, l.rpm, to); l[k] = o.x; last = o.cycle; return { rpm: l.rpm, cycle: o.cycle }; }); above = row;
+    }
+  }
   // The game can only turn a loop down, never up, so they have to be as hot as studio recordings. Full throttle at the rev limit comes closest to full
   // scale. From there down it follows the engine, but only so far that nothing is lost under tyres and wind. Lifting off is heard at once: the higher the
   // engine turns, the further the sound falls. An idling engine keeps its voice.
@@ -168,7 +176,8 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
     for (const l of made) {
       const x = before.get(l), u = Math.max(0, Math.min(1, (l.rpm - idle) / (red - idle))), still = deep[0] * (1 - u), want = still - deep[1] * (0.25 + 1.25 * S.punch) * (1 - l.load) ** 1.3 * Math.min(1, 0.12 + 1.6 * u);
       const near = (v) => Math.max(deep[3], Math.min(3, v)), full = made.find((f) => f.rpm === l.rpm && f.load === 1), rel = Math.min(near(x - best - want), full ? near(before.get(full) - best - still) : 3); // more pedal is never quieter
-      limit(l[k], 10 ** ((Math.min(-7, top[k] + want + deep[2] * rel) - x) / 20), fs);
+      // An intake that has next to nothing to say with the throttle shut isn't turned up until its hiss is as loud as an engine.
+      const up = Math.min(-7, top[k] + want + deep[2] * rel) - x; limit(l[k], 10 ** ((k === 'exhaust' ? up : Math.min(up, top[k] - best + 14)) / 20), fs);
     }
   }
   return made;

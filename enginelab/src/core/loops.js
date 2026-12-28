@@ -1,0 +1,62 @@
+// What a recording needs before it may run in a loop in the game. The app never plays loops, so none of this happens there.
+import { fft } from './dsp.js';
+
+// The spectrum of a sound of any length, and back. (Bluestein: a chirp turns it into a sum that a power of two can do.)
+const chirps = new Map();
+function chirp(n) {
+  if (chirps.has(n)) return chirps.get(n);
+  let m = 1; while (m < 2 * n) m <<= 1; const c = new Float64Array(n), s = new Float64Array(n), re = new Float64Array(m), im = new Float64Array(m);
+  for (let i = 0; i < n; i++) { const a = Math.PI * ((i * i) % (2 * n)) / n; c[i] = Math.cos(a); s[i] = Math.sin(a); re[i] = c[i]; im[i] = s[i]; if (i) { re[m - i] = c[i]; im[m - i] = s[i]; } }
+  fft(re, im); if (chirps.size > 3) chirps.clear(); const o = { m, c, s, re, im }; chirps.set(n, o); return o;
+}
+export function anyFft(xr, xi) {
+  const n = xr.length, { m, c, s, re, im } = chirp(n), a = new Float64Array(m), b = new Float64Array(m);
+  for (let i = 0; i < n; i++) { a[i] = xr[i] * c[i] + xi[i] * s[i]; b[i] = xi[i] * c[i] - xr[i] * s[i]; }
+  fft(a, b); for (let i = 0; i < m; i++) { const r = a[i] * re[i] - b[i] * im[i]; b[i] = -(a[i] * im[i] + b[i] * re[i]); a[i] = r; } // turned round, so the same way leads back
+  fft(a, b); const yr = new Float64Array(n), yi = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const r = a[i] / m, q = -b[i] / m; yr[i] = r * c[i] + q * s[i]; yi[i] = q * c[i] - r * s[i]; }
+  return [yr, yi];
+}
+
+// How much stronger (dB) than the tones the noise between them may be, by frequency, and the most that is taken from it.
+export const CALM = { exhaust: { rule: [[400, 6], [900, -2], [1800, -7], [6000, -9]], most: 14 }, other: { rule: [[150, 0], [500, -8], [1500, -12]], most: 40 } };
+const at = (rule, hz) => { if (hz <= rule[0][0]) return rule[0][1]; for (let i = 1; i < rule.length; i++) if (hz <= rule[i][0]) { const [a, b] = rule[i - 1], [c, d] = rule[i]; return b + (d - b) * Math.log(hz / a) / Math.log(c / a); } return rule.at(-1)[1]; };
+
+// A hiss that comes round every two seconds, higher and lower with the revs, is what static sounds like. What the engine does in every cycle falls on
+// whole multiples of the cycle, all chance between them. So the hiss is turned down there, against the tones around it. Low down, where chance is the
+// burble of an exhaust, it stays. count: the engine cycles in the loop.
+export function calm(x, count, fs, { rule, most }) {
+  const n = x.length, [re, im] = anyFft(x, new Float64Array(n)), hz = fs / n, half = n >> 1, gain = new Float64Array(half + 1).fill(1), floor = 10 ** (-most / 20);
+  for (let lo = 50, from = Math.round(lo / hz); from <= half; lo *= 1.26) {
+    const to = Math.max(from, Math.min(half, Math.round(lo * 1.26 / hz) - 1)); let tone = 0, rest = 0, tones = 0, rests = 0;
+    // At least three tones to go by: seen from further away where they are sparse.
+    const wide = Math.max(0, Math.ceil((3 * count - (to - from)) / 2)); for (let i = Math.max(1, from - wide); i <= Math.min(half, to + wide); i++) { const e = re[i] * re[i] + im[i] * im[i]; if (i % count) { rest += e; rests++; } else { tone += e; tones++; } }
+    // Some of the hiss falls on the tones as well. What is left without it is what the engine really plays.
+    if (tones && rests) { const real = Math.max(0, tone - rest * tones / rests), may = real * 10 ** (at(rule, lo * 1.12) / 10), keep = Math.max(floor, Math.sqrt(real / (tone + 1e-30))), g = Math.max(floor, Math.min(1, Math.sqrt(may / (rest + 1e-30)))); for (let i = from; i <= to; i++) gain[i] = i % count ? g : g < 1 ? Math.max(g, keep) : 1; }
+    from = to + 1;
+  }
+  for (let i = 1; i <= half; i++) { re[i] *= gain[i]; im[i] *= gain[i]; if (i < n - i) { re[n - i] *= gain[i]; im[n - i] *= gain[i]; } }
+  const [yr] = anyFft(re, im.map((v) => -v)), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = yr[i] / n; return y;
+}
+
+// ---------------------------------------------------------------- loops that fade into each other
+
+const M = 2048;
+// One engine cycle, the mean of all in the loop, as a spectrum: entry k is the k-th multiple of the cycle.
+export function oneCycle(x, count) {
+  const n = x.length, re = new Float64Array(M), im = new Float64Array(M);
+  for (let i = 0; i < M; i++) { let a = 0; for (let c = 0; c < count; c++) { const p = (c + i / M) * n / count, k = Math.floor(p), v = x[k % n]; a += v + (x[(k + 1) % n] - v) * (p - k); } re[i] = a / count; }
+  fft(re, im); return { re, im };
+}
+// Between two speeds the game plays both recordings at once. The way through the pipes takes the same time at every speed, but not the same part of a turn, so
+// their tones stood against each other and wiped each other out, others at each speed. Revving through that is the sweep of a flanger. Here each loop
+// is started a little later, so that it runs in step with the one it fades into. to: the cycle of that one. Returns its own cycle, moved.
+export function inStep(x, count, rpm, to) {
+  const own = oneCycle(x, count); if (!to) return { x, cycle: own };
+  const top = Math.min(M / 2, Math.ceil(2500 / (rpm / 120))), re = new Float64Array(M), im = new Float64Array(M);
+  for (let k = 1; k < top; k++) { const w = ((to.re[k] ** 2 + to.im[k] ** 2) * (own.re[k] ** 2 + own.im[k] ** 2) + 1e-30) ** -0.125; re[k] = w * (to.re[k] * own.re[k] + to.im[k] * own.im[k]); im[k] = w * (to.im[k] * own.re[k] - to.re[k] * own.im[k]); }
+  for (let k = 1; k < top; k++) im[k] = -im[k]; fft(re, im); // for every start at once, how well the two agree
+  let best = 0; for (let j = 0; j < M; j++) if (re[j] > re[best]) best = j;
+  const n = x.length, late = Math.round(best / M * n / count), y = new Float32Array(n); for (let i = 0; i < n; i++) y[(i + late) % n] = x[i];
+  return { x: y, cycle: oneCycle(y, count) };
+}

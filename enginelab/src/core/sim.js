@@ -9,7 +9,7 @@
 import { Biquad } from './dsp.js';
 import { Charger, hasTurbo } from './boost.js';
 import { P0, T0, breathe, outside, METALS, WRAP, wall } from './air.js';
-import { missing, pace, raised } from './cold.js';
+import { missing, pace, raised, settled } from './cold.js';
 import { layout, displacement, FUELS, DIESEL, INJECTION, injectionOf, twinPipes } from './spec.js';
 
 const R = 287, G = 1.33, PI = Math.PI, RAD = PI / 180;
@@ -288,8 +288,8 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     const s = this.s, goal = s.air.coolant + 273, heat = this.rpm > 100 && this.ignition ? (this.fuelRate || 0) * this.fuel.lhv * 0.28 : 0, C = 45e3 + 14e6 * this.total;
     this.coolant += (heat - 25 * Math.max(0, this.coolant - this.T0)) / C * step * s.air.warmup; if (this.mode === 'hold' || this.coolant > goal) this.coolant += (goal - this.coolant) * Math.min(1, step * 3);
     const cold = this.cold = clamp((353 - this.coolant) / 80, 0, 1.4), C0 = this.coolant - 273, [warmOil, coldOil] = OIL[s.block.oil];
-    this.rub = warmOil * (1 + 1.05 * coldOil * cold ** 1.2) * (1 - 0.0012 * clamp(this.coolant - 363, -20, 30)); this.wallK = 440 + (this.coolant - 363); this.idleGoal = s.ecu.idle * (1 + raised(s, C0));
-    this.ran = this.ignition && this.rpm > s.ecu.idle * 0.6 ? (this.ran || 0) + step : 0; this.misses = cold > 0 && this.mode !== 'hold' && this.rpm < s.ecu.idle * 2.2 ? missing(s, C0, this.ran) * clamp((this.rpm / this.idleGoal - 0.75) / 0.3, 0, Math.min(1, this.ran / 1.5)) : 0; this.pace = pace(s, C0);
+    this.rub = warmOil * (1 + 1.05 * coldOil * cold ** 1.2) * (1 - 0.0012 * clamp(this.coolant - 363, -20, 30)); this.wallK = 440 + (this.coolant - 363);
+    this.ran = this.ignition && this.rpm > s.ecu.idle * 0.6 ? (this.ran || 0) + step : 0; this.idleGoal = s.ecu.idle * (1 + raised(s, C0) * settled(this.ran)); this.misses = cold > 0 && this.mode !== 'hold' && this.rpm < s.ecu.idle * 2.2 ? missing(s, C0, this.ran) * clamp((this.rpm / this.idleGoal - 0.75) / 0.3, 0, Math.min(1, this.ran / 1.5)) : 0; this.pace = pace(s, C0);
   }
 
   // As if it had stood outside all night.
@@ -553,7 +553,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     const A = this.air, dm = (intakeFlow - A.prev) * fs * (this.charger.on ? 0.35 : 1); A.prev = intakeFlow;
     A.lp += A.a * (dm - A.lp);
     const wb = 2 * PI * (A.f + 20) * dt; A.y1 += wb * (A.lp - A.y1 * 0.5 - A.y2); A.y2 += wb * A.y1;
-    const hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.016 * air;
+    const hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.004 * air;
     A.hs = (A.hs || 0) + 0.15 * (hiss - (A.hs || 0));
     out[2] = (A.lp * (1 - 0.75 * A.box) + A.y1 * 1.1 * A.box) / (4 * PI) + A.hs * (1 - 0.8 * A.box);
     out[2] = (out[2] + A.hs * 1.6) * 1.5 * (0.12 + 0.88 * Math.pow(1 - A.box, 1.5));

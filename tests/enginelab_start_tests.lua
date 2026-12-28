@@ -110,6 +110,14 @@ check(c.start() < 5, 'the next try works') c.run(5) check(c.e.idleAVOverwrite > 
 for k, x in pairs(c.e.thermals) do if k ~= 'additionalCoolantEnergyPerStep' then c.e.thermals[k] = 88 end end
 c.run(3) local cuts = c.e.cuts c.run(10) check(c.e.idleAVOverwrite == 0 and c.e.maxIdleThrottleOverwrite == 0 and c.e.wearFrictionCoef == 1 and c.e.cuts == cuts, 'warm it runs as the game made it')
 c.m.onReset() for k in pairs(c.e.thermals) do c.e.thermals[k] = -20 end c.run(0.05) check(c.e.thermals.engineBlockTemperature > 60, 'a reset leaves it warm')
+do
+  local was = air
+  air = 20 local d = newCar({}) d.run(0.1) d.start() d.run(3) local up = d.e.idleAVOverwrite / d.e.idleAV
+  check(up > 1.2, 'on a mild day it idles high after the start, too: ' .. up)
+  d.run(100) local later = d.e.idleAVOverwrite / d.e.idleAV
+  check(later < up, 'and comes down: ' .. later)
+  air = was
+end
 c = newCar({ dies = true }) c.run(0.1) c.start() c.run(4) check(c.e.outputAV1 < 1 and #errors == 0, 'it can fire and die') local again = c.start() c.run(4) check(again < 3 and c.e.outputAV1 > c.e.idleAV, 'the second try takes less and holds: ' .. again)
 
 -- heat: full throttle now and then, as on a fast road

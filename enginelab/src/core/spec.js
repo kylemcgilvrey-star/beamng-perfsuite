@@ -140,7 +140,7 @@ export const PARAMS = {
   'cold.hard': n('Cranks longer when cold', '×', 0, 3, 0.05, 1, 'How much longer the starter has to turn it in cold weather. The colder it is, the longer. At 0 the cold makes no difference.'),
   'cold.starter': n('Starter and battery', '%', 50, 160, 5, 100, 'A weak battery turns the engine slowly, and even slower in the cold.'),
   'cold.choke': n('Extra fuel when cold', '%', 0, 60, 1, 15, 'The choke. Cold fuel hardly turns to vapour, so a cold engine needs more. Below 12 it starves and misses, above 30 it runs wet and takes long to catch.'),
-  'cold.idle': n('Fast idle', '%', 0, 150, 5, 50, 'How much higher it idles at -20 °C. It comes down as the engine warms up.'),
+  'cold.idle': n('Fast idle', '%', 0, 150, 5, 50, 'How much higher a cold engine idles at 20 °C outside. In frost it is a quarter more. It comes down as the engine warms up and ends at 70 °C.'),
   'cold.rough': n('Rough running', '×', 0, 3, 0.05, 1, 'Misses and stumbles while it is cold, most right after the start.'),
   'cold.clear': n('Rough for', 's', 2, 120, 1, 15, 'How long after a cold start the worst of the stumbling lasts.'),
   'cold.stall': n('Dies on the first try', '%', 0, 100, 5, 15, 'The chance at -20 °C that it fires, runs a moment and dies. Less in milder weather.'),
