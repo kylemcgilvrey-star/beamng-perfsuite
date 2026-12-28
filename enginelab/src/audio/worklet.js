@@ -31,6 +31,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (k === 'kill') { e.rpm = 0; e.ignition = false; }
       else if (['pedal', 'ignition', 'starter', 'launch', 'target'].includes(k)) e[k] = v;
     }
+    if (d.starter !== undefined) { this.crankSound = d.starter; this.crankAt = -1; e.recorded = !!d.starter; e.cranked = d.starter ? Math.max(150, d.starter.rpm) : 0; }
     if (d.bank !== undefined) this.sampler = d.bank ? new Sampler(d.bank, sampleRate) : null;
   }
   tick(o) {
@@ -38,6 +39,17 @@ class EngineNode extends AudioWorkletProcessor {
     for (let i = 0; i < 5; i++) o[i] = r[i];
     if (e.twin) { this.sides.run(r[0], r[1]); o[0] = this.sides.left; o[1] = this.sides.right; }
     o[5] = this.sampler && S.blend > 0 && e.rpm > 60 ? this.sampler.step(e.rpm, Math.max(0, (e.throttle - 0.02) * 1.6)) : 0;
+  }
+  // The recorded starter: from its click on while it turns, and running down in a blink when it lets go.
+  crank(out, n) {
+    const S = this.crankSound, e = this.engine; if (!S) return;
+    const on = e.starter && this.speed > 0; if (on && !this.cranks) { this.crankAt = 0; this.crankLoud = 1; this.crankPace = 1; } this.cranks = on; if (this.crankAt < 0) return;
+    const wrap = S.x.length - 1, back = 1 - Math.exp(-1 / (sampleRate * 0.06)), slow = Math.min(1, this.speed);
+    for (let i = 0; i < n; i++) {
+      if (!on) { this.crankLoud -= this.crankLoud * back; this.crankPace *= 1 - 0.00004; if (this.crankLoud < 0.002) { this.crankAt = -1; return; } }
+      const k = Math.floor(this.crankAt), f = this.crankAt - k; out[i] = soften(out[i] + (S.x[k] + (S.x[k + 1] - S.x[k]) * f) * 0.42 * this.crankLoud);
+      this.crankAt += this.crankPace * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
+    }
   }
   process(_, outputs) {
     const e = this.engine; if (!e) return true;
@@ -58,6 +70,7 @@ class EngineNode extends AudioWorkletProcessor {
         outputs[c][0][i] = soften(x * 0.9);
       }
     }
+    this.crank(outputs[3][0], n);
     if (blend > 0) { this.exE += (exE / n / 2 - this.exE) * 0.01; this.reE += (reE / n - this.reE) * 0.01; this.recGain = Math.sqrt(this.exE / (this.reE + 1e-9)); }
     this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.range / 100);
     // An open exhaust fitted to a quiet engine would drown everything. Only the exhaust itself is held back for that, by half of what it is too loud.

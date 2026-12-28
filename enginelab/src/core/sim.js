@@ -10,6 +10,7 @@ import { Charger, hasTurbo } from './boost.js';
 import { layout, displacement, FUELS, DIESEL, INJECTION, injectionOf, twinPipes } from './spec.js';
 
 const P0 = 101325, T0 = 293, R = 287, G = 1.33, PI = Math.PI, RAD = PI / 180;
+const TURBINE = 0.224; // the narrowest place of a turbine housing with A/R 0.8, against the area of its wheel
 const LEN = 4096, MASK = LEN - 1;
 const wrap = (a) => ((a % 720) + 720) % 720;
 // Did the crank go past angle x in this step?
@@ -202,7 +203,7 @@ export class Engine {
     if (hasTurbo(s)) {
       if (s.boost.count === 1 && ends.length === 2) { const one = pipe(0.35, X.collectorDia * mm * 1.15, 0, 0.86); meet(ends, [one]); ends = [one]; }
       const size = s.boost.size * mm;
-      ends = ends.map((e) => { const after = pipe(0.25, d, 0, 0.74); const wheel = (from, to, stage, dia, many) => { const t = { kind: 'turbine', a: from, b: to, stage, area: 0.32 * PI / 4 * dia * dia * (s.boost.ar / 0.8) ** 0.65 * many, m: 0, gate: 0, eff: 0.6, K: from.K }; this.nodes.push(t); this.turbines.push(t); };
+      ends = ends.map((e) => { const after = pipe(0.25, d, 0, 0.74); const wheel = (from, to, stage, dia, many) => { const t = { kind: 'turbine', a: from, b: to, stage, area: TURBINE * PI / 4 * dia * dia * (s.boost.ar / 0.8) ** 0.65 * many, m: 0, gate: 0, eff: 0.6, K: from.K }; this.nodes.push(t); this.turbines.push(t); };
         if (s.boost.stages === 'compound') { const between = pipe(0.2, X.collectorDia * mm * 1.2, 0, 0.8); wheel(e, between, 0, size, s.boost.count / ends.length); wheel(between, after, 1, size * 1.5, (s.boost.count > 2 ? 2 : 1) / ends.length); } else wheel(e, after, 0, size, s.boost.count / ends.length);
         return after; });
     }
@@ -458,11 +459,12 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
         for (let k = 0; k < outs.length; k++) { outs[k].f[w1] = p - outs[k].outB; if (outs[k].closed) outs[k].b[w1] = outs[k].outF; }
       } else {
         // A turbine: the gas has to squeeze through it, and what pressure it loses turns the wheel.
-        const a = n.a, b = n.b, area = n.area * (1 + 2.4 * n.gate), rho = a.rho * (1 + Math.max(0, a.outF) / P0), r = 1 / (2 * rho * area * area);
-        const m = 2 * (a.outF - b.outB) / (a.Z + b.Z + r * Math.abs(n.m)); n.m += 0.4 * (m - n.m);
+        // It chokes like any nozzle: beyond about twice the pressure behind it, only more pressure in front gets more gas through. That is what drives it.
+        const a = n.a, b = n.b, area = n.area * (1 + 2.4 * n.gate), back = Math.min(n.pu || P0, n.pd || P0), over = Math.max(400, Math.abs((n.pu || P0) - (n.pd || P0))), r = over / orifice(back + over, back, a.T, area);
+        const m = 2 * (a.outF - b.outB) / (a.Z + b.Z + r); n.m += 0.4 * (m - n.m);
         const past = s.boost.gate === 'air' && m > 0 ? m * 2.4 * n.gate / (1 + 2.4 * n.gate) : 0; this.scream += past;
         a.b[w1] = a.outF - a.Z * m; b.f[w1] = b.outB + b.Z * (m - past);
-        const pu = P0 + 2 * a.outF - a.Z * m, pd = P0 + 2 * b.outB + b.Z * m;
+        const pu = P0 + 2 * a.outF - a.Z * m, pd = P0 + 2 * b.outB + b.Z * m; n.pu = clamp(pu, 0.5 * P0, 14 * P0); n.pd = clamp(pd, 0.5 * P0, 14 * P0);
         if (m > 0 && pu > pd) this.power[n.stage] += n.eff / (1 + 2.4 * n.gate) * m * 1150 * a.T * (1 - Math.pow(pd / pu, 0.25));
       }
     }
@@ -511,7 +513,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     mech += this.fuelNoise(dt);
     // Chain and gears: two whines tied to the crank.
     mech += 0.0022 * this.chain * Math.pow(this.rpm / 4000, 1.3) * (Math.sin(this.crank * RAD * 21) + 0.6 * Math.sin(this.crank * RAD * 38)) * (1 + this.noise.a * 4);
-    if (this.starter) mech += 0.14 * Math.sin(this.crank * RAD * 132) + 0.07 * Math.sin(this.crank * RAD * 264);
+    if (this.starter && !this.recorded) mech += 0.14 * Math.sin(this.crank * RAD * 132) + 0.07 * Math.sin(this.crank * RAD * 264);
     // Belts, pumps and valve gear are what one hears of an idling engine from the front.
     out[3] = mech * 0.9 * (1 + 2.2 * Math.exp(-Math.max(0, this.rpm - 600) / 1500));
     out[4] = this.charge(dt, intakeFlow);
@@ -682,7 +684,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     this.sum.turn = (this.sum.turn || 0) + this.rpm;
     if (this.mode === 'hold') { this.rpm += clamp(this.target - this.rpm, -30000 * dt, 30000 * dt); return; }
     let J = this.s.block.inertia, t = net;
-    if (this.starter && this.rpm < 420) t += (170 + this.total * 52000) * (1 - this.rpm / 420);
+    if (this.starter && this.rpm < 420) t += (170 + this.total * 52000) * (1 - this.rpm / 420) * (this.cranked ? clamp((this.cranked * 1.3 - this.rpm) / (this.cranked * 0.5), 0, 1) : 1); // cranked: the speed its recorded starter turns at
     const car = this.car;
     if (this.mode === 'drive') {
       if (car.shift > 0) { car.shift -= dt; if (car.shift <= 0) { car.shift = 0; car.gear = car.next; } }

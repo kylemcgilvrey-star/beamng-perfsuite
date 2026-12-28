@@ -20,6 +20,9 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
 - **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
 - **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
+- **Starters:** nine recorded ones, picked by cylinder count or by hand, stretched to the engine at hand. They also crank it in the game.
+- **Boost that is really made:** the turbine only gets what the exhaust gives it. If the turbo can't reach the pressure you set, the app says why, and
+  one button finds one that does.
 - **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
   sound are the engine's own.
 

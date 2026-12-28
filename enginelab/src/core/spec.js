@@ -136,6 +136,9 @@ PARAMS['sound.depth'] = n('Depth of the exhaust', 'dB', 0, 15, 0.5, 6, 'The weig
 PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud as it really is: idle is far quieter than full throttle. Less evens it out.');
 PARAMS['sound.rasp'] = n('Shock waves', '×', 0, 3, 0.01, 1.4, 'How strongly loud pulses steepen on their way down the pipe. That is the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
+PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
+PARAMS['sound.starterLevel'] = n('Starter level', 'dB', -20, 12, 0.5, 0);
+PARAMS['sound.crank'] = n('Cranking before it fires', 's', 0, 6, 0.1, 0, '0 picks a time that suits the engine: longer with a carburettor or a diesel.');
 
 export const FUELS = { // US pumps show the mean of two ways to measure octane: 87 there is 91 here
   // energy J/kg, air needed per fuel, octane, how much it cools the charge in kelvin, speed of burning
@@ -310,7 +313,7 @@ export const PRESETS = [
     'exhaust.header': 'log', 'exhaust.primaryLength': 100, 'exhaust.primaryDia': 34, 'exhaust.collectorLength': 250, 'exhaust.collectorDia': 45, 'exhaust.crossover': 'y', 'exhaust.crossoverAt': 10, 'exhaust.bankOffset': 600, 'exhaust.pipeLength': 2600, 'exhaust.pipeDia': 43, 'exhaust.cat': 'stock', 'exhaust.catAt': 'joined', 'exhaust.muffler': 'stock', 'exhaust.mufflerLength': 500, 'exhaust.mufflerVolume': 10, 'exhaust.tailLength': 700, 'exhaust.tipDia': 50 }),
   P('Tuner straight six 3.0', 'Iron block and a big single turbo.', {
     'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 86, 'block.stroke': 86, 'block.rod': 142, 'block.compression': 9, 'block.inertia': 0.16, 'block.material': 'iron', 'head.intakeValve': 33.6, 'head.exhaustValve': 29, 'head.intakeLift': 10, 'head.exhaustLift': 10, 'head.intakeDuration': 264, 'head.exhaustDuration': 264, 'head.lobeSeparation': 111,
-    'intake.runnerLength': 300, 'intake.runnerDia': 46, 'intake.plenum': 5, 'intake.throttle': 80, 'intake.openness': 0.9, 'boost.type': 'turbo', 'boost.psi': 20, 'boost.size': 67, 'boost.ar': 0.7, 'boost.valve': 'bov', 'boost.whine': 0.6, 'fuel.lambda': 0.82, 'ecu.redline': 7600, 'ecu.chop': 0.35, 'ecu.idle': 850, 'ecu.limiter': 'spark', 'ecu.pops': 0.2,
+    'intake.runnerLength': 300, 'intake.runnerDia': 46, 'intake.plenum': 5, 'intake.throttle': 80, 'intake.openness': 0.9, 'boost.type': 'turbo', 'boost.psi': 21, 'boost.size': 69, 'boost.ar': 0.8, 'boost.valve': 'bov', 'boost.whine': 0.6, 'fuel.lambda': 0.82, 'ecu.redline': 7600, 'ecu.chop': 0.35, 'ecu.idle': 850, 'ecu.limiter': 'spark', 'ecu.pops': 0.2,
     'exhaust.primaryLength': 420, 'exhaust.primaryDia': 42, 'exhaust.collectorDia': 60, 'exhaust.pipeDia': 89, 'exhaust.pipeLength': 2600, 'exhaust.cat': 'none', 'exhaust.muffler': 'straight', 'exhaust.packing': 0.35, 'exhaust.tipDia': 110 }),
   P('Rally boxer four 2.5', 'Unequal headers and a turbo: the off-beat rumble.', {
     'block.layout': 'F', 'block.cylinders': 4, 'block.crank': 'flat', 'block.bore': 99.5, 'block.stroke': 79, 'block.rod': 131, 'block.compression': 8.6, 'block.inertia': 0.12, 'head.intakeValve': 36, 'head.exhaustValve': 32, 'head.intakeLift': 10, 'head.exhaustLift': 10, 'head.intakeDuration': 256, 'head.exhaustDuration': 256, 'head.lobeSeparation': 111,

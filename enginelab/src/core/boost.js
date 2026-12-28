@@ -5,7 +5,7 @@
 // Flows in kg/s, pressures in pascals above the air outside, sounds in pascals at one metre.
 const P0 = 101325, T0 = 293, R = 287, CP = 1005, PI = Math.PI, TAU = 2 * PI;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const TIP = 540;        // m/s: about as fast as the edge of a wheel can go
+const TIP = 620;        // m/s: about as fast as the edge of a wheel cut from one piece can go
 const WHEEL = 1.32;     // outer against inner diameter of a compressor wheel
 const SPREAD = [1, 0.62, 1.31, 0.83, 1.18, 0.71, 1.09, 0.9, 1.24, 0.77, 1.02, 0.69, 1.15, 0.95]; // no two blades are quite the same
 
@@ -55,7 +55,7 @@ class Whistle {
       let y = hz < this.fs * 0.44 ? sine(B * at) * edge + 0.22 * this.saw[2] * sine((B - 1) * at) : 0; if (hz * 1.2 < this.fs * 0.44) y += 0.22 * this.saw[3] * sine((B + 1) * at); if (hz * 2 < this.fs * 0.44) y += 0.25 * sine(2 * B * at);
       return 0.6 * body + air * y;
     };
-    const loud = level * 13 * u ** 2.2 * (0.45 + 0.55 * load), pair = this.count > 1 ? 0.62 : 0;
+    const loud = level * 17.5 * u ** 2.2 * (0.45 + 0.55 * load), pair = this.count > 1 ? 0.62 : 0;
     const hiss = this.rush.run(noise, clamp(900 + 0.42 * f * B, 900, 9000), 0.9) * (0.3 + level) * 14 * u ** 2 * load;
     return loud * (pair ? pair * (tone(this.at) + tone(this.at2)) : tone(this.at)) + hiss;
   }

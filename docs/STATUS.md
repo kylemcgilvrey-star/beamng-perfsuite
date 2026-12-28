@@ -203,6 +203,25 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.3.0, December 28, 2026
+
+The owner ran 1.2.0 and drove an engine from it: in the game it was weaker than in the app and buzzed, the boost was back to the factory's, and the
+starting sounds were poor. The engine and the car were read from the owner's PC. What was behind it:
+
+- **Boost:** the simulated turbine was far too weak. With 60 psi set, the engine made 12, and the game got those 12. The turbine is now a nozzle that
+  can choke, and the same engine makes 33 psi with its stock silencer and 55 without. The app says when a turbo can't reach the boost that is set, and
+  *Fit a turbo that reaches it* finds one (`src/core/fit.js`). A car also keeps old slider values under the slider's name, so the names now change
+  with the engine.
+- **Weak in the game:** the car's own silencer muffled the loops a second time, and the game never plays an engine above 0 dB, so *Engine Volume*
+  could not make it louder. Each mod now brings a small script (`src/game/script.js`) that takes the car's muffling off engines from Engine Lab only.
+  Loops are levelled about 3 dB higher and have the 250 to 1500 Hz they lacked.
+- **Buzzing:** valve and injector ticks were turned up far too much in the engine-bay loops, and the speed on the idle loops was rounded, so two of
+  them drifted against each other. Both fixed.
+- **Starters:** nine recordings from Freesound (CC0 and CC BY 4.0, listed in `src/starters/credits.txt`) in place of the made-up whine.
+
+All of this was measured and tested automatically, the script with a stand-in for the game (`tests/enginelab_tests.lua`). **Nobody has heard 1.3.0 yet,
+and it was not tried in the real game.** Engines installed from 1.2.0 have to be installed again.
+
 ## Engine Lab 1.2.0, December 28, 2026
 
 The owner ran 1.1.0 and put an engine into the game: the app froze, the sound popped and buzzed, all engines sounded alike and weak at idle, and in

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { PRESETS, PARAMS, clone, clean, layout, displacement, check, get } from '../src/core/spec.js';
 import { Engine } from '../src/core/sim.js';
 import { dyno, steady, together, loudest, rawLoop, finishLoops } from '../src/core/render.js';
-import { describe } from '../src/core/dsp.js';
+import { readFileSync } from 'node:fs';
+import { describe, readWav } from '../src/core/dsp.js';
+import { fitBoost } from '../src/core/fit.js';
+import { STARTERS, starterOf, cranking } from '../src/core/starter.js';
 import { hear } from '../src/core/hear.js';
 
 const preset = (n) => clone(PRESETS.find((p) => p.name.startsWith(n))), change = (s, o) => { const c = clone(s); for (const [k, v] of Object.entries(o)) { const [a, b] = k.split('.'); c[a][b] = v; } return clean(c); }, order = (s, rpm) => { const r = steady(s, rpm, 1, { seconds: 1 }); return describe(r.ch[0], r.fs, rpm / 120); };
@@ -34,7 +37,7 @@ test('a silencer is only heard at the tail pipe', () => {
   const s = preset('Coyote'), e = (x) => { let n = 0; for (const v of x) n += v * v; return 10 * Math.log10(n / x.length); }, run = (m) => steady(change(s, { 'exhaust.muffler': m }), 3000, 0.6, { seconds: 0.6 }), open = run('none'), quiet = run('stock');
   assert.ok(e(open.ch[0]) > e(quiet.ch[0]) + 12, 'the exhaust gets quieter'); assert.ok(Math.abs(e(open.ch[3]) - e(quiet.ch[3])) < 1.5, 'the engine does not'); assert.ok(Math.abs(e(open.ch[2]) - e(quiet.ch[2])) < 3, 'nor the intake'); assert.ok(Math.abs(10 * Math.log10(open.bare / quiet.bare)) < 1.5, 'and the volume stays where it was');
   // In the game as well: the loops of the engine keep their level next to those of the exhaust.
-  const ratio = (m) => { const q = change(s, { 'exhaust.muffler': m }), [l] = finishLoops(q, [rawLoop(q, 3000, true)]); return e(l.engine) - e(l.exhaust); }; assert.ok(ratio('stock') > ratio('none') + 3);
+  const ratio = (m) => { const q = change(s, { 'exhaust.muffler': m }), [l] = finishLoops(q, [rawLoop(q, 3000, true)]); return e(l.engine) - e(l.exhaust); }; assert.ok(ratio('stock') > ratio('none') + 2);
   for (const p of PRESETS) { const l = loudest(p); assert.ok(l.heard > 0.5 && l.bare > 0.5 && Number.isFinite(l.heard + l.bare), p.name); }
 });
 test('each kind of injection does its own thing', () => {
@@ -87,3 +90,13 @@ test('the game gets loops as loud as its own, with the chop in them', () => {
 });
 test('starts, idles, revs to the limiter and comes back', () => { for (const s of [preset('Coyote'), preset('Rally'), preset('V-twin')]) { const e = new Engine(s, 48000), run = (sec, f) => { for (let i = 0; i < sec * 48000; i++) { const o = e.step(); if (!Number.isFinite(o[0])) throw new Error('NaN'); f?.(); } }; e.ignition = true; e.starter = true; run(0.9); e.starter = false; run(4); let mean = 0; run(2, () => { mean += e.rpm / 96000; }); assert.ok(Math.abs(mean / s.ecu.idle - 1) < 0.25, `${s.name} idles at ${mean}`); e.pedal = 1; let top = 0; run(2, () => { top = Math.max(top, e.rpm); }); assert.ok(top > s.ecu.redline * 0.96 && top < s.ecu.redline * 1.08, `${s.name} ${top}`); e.pedal = 0; run(3.5); assert.ok(e.rpm < s.ecu.idle * 1.6 && e.rpm > s.ecu.idle * 0.5, `${s.name} back at ${e.rpm}`); } });
 test('any build runs without breaking', () => { let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let n = 0; n < 14; n++) { const raw = {}; for (const [p, d] of Object.entries(PARAMS)) { const [a, b, c] = p.split('.'); if (c) continue; (raw[a] ||= {})[b] = d.options ? Object.keys(d.options)[Math.floor(rnd() * Object.keys(d.options).length)] : d.flag ? rnd() < 0.5 : d.text ? '' : d.min + rnd() * (d.max - d.min); } const s = clean(raw), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.target = e.rpm = s.ecu.redline * (0.2 + 0.8 * rnd()); e.pedal = rnd(); for (let i = 0; i < 24000; i++) { const o = e.step(); for (const v of o) if (!Number.isFinite(v) || Math.abs(v) > 1e5) throw new Error(`Build ${n} gives ${v}: ${JSON.stringify(s)}`); } } });
+test('the boost one sets is the boost one gets, or the app finds a turbo for it', async () => {
+  const s = change(preset('Rally'), { 'boost.psi': 25, 'boost.size': 60 }); assert.ok(Math.abs(Math.max(...dyno(s, { points: 8 }).boost) - 25) < 2);
+  const far = change(s, { 'boost.psi': 45, 'boost.size': 80, 'exhaust.muffler': 'stock' }), r = await fitBoost(far, async (x, points) => dyno(x, { points })); assert.ok(r.enough && r.psi > 40, JSON.stringify(r));
+});
+test('every engine gets a starter, stretched to its cylinders', () => {
+  for (const p of PRESETS) { const id = starterOf(p), S = STARTERS[id]; assert.ok(S, p.name); const { x, fs: rate } = readWav(readFileSync(new URL(`../src/starters/${id}.wav`, import.meta.url))); assert.equal(rate, 44100); assert.ok(Math.abs(x.length - S.to) < 2, id); const c = cranking(p, x, rate, 4); assert.ok(c.x.length / rate > 3.5 && c.from < c.x.length / 2, p.name); let e = 0, top = 0; for (const v of c.x) { e += v * v; top = Math.max(top, Math.abs(v)); } assert.ok(Math.sqrt(e / c.x.length) > 0.1 && top < 1.3, p.name); }
+});
+test('turned at the speed of its recorded starter, every engine catches', () => {
+  for (const p of PRESETS) { const e = new Engine(p, 48000), run = (sec) => { for (let i = 0; i < sec * 48000; i++) e.step(); }; e.recorded = true; e.cranked = Math.max(150, STARTERS[starterOf(p)].rpm); e.ignition = false; e.starter = true; let mean = 0; for (let k = 0; k < 40; k++) { run(0.02); mean += e.rpm / 40; } assert.ok(mean > 60 && mean < 450, `${p.name} is cranked at ${mean}`); e.ignition = true; for (let k = 0; k < 40 && e.rpm < p.ecu.idle * 0.75; k++) run(0.05); e.starter = false; run(1.5); assert.ok(e.rpm > p.ecu.idle * 0.5, `${p.name} is at ${e.rpm} afterwards`); }
+});

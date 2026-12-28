@@ -2,6 +2,9 @@
 import { hasTurbo, hasBlower } from '../core/boost.js';
 import { PARAMS, SECTIONS, PRESETS, CHANNELS, get, layout, displacement, twinPipes } from '../core/spec.js';
 import { Lab, show, labelOf } from '../app/lab.js';
+import { STARTERS, starterOf, crankTime, cranking } from '../core/starter.js';
+import { readWav, wav } from '../core/dsp.js';
+import { fitBoost } from '../core/fit.js';
 import { Pool } from '../app/pool.js';
 import { Sound, ROOMS, MICS } from '../audio/audio.js';
 import { Scene, VIEWS, MODES } from './scene.js';
@@ -61,7 +64,11 @@ const also = {
 };
 // What a person should know about a section, said only when it applies.
 const NOTES = {
-  boost: (s) => { const b = lab.dynoNow?.boost; if (s.boost.type === 'none' || !b?.length || Math.max(...b) < 0.5) return ''; const top = Math.max(...b), end = b.at(-1); if (end < s.boost.psi * 0.75 && hasTurbo(s)) return top > end + 1.5 ? 'This turbo runs out of air at high speed. A bigger wheel, a bigger housing or a second turbo holds the boost.' : 'This turbo never reaches the boost you asked for. A smaller housing or wheel wakes it up.'; if (end < s.boost.psi * 0.75) return 'The blower turns too slowly for this boost. Raise the drive ratio, or set it to 0 to let it fit itself.'; return ''; },
+  boost: (s) => {
+    const b = lab.dynoNow?.boost, top = b?.length ? Math.max(...b) : 0; if (s.boost.type === 'none' || top < 0.5 || top >= s.boost.psi * 0.92 && b.at(-1) >= s.boost.psi * 0.75) return '';
+    const is = `It reaches ${Math.round(top)} of the ${s.boost.psi} psi you set, and that is what the game gets. `; if (!hasTurbo(s)) return is + 'The blower turns too slowly. Raise the drive ratio, or set it to 0 to let it fit itself.';
+    return top > b.at(-1) + 3 ? is + 'The turbo runs out of breath at high speed: the wheel is too small or the exhaust behind it too tight.' : is + 'There is too little gas to spin this wheel: it is too big, or the exhaust behind it is too tight.';
+  },
   fuel: (s) => (s.fuel.type !== 'diesel' && s.intake.type === 'carb' && s.fuel.injection !== 'mech' ? 'This engine has a carburettor. Picking an injection swaps it for an injected manifold.' : s.fuel.injectorSize > 0 && lab.dynoNow?.lambda.at(-1) > s.fuel.lambda + 0.05 ? 'The injectors are too small for this engine: it runs lean at high speed.' : ''),
   exhaust: (s) => (lab.bank && s.sound.blend >= 50 ? `${s.sound.blend}% of the exhaust sound is your recording, and changes here don't affect that part. Turn “Recording instead of physics” down to hear them.` : s.block.layout !== 'I' && s.exhaust.header !== 'open' && !twinPipes(s) ? 'One turbo joins both banks into one pipe, so there is no crossover. Two turbos keep them apart.' : ''),
 };
@@ -69,9 +76,14 @@ const HIDE = { 'block.firstBank': (s) => s.block.layout === 'V', 'fuel.fire': (s
 const fits = (path, s) => { if (HIDE[path]) return HIDE[path](s) && !(path.startsWith('exhaust.') && s.exhaust.header === 'open'); if (path.startsWith('boost.') && path !== 'boost.type') return s.boost.type !== 'none'; if (/^ignition\.(idle|low|mid|high|top)$/.test(path)) return s.ignition.mode === 'map'; if (s.exhaust.header === 'open' && path.startsWith('exhaust.') && !['exhaust.header', 'exhaust.primaryLength', 'exhaust.primaryDia', 'exhaust.unequal'].includes(path)) return false; if (s.fuel.type === 'diesel' && (path === 'intake.throttle')) return true; return true; };
 const wanted = () => Object.keys(PARAMS).filter((p) => p.startsWith(section + '.') && (section !== 'sound' || p.split('.').length === 2 && p !== 'sound.blend') && fits(p, lab.spec));
 let built = '';
+// Tries turbos on the dyno until one makes the boost that is set.
+async function fitIt() {
+  const s = lab.spec, b = $('fit-boost'); if (b) { b.disabled = true; b.textContent = 'Trying turbos on the dyno'; }
+  try { const r = await fitBoost(s, (spec, points) => pool.run('dyno', { spec, points })); if (lab.spec !== s) return; if (Object.keys(r.changes).length) lab.change(r.changes, { why: 'A turbo for this boost' }); toast(r.enough ? `Fitted. It reaches ${r.psi} psi.` : `This is as far as this engine gets: ${r.psi} psi.`, { action: ['Undo', () => lab.undo()] }); } finally { if (b) { b.disabled = false; b.textContent = 'Fit a turbo that reaches it'; } }
+}
 function tune() {
-  const list = wanted(), key = section + list.join(); if (built !== key) { built = key; const at = $('params').scrollTop, was = $('params').dataset.s === section; $('params').dataset.s = section; $('params').replaceChildren(...list.map((p) => field(p)), section === 'boost' && lab.spec.boost.type === 'none' ? h('p', { cls: 'note' }, 'Pick a turbo or a supercharger to see its settings.') : '', section === 'block' ? h('p', { cls: 'note', id: 'firing' }) : '', h('p', { cls: 'note', id: 'say', hidden: true })); $('params').scrollTop = was ? at : 0; }
-  for (const p of list) fields[p].read(get(lab.spec, p)); const said = NOTES[section]?.(lab.spec) || '', say = $('say'); if (say) { say.textContent = said; say.hidden = !said; } const f = $('firing'); if (f) { const L = layout(lab.spec); f.textContent = `Fires ${L.order.join('-')}, ${L.even ? `every ${L.gaps[0]}°` : `unevenly: ${L.gaps.join(', ')}°`}. ${L.note}`; }
+  const list = wanted(), key = section + list.join(); if (built !== key) { built = key; const at = $('params').scrollTop, was = $('params').dataset.s === section; $('params').dataset.s = section; $('params').replaceChildren(...list.map((p) => field(p)), section === 'boost' && lab.spec.boost.type === 'none' ? h('p', { cls: 'note' }, 'Pick a turbo or a supercharger to see its settings.') : '', section === 'block' ? h('p', { cls: 'note', id: 'firing' }) : '', h('p', { cls: 'note', id: 'say', hidden: true }), section === 'boost' ? h('button', { cls: 'btn', id: 'fit-boost', hidden: true, onclick: () => guard(fitIt) }, 'Fit a turbo that reaches it') : ''); $('params').scrollTop = was ? at : 0; }
+  for (const p of list) fields[p].read(get(lab.spec, p)); const said = NOTES[section]?.(lab.spec) || '', say = $('say'); if (say) { say.textContent = said; say.hidden = !said; } const fit = $('fit-boost'); if (fit) fit.hidden = !said || !hasTurbo(lab.spec); const f = $('firing'); if (f) { const L = layout(lab.spec); f.textContent = `Fires ${L.order.join('-')}, ${L.even ? `every ${L.gaps[0]}°` : `unevenly: ${L.gaps.join(', ')}°`}. ${L.note}`; }
   $('sections').replaceChildren(...Object.entries(SECTIONS).map(([k, v]) => h('button', { cls: k === section ? 'on' : '', onclick: () => { section = k; built = ''; tune(); } }, v, Object.entries(lab.marks).some(([p, m]) => m.by === 'claude' && p.startsWith(k + '.')) && h('i', { cls: 'dot', title: 'Claude changed something here' }))));
 }
 const facts = () => { const s = lab.spec, L = displacement(s) * 1000, d = lab.dynoNow; $('name').value = s.name; const kind = { I: 'inline ', V: 'V', F: 'flat ' }[s.block.layout] + s.block.cylinders; $('facts').textContent = `${L.toFixed(1)} L ${kind}${d ? `, ${Math.round(d.peakPower.hp)} hp at ${d.peakPower.rpm}, ${Math.round(conv.torque(d.peakTorque.nm))} ${nmName()} at ${d.peakTorque.rpm}` : ''}`; $('undo').disabled = !lab.back.length; $('redo').disabled = !lab.forth.length; };
@@ -81,7 +93,7 @@ const TABS = { mix: 'Mixer', rec: 'Recording', claude: 'Claude', game: 'BeamNG' 
 function side() {
   $('tabs').replaceChildren(...Object.entries(TABS).map(([k, v]) => h('button', { cls: k === tab ? 'on' : '', onclick: () => { tab = k; if (k === 'claude') news = false; if (k === 'game' && !cars && desk) loadCars(); side(); } }, v, k === 'claude' && news && h('i', { cls: 'dot' }))));
   const box = $('side'), put = (...k) => box.replaceChildren(h('div', { cls: 'scroll' }, ...k));
-  if (tab === 'mix') put(h('div', { cls: 'param' }, h('div', { cls: 'row' }, h('label', {}, 'Volume'), h('span', { cls: 'unit', id: 'vol-n' }, Math.round(sound.volume * 100) + '%')), range(sound.volume, 0, 1.5, 0.01, (v) => { sound.setVolume(v); memo.set('volume', v); $('vol-n').textContent = Math.round(v * 100) + '%'; }, 'Volume')), ...Object.entries(CHANNELS).filter(([k]) => (k !== 'record' || lab.bank) && (k !== 'boost' || lab.spec.boost.type !== 'none')).map(([k, v]) => channel(k, v)), h('h3', {}, 'Character'), field('sound.depth'), field('sound.range'), field('sound.rasp'), field('sound.air'), h('button', { cls: 'btn small', onclick: () => guard(() => lab.change(Object.fromEntries(Object.keys(PARAMS).filter((p) => p.startsWith('sound.') && p !== 'sound.blend').map((p) => [p, PARAMS[p].def])))) }, 'Reset the mixer'), ' ', h('button', { cls: 'btn small', onclick: () => guard(recordWav) }, recorder ? 'Stop recording' : 'Record to WAV'));
+  if (tab === 'mix') put(h('div', { cls: 'param' }, h('div', { cls: 'row' }, h('label', {}, 'Volume'), h('span', { cls: 'unit', id: 'vol-n' }, Math.round(sound.volume * 100) + '%')), range(sound.volume, 0, 1.5, 0.01, (v) => { sound.setVolume(v); memo.set('volume', v); $('vol-n').textContent = Math.round(v * 100) + '%'; }, 'Volume')), ...Object.entries(CHANNELS).filter(([k]) => (k !== 'record' || lab.bank) && (k !== 'boost' || lab.spec.boost.type !== 'none')).map(([k, v]) => channel(k, v)), h('h3', {}, 'Character'), field('sound.starter'), field('sound.starterLevel'), field('sound.crank'), field('sound.depth'), field('sound.range'), field('sound.rasp'), field('sound.air'), h('button', { cls: 'btn small', onclick: () => guard(() => lab.change(Object.fromEntries(Object.keys(PARAMS).filter((p) => p.startsWith('sound.') && p !== 'sound.blend').map((p) => [p, PARAMS[p].def])))) }, 'Reset the mixer'), ' ', h('button', { cls: 'btn small', onclick: () => guard(recordWav) }, recorder ? 'Stop recording' : 'Record to WAV'));
   else if (tab === 'rec') recordTab(put); else if (tab === 'claude') talk(box); else gameTab(put);
 }
 const range = (v, min, max, step, on, name) => { const r = h('input', { type: 'range', min, max, step, value: String(v), 'aria-label': name, oninput: () => { paint(r); on(Number(r.value)); } }); r.value = v; paint(r); return r; };
@@ -133,7 +145,7 @@ function gameTab(put) {
 const prog = () => h('div', {}, h('p', { id: 'ex-t' }, exporting.text), h('progress', { id: 'ex-p', max: 1, value: exporting.p }));
 async function toGame({ cars: ids, install }) {
   if (exporting && !exporting.done) throw new Error('An export is already running.'); if (desk && install && (await desk.info()).running) throw new Error('Close BeamNG first, then install. It reads its mods when it starts.');
-  exporting = { text: 'Running the engine at every speed', p: 0 }; side(); try { const mod = await renderMod(lab.spec, lab.bank, pool, (p, text) => { exporting.p = p; if (text) exporting.text = text; if ($('ex-p')) { $('ex-p').value = p; $('ex-t').textContent = exporting.text; } }); exporting.text = 'Writing the mod'; side(); const r = desk ? await desk.exportMod({ ...mod, cars: ids, install }) : await give(lab.spec.name + ' loops.zip', (await import('../app/exporter.js')).loopZip(mod)); if (!r) { exporting = null; side(); return { saved: false }; } exporting = { done: desk ? (install ? `Installed. Start the game and pick “${lab.spec.name}” in the parts of ${r.cars.map((c) => c.name).join(', ')}.` : `Saved ${r.file}`) : 'Saved.' }; if (r.skipped?.length) exporting.done += ` Left out: ${r.skipped.map((x) => `${x.id} (${x.why})`).join(', ')}.`; side(); return r; } catch (e) { exporting = null; side(); throw e; }
+  exporting = { text: 'Running the engine at every speed', p: 0 }; side(); try { const mod = await renderMod(lab.spec, lab.bank, pool, (p, text) => { exporting.p = p; if (text) exporting.text = text; if ($('ex-p')) { $('ex-p').value = p; $('ex-t').textContent = exporting.text; } }); exporting.text = 'Writing the mod'; side(); mod.starter = { ...(await starterSound(mod.spec, 6)), after: crankTime(mod.spec) }; mod.starter.wav = wav(mod.starter.x, mod.starter.fs); delete mod.starter.x; const r = desk ? await desk.exportMod({ ...mod, cars: ids, install }) : await give(lab.spec.name + ' loops.zip', (await import('../app/exporter.js')).loopZip(mod)); if (!r) { exporting = null; side(); return { saved: false }; } exporting = { done: desk ? (install ? `Installed. Start the game and pick “${lab.spec.name}” in the parts of ${r.cars.map((c) => c.name).join(', ')}.` : `Saved ${r.file}`) : 'Saved.' }; if (mod.spec.boost.type !== 'none') { const got = Math.max(...mod.curve.boost); exporting.done += ` It has ${Math.round(got)} psi of boost${got < mod.spec.boost.psi * 0.9 ? `, not the ${mod.spec.boost.psi} you set: see Boost` : ''}.`; } if (r.skipped?.length) exporting.done += ` Left out: ${r.skipped.map((x) => `${x.id} (${x.why})`).join(', ')}.`; side(); return r; } catch (e) { exporting = null; side(); throw e; }
 }
 
 // ---------------------------------------------------------------- engines and settings
@@ -146,13 +158,24 @@ async function wake() { if (sound.ctx) return; $('hello')?.remove(); await sound
 const control = (c) => sound.send({ control: c });
 let bangs = 0; function heard(t) { if (t.reset) return; if (t.pulled) { pedal(0); return; } lab.live = t; lab.liveAt = performance.now(); if (t.load !== undefined) lab.load_ = t.load; if (t.bangs > bangs && t.t) scene.bang(Math.min(2, 0.8 + (t.bangs - bangs) * 0.3)); bangs = t.bangs; }
 const running = () => lab.live?.rpm > 200 && lab.live.ignition;
-async function ignition(on) { await wake(); on ??= !running(); if (on) { control({ ignition: true, starter: true }); clearTimeout(ignition.t); const t0 = Date.now(); const watch = () => { if (lab.live?.rpm > lab.spec.ecu.idle * 0.75 || Date.now() - t0 > 4000) control({ starter: false }); else ignition.t = setTimeout(watch, 40); }; ignition.t = setTimeout(watch, 350); } else control({ ignition: false, starter: false, pedal: 0, pull: 0 }); }
+// The recorded starter that suits the open engine. It is made anew when something about it changes.
+const tapes = {}; let fitted = '';
+const tape = (id) => (tapes[id] ||= fetch(`starters/${id}.wav`).then((r) => { if (!r.ok) throw new Error('The recording of the starter is missing'); return r.arrayBuffer(); }).then((b) => readWav(new Uint8Array(b))).catch((e) => { delete tapes[id]; throw e; }));
+async function starterSound(spec = lab.spec, seconds = 4) { const { x, fs } = await tape(starterOf(spec)); return { ...cranking(spec, x, fs, seconds), fs }; }
+async function fitStarter() { const s = lab.spec, key = [starterOf(s), s.block.cylinders, s.sound.starterLevel].join(); if (key === fitted || !sound.ctx) return; fitted = key; try { sound.send({ starter: await starterSound(s, 6) }); } catch (e) { fitted = ''; console.warn(e.message); } }
+async function ignition(on) {
+  await wake(); on ??= !running(); clearTimeout(ignition.t); if (!on) { control({ ignition: false, starter: false, pedal: 0, pull: 0 }); return; }
+  await fitStarter(); if (lab.live?.rpm > 200) { control({ ignition: true }); return; }
+  // First it only turns. Fuel and spark come once it has turned for a while, as they do in a real one.
+  control({ ignition: false, starter: true }); const t0 = Date.now(), dry = crankTime(lab.spec) * 1000; let lit = false;
+  const watch = () => { const t = Date.now() - t0; if (!lit && t >= dry) { lit = true; control({ ignition: true }); } if (lit && (lab.live?.rpm > lab.spec.ecu.idle * 0.75 || t > dry + 4000)) control({ starter: false }); else ignition.t = setTimeout(watch, 30); }; ignition.t = setTimeout(watch, 30);
+}
 function pedal(v) { const p = $('pedal'); if (Number(p.value) !== v) p.value = v; paint(p); control({ pedal: v }); }
 let blipT = 0;
 async function run({ action, value }) {
-  const c = action; if (c === 'start') { await ignition(true); return wait(1500, () => ({ ...lab.now() })); } if (c === 'stop') { await ignition(false); return { stopped: true }; }
+  const c = action; if (c === 'start') { await ignition(true); return wait(1500 + crankTime(lab.spec) * 1000, () => ({ ...lab.now() })); } if (c === 'stop') { await ignition(false); return { stopped: true }; }
   if (c === 'slow') { slow = Math.max(0.01, Math.min(1, value ?? 1)); control({ speed: slow }); extra(); return { speed: slow }; }
-  await wake(); if (!running() && c !== 'free') { await ignition(true); await new Promise((r) => setTimeout(r, 1300)); }
+  await wake(); if (!running() && c !== 'free') { await ignition(true); await new Promise((r) => setTimeout(r, 1300 + crankTime(lab.spec) * 1000)); }
   if (c === 'rev') { pedal(1); clearTimeout(blipT); blipT = setTimeout(() => pedal(0), 550); return wait(900, () => lab.now()); }
   if (c === 'throttle') { $('stay').checked = value > 0; pedal(Math.max(0, Math.min(1, value ?? 1))); return wait(900, () => lab.now()); }
   if (c === 'hold') { const t = Math.max(300, Math.min(lab.spec.ecu.redline * 1.02, value || 3000)); control({ mode: 'hold', target: t }); hold = Math.round(t); extra('hold'); return wait(900, () => lab.now()); }
@@ -207,7 +230,7 @@ lab.listen('spec', (list, by, more) => {
   if (by === 'claude' && !more.undo) { const p = list.find((c) => !c.path.startsWith('sound.')) || list[0]; if (p && !more.opened) { section = p.path.split('.')[0]; built = ''; toast(more.why || `Claude changed ${list.map((c) => labelOf(c.path)).join(', ')}`, { by, action: ['Undo', () => lab.undo()] }); } }
   tune(); facts(); if (tab === 'mix' || tab === 'rec') for (const c of list) fields[c.path]?.read(get(lab.spec, c.path)); if (!more.drag && tab === 'mix' && (more.undo || by === 'claude' || list.some((c) => c.path === 'boost.type'))) side(); stale = true; push();
 });
-lab.listen('dyno', () => { stale = true; if (section === 'fuel') tune(); facts(); scene.drawScreen({ name: lab.spec.name, dyno: lab.dynoNow }); push(); });
+lab.listen('dyno', () => { stale = true; if (section === 'fuel' || section === 'boost') tune(); facts(); scene.drawScreen({ name: lab.spec.name, dyno: lab.dynoNow }); push(); });
 lab.listen('feed', (m) => { if (tab === 'claude') { const f = $('feed'); f.querySelector('.note')?.remove(); f.append(message(m)); f.scrollTop = 1e6; } else if (m.by === 'claude') { news = true; side(); if (!m.changes) toast('Claude: ' + m.text.slice(0, 160), { by: 'claude' }); } if (m.by === 'you') desk?.said?.(m.text); });
 
 lab.window = {
