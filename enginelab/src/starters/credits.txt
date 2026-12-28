@@ -1,0 +1,13 @@
+Starter recordings from freesound.org, cut to the starter and made to repeat. Volume and lowest tones changed.
+
+four_new.wav  "Car engine start up running and turning off" by sound_catcher99, https://freesound.org/s/425158/ , CC0 1.0. Fiat Grande Punto.
+four_old.wav  "412_longcrank" by Mihacappy, https://freesound.org/s/871321/ , CC0 1.0. IZh-412.
+six.wav       "Toyota Altezza Lexus IS200 1G-FE Cold Start" by qopsinonstudios, https://freesound.org/s/768642/ , CC BY 4.0.
+v6.wav        "Car Starting/Ignition On and Off with Idle - Front Side Mic" by EvanBoyerman, https://freesound.org/s/754778/ , CC BY 4.0. A 3.2 litre V6.
+v8_new.wav    "Aston Martin V8 Vantage start-up" by lmartins, https://freesound.org/s/547057/ , CC BY 4.0.
+v8_truck.wav  "2004 Chevy Yukon Start up" by XfiXy8, recorded by Peter Brucker, https://freesound.org/s/467296/ , CC BY 4.0.
+v8_big.wav    "1940 'Fodge' First Start" by lonemonk, https://freesound.org/s/169041/ , CC BY 4.0. A hot rod with a Ford 460.
+v8_old.wav    "1951 Mercury-Cold Crank" by lonemonk, https://freesound.org/s/62563/ , CC BY 4.0. A 255 flathead V8.
+diesel.wav    "Cold start of old diesel car" by Mullumbimby, https://freesound.org/s/622829/ , CC0 1.0. An old Ford Transit.
+
+Licences: https://creativecommons.org/publicdomain/zero/1.0/ and https://creativecommons.org/licenses/by/4.0/

@@ -202,3 +202,76 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 4. **HUD:** watch the speedometer while swinging. It must not sway.
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
+
+## Engine Lab 1.3.0, December 28, 2026
+
+The owner ran 1.2.0 and drove an engine from it: in the game it was weaker than in the app and buzzed, the boost was back to the factory's, and the
+starting sounds were poor. The engine and the car were read from the owner's PC. What was behind it:
+
+- **Boost:** the simulated turbine was far too weak. With 60 psi set, the engine made 12, and the game got those 12. The turbine is now a nozzle that
+  can choke, and the same engine makes 33 psi with its stock silencer and 55 without. The app says when a turbo can't reach the boost that is set, and
+  *Fit a turbo that reaches it* finds one (`src/core/fit.js`). A car also keeps old slider values under the slider's name, so the names now change
+  with the engine.
+- **Weak in the game:** the car's own silencer muffled the loops a second time, and the game never plays an engine above 0 dB, so *Engine Volume*
+  could not make it louder. Each mod now brings a small script (`src/game/script.js`) that takes the car's muffling off engines from Engine Lab only.
+  Loops are levelled about 3 dB higher and have the 250 to 1500 Hz they lacked.
+- **Buzzing:** valve and injector ticks were turned up far too much in the engine-bay loops, and the speed on the idle loops was rounded, so two of
+  them drifted against each other. Both fixed.
+- **Starters:** nine recordings from Freesound (CC0 and CC BY 4.0, listed in `src/starters/credits.txt`) in place of the made-up whine.
+
+All of this was measured and tested automatically, the script with a stand-in for the game (`tests/enginelab_tests.lua`). **Nobody has heard 1.3.0 yet,
+and it was not tried in the real game.** Engines installed from 1.2.0 have to be installed again.
+
+## Engine Lab 1.2.0, December 28, 2026
+
+The owner ran 1.1.0 and put an engine into the game: the app froze, the sound popped and buzzed, all engines sounded alike and weak at idle, and in
+the game they were weaker still. What was behind it:
+
+- **Frozen app:** an error while the sound was starting stopped the picture for good. Fixed in 1.1.1. The test now also runs the app the way a
+  person does: real clicks, camera drags, places, and every engine opened while it runs.
+- **Popping:** leftover fuel went off in the exhaust all the time, about six times a second at idle. Now only after a cut or a lift-off.
+- **Buzzing:** the throttle moved in steps 187 times a second, which put a buzzer at 187 Hz and its multiples into the intake. It glides now. Metal
+  parts, intake runners and light knock rang at one pitch and are damped.
+- **Alike and weak:** where the camera starts, engine-bay noise was as loud as the exhaust, and all of it was very quiet (idle at -37 dBFS, about -20
+  now for a V8). Silencers took off too much of the high tones.
+- **Weak in the game:** the loops were 10 to 20 dB below full scale and played at -4 and -7 dB. They are levelled now and play at 0 and -4 dB: 15 to
+  20 dB more at idle. The idle loops come from an engine that is free to swing.
+- **New:** `src/core/boost.js`, the turbos and superchargers described in the README; *Chop at idle*; three ready-made engines.
+
+All of this was measured and tested automatically. **Nobody has heard 1.2.0 yet, and it was not tried in the real game.** To check there: how loud it
+is next to the game's own cars (*Engine Volume* in the car's tuning menu goes 12 dB both ways), and the volume of the game's own turbo whistle.
+
+## Engine Lab 1.1.0, December 28, 2026
+
+The owner ran 1.0.0 and found that H-pipe and X-pipe changed nothing and that a silencer muffled everything. Both were true.
+
+- **Crossover:** left and right exhaust were added up at the far microphone and in the game's loops, which cancelled exactly what a crossover
+  changes. They are now added without cancelling. An X-pipe takes most of the uneven V8 burble away, an H-pipe a little. Position and size count.
+  With one turbo on both banks there is nothing to cross over, so the setting is hidden.
+- **Silencer:** the automatic volume followed the whole sound and turned everything up or down with the exhaust. It now follows the engine
+  without its exhaust. Intake and mechanical noise are louder.
+- **New:** six kinds of petrol injection, three of diesel, ten more places (15 in all), and the values the GM 3.1 needed.
+- **Sound by position:** the owner found it changed too little. Nothing got louder within 1.6 m, the room answered the same everywhere, and the
+  microphone "Behind the tailpipe" stood in front of it. Now each part gets louder all the way up to it, the exhaust is muffled from the front, and
+  the room follows. Measured at the app's output at 3000 rpm: about 30 dB louder right behind the tailpipe than in front of the engine.
+- The standard silencer let too little through at full throttle, and loudness follows the real one more closely (72 instead of 55 %).
+- **GM 3.1 V6 (LH0)** from the owner's data sheet: 1-2-3-4-5-6, 138 hp at about 4200 to 4600 rpm and 190 lb-ft at about 3300. The factory says 140 hp
+  at 4200 and 185 lb-ft at 3200. Cam timing, valve and port sizes, runners and the whole exhaust were not on the sheet: they are estimates, fitted
+  to those two figures. **Not compared with a recording of a real one.**
+- Firing orders that start in the right bank, such as 1-2-3-4-5-6 on a 60 degree V6, were refused. They run now.
+- Only tested automatically, by measuring the sound and with pictures. **Nobody has heard 1.1.0 yet, and nothing of it was seen in the game.**
+
+## Engine Lab 1.0.0, December 27, 2026
+
+Only tested automatically, on Linux and on a Windows build machine. **Nobody has heard it yet, and nothing of it was seen in the game.**
+
+- Tested: firing orders, power and torque of the ready-made engines, what tuning does to torque, heat, knock and the engine orders in the
+  sound, starting, idling, limiter, 14 random builds, recordings to loops, the control door for Claude, the export into a made-up car, and the
+  whole app from its window to the installed mod.
+- The export copies the engine bay of the game's own cars like the hub's engines do. The made-up car stands in for them: the first real
+  check is to install one engine into a car and drive it.
+- Finding the engine speed in a recording: rev-ups are found within 4 %. Quick lift-offs of V8 and V12 engines are often wrong; the app lets one
+  click on the line and type the real speed.
+- Turbo engines use the game's own turbo, set up so that boost and torque meet the app's curve. How fast it spools in the game is a guess.
+- Diesel engines burn the car's petrol in the game.
+- The hub's sound menu leaves engines from Engine Lab alone. That part goes out with the hub's next release.

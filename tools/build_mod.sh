@@ -9,6 +9,7 @@ luajit tests/sound_tests.lua
 luajit tests/cold_tests.lua
 luajit tests/wheel_tests.lua
 luajit tests/tire_tests.lua
+luajit tests/enginelab_tests.lua enginelab/src/game/script.js
 version=$(tr -d '\r\n' < VERSION)
 mkdir -p out build && cp tools/beamctl.ps1 tools/beamctl.cmd out/ && sed -i 's/\r*$/\r/' out/beamctl.*
 mkdir -p build && cp -r mod build/

@@ -1,0 +1,53 @@
+# Engine Lab
+
+Build an engine, tune it, hear it, and drive it in BeamNG.drive.
+
+- **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, burning, knock, pressure waves in the
+  intake and in each exhaust pipe. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
+  change the engine.
+- **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, injection, timing, rev limit, pops,
+  headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
+- **Injection:** port, direct, both together, shower, throttle body and constant-flow mechanical; common rail, unit injectors and an inline pump on
+  diesels. Each cools, mixes, ticks and runs out of fuel in its own way.
+- **Turbos and superchargers from their own physics:** a compressor map with surge and choke, a turbine on the exhaust pulses, a shaft with inertia
+  and bearing. Up to four turbos, compound stages, housing A/R, blades, a screamer pipe, blow-off, recirculating or flutter; Roots, twin-screw,
+  centrifugal, or a turbo and a supercharger together. The whistle, the flutter and the whine come out of the same numbers.
+- **An idle that chops:** a big cam lopes by itself, and *Chop at idle* tunes any engine to do it. The loops for the game are made of an engine
+  that really idles, so the chop is in there too.
+- **Real engines by their data sheet:** bore and stroke to 0.01 mm, valve lift, the bank of cylinder 1, pushrods, batch-fire injection, US octane,
+  piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0) is ready-made and meets its factory figures.
+- **Where you stand is what you hear:** valves and intake at the front, a very loud exhaust behind the tailpipe, muffled from the other end.
+- **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
+- **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
+- **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
+- **Starters:** nine recorded ones, picked by cylinder count or by hand, stretched to the engine at hand. They also crank it in the game.
+- **Boost that is really made:** the turbine only gets what the exhaust gives it. If the turbo can't reach the pressure you set, the app says why, and
+  one button finds one that does.
+- **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
+  sound are the engine's own.
+
+Keys: S starts and stops, Space revs, L launch control, arrows shift, Ctrl+Z and Ctrl+Y, H hides the panels, F11 full screen.
+
+## Claude in the app
+
+Claude works on the same open engine: it reads and changes values, runs the dyno, measures the sound, moves the camera and takes pictures. Its
+changes are marked in teal and can be undone. In the app: Claude, then Connect Claude.
+
+1. **Claude desktop app or Claude Code**, through MCP. The tools are in `src/app/tools.js`.
+2. **A folder**, `Documents/Engine Lab/Claude`: edit `engine.json`, or put a call into `inbox/`. Its README.txt explains it.
+
+Only programs on the same computer that can read the key in the user's own folder get in. Claude can make a mod ready, but only the person installs it.
+
+## Working on it
+
+```
+npm ci
+npm start            # build and open
+npm test             # physics, recordings, export, control
+npm run test:app     # the whole app; needs playwright, and xvfb-run on Linux
+npm run dist         # Windows installer, on Windows
+```
+
+`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`, `rooms.js` (how
+each place sounds; how it looks is in `src/ui/rooms.js`).
+`src/audio` plays it, `src/ui` shows it, `src/app` is what the buttons and Claude share, `electron` is the Windows side.

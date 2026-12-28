@@ -1,0 +1,51 @@
+// Surfaces, all computed here: no picture files.
+import * as THREE from 'three';
+
+function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
+let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+// A height field to a normal map.
+function normals(size, height, strength) {
+  const h = new Float32Array(size * size); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = height(x, y, size);
+  const at = (x, y) => h[((y + size) % size) * size + ((x + size) % size)];
+  const c = canvas(size, size, (g) => { const d = g.createImageData(size, size); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const dx = (at(x - 1, y) - at(x + 1, y)) * strength, dy = (at(x, y - 1) - at(x, y + 1)) * strength, l = Math.hypot(dx, dy, 1), i = (y * size + x) * 4; d.data[i] = (dx / l * 0.5 + 0.5) * 255; d.data[i + 1] = (dy / l * 0.5 + 0.5) * 255; d.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); });
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function noise(size, cells) { const g = Array.from({ length: cells * cells }, rnd), s = (t) => t * t * (3 - 2 * t); return (x, y) => { const u = x / size * cells, v = y / size * cells, i = Math.floor(u), j = Math.floor(v), a = s(u - i), b = s(v - j), q = (m, n) => g[((n + cells) % cells) * cells + ((m + cells) % cells)]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }; }
+
+export function makeMaterials() {
+  seed = 11;
+  const n1 = noise(256, 64), n2 = noise(256, 128), n3 = noise(256, 12), n4 = noise(256, 5);
+  const cast = normals(256, (x, y) => n1(x, y) * 0.6 + n2(x, y) * 0.7, 1.3), wrinkle = normals(256, (x, y) => Math.abs(Math.sin(n1(x, y) * 9 + n3(x, y) * 14)) , 0.9), brushed = normals(256, (x, y) => n2(x * 0.02 + 3, y) * 0.8, 0.8);
+  const rough = (lo, hi) => { const t = new THREE.CanvasTexture(canvas(256, 256, (g) => { const d = g.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const v = (lo + (hi - lo) * (0.55 * n4(i & 255, i >> 8) + 0.3 * n3(i & 255, i >> 8) + 0.15 * n2(i & 255, i >> 8))) * 255; d.data[i * 4] = 255; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const smudge = rough(0.75, 1.15), S = THREE.MeshStandardMaterial, P = THREE.MeshPhysicalMaterial, v2 = (a) => new THREE.Vector2(a, a);
+  const M = {
+    alu: new S({ color: 0xa9acb0, metalness: 0.92, roughness: 0.5, normalMap: cast, normalScale: v2(0.55), roughnessMap: smudge }),
+    iron: new S({ color: 0x57595c, metalness: 0.75, roughness: 0.62, normalMap: cast, normalScale: v2(0.8), roughnessMap: smudge }),
+    machined: new S({ color: 0xd4d6d9, metalness: 1, roughness: 0.26, normalMap: brushed, normalScale: v2(0.25) }),
+    steel: new S({ color: 0xb6b9bd, metalness: 1, roughness: 0.2, roughnessMap: smudge }),
+    dark: new S({ color: 0x23262a, metalness: 0.65, roughness: 0.42, roughnessMap: smudge }),
+    chrome: new S({ color: 0xf2f3f5, metalness: 1, roughness: 0.055 }),
+    paint: new P({ color: 0xb3261c, metalness: 0.1, roughness: 0.52, normalMap: wrinkle, normalScale: v2(0.7), clearcoat: 0.35, clearcoatRoughness: 0.35 }),
+    plastic: new S({ color: 0x15171a, metalness: 0, roughness: 0.55, normalMap: cast, normalScale: v2(0.25) }),
+    rubber: new S({ color: 0x0e0f10, metalness: 0, roughness: 0.82 }),
+    brass: new S({ color: 0xc79a4a, metalness: 1, roughness: 0.3 }), copper: new S({ color: 0xc4744a, metalness: 1, roughness: 0.32 }),
+    header: new S({ color: 0xffffff, metalness: 1, roughness: 0.24, roughnessMap: smudge, vertexColors: true, emissive: 0xff4a12, emissiveIntensity: 0 }),
+    hot: new S({ color: 0x6b5c52, metalness: 0.8, roughness: 0.55, normalMap: cast, normalScale: v2(0.7), emissive: 0xff4a12, emissiveIntensity: 0 }),
+    pipe: new S({ color: 0xc3beb6, metalness: 1, roughness: 0.27, roughnessMap: smudge }),
+    muffler: new S({ color: 0xc9cbce, metalness: 1, roughness: 0.3, normalMap: brushed, normalScale: v2(0.35) }),
+    piston: new S({ color: 0xcdd0d4, metalness: 0.95, roughness: 0.34 }), ring: new S({ color: 0x3b3d40, metalness: 1, roughness: 0.4 }), hole: new THREE.MeshBasicMaterial({ color: 0x030303 }),
+    carbon: new P({ color: 0x101214, metalness: 0.3, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 }), silicone: new P({ color: 0x1c4f8f, metalness: 0, roughness: 0.42, clearcoat: 0.3 }), belt: new S({ color: 0x141414, roughness: 0.7 }), wire: new S({ color: 0xc23a22, roughness: 0.5 }),
+  };
+  for (const [k, m] of Object.entries(M)) m.name = k;
+  // The shell can be cut open. Cut edges get red paint, as on a display engine.
+  const planes = [];
+  const shell = {};
+  for (const k of ['alu', 'iron', 'machined', 'paint', 'plastic', 'dark', 'steel', 'chrome', 'carbon', 'brass']) {
+    const m = M[k].clone(); m.name = k + '-shell'; m.side = THREE.DoubleSide; m.clippingPlanes = planes; m.clipShadows = true;
+    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.42, 0.035, 0.02); metalnessFactor = 0.0; roughnessFactor = 0.6; }'); };
+    shell[k] = m;
+  }
+  return { M, shell, planes, normals, noise, canvas, rnd };
+}
+export { canvas, normals, noise, rnd };
