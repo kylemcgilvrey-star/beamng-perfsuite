@@ -5,7 +5,7 @@ Engine Lab in the hub, a tire editor, force feedback tuning while you drive, and
 
 - **Tires:** press F3 and pick Tires. Choose the rubber and its hardness, how thick and soft the sidewalls are, tread pattern and depth, pressure and size, or start from one of 15 ready-made tires. They heat up, wear down and float on wet roads. New, and not tried in the real game yet
 - **Force feedback:** press F3 and pick Wheel. Strength, smoothing, steering lock and rotation change while you drive, with a graph that shows when the wheel is at its limit. New fine tuning for the tyres' force, parking, sliding and single cars, and vibrations for bumps, ABS and the engine
-- **Engine Lab:** the engine simulator is now a page of the hub, where Sounds was. Install it there, build and tune an engine, and put it in your cars with its own power, sound and cold starts. Engines installed with a version before 1.5.0 have to be installed again
+- **Engine Lab:** the engine simulator is now a page of the hub, where Sounds was. Install it there, build and tune an engine, and put it in your cars with its own power, sound and cold starts. Install engines from an older Engine Lab into your cars again
 - **Gone:** the hub's own engine sounds and the realistic engine starts, with their pages in F3. Cars without an engine from Engine Lab have the game's own sound and starter again. The old sound mod moves to the backup folder
 - **Engines:** five engines with upgrades for the game's petrol cars, with the car's own sound. The hub makes them from your own game; pick one under Engine in the parts selector
 

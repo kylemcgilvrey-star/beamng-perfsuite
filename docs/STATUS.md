@@ -51,7 +51,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 ## Engine Lab in place of sounds and engine starts, new in 1.16.0, tested automatically only
 
 - The owner asked for it. Gone: the hub's Sounds page, `mods/hub_engine_sound.zip` with `pfsSound.lua`, *Sound* and *Engine start* in F3, `pfsCold.lua`. They are in the history up to 1.15.0.
-- The hub's *Engine Lab* page installs, updates and opens the app (`installer/MainWindow.Apps.cs`). It needs the release `apps`, which the *Engine Lab* workflow makes once `enginelab/` is on `main`. Until then the page says that it isn't published yet; an Engine Lab that is already installed opens from there anyway.
+- The hub's *Engine Lab* page installs, updates and opens the app (`installer/MainWindow.Apps.cs`). What it offers is in the release `apps`, which the *Engine Lab* workflow updates from `main`. When GitHub can't be reached, an Engine Lab that is already installed still opens from there.
 - Every install and update moves the old sound mod and `settings/perfsuite/cars.json` to `PerfSuiteBackup`. A mod of that name without the hub's sounds in it stays. Sounds that a user saved as a mod of their own stay too, but do nothing without the F3 page.
 - Only engines from Engine Lab have a sound of their own now, and their mods bring cold starts from Engine Lab 1.5.0 on. All other cars have the game's own sound and starter. The map's temperature can no longer be changed in F3.
 - To check in the game: that a car without an Engine Lab engine starts and sounds as the game made it after the update.
