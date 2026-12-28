@@ -94,7 +94,7 @@ namespace PerfSuite.Setup
             if (n?.Notes == true) { labRows.Children.Add(Head("New in version " + v)); labRows.Children.Add(Line(null, Plain(n.App.Notes), "", null)); }
             labRows.Children.Add(Head("From the app to your car"));
             labRows.Children.Add(Line(null, "1. Build it", "Pick a ready-made engine and change what you like: size, cams, timing, turbo, exhaust. You hear every change", null));
-            labRows.Children.Add(Line(null, "2. Install it in your cars", "In the app, open BeamNG, tick the cars and press Install in BeamNG", null));
+            labRows.Children.Add(Line(null, "2. Install it in your cars", "In the app, open the BeamNG tab, tick the cars and press Install in BeamNG", null));
             labRows.Children.Add(Line(null, "3. Drive it", "In the game open Vehicle Config, then Parts, and pick it under Engine", null));
             labRows.Children.Add(Head("In place of the hub's own sounds and engine starts"));
             labRows.Children.Add(Line(null, "Sounds and starts now come from Engine Lab", "Only engines you install from there sound and start differently. All other cars have the game's own sound and starter again", null));
