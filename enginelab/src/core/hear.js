@@ -12,7 +12,7 @@ export function hear(places, ear) {
     if (name.startsWith('exhaust')) {
       // The high tones leave a pipe straight ahead. From the front the car is in between as well. Stacks on the engine itself have no such shadow.
       const pipe = clamp(-at[2] - 0.8, 0, 1), away = pipe * (1 + v[2] / Math.max(far, 0.01)) / 2; // 0 right behind the tip, 1 in front of the car
-      gain *= 2.2 * (1 - 0.7 * away); cut *= 0.055 ** (away ** 1.3);
+      gain *= 2.8 * (1 - 0.7 * away); cut *= 0.055 ** (away ** 1.3);
     } else {
       // Intake, valve gear and turbo are heard from the front and from above; behind it, the engine and the bulkhead are in the way.
       const back = clamp(-(ear[2] - at[2]) / 2.5, 0, 1); gain *= (name === 'mech' ? 2 : 3.4) * (1 - 0.55 * back); cut *= 0.2 ** back;
