@@ -203,6 +203,20 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.3.1, December 28, 2026
+
+The owner sent two recordings from the app: a boxer that buzzes at idle and a flat-plane V8 that pulses while boost builds. Both were reproduced with
+the same settings.
+
+- **Buzz at idle:** direct injectors struck the metal within one step, a crack with all tones in it, about 40 times a second. Blows on metal now take
+  as long as they do in reality and injectors are much quieter. The front of an exhaust pulse could also be up to ten times sharper than in recordings
+  of idling engines; it now stays in their range (at most about as high as the exhaust is loud).
+- **Pulsing boost:** a turbo that reached its top speed had its wastegate thrown fully open and shut about 20 times a second, which made the loudness
+  swing by up to 35 dB. The gate now eases open and holds the wheel there. The limiter lets a light engine fall by 7 % at most before fuel is back.
+- **Idle:** a chopping idle left out up to four fires in a row, which could stall a light engine. Now two at most.
+
+Measured and tested automatically. **Nobody has heard 1.3.1 yet.** Engines already in the game keep their old sound until they are installed again.
+
 ## Engine Lab 1.3.0, December 28, 2026
 
 The owner ran 1.2.0 and drove an engine from it: in the game it was weaker than in the app and buzzed, the boost was back to the factory's, and the

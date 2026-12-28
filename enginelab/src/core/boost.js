@@ -95,7 +95,8 @@ export class Charger {
   slow(step, over) {
     if (!this.turbo) return; const psi = this.pb / 6895, goal = this.B.psi, rate = (this.pb - (this.pbWas ?? this.pb)) / 6895 / step; this.pbWas = this.pb;
     this.gate = clamp(this.gate + (psi + clamp(rate * 0.06, -3, 5) - goal * 0.985) * step * 1.8 * Math.min(2, 14 / goal + 0.4), 0, 2.5);
-    this.stages.forEach((w, i) => { w.gate = i ? Math.max(0, this.gate - 0.6) : this.gate; if (w.w > w.top) w.gate = Math.max(w.gate, 2); });
+    // A wheel about to turn too fast is held back too, a little at first. All at once, the gate would bang open and shut, and with it everything one hears.
+    this.stages.forEach((w, i) => { const fast = w.w / w.top; w.held = clamp((w.held || 0) + (fast - 0.97 + clamp((fast - (w.fastWas ?? fast)) / step * 0.12, -0.05, 0.05)) * step * 25, 0, 2.5); w.fastWas = fast; w.gate = Math.max(i ? Math.max(0, this.gate - 0.6) : this.gate, w.held); });
   }
   // power: from the turbines, per stage. flow: what the engine takes. pp: pressure in the manifold. Gives the sound.
   step(dt, flow, power, pp, throttle, rpm, diesel, rnd) {
