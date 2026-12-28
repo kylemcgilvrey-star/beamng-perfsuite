@@ -2,15 +2,24 @@ name: Engine Lab
 # Builds and tests the app. Nothing is published: the installer is a download of the run.
 on:
   pull_request:
-    paths: ['enginelab/**', '.github/workflows/enginelab.yml']
+    paths: ['enginelab/**', 'tests/enginelab*', '.github/workflows/enginelab.yml']
   push:
     branches: [main]
-    paths: ['enginelab/**', '.github/workflows/enginelab.yml']
+    paths: ['enginelab/**', 'tests/enginelab*', '.github/workflows/enginelab.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency: { group: 'enginelab-${{ github.ref }}', cancel-in-progress: true }
 jobs:
+  scripts: # what the mods run in the game, against a stand-in for it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit > /dev/null
+          luajit tests/enginelab_tests.lua enginelab/src/game/script.js
+          luajit tests/enginelab_start_tests.lua enginelab/src/game/start.js
   windows:
     runs-on: windows-latest
     timeout-minutes: 30

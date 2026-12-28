@@ -8,18 +8,16 @@ local function engine(name, muffled)
   return e
 end
 local lab, other = engine('mainEngine', 1), engine('second', 1)
-v = { data = { mainEngine = { engineLab = 'Test', soundConfigExhaust = 'x', engineLabStarter = 'a.wav', engineLabStarterRPM = 116.3 }, second = {}, x = { mainGain = -2 } } }
+v = { data = { mainEngine = { engineLabKey = 'Test', soundConfigExhaust = 'x' }, second = { engineLab = 'From an older mod', soundConfigExhaust = 'x' }, x = { mainGain = -2 } } }
 powertrain = { getDevicesByType = function() starts = starts + 1 return { lab, other } end }
-extensions = { pfsCold = { recording = function() return 'hub' end } }
 function log(l, _, m) assert(l ~= 'E', m) end
 local M = assert(loadstring(text))()
 M.updateGFX(0.01) M.updateGFX(0.01) assert(starts == 1, 'works once')
 assert(seen.mainEngineexhaust.muffled == 0 and seen.mainEngineexhaust.main_gain == -2, 'plays as recorded')
-assert(seen.secondexhaust == nil and extensions.pfsCold.recording(nil, { kind = 'diesel' }) == 'hub', 'others stay as they are')
+assert(seen.secondexhaust == nil, 'others stay as they are, and engines of another version are left to the script that came with them')
 lab:setEngineSoundParameterList(7, { base_gain = -9, base_muffled = 0.8, gainOffset = -1, mufflingOffset = 0.3 }, 'exhaust')
 assert(seen.mainEngineexhaust.main_gain == -3 and seen.mainEngineexhaust.muffled == 0.3, 'also after the game sets it again, with what it adds for a while')
 lab:setEngineSoundParameterList(6, { base_gain = -9, base_muffled = 0.8, gainOffset = 0, mufflingOffset = 0 }, 'engine') assert(seen.mainEngineengine.muffled == 0.8, 'the engine bay is left alone')
-local own = extensions.pfsCold.recording(nil, { kind = 'injection' }) assert(own.files[1].file == 'a.wav' and own.files[1].rpm == 116.3, 'its own starter')
 M.onReset() M.updateGFX(0.01) assert(starts == 2)
 
 -- The mix: more places and loads than the game knows.
@@ -40,7 +38,7 @@ car.setEngineSoundParameter = function() end
 local plain = 0
 local function original() plain = plain + 1 end
 car.updateSounds = original
-v.data = { mainEngine = { engineLab = 'Test', soundConfigExhaust = 'x', engineLabSounds = 'art/key', engineLabLow = 0.4, engineLabHigh = 0.62 }, x = { mainGain = 0 },
+v.data = { mainEngine = { engineLabKey = 'Test', soundConfigExhaust = 'x', engineLabPlaces = 'art/key', engineLabLow = 0.4, engineLabHigh = 0.62 }, x = { mainGain = 0 },
   nodes = { [1] = node(1, 0, -1.4, 0.5), [2] = node(2, 0, -1.7, 0.85), [3] = node(3, 0, 0.3, 0.25), [4] = node(4, 0, 1.9, 0.3), [5] = node(5, 0, 2.1, 0.3), [6] = node(6, 0, 0.4, 1.2) } }
 powertrain.getDevicesByType = function() return { car } end
 M = assert(loadstring(text))() M.updateGFX(0.01)

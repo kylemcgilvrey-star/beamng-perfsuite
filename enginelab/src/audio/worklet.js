@@ -29,6 +29,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (k === 'brake') e.car.brake = v;
       else if (k === 'speed') this.speed = v;
       else if (k === 'pull') this.pull = v ? { rpm: Math.max(e.s.ecu.idle, e.s.ecu.redline * 0.18), rate: v } : null;
+      else if (k === 'chill') e.chill();
       else if (k === 'kill') { e.rpm = 0; e.ignition = false; }
       else if (['pedal', 'ignition', 'starter', 'launch', 'target'].includes(k)) e[k] = v;
     }
@@ -49,7 +50,7 @@ class EngineNode extends AudioWorkletProcessor {
     for (let i = 0; i < n; i++) {
       if (!on) { this.crankLoud -= this.crankLoud * back; this.crankPace *= 1 - 0.00004; if (this.crankLoud < 0.002) { this.crankAt = -1; return; } }
       const k = Math.floor(this.crankAt), f = this.crankAt - k; out[i] = soften(out[i] + (S.x[k] + (S.x[k + 1] - S.x[k]) * f) * 0.42 * this.crankLoud);
-      this.crankAt += this.crankPace * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
+      this.crankAt += this.crankPace * Math.max(0.5, (e.pace || 1) ** 0.8) * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
     }
   }
   process(_, outputs) {
@@ -81,7 +82,7 @@ class EngineNode extends AudioWorkletProcessor {
     if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
     if (this.sent > 1 / 40) {
       this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.heard) / 2e-5 + 1e-9);
-      this.port.postMessage({ t: currentTime, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, idle: e.idleAir,
+      this.port.postMessage({ t: currentTime, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, block: e.coolant - 273, idle: e.idleAir,
         cyl: e.cyl.map((c) => [c.p, c.T, c.on ? c.xb : -1, c.ring > 1e4 ? 1 : 0]), trace: this.wantTrace !== false ? { p: e.trace.p.slice(), v: e.trace.v.slice(), ex: e.trace.ex.slice(), in: e.trace.in.slice() } : null, load: this.since > 1 ? this.busy / this.since / 1000 : undefined, pull: this.pull ? this.pull.rpm : 0 });
       if (this.since > 1) { this.busy = 0; this.since = 0; }
     }

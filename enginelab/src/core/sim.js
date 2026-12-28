@@ -9,6 +9,7 @@
 import { Biquad } from './dsp.js';
 import { Charger, hasTurbo } from './boost.js';
 import { P0, T0, breathe, outside, METALS, WRAP, wall } from './air.js';
+import { missing, pace, raised } from './cold.js';
 import { layout, displacement, FUELS, DIESEL, INJECTION, injectionOf, twinPipes } from './spec.js';
 
 const R = 287, G = 1.33, PI = Math.PI, RAD = PI / 180;
@@ -284,11 +285,15 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
 
   // The engine itself: fire and friction warm it, the thermostat holds it. rough: how far from warm it is, 0 to 1.
   cool(step) {
-    const s = this.s, goal = s.air.coolant + 273, heat = (this.fuelRate || 0) * this.fuel.lhv * 0.28, C = 45e3 + 14e6 * this.total;
+    const s = this.s, goal = s.air.coolant + 273, heat = this.rpm > 100 && this.ignition ? (this.fuelRate || 0) * this.fuel.lhv * 0.28 : 0, C = 45e3 + 14e6 * this.total;
     this.coolant += (heat - 25 * Math.max(0, this.coolant - this.T0)) / C * step * s.air.warmup; if (this.mode === 'hold' || this.coolant > goal) this.coolant += (goal - this.coolant) * Math.min(1, step * 3);
-    const cold = this.cold = clamp((353 - this.coolant) / 80, 0, 1.4), [warmOil, coldOil] = OIL[s.block.oil];
-    this.rub = warmOil * (1 + 1.05 * coldOil * cold ** 1.2) * (1 - 0.0012 * clamp(this.coolant - 363, -20, 30)); this.wallK = 440 + (this.coolant - 363); this.idleGoal = s.ecu.idle * (1 + (this.diesel ? 0.2 : 0.5) * Math.min(1, cold));
+    const cold = this.cold = clamp((353 - this.coolant) / 80, 0, 1.4), C0 = this.coolant - 273, [warmOil, coldOil] = OIL[s.block.oil];
+    this.rub = warmOil * (1 + 1.05 * coldOil * cold ** 1.2) * (1 - 0.0012 * clamp(this.coolant - 363, -20, 30)); this.wallK = 440 + (this.coolant - 363); this.idleGoal = s.ecu.idle * (1 + raised(s, C0));
+    this.ran = this.ignition && this.rpm > s.ecu.idle * 0.6 ? (this.ran || 0) + step : 0; this.misses = cold > 0 && this.mode !== 'hold' && this.rpm < s.ecu.idle * 2.2 ? missing(s, C0, this.ran) * clamp((this.rpm / this.idleGoal - 0.75) / 0.3, 0, Math.min(1, this.ran / 1.5)) : 0; this.pace = pace(s, C0);
   }
+
+  // As if it had stood outside all night.
+  chill() { this.coolant = this.T0; this.ran = 0; this.metal = this.T0; this.egt = Math.max(320, this.T0); for (const p of this.pipes) p.wallT = this.T0; this.cool(0); }
 
   volume(a) { const s = Math.sin(a), c = Math.cos(a), r = this.r; return this.Vc + this.A * (r + this.rod - r * c - Math.sqrt(this.rod * this.rod - r * r * s * s)); }
 
@@ -334,7 +339,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     if (this.car.shift > 0) want = 0;
     this.throttle += clamp(want - this.throttle, -step / 0.05, step / 0.06);
     // An engine off the pedal gets no fuel until it nears idle, except for what is left on for the pops.
-    const over = this.throttle < 0.03 && rpm > s.ecu.idle * (this.overrun ? 1.45 : 1.8) + 200 && soon > s.ecu.idle * 1.25;
+    const over = this.throttle < 0.03 && rpm > this.idleGoal * (this.overrun ? 1.45 : 1.8) + 200 && soon > this.idleGoal * 1.25;
     this.worked = this.throttle > 0.15 ? 1 : (this.worked || 0) * (1 - step / 6); // the pipes stay hot enough for pops only for a while after a pull
     this.overrun = over; if (over) this.overFor = (this.overFor || 0) + step; else this.overFor = 0;
     // Limiter.
@@ -371,7 +376,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
 
     // ---- the throttle and what feeds it
     // Lifting off high up, some air goes past the throttle, or the engine would suck its oil up.
-    const idle = Math.max(this.idleBase * 0.15, this.idleAir + this.idleQuick) + (this.throttle < 0.04 ? this.idleBase * 1.1 * Math.max(0, this.rpm / s.ecu.idle - 1.7) : 0), goal = this.diesel ? 1 : clamp(idle + (1 - idle) * Math.pow(this.throttle, 1.7), 0.001, 1), open = this.open = (this.open ?? goal) + 0.003 * (goal - (this.open ?? goal)); // the flap glides: moved in steps, it would click
+    const idle = Math.max(this.idleBase * 0.15, this.idleAir + this.idleQuick) + (this.throttle < 0.04 ? this.idleBase * 1.1 * Math.max(0, this.rpm / s.ecu.idle - 1.7) : 0), goal = this.diesel ? 1 : clamp(idle + (1 - idle) * Math.pow(this.throttle, 1.7), 0.001, 1), aim = this.aim = (this.aim ?? goal) + 0.008 * (goal - (this.aim ?? goal)), open = this.open = (this.open ?? goal) + 0.004 * (aim - (this.open ?? goal)); // the flap glides, and starts to move gently: what one hears is how fast the flow changes, so any jolt would click
     let feed = this.pb;                               // boost in front of the throttle
     const Tin = this.boostT - this.fuel.cool * this.inj.cool, inside = this.fuel.cool * this.inj.inside;
     let intakeFlow = 0;
@@ -524,8 +529,8 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
       const k = 1 - Math.exp(-a.c * 0.95 / t.r * dt);
       t.lp += k * (x - t.lp); a.b[w1] = -t.lp;
       const m = (x + t.lp) / a.Z, u = Math.abs(m) / (a.rho * a.S); t.m = m;
-      // The jet outside the tip hisses, much more so the faster it is.
-      const j = u * u * a.rho * 0.1 * air * this.both(); t.n1 += 0.6 * (j - t.n1); t.n2 += 0.06 * (t.n1 - t.n2);
+      // The gas rushes where it leaves the tip: with the cube of its speed, and in low, soft tones, the lower the wider and slower the jet is. It is wind, not static.
+      const kj = Math.min(0.5, 2 * PI * (200 + 0.25 * u / t.r) * dt), j = u * u * u / a.c * a.rho * 0.006 * air / Math.sqrt(kj) * this.both(); t.n1 += kj * (j - t.n1); t.n2 += 2 * PI * 120 * dt * (t.n1 - t.n2);
       const raw = t.r / 2 * (x - t.lp) * 1.2 / a.rho; // hot gas is thin: the same pressure in the pipe moves more of it
       // Off to the side of a pipe the highest tones are weaker: they leave straight ahead.
       t.side += (1 - Math.exp(-2 * PI * 200 / t.r * dt)) * (raw - t.side); const sound = t.side + t.r / 2 * (t.n1 - t.n2); // the hiss is made in the open air, so it goes everywhere
@@ -548,8 +553,8 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     const A = this.air, dm = (intakeFlow - A.prev) * fs * (this.charger.on ? 0.35 : 1); A.prev = intakeFlow;
     A.lp += A.a * (dm - A.lp);
     const wb = 2 * PI * (A.f + 20) * dt; A.y1 += wb * (A.lp - A.y1 * 0.5 - A.y2); A.y2 += wb * A.y1;
-    const hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.022 * air;
-    A.hs = (A.hs || 0) + 0.3 * (hiss - (A.hs || 0));
+    const hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.016 * air;
+    A.hs = (A.hs || 0) + 0.15 * (hiss - (A.hs || 0));
     out[2] = (A.lp * (1 - 0.75 * A.box) + A.y1 * 1.1 * A.box) / (4 * PI) + A.hs * (1 - 0.8 * A.box);
     out[2] = (out[2] + A.hs * 1.6) * 1.5 * (0.12 + 0.88 * Math.pow(1 - A.box, 1.5));
 
@@ -614,8 +619,8 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
   noiseOf(m, area, pipe, amount) {
     if (area < 1e-9) return 0;
     const u = Math.min(1, Math.abs(m) / (area * 180 + 1e-9)); // near 1 the gap is choked
-    this.noise.b += 0.25 * (this.both() - this.noise.b);
-    return m * u * 0.09 * amount * this.noise.b;
+    this.noise.b += 0.15 * (this.both() - this.noise.b);
+    return m * u * 0.045 * amount * this.noise.b;
   }
 
   fresh(c, dm) {
@@ -630,7 +635,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     const rich = clamp((Math.max(this.throttle, load - 0.35) - 0.55) / 0.35, 0, 1);
     c.lambda = s.fuel.lambdaCruise + (s.fuel.lambda - s.fuel.lambdaCruise) * rich;
     if (this.rpm < s.ecu.idle * 0.8) c.lambda = Math.min(c.lambda, 0.9);
-    if (this.cold > 0) c.lambda = Math.min(c.lambda, 1 - 0.13 * Math.min(1, this.cold));
+    if (this.cold > 0) c.lambda = Math.min(c.lambda, 1 - s.cold.choke / 100 * 0.87 * Math.min(1, this.cold));
     const J = this.inj, i = this.cyl.indexOf(c);
     if (J.film && !this.diesel) {
       // Fuel on the walls follows the pedal late: lean for a moment when it opens, rich when it shuts. The far cylinders get less of it.
@@ -661,7 +666,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
       return false;
     }
     // What is left out now is missed only when that cylinder's turn comes. Three in a row would stop a light engine.
-    const skip = this.weak > 0 && this.dice() < this.weak * 0.85 && (this.missed || 0) < (this.N > 4 ? 1.3 : 0.9); this.missed = (this.missed || 0) * 0.6 + (skip ? 1 : 0);
+    const skip = (this.weak > 0 || this.misses > 0) && this.dice() < this.weak * 0.85 + this.misses && (this.missed || 0) < (this.N > 4 ? 1.3 : 0.9); this.missed = (this.missed || 0) * 0.6 + (skip ? 1 : 0);
     return !skip;
   }
 
@@ -745,7 +750,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     this.sum.turn = (this.sum.turn || 0) + this.rpm;
     if (this.mode === 'hold') { this.rpm += clamp(this.target - this.rpm, -30000 * dt, 30000 * dt); return; }
     let J = this.s.block.inertia, t = net;
-    if (this.starter && this.rpm < 420) t += (170 + this.total * 52000) * (1 - this.rpm / 420) * (this.cranked ? clamp((this.cranked * 1.3 - this.rpm) / (this.cranked * 0.5), 0, 1) : 1); // cranked: the speed its recorded starter turns at
+    if (this.starter && this.rpm < 420) t += (170 + this.total * 52000) * (1 - this.rpm / 420) * (this.cranked ? clamp((this.cranked * (this.pace ?? 1) * 1.3 - this.rpm) / (this.cranked * (this.pace ?? 1) * 0.5), 0, 1) : 1); // cranked: the speed its recorded starter turns at
     const car = this.car;
     if (this.mode === 'drive') {
       if (car.shift > 0) { car.shift -= dt; if (car.shift <= 0) { car.shift = 0; car.gear = car.next; } }
