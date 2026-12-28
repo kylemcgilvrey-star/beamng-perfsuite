@@ -16,22 +16,25 @@ export const PARAMS = {
   'block.bankAngle': n('Bank angle', '°', 15, 180, 1, 90, 'Angle between the banks of a V. With shared crank pins the wrong angle fires unevenly, and you hear it.'),
   'block.crank': pick('Crankshaft', { cross: 'Cross-plane', flat: 'Flat-plane' }, 'cross', 'V8 and four-cylinder engines. A cross-plane V8 burbles, a flat-plane V8 screams.'),
   'block.splitPins': flag('Split crank pins', true, 'Gives a V6 or V10 even firing at any bank angle.'),
-  'block.firing': { label: 'Firing order', text: true, def: '', help: 'Like 1-8-4-3-6-5-7-2. Empty: the usual one for this layout. In a V, odd cylinders are in the left bank.' },
-  'block.bore': n('Bore', 'mm', 40, 160, 0.1, 92.2, 'Cylinder diameter. Bore and stroke together are the displacement.'),
-  'block.stroke': n('Stroke', 'mm', 30, 170, 0.1, 92.7, 'How far the piston travels. Long strokes pull low down, short ones rev.'),
+  'block.firing': { label: 'Firing order', text: true, def: '', help: 'Like 1-8-4-3-6-5-7-2. Empty: the usual one for this layout. In a V, odd cylinders are in one bank and even ones in the other.' },
+  'block.firstBank': pick('Cylinder 1 is in the', { auto: 'Bank that fits the order', left: 'Left bank', right: 'Right bank' }, 'auto', 'Seen from the front of the engine turning clockwise. Some firing orders only run on one of the two: 1-2-3-4-5-6 needs the right bank.'),
+  'block.bore': n('Bore', 'mm', 40, 160, 0.01, 92.2, 'Cylinder diameter. Bore and stroke together are the displacement.'),
+  'block.stroke': n('Stroke', 'mm', 30, 170, 0.01, 92.7, 'How far the piston travels. Long strokes pull low down, short ones rev.'),
   'block.rod': n('Rod length', 'mm', 60, 300, 0.5, 150, 'Longer rods keep the piston at the top for longer.'),
   'block.compression': n('Compression ratio', ':1', 6, 22, 0.1, 11, 'More makes more power until the fuel knocks.'),
   'block.inertia': n('Flywheel inertia', 'kg·m²', 0.01, 1.5, 0.005, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
   'block.friction': n('Friction', '×', 0.4, 2, 0.01, 1, 'Mechanical losses compared to a usual engine of this size.'),
+  'block.clearance': n('Piston clearance', 'mm', 0.01, 0.3, 0.001, 0.04, 'Room between piston and bore. Worn or loose pistons slap against the wall.'),
   'block.material': pick('Block material', { alu: 'Aluminium', iron: 'Cast iron' }, 'alu', 'Iron is heavier and its mechanical noise is duller.'),
 
+  'head.train': pick('Valve train', { ohc: 'Overhead cams', push: 'Pushrods' }, 'ohc', 'Pushrods, lifters and rockers rattle lower and duller than overhead cams, and the short chain hums less.'),
   'head.intakeValves': n('Intake valves per cylinder', '', 1, 3, 1, 2),
   'head.exhaustValves': n('Exhaust valves per cylinder', '', 1, 2, 1, 2),
   'head.intakeValve': n('Intake valve', 'mm', 14, 70, 0.1, 37.3, 'Diameter of each intake valve.'),
   'head.exhaustValve': n('Exhaust valve', 'mm', 12, 60, 0.1, 31.8, 'Diameter of each exhaust valve.'),
   'head.flow': n('Port flow', '×', 0.4, 1.2, 0.01, 0.8, 'How well the ports flow. 0.6 is a rough old casting, 0.9 a ported race head.'),
-  'head.intakeLift': n('Intake lift', 'mm', 4, 22, 0.1, 12),
-  'head.exhaustLift': n('Exhaust lift', 'mm', 4, 22, 0.1, 11),
+  'head.intakeLift': n('Intake lift', 'mm', 4, 22, 0.01, 12, 'At the valve: lobe lift times the rocker ratio.'),
+  'head.exhaustLift': n('Exhaust lift', 'mm', 4, 22, 0.01, 11, 'At the valve: lobe lift times the rocker ratio.'),
   'head.intakeDuration': n('Intake duration', '°', 180, 340, 1, 262, 'Crank degrees the intake valve is open. Long: strong high up, lumpy idle.'),
   'head.exhaustDuration': n('Exhaust duration', '°', 180, 340, 1, 264, 'Crank degrees the exhaust valve is open.'),
   'head.lobeSeparation': n('Lobe separation', '°', 95, 125, 0.5, 114, 'Angle between the cam lobes. Narrow means more overlap: that is the chop at idle.'),
@@ -57,11 +60,12 @@ export const PARAMS = {
   'boost.valve': pick('Off the pedal', { bov: 'Blow-off valve', recirc: 'Recirculating', none: 'Nothing (flutter)' }, 'bov'),
   'boost.whine': n('Whistle and whine', '', 0, 1, 0.01, 0.5),
 
-  'fuel.type': pick('Fuel', { p95: 'Petrol 95', p98: 'Petrol 98', race: 'Race fuel 110', e85: 'E85', methanol: 'Methanol', diesel: 'Diesel' }, 'p98', 'Higher octane allows more compression, boost and timing before it knocks.'),
+  'fuel.type': pick('Fuel', { p87: 'US regular 87', p95: 'Petrol 95', p98: 'Petrol 98', race: 'Race fuel 110', e85: 'E85', methanol: 'Methanol', diesel: 'Diesel' }, 'p98', 'Higher octane allows more compression, boost and timing before it knocks.'),
   'fuel.lambda': n('Lambda at full throttle', 'λ', 0.65, 1.3, 0.01, 0.88, 'Below 1 is rich. Best power is near 0.88. Rich also cools, and feeds the pops.'),
   'fuel.lambdaCruise': n('Lambda at part throttle', 'λ', 0.75, 1.25, 0.01, 1),
 
   'fuel.injection': pick('Injection', { port: 'Port injection', direct: 'Direct injection', dual: 'Port and direct', shower: 'Above the throttles', tbi: 'Throttle body (single point)', mech: 'Mechanical, constant flow' }, 'port', 'Where the fuel goes in. Direct cools the cylinder, so it stands more compression and boost, and it ticks. Fuel sprayed further from the valve wets the walls: richer when you lift, so it pops more.'),
+  'fuel.fire': pick('Injectors fire', { seq: 'One by one', batch: 'All at once (batch)' }, 'seq', 'Port injection. Batch fire sprays once per turn whether the valve is open or not: wetter walls, less even cylinders.'),
   'fuel.injectorSize': n('Injector size', 'cc/min', 0, 6000, 10, 0, 'Per cylinder. 0 always fits the engine. Too small and it runs lean high up, loses power and knocks.'),
   'fuel.railPressure': n('Rail pressure', 'bar', 40, 400, 5, 200, 'Direct injection. More makes a finer spray that burns better at high speed, and a louder tick.'),
   'fuel.dieselSystem': pick('Diesel injection', { rail: 'Common rail', unit: 'Unit injectors', pump: 'Mechanical pump' }, 'rail', 'Common rail is the quiet one. A mechanical pump knocks and clatters like an old truck.'),
@@ -90,9 +94,11 @@ export const PARAMS = {
   'exhaust.crossover': pick('Crossover', { none: 'None', h: 'H-pipe', x: 'X-pipe', y: 'Into one pipe' }, 'h', 'Joins the two banks. None: each side burbles on its own. H-pipe: takes the edge off the burble. X-pipe: both sides mix, smoother and higher. One pipe: the evenest.'),
   'exhaust.crossoverAt': n('Crossover position', '%', 5, 95, 1, 40, 'How far down the pipe it sits. Near the engine it evens out more of the note.'),
   'exhaust.crossoverDia': n('Crossover diameter', 'mm', 15, 120, 1, 54, 'The tube of an H-pipe, or the opening where an X-pipe meets. Wider mixes the banks more.'),
+  'exhaust.bankOffset': n('Longer way for one bank', 'mm', 0, 2000, 10, 0, 'Extra pipe behind the second bank. A V6 across the car leads the front bank around the engine to the rear one: the two arrive out of step, which is its growl.'),
   'exhaust.pipeLength': n('Pipe length', 'mm', 100, 5000, 50, 2200, 'From the collector to the silencer.'),
   'exhaust.pipeDia': n('Pipe diameter', 'mm', 25, 140, 1, 63),
   'exhaust.cat': pick('Catalyst', { none: 'None', sport: 'Sport', stock: 'Standard' }, 'sport'),
+  'exhaust.catAt': pick('Catalyst sits', { bank: 'Behind each bank', joined: 'Behind the junction, one for all' }, 'bank'),
   'exhaust.resonator': n('Resonator tuned to', 'Hz', 0, 500, 5, 0, 'A closed side pipe that takes out one frequency, to cure drone. 0 is off.'),
   'exhaust.muffler': pick('Silencer', { none: 'None', straight: 'Straight-through', chambered: 'Chambered', turbo: 'Folded (turbo style)', stock: 'Standard' }, 'chambered'),
   'exhaust.mufflerLength': n('Silencer length', 'mm', 100, 1200, 10, 450),
@@ -121,8 +127,9 @@ PARAMS['sound.dynamics'] = n('Loudness range', '%', 0, 100, 1, 55, '100 is as lo
 PARAMS['sound.rasp'] = n('Shock waves', '×', 0, 2, 0.01, 1, 'How strongly loud pulses steepen on their way down the pipe. That is the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
 
-export const FUELS = {
+export const FUELS = { // US pumps show the mean of two ways to measure octane: 87 there is 91 here
   // energy J/kg, air needed per fuel, octane, how much it cools the charge in kelvin, speed of burning
+  p87: { lhv: 43.5e6, afr: 14.6, ron: 91, cool: 14, burn: 1, jbeam: 'gasoline' },
   p95: { lhv: 43.5e6, afr: 14.6, ron: 95, cool: 14, burn: 1, jbeam: 'gasoline' },
   p98: { lhv: 43.5e6, afr: 14.6, ron: 98, cool: 14, burn: 1, jbeam: 'gasoline' },
   race: { lhv: 43.8e6, afr: 14.7, ron: 113, cool: 17, burn: 1.05, jbeam: 'gasoline' },
@@ -136,6 +143,7 @@ export const FUELS = {
 // film: fuel that lags behind on wet walls. spread: how unevenly the cylinders are fed. time: share of a cycle there is to inject in. tick: noise.
 export const INJECTION = {
   port: { cool: 1, inside: 0, inCyl: 0, film: 0.04, spread: 0.006, time: 0.9, tick: 0.12 },
+  batch: { cool: 0.92, inside: 0, inCyl: 0, film: 0.075, spread: 0.014, time: 0.95, tick: 0.12 },
   direct: { cool: 0, inside: 1.75, inCyl: 1, film: 0, spread: 0.004, time: 0.34, tick: 1 },
   dual: { cool: 0.5, inside: 0.9, inCyl: 0.5, film: 0.02, spread: 0.004, time: 1.24, tick: 0.55 },
   shower: { cool: 1.45, inside: 0, inCyl: 0, film: 0.16, spread: 0.02, time: 0.95, tick: 0.1 },
@@ -143,7 +151,7 @@ export const INJECTION = {
   mech: { cool: 1.25, inside: 0, inCyl: 0, film: 0.18, spread: 0.03, time: 1, tick: 0 },
   carb: { cool: 1.15, inside: 0, inCyl: 0, film: 0.26, spread: 0.04, time: 1, tick: 0 },
 };
-export const injectionOf = (s) => INJECTION[s.intake.type === 'carb' && s.fuel.injection !== 'mech' ? 'carb' : s.fuel.injection];
+export const injectionOf = (s) => INJECTION[s.intake.type === 'carb' && s.fuel.injection !== 'mech' ? 'carb' : s.fuel.injection === 'port' && s.fuel.fire === 'batch' ? 'batch' : s.fuel.injection];
 // premix: how much burns at once, which is the clatter. slow: how long the rest takes.
 export const DIESEL = { rail: { premix: 1, slow: 0.92, tick: 0.5, gears: 0.15 }, unit: { premix: 1.35, slow: 0.95, tick: 1.1, gears: 0.4 }, pump: { premix: 1.75, slow: 1.15, tick: 0.7, gears: 1 } };
 
@@ -206,6 +214,12 @@ const USUAL = {
 
 // Where every cylinder sits and when it fires, in crank degrees from 0 to 720.
 export function layout(s) {
+  const at = s.block.firstBank, first = arrange(s, at === 'right');
+  if (at !== 'auto' || s.block.layout !== 'V' || !first.refused) return first;
+  const other = arrange(s, true); return other.refused ? first : other;
+}
+
+function arrange(s, right) {
   const { layout: L, cylinders: N, crank, firing } = s.block;
   const angle = L === 'V' ? s.block.bankAngle : 180, rows = L === 'I' ? N : N / 2;
   const cyl = Array.from({ length: N }, (_, i) => ({ bank: L === 'I' ? 0 : i % 2, row: L === 'I' ? i : i >> 1 }));
@@ -223,13 +237,13 @@ export function layout(s) {
   // An in-line four with a cross-plane crank is only for those who ask for it; the usual one is flat.
   const pins = throwsOf();
   cyl.forEach((c, i) => {
-    const side = c.bank ? -angle / 2 : angle / 2;
+    const side = (c.bank ? -angle / 2 : angle / 2) * (right ? -1 : 1);
     let pin = pins[c.row];
     if (L === 'F') { pin += c.bank ? 180 : 0; c.tilt = c.bank ? -90 : 90; } // a boxer: every piston has a pin of its own
     else if (L === 'V') {
       c.tilt = side;
       // Split pins turn the second bank's pin so that the bank follows evenly.
-      if (s.block.splitPins && (N === 6 || N === 10 || N === 2)) pin += c.bank ? 720 / N - angle : 0;
+      if (s.block.splitPins && (N === 6 || N === 10 || N === 2)) pin += c.bank ? (720 / N - angle) * (right ? -1 : 1) : 0;
     } else c.tilt = 0;
     c.pin = mod(pin, 360);
     c.tdc = mod(c.tilt - c.pin, 360); // the crank angle where this piston is at the top
@@ -245,7 +259,7 @@ export function layout(s) {
     return now - cyl[order[0] - 1].tdc < 720 && now - cyl[order[0] - 1].tdc + 1e-6 < 720 ? at : null;
   };
   const uneven = (at) => { const a = at.map((x) => mod(x, 720)).sort((x, y) => x - y); return a.reduce((w, x, i) => Math.max(w, Math.abs(mod(a[(i + 1) % N] - x, 720) - 720 / N)), 0); };
-  let order = ok(wanted) ? wanted : null, at = order && place(order), note = '';
+  let order = ok(wanted) ? wanted : null, at = order && place(order), note = ''; const refused = !!order && !at;
   if (order && !at) { note = 'This firing order can\'t run on this crank, so the engine picked one that does.'; order = null; }
   else if (!order && wanted.length) note = `The firing order has to name each of the ${N} cylinders once.`;
   if (!at && ok(usual)) { order = usual; at = place(order); }
@@ -264,7 +278,7 @@ export function layout(s) {
   const first = cyl[0].fire;
   order = cyl.map((c, i) => [mod(c.fire - first, 720), i + 1]).sort((a, b) => a[0] - b[0]);
   const gaps = order.map((x, i) => Math.round(mod(order[(i + 1) % N][0] - x[0], 720) * 10) / 10 || 720);
-  return { cyl, order: order.map((x) => x[1]), gaps, even: Math.max(...gaps) - Math.min(...gaps) < 1, note };
+  return { cyl, order: order.map((x) => x[1]), gaps, even: Math.max(...gaps) - Math.min(...gaps) < 1, note, right: right && L === 'V', refused };
 }
 
 // ---------------------------------------------------------------- ready-made engines
@@ -274,11 +288,16 @@ export const PRESETS = [
   P('Coyote-style V8 5.0', 'Modern four-valve cross-plane V8. The all-rounder.', {}),
   P('Big block V8 7.4', 'Two valves, a big cam and a carburettor. Chops at idle, done by 6000.', {
     'block.bore': 108, 'block.stroke': 101.6, 'block.rod': 156, 'block.compression': 10.2, 'block.inertia': 0.28, 'block.material': 'iron', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 55.6, 'head.exhaustValve': 47.7, 'head.flow': 0.72,
-    'head.intakeLift': 14.5, 'head.exhaustLift': 14.5, 'head.intakeDuration': 296, 'head.exhaustDuration': 302, 'head.lobeSeparation': 107, 'head.camAdvance': 4, 'head.vvt': 0, 'head.lash': 0.7, 'intake.type': 'carb', 'intake.runnerLength': 180, 'intake.runnerDia': 52, 'intake.plenum': 2.5, 'intake.throttle': 95, 'intake.openness': 0.85,
+    'head.intakeLift': 14.5, 'head.exhaustLift': 14.5, 'head.intakeDuration': 296, 'head.exhaustDuration': 302, 'head.lobeSeparation': 107, 'head.camAdvance': 4, 'head.vvt': 0, 'head.lash': 0.7, 'head.train': 'push', 'intake.type': 'carb', 'intake.runnerLength': 180, 'intake.runnerDia': 52, 'intake.plenum': 2.5, 'intake.throttle': 95, 'intake.openness': 0.85,
     'ecu.idle': 850, 'ecu.redline': 6200, 'exhaust.primaryDia': 50.8, 'exhaust.primaryLength': 860, 'exhaust.collectorDia': 82, 'exhaust.pipeDia': 76, 'exhaust.crossover': 'h', 'exhaust.cat': 'none', 'exhaust.pipeLength': 1500, 'exhaust.tipDia': 76, 'exhaust.muffler': 'chambered', 'fuel.lambda': 0.86, 'fuel.lambdaCruise': 0.95 }),
   P('Flat-plane V8 4.5', 'Italian-style: short stroke, flat crank, 9000 rpm.', {
     'fuel.injection': 'direct', 'block.crank': 'flat', 'block.bore': 94, 'block.stroke': 81, 'block.rod': 137, 'block.compression': 12.5, 'block.inertia': 0.07, 'head.intakeValve': 38, 'head.exhaustValve': 32, 'head.flow': 0.92, 'head.intakeLift': 13.5, 'head.exhaustLift': 12, 'head.intakeDuration': 276, 'head.exhaustDuration': 270, 'head.vvt': 30, 'head.lobeSeparation': 111,
     'intake.runnerLength': 230, 'intake.runnerDia': 50, 'intake.plenum': 9, 'intake.throttle': 100, 'intake.openness': 0.7, 'ecu.idle': 1000, 'ecu.redline': 9000, 'exhaust.primaryLength': 620, 'exhaust.primaryDia': 46, 'exhaust.crossover': 'x', 'exhaust.pipeLength': 900, 'exhaust.muffler': 'straight', 'exhaust.packing': 0.3, 'exhaust.tailLength': 350, 'exhaust.unequal': 2 }),
+  P('GM 3.1 V6 (LH0)', 'The 1990s front-wheel-drive V6: iron block, pushrods, 140 hp. One muffled pipe. Cam timing, ports and exhaust sizes are estimates, set so that power and torque meet the factory figures.', {
+    'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 1.43,
+    'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 43.7, 'head.exhaustValve': 36.1, 'head.flow': 0.66, 'head.intakeLift': 10.02, 'head.exhaustLift': 10.4, 'head.intakeDuration': 266, 'head.exhaustDuration': 278, 'head.lobeSeparation': 113, 'head.camAdvance': -4, 'head.vvt': 0, 'head.lash': 0.3,
+    'intake.runnerLength': 430, 'intake.runnerDia': 39.5, 'intake.plenum': 5, 'intake.throttle': 52, 'intake.openness': 0.15, 'fuel.type': 'p87', 'fuel.fire': 'batch', 'fuel.lambda': 0.88, 'ecu.idle': 700, 'ecu.redline': 6000, 'ecu.pops': 0.05,
+    'exhaust.header': 'log', 'exhaust.primaryLength': 100, 'exhaust.primaryDia': 36, 'exhaust.collectorLength': 250, 'exhaust.collectorDia': 45, 'exhaust.crossover': 'y', 'exhaust.crossoverAt': 10, 'exhaust.bankOffset': 600, 'exhaust.pipeLength': 2600, 'exhaust.pipeDia': 45, 'exhaust.cat': 'stock', 'exhaust.catAt': 'joined', 'exhaust.muffler': 'stock', 'exhaust.mufflerLength': 500, 'exhaust.mufflerVolume': 14, 'exhaust.tailLength': 700, 'exhaust.tipDia': 50 }),
   P('Tuner straight six 3.0', 'Iron block and a big single turbo.', {
     'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 86, 'block.stroke': 86, 'block.rod': 142, 'block.compression': 9, 'block.inertia': 0.16, 'block.material': 'iron', 'head.intakeValve': 33.6, 'head.exhaustValve': 29, 'head.intakeLift': 10, 'head.exhaustLift': 10, 'head.intakeDuration': 264, 'head.exhaustDuration': 264, 'head.lobeSeparation': 111,
     'intake.runnerLength': 300, 'intake.runnerDia': 46, 'intake.plenum': 5, 'intake.throttle': 80, 'intake.openness': 0.9, 'boost.type': 'turbo', 'boost.psi': 20, 'boost.size': 67, 'boost.valve': 'bov', 'boost.whine': 0.6, 'fuel.lambda': 0.82, 'ecu.redline': 7600, 'ecu.idle': 850, 'ecu.limiter': 'spark', 'ecu.pops': 0.5,
@@ -297,10 +316,10 @@ export const PRESETS = [
     'block.cylinders': 12, 'block.bankAngle': 60, 'block.bore': 94, 'block.stroke': 78, 'block.rod': 137, 'block.compression': 13, 'block.inertia': 0.13, 'head.intakeValve': 38, 'head.exhaustValve': 32, 'head.flow': 0.92, 'head.intakeLift': 12.5, 'head.exhaustLift': 11.5, 'head.intakeDuration': 284, 'head.exhaustDuration': 270, 'head.vvt': 30, 'head.lobeSeparation': 111, 'intake.runnerLength': 240, 'intake.runnerDia': 48, 'intake.plenum': 12, 'intake.throttle': 120, 'intake.openness': 0.6,
     'ecu.idle': 950, 'ecu.redline': 8900, 'exhaust.primaryLength': 600, 'exhaust.primaryDia': 45, 'exhaust.collectorDia': 72, 'exhaust.pipeLength': 1300, 'exhaust.pipeDia': 70, 'exhaust.muffler': 'straight', 'exhaust.packing': 0.35, 'exhaust.crossover': 'x' }),
   P('Drag V8 8.2 supercharged', 'Roots blower, methanol and open stacks.', {
-    'block.bore': 112, 'block.stroke': 104, 'block.rod': 168, 'block.compression': 9, 'block.inertia': 0.2, 'block.material': 'alu', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 60, 'head.exhaustValve': 49, 'head.flow': 0.95, 'head.intakeLift': 19, 'head.exhaustLift': 18, 'head.intakeDuration': 314, 'head.exhaustDuration': 322, 'head.lobeSeparation': 112, 'head.vvt': 0, 'head.lash': 1, 'intake.runnerLength': 120, 'intake.runnerDia': 58, 'intake.plenum': 7, 'intake.throttle': 150, 'intake.openness': 1,
+    'block.bore': 112, 'block.stroke': 104, 'block.rod': 168, 'block.compression': 9, 'block.inertia': 0.2, 'block.material': 'alu', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 60, 'head.exhaustValve': 49, 'head.flow': 0.95, 'head.intakeLift': 19, 'head.exhaustLift': 18, 'head.intakeDuration': 314, 'head.exhaustDuration': 322, 'head.lobeSeparation': 112, 'head.vvt': 0, 'head.lash': 1, 'head.train': 'push', 'intake.runnerLength': 120, 'intake.runnerDia': 58, 'intake.plenum': 7, 'intake.throttle': 150, 'intake.openness': 1,
     'boost.type': 'roots', 'boost.psi': 26, 'boost.intercooler': 0, 'boost.whine': 0.8, 'fuel.type': 'methanol', 'fuel.injection': 'mech', 'fuel.lambda': 0.75, 'fuel.lambdaCruise': 0.8, 'ecu.idle': 1200, 'ecu.redline': 7800, 'ecu.limiter': 'spark', 'ecu.pops': 0.6, 'exhaust.header': 'open', 'exhaust.primaryLength': 520, 'exhaust.primaryDia': 57 }),
   P('V-twin 1.7', 'Forty-five degrees on one crank pin: potato, potato.', {
-    'block.cylinders': 2, 'block.bankAngle': 45, 'block.splitPins': false, 'block.bore': 98.4, 'block.stroke': 111.1, 'block.rod': 190, 'block.compression': 9.5, 'block.inertia': 0.12, 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 48, 'head.exhaustValve': 40, 'head.flow': 0.7, 'head.intakeLift': 12, 'head.exhaustLift': 12, 'head.intakeDuration': 262, 'head.exhaustDuration': 268, 'head.lobeSeparation': 107, 'head.vvt': 0, 'head.lash': 0.7,
+    'block.cylinders': 2, 'block.bankAngle': 45, 'block.splitPins': false, 'block.bore': 98.4, 'block.stroke': 111.1, 'block.rod': 190, 'block.compression': 9.5, 'block.inertia': 0.12, 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 48, 'head.exhaustValve': 40, 'head.flow': 0.7, 'head.intakeLift': 12, 'head.exhaustLift': 12, 'head.intakeDuration': 262, 'head.exhaustDuration': 268, 'head.lobeSeparation': 107, 'head.vvt': 0, 'head.lash': 0.7, 'head.train': 'push',
     'intake.type': 'carb', 'intake.runnerLength': 120, 'intake.runnerDia': 44, 'intake.plenum': 0.4, 'intake.throttle': 46, 'intake.openness': 0.9, 'ecu.idle': 850, 'ecu.redline': 5600, 'exhaust.header': 'open', 'exhaust.primaryLength': 1100, 'exhaust.primaryDia': 44 }),
   P('Turbo diesel six 3.0', 'Clatter, whistle and torque.', {
     'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 84, 'block.stroke': 90, 'block.rod': 138, 'block.compression': 16.5, 'block.inertia': 0.25, 'block.material': 'iron', 'head.intakeValve': 28, 'head.exhaustValve': 26, 'head.intakeLift': 8.5, 'head.exhaustLift': 8.5, 'head.intakeDuration': 226, 'head.exhaustDuration': 238, 'head.vvt': 0, 'head.lobeSeparation': 110, 'intake.runnerLength': 200, 'intake.runnerDia': 38, 'intake.plenum': 4, 'intake.throttle': 80,

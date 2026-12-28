@@ -29,7 +29,7 @@ export function buildEngine(s, mats) {
   const bolts = (part, list, size = 0.007, mat = M.steel, parent = g) => { if (!list.length) return; const m = new THREE.InstancedMesh(cyl(size, size, size * 1.1, 6), mat, list.length), o = new THREE.Object3D(); list.forEach(([p, n], i) => { o.position.copy(p); o.quaternion.setFromUnitVectors(V(0, 1, 0), n); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.userData.part = part; parent.add(m); };
 
   // ---- crankcase and banks
-  const half = B.bankAngle / 2 * RAD, tilts = inline ? [0] : flat ? [90 * RAD, -90 * RAD] : [half, -half];
+  const half = B.bankAngle / 2 * RAD, tilts = inline ? [0] : flat ? [90 * RAD, -90 * RAD] : L.right ? [-half, half] : [half, -half], push = s.head.train === 'push';
   const cw = r + 0.045, skirt = -(r + 0.05);
   const caseTop = inline ? r + rod * 0.35 : flat ? cw : (r + rod * 0.42) * Math.cos(half) + 0.02;
   const cx = inline ? wide / 2 : flat ? cw * 0.9 : Math.max(cw, (r + rod * 0.42) * Math.sin(half) + wide * 0.36 * Math.cos(half));
@@ -45,7 +45,7 @@ export function buildEngine(s, mats) {
   add('block', lathe([[r + 0.118, 0], [r + 0.13, 0.03], [r + 0.13, 0.05], [r + 0.112, 0.055], [r + 0.112, 0.012], [r + 0.11, 0]], 72), shell.alu, g, V(0, 0.01, -len / 2 - 0.035), [-PI / 2, 0, 0]);
 
   const banks = tilts.map((t, b) => {
-    const k = new THREE.Group(); k.rotation.z = -t; g.add(k); const mine = L.cyl.map((c, i) => ({ ...c, i })).filter((c) => (inline ? 0 : c.bank) === b), low = inline ? 0 : flat ? cw * 0.7 : r + rod * 0.3, zc = b ? -off / 2 : off / 2, side = b ? -1 : 1; // side: where the exhaust leaves
+    const k = new THREE.Group(); k.rotation.z = -t; g.add(k); const mine = L.cyl.map((c, i) => ({ ...c, i })).filter((c) => (inline ? 0 : c.bank) === b), low = inline ? 0 : flat ? cw * 0.7 : r + rod * 0.3, zc = b ? -off / 2 : off / 2, side = (b ? -1 : 1) * (L.right ? -1 : 1); // side: where the exhaust leaves
     const lb = rows * pitch + 0.03;
     // The bank is a row of open bores.
     const sh = new THREE.Shape(); const w = wide / 2, l = lb / 2, q = 0.012; sh.moveTo(-w + q, -l); sh.lineTo(w - q, -l); sh.quadraticCurveTo(w, -l, w, -l + q); sh.lineTo(w, l - q); sh.quadraticCurveTo(w, l, w - q, l); sh.lineTo(-w + q, l); sh.quadraticCurveTo(-w, l, -w, l - q); sh.lineTo(-w, -l + q); sh.quadraticCurveTo(-w, -l, -w + q, -l);
@@ -68,13 +68,19 @@ export function buildEngine(s, mats) {
     // Camshafts and valves.
     const h = s.head, single = h.intakeValves === 1, va = (single ? 9 : 17) * RAD, camY = y0 + headH - 0.012, xs = [[-side, h.intakeValves, h.intakeValve * mm, 'in'], [side, h.exhaustValves, h.exhaustValve * mm, 'ex']];
     for (const [x, count, dia, kind] of xs) {
-      const cam = new THREE.Group(); cam.position.set(x * bore * 0.36, camY, zc); k.add(cam); moving.cams.push({ o: cam, sign: 1 }); add('valves', cyl(0.0115, 0.0115, lb * 0.97, 24), M.steel, cam, null, [PI / 2, 0, 0]);
+      const cam = push ? null : new THREE.Group(); if (cam) { cam.position.set(x * bore * 0.36, camY, zc); k.add(cam); moving.cams.push({ o: cam, sign: 1 }); } if (cam) add('valves', cyl(0.0115, 0.0115, lb * 0.97, 24), M.steel, cam, null, [PI / 2, 0, 0]);
       for (const c of mine) for (let n = 0; n < count; n++) {
         const z = zOf(c.row, b) + (count > 1 ? (n / (count - 1) - 0.5) * bore * 0.46 : 0), v = new THREE.Group(), y = y0 + bore * 0.11; v.position.set(x * bore * (single ? 0.2 : 0.21), y, z); v.rotation.z = -x * va; k.add(v);
         const stem = headH - bore * 0.11 - 0.045, inner = new THREE.Group(); v.add(inner);
         add('valves', lathe([[0.001, 0], [dia / 2, 0], [dia / 2, 0.0022], [dia * 0.3, dia * 0.12], [0.0034, dia * 0.42], [0.003, stem], [0.001, stem]], 28), kind === 'in' ? M.steel : M.hot, inner);
         const coil = new THREE.Curve(); coil.getPoint = (t) => V(Math.cos(t * PI * 11) * 0.0125, t, Math.sin(t * PI * 11) * 0.0125); const sp = add('valves', new THREE.TubeGeometry(coil, 90, 0.0019, 6), M.brass, v); add('valves', cyl(0.0155, 0.0155, 0.007, 24), M.machined, inner, V(0, stem - 0.004, 0));
         moving.valves.push({ inner, sp, fire: c.fire, kind, stem, base: bore * 0.24, bank: b });
+        if (push) { // the cam in the block lifts a rod, and the rocker on top turns that into a push on the valve
+          const zp = z + (kind === 'in' ? -0.011 : 0.011), foot = V(-side * bore * 0.5, low + 0.02, zp), top = V(-side * bore * 0.6, y0 + headH - 0.02, zp), long = top.distanceTo(foot);
+          const stick = new THREE.Group(); stick.position.copy(foot); stick.quaternion.setFromUnitVectors(V(0, 1, 0), top.clone().sub(foot).normalize()); k.add(stick); const rod = new THREE.Group(); stick.add(rod); add('valves', cyl(0.0042, 0.0042, long, 14), M.steel, rod, V(0, long / 2, 0)); add('valves', cyl(0.0105, 0.0105, 0.045, 24), M.machined, rod, V(0, -0.02, 0));
+          const tip = V(v.position.x + x * Math.sin(va) * stem, y + Math.cos(va) * stem, z), arm = new THREE.Group(), mid = top.clone().lerp(tip, 0.4); arm.position.copy(mid); k.add(arm); const span = tip.x - top.x, bar = add('valves', box(Math.abs(span) + 0.012, 0.009, 0.013, 0.003), M.steel, arm, V(span * 0.1, 0.002, 0)); bar.rotation.z = Math.atan2(tip.y - top.y, span) + (span < 0 ? PI : 0); add('valves', cyl(0.009, 0.009, 0.022, 20), M.machined, arm, null, [PI / 2, 0, 0]);
+          Object.assign(moving.valves.at(-1), { rod, arm, turn: -Math.sign(span) / Math.max(0.02, Math.abs(span) * 0.6), up: 0.4 / 0.6 }); continue;
+        }
         const lobe = new THREE.Shape(); for (let a = 0; a <= 40; a++) { const an = a / 40 * PI * 2, d = Math.atan2(Math.sin(an), Math.cos(an)), R = 0.0165 + 0.95 * h[kind === 'in' ? 'intakeLift' : 'exhaustLift'] * mm * Math.max(0, 1 - (d / (0.25 * (kind === 'in' ? h.intakeDuration : h.exhaustDuration) * RAD * 1.08)) ** 2) ** 1.6; lobe[a ? 'lineTo' : 'moveTo'](Math.sin(an) * R, -Math.cos(an) * R); }
         const lg = new THREE.ExtrudeGeometry(lobe, { depth: 0.012, bevelEnabled: false }); lg.translate(0, 0, -0.006); const lm = add('valves', lg, M.machined, cam, V(0, 0, z - zc)); const mid = kind === 'in' ? 360 + h.lobeSeparation - h.camAdvance : 360 - h.lobeSeparation - h.camAdvance; lm.rotation.z = (c.fire + mid) / 2 * RAD;
       }
@@ -86,6 +92,11 @@ export function buildEngine(s, mats) {
     }
     return { k, mine, side, zc, lb, hw, y0, cy, t };
   });
+
+  if (push && !inline && !flat) { // the one camshaft, between the banks
+    const cam = new THREE.Group(); cam.position.set(0, caseTop * 0.72, 0); g.add(cam); moving.cams.push({ o: cam }); add('valves', cyl(0.019, 0.019, len * 0.96, 32), M.steel, cam, null, [PI / 2, 0, 0]);
+    for (const c of L.cyl) for (const j of [-1, 1]) { const e = add('valves', cyl(0.023, 0.023, 0.012, 32), M.machined, cam, V(0, 0, zOf(c.row, c.bank) + j * 0.011), [PI / 2, 0, 0]), a = (c.fire + (j < 0 ? 470 : 250)) / 2 * RAD + tilts[c.bank]; e.position.x = Math.sin(a) * 0.006; e.position.y = -Math.cos(a) * 0.006; }
+  }
 
   // ---- crank, rods, pistons
   const crank = new THREE.Group(); g.add(crank); moving.crank = crank;
@@ -197,16 +208,16 @@ export function buildEngine(s, mats) {
     const straight = (x, z0, l, R, mat = M.pipe, part = 'exhaust') => add(part, cyl(R, R, l, 40), mat, g, V(x, y, z0 - l / 2), [PI / 2, 0, 0]);
     const weld = (x, z0, R) => add('exhaust', new THREE.TorusGeometry(R * 1.005, R * 0.035, 8, 40), M.dark, g, V(x, y, z0));
     const can = (x, z0, l, R, mat, sx = 1) => { const m = add('exhaust', lathe([[pipeR, 0], [pipeR * 1.05, 0.012], [R * 0.97, 0.05], [R, 0.062], [R, l - 0.062], [R * 0.97, l - 0.05], [pipeR * 1.05, l - 0.012], [pipeR, l]], 56), mat, g, V(x, y, z0), [-PI / 2, 0, 0]); m.scale.x = sx; for (const q of [0.064, l - 0.064]) add('exhaust', new THREE.TorusGeometry(R * 1.002, 0.003, 8, 56), M.dark, g, V(x, y, z0 - q)).scale.x = sx; return m; };
-    if (X.cat !== 'none') { for (const x of xs) can(x, z, 0.22, pipeR * (X.cat === 'stock' ? 1.95 : 1.65), M.hot); z -= 0.22; }
+    const lateCat = join && X.catAt === 'joined' && X.cat !== 'none'; if (X.cat !== 'none' && !lateCat) { for (const x of xs) can(x, z, 0.22, pipeR * (X.cat === 'stock' ? 1.95 : 1.65), M.hot); z -= 0.22; }
     const meet = pipeR * (1.02 - 0.25 * Math.min(1.6, X.crossoverDia / X.pipeDia)) / Math.max(gap, 0.01); // how close the sides of an X come
     const pl = X.pipeLength * mm, z1 = z - pl * X.crossoverAt / 100, z2 = z - pl; let lanes = xs, R = pipeR; for (const x of xs) { straight(x, z, z - z1, pipeR); weld(x, z - 0.02, pipeR); }
-    if (join) { for (const x of xs) add('exhaust', tube([V(x, y, z1 + 0.01), V(x, y, z1 - 0.06), V(x * 0.2, y, z1 - 0.2), V(0, y, z1 - 0.26)], pipeR, 28), M.pipe); R = pipeR * 1.3; lanes = [0]; straight(0, z1 - 0.22, Math.max(0.03, z1 - z2 - 0.22), R); weld(0, z1 - 0.26, R); }
+    if (join) { for (const x of xs) add('exhaust', tube([V(x, y, z1 + 0.01), V(x, y, z1 - 0.06), V(x * 0.2, y, z1 - 0.2), V(0, y, z1 - 0.26)], pipeR, 28), M.pipe); R = pipeR * 1.3; lanes = [0]; straight(0, z1 - 0.22, Math.max(0.03, z1 - z2 - 0.22), R); weld(0, z1 - 0.26, R); if (lateCat) can(0, z1 - 0.42, 0.24, pipeR * (X.cat === 'stock' ? 2.3 : 1.95), M.hot); }
     else if (ends.length === 2 && X.crossover === 'x') { for (const x of xs) { add('exhaust', tube([V(x, y, z1 + 0.01), V(x, y, z1 - 0.05), V(x * meet, y, z1 - 0.17), V(x * meet, y, z1 - 0.21), V(x, y, z1 - 0.33), V(x, y, z1 - 0.39)], pipeR, 40), M.pipe); straight(x, z1 - 0.38, Math.max(0.02, z1 - z2 - 0.38), pipeR); } }
     else { for (const x of xs) straight(x, z1, z1 - z2, pipeR); if (ends.length === 2 && X.crossover === 'h') add('exhaust', cyl(Math.min(X.crossoverDia * mm / 2, pipeR * 1.4), Math.min(X.crossoverDia * mm / 2, pipeR * 1.4), gap * 2, 28), M.pipe, g, V(0, y, z1 - 0.05), [0, 0, PI / 2]); }
     z = Math.min(z2, z1 - (join ? 0.24 : ends.length === 2 && X.crossover === 'x' ? 0.4 : 0));
     if (X.resonator >= 20) { const l = Math.min(1.4, 0.52 / (4 * X.resonator) * 1000); for (const x of lanes) { add('exhaust', tube([V(x, y, z + 0.12), V(x + Math.sign(x || 1) * (pipeR * 2.3), y, z + 0.16), V(x + Math.sign(x || 1) * (pipeR * 2.4), y, z + 0.16 + l)], pipeR * 0.8, 30), M.pipe); add('exhaust', new THREE.SphereGeometry(pipeR * 0.8, 24, 12), M.pipe, g, V(x + Math.sign(x || 1) * (pipeR * 2.4), y, z + 0.16 + l)); } }
     if (X.muffler !== 'none') { const ml = X.mufflerLength * mm, vol = X.mufflerVolume * 1e-3 * (join ? 1.5 : 1), mr = Math.max(R * 1.15, Math.sqrt(vol / ml / PI)); for (const x of lanes) can(x, z, ml, mr, M.muffler, X.muffler === 'straight' ? 1 : 1.22); if (X.flap > 0.01) for (const x of lanes) add('exhaust', box(0.05, 0.05, 0.06, 0.008), M.dark, g, V(x, y + R + 0.05, z + 0.06)); z -= ml; }
-    const tl = X.tailLength * mm, tr = X.tipDia * mm / 2; for (const x of lanes) { const kick = Math.min(0.14, tl * 0.2); add('exhaust', tube([V(x, y, z + 0.01), V(x, y, z - tl * 0.35), V(x, y + kick, z - tl * 0.75), V(x, y + kick, z - tl)], R, 36), M.pipe); const split = join ? [-1, 1] : [0]; if (join) for (const q of split) add('exhaust', tube([V(x, y + kick, z - tl + 0.02), V(x + q * 0.05, y + kick, z - tl - 0.06), V(x + q * 0.16, y + kick, z - tl - 0.18), V(x + q * 0.16, y + kick, z - tl - 0.24)], tr * 0.72, 30), M.pipe); for (const q of split) endTip(V(x + q * 0.16, y + kick, z - tl - (join ? 0.23 : 0)), V(0, 0, -1), join ? tr * 0.8 : tr); }
+    const tl = X.tailLength * mm, tr = X.tipDia * mm / 2; for (const x of lanes) { const kick = Math.min(0.14, tl * 0.2); add('exhaust', tube([V(x, y, z + 0.01), V(x, y, z - tl * 0.35), V(x, y + kick, z - tl * 0.75), V(x, y + kick, z - tl)], R, 36), M.pipe); endTip(V(x, y + kick, z - tl), V(0, 0, -1), join ? tr * 1.15 : tr); }
   }
 
   // ---- what moves
@@ -216,7 +227,7 @@ export function buildEngine(s, mats) {
     const a = deg * RAD; crank.rotation.z = -a; for (const c of moving.cams) c.o.rotation.z = -a / 2;
     const tops = [];
     for (const m of moving.pistons) { const q = a + m.pin - m.tilt, sn = Math.sin(q) * r, cs = Math.cos(q) * r, y = cs + Math.sqrt(rod * rod - sn * sn); m.p.position.y = y; m.R.position.set(sn, cs, m.z); m.R.rotation.z = Math.atan2(sn, y - cs); tops[m.i] = y + crown; }
-    for (const v of moving.valves) { const phi = wrap(deg - v.fire), l = v.kind === 'in' ? lift(phi, inC, h.intakeDuration, h.intakeLift) : lift(phi, exC, h.exhaustDuration, h.exhaustLift); v.inner.position.y = -l; v.sp.position.y = v.base; v.sp.scale.y = v.stem - v.base - 0.006 - l; }
+    for (const v of moving.valves) { const phi = wrap(deg - v.fire), l = v.kind === 'in' ? lift(phi, inC, h.intakeDuration, h.intakeLift) : lift(phi, exC, h.exhaustDuration, h.exhaustLift); v.inner.position.y = -l; v.sp.position.y = v.base; v.sp.scale.y = v.stem - v.base - 0.006 - l; if (v.arm) { v.rod.position.y = l * v.up; v.arm.rotation.z = l * v.turn; } }
     for (const p of moving.spin) p.o.rotation.z = -a * p.ratio;
     if (moving.flap) moving.flap.rotation.x = PI / 2 - (t?.throttle ?? 0) * 1.4 - 0.06;
     for (const w of moving.turbos || []) w.rotation.z -= Math.min(2.2, (t?.shaft || 0) / 60000);

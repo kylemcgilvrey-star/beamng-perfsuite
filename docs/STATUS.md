@@ -212,7 +212,11 @@ The owner ran 1.0.0 and found that H-pipe and X-pipe changed nothing and that a 
   With one turbo on both banks there is nothing to cross over, so the setting is hidden.
 - **Silencer:** the automatic volume followed the whole sound and turned everything up or down with the exhaust. It now follows the engine
   without its exhaust. Intake and mechanical noise are louder.
-- **New:** six kinds of petrol injection, three of diesel, and ten more places (15 in all).
+- **New:** six kinds of petrol injection, three of diesel, ten more places (15 in all), and the values the GM 3.1 needed.
+- **GM 3.1 V6 (LH0)** from the owner's data sheet: 1-2-3-4-5-6, 140 hp at about 4200 to 4600 rpm and 187 lb-ft at about 3300. The factory says 140 hp
+  at 4200 and 185 lb-ft at 3200. Cam timing, valve and port sizes, runners and the whole exhaust were not on the sheet: they are estimates, fitted
+  to those two figures. **Not compared with a recording of a real one.**
+- Firing orders that start in the right bank, such as 1-2-3-4-5-6 on a 60 degree V6, were refused. They run now.
 - Only tested automatically, by measuring the sound and with pictures. **Nobody has heard 1.1.0 yet, and nothing of it was seen in the game.**
 
 ## Engine Lab 1.0.0, December 27, 2026

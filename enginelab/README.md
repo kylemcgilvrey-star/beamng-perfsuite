@@ -9,6 +9,8 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
   headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
 - **Injection:** port, direct, both together, shower, throttle body and constant-flow mechanical; common rail, unit injectors and an inline pump on
   diesels. Each cools, mixes, ticks and runs out of fuel in its own way.
+- **Real engines by their data sheet:** bore and stroke to 0.01 mm, valve lift, the bank of cylinder 1, pushrods, batch-fire injection, US octane,
+  piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0) is ready-made and meets its factory figures.
 - **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
 - **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
