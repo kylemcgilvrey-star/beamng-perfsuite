@@ -18,13 +18,17 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
   piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0) is ready-made and meets its factory figures.
 - **Where you stand is what you hear:** valves and intake at the front, a very loud exhaust behind the tailpipe, muffled from the other end.
 - **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
+- **Heat, pressure and weather:** pipes of mild, aluminised, 409 or 304 steel, Inconel, titanium or iron, as thick as you like, bare, coated or wrapped.
+  The gas cools on its way out, which moves the tuning; walls ring and let sound out under the car; bends and narrow pipes push back. Air temperature,
+  altitude, humidity, coolant, oil and cold starts count as well. Gauges show back pressure, coolant and the heat at the tip.
+- **No two cylinders are alike:** *Cylinder differences* and unequal pipes give the uneven growl that recordings of real engines have.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
 - **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
 - **Starters:** nine recorded ones, picked by cylinder count or by hand, stretched to the engine at hand. They also crank it in the game.
 - **Boost that is really made:** the turbine only gets what the exhaust gives it. If the turbo can't reach the pressure you set, the app says why, and
   one button finds one that does.
 - **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
-  sound are the engine's own.
+  sound are the engine's own. It plays from four places (tips, pipes under the floor, intake, engine) with four loads in between idle pedal and full.
 
 Keys: S starts and stops, Space revs, L launch control, arrows shift, Ctrl+Z and Ctrl+Y, H hides the panels, F11 full screen.
 

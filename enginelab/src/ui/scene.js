@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { makeMaterials } from './materials.js';
+import { makeMaterials, dress } from './materials.js';
 import { buildEngine } from './engine3d.js';
 import { MADE } from './rooms.js';
 
@@ -33,7 +33,7 @@ export class Scene {
 
   // ---------------------------------------------------------------- the engine
   setEngine(spec) {
-    this.spec = spec; const old = this.e, e = buildEngine(spec, this.mats);
+    this.spec = spec; dress(this.mats.M, spec.exhaust); const old = this.e, e = buildEngine(spec, this.mats);
     if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
     this.e = e; this.engineRoot.add(e.group); this.setMode(this.mode); this.hover = null; this.fitStand();
     for (const f of this.flames) { this.engineRoot.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }

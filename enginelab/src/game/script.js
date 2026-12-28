@@ -59,7 +59,7 @@ local function build(engine, data)
   if not data.engineLabSounds or not c or not c.engine or not c.exhaust or not engine.updateSounds or not engine.engineSoundIDExhaust or not powertrain.getEngineSoundID then return end
   local ends = tips(engine)
   local intake, floor = places(engine, ends)
-  local mix = { engine = engine, path = data.engineLabSounds, file = c.exhaust.blendFile, low = data.engineLabLow or 0.4, high = data.engineLabHigh or 0.62, load = 0, rpm = 0, slow = 0, quiet = 0 }
+  local mix = { engine = engine, path = data.engineLabSounds, file = c.exhaust.blendFile, low = data.engineLabLow or 0.4, high = data.engineLabHigh or 0.62, punch = data.engineLabPunch or 0.6, load = 0, rpm = 0, slow = 0, quiet = 0 }
   mix.tipLow, mix.tipHigh = voice(mix, '_exhaust_low', true, ends), voice(mix, '_exhaust_high', true, ends)
   mix.airLow, mix.airHigh = voice(mix, '_intake_low', false, { intake }), voice(mix, '_intake_high', false, { intake })
   mix.floor = voice(mix, '_pipe', false, { floor })
@@ -97,7 +97,7 @@ local function play(mix, dt)
   mix.slow = mix.slow + (mix.load - mix.slow) * (1 - math.exp(-3.5 * dt))
   local x, r = mix.load, mix.rpm
   local loud = r > 0.1 and (engine.engineVolumeCoef or 1) or 0
-  local hit = 0.88 + 0.12 * clamp((x - mix.slow) * 1.6, 0, 1)   -- the first moment of a stab is the loudest
+  local hit = 1 - 0.2 * mix.punch * (1 - clamp((x - mix.slow) * 1.6, 0, 1))   -- the first moment of a stab is the loudest
   local w = clamp((x - mix.low) / (mix.high - mix.low), 0, 1) * math.pi / 2
   local a, b = math.cos(w), math.sin(w)
   local down, up = clamp(x / mix.low, 0, 1), clamp((x - mix.high) / (1 - mix.high), 0, 1)

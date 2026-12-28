@@ -13,6 +13,14 @@ function normals(size, height, strength) {
 }
 function noise(size, cells) { const g = Array.from({ length: cells * cells }, rnd), s = (t) => t * t * (3 - 2 * t); return (x, y) => { const u = x / size * cells, v = y / size * cells, i = Math.floor(u), j = Math.floor(v), a = s(u - i), b = s(v - j), q = (m, n) => g[((n + cells) % cells) * cells + ((m + cells) % cells)]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }; }
 
+// How the pipes look, by what they are made of: colour, roughness.
+const PIPES = { mild: [0x77716a, 0.5], aluminised: [0xaeb1b2, 0.42], s409: [0x9f9990, 0.36], s304: [0xc6c1b9, 0.25], inconel: [0x9b9084, 0.33], titanium: [0x9a9cb8, 0.3], iron: [0x5b5d60, 0.62] };
+export function dress(M, X) {
+  const put = (m, [color, rough], metal = 1) => { m.color.set(color); m.roughness = rough; m.metalness = metal; };
+  put(M.pipe, PIPES[X.metal]); put(M.muffler, PIPES[X.metal]); if (X.metal === 's304') M.muffler.color.set(0xc9cbce);
+  if (X.headerWrap === 'coat') put(M.header, [0x4a4d52, 0.5], 0.5); else if (X.headerWrap === 'wrap') put(M.header, [0xb49a6a, 1], 0); else { const p = PIPES[X.headerMetal]; put(M.header, [X.headerMetal === 's409' ? 0xffffff : new THREE.Color(p[0]).lerp(new THREE.Color(0xffffff), 0.3).getHex(), p[1]]); }
+}
+
 export function makeMaterials() {
   seed = 11;
   const n1 = noise(256, 64), n2 = noise(256, 128), n3 = noise(256, 12), n4 = noise(256, 5);

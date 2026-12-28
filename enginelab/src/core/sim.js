@@ -31,7 +31,9 @@ class Pipe {
   constructor(length, dia, loss = 0, steep = 0) {
     this.L = length; this.S = PI / 4 * dia * dia; this.d = dia; this.steep = steep; this.loss = loss;
     this.f = new Float64Array(LEN); this.b = new Float64Array(LEN);
-    this.lf = 0; this.lb = 0; this.mf = 0; this.mb = 0; this.outF = 0; this.outB = 0; this.D = 10; this.Z = 1; this.g = 1; this.a = 0.9; this.T = 0; this.K = 0.022 * length / dia; this.rub = 0; this.bend = 1; this.flow = 0; this.ohm = 0; this.dull = 14000; this.up = []; this.share = 0; this.skin = 0;
+    this.lf = 0; this.lb = 0; this.mf = 0; this.mb = 0; this.outF = 0; this.outB = 0; this.D = 10; this.Z = 1; this.g = 1; this.a = 0.9; this.T = 0; this.K = 0.022 * length / dia; this.rub = 0; this.bend = 1; this.flow = 0; this.ohm = 0; this.dull = 14000; this.up = []; this.share = 0;
+    // All of them from the start: a pipe that grows new fields later on is five times as slow to work with.
+    this.c = 340; this.rho = 1.2; this.wallT = 0; this.out = 300; this.thick = 0.0015; this.metal = null; this.cover = 1; this.split = 1; this.drop = 1; this.dead = false; this.closed = false; this.main = false; this.first = false;
   }
   heat(T, fs) {
     this.T = this.T ? this.T + 0.2 * (T - this.T) : T;
@@ -141,7 +143,7 @@ export class Engine {
     this.pipes = []; this.nodes = []; this.tips = []; this.shells = []; this.walls = [];
     const X = s.exhaust, V = s.block.layout === 'I' ? 1 : 2;
     let head = true; // still in the header, or in the pipes behind it
-    const bends = X.bends * (X.bend === 'crush' ? 0.65 : 0.22) / Math.max(0.3, (X.pipeLength + X.tailLength) * mm);
+    const bends = X.bends * (X.bend === 'crush' ? 0.6 : 0.16) / Math.max(0.3, (X.pipeLength + X.tailLength) * mm);
     const pipe = (L, d, loss = 0, steep = 1) => { const p = new Pipe(Math.max(L, 0.02), d, loss, steep), m = METALS[head ? X.headerMetal : X.metal], w = (head ? X.headerWall : X.wall) * mm;
       // Friction by how rough the inside is (Swamee-Jain, for the fast flow that matters), and the bends, spread along the pipe.
       p.K = 0.25 / Math.log10(m.rough * mm / (3.7 * d) + 0.0006) ** 2 * p.L / d + (head ? 0 : bends * p.L);
@@ -261,7 +263,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
   // Pipes in the order the gas passes them, and what share of it each one gets.
   sort() {
     const done = new Set(), order = [], visit = (p) => { if (done.has(p)) return; done.add(p); p.up.forEach(visit); order.push(p); }; this.pipes.forEach(visit); this.order = order;
-    for (const p of order) p.share = p.dead ? 0 : p.up.length ? p.up.reduce((a, x) => a + x.share, 0) * (p.split ?? 1) : 1 / this.N;
+    for (const p of order) p.share = p.dead ? 0 : p.up.length ? p.up.reduce((a, x) => a + x.share, 0) * p.split : 1 / this.N;
   }
 
   // The gas gives its heat to the walls on its way out, and they pass it on to the air under the car. So the far end is colder than the near one, an idling
@@ -272,7 +274,7 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
     for (const p of this.order) {
       if (start) { if (!p.wallT) { p.wallT = start; p.out = this.egt; } if (!p.T) p.heat(start, this.fs); continue; }
       if (p.dead) { p.heat(p.up[0]?.T || 700, this.fs); continue; }
-      let Tin = Ta + (this.egt - Ta) * 0.95; if (p.up.length) { let a = 0, b = 1e-9; for (const x of p.up) { a += x.share * x.out; b += x.share; } if (b > 1e-8) Tin = a / b; if (p.drop) Tin = Ta + (Tin - Ta) * p.drop; }
+      let Tin = Ta + (this.egt - Ta) * 0.95; if (p.up.length) { let a = 0, b = 1e-9; for (const x of p.up) { a += x.share * x.out; b += x.share; } if (b > 1e-8) Tin = a / b; if (p.drop !== 1) Tin = Ta + (Tin - Ta) * p.drop; }
       const m = flow * p.share, area = PI * p.d * p.L, Re = 4 * m / (PI * p.d * 3.8e-5), h = (0.023 * Math.pow(Re, 0.8) * 0.87 + 3.7) * 0.065 / p.d * 2; // pulses stir it up: twice as much as in a steady flow
       const n = Math.min(20, h * area / (m * CP)), e = Math.exp(-n); p.out = p.wallT + (Tin - p.wallT) * e; const T = p.wallT + (Tin - p.wallT) * (1 - e) / Math.max(n, 1e-6);
       q = m * CP * (Tin - p.out) / area; const lose = 18 * p.cover, glow = p.metal.glow * SIGMA * p.cover, C = p.metal.rho * p.thick * p.metal.c, net = q - lose * (p.wallT - Ta) - glow * (p.wallT ** 4 - Ta ** 4), stiff = m * CP * (1 - e) / area + lose + 4 * glow * p.wallT ** 3;
@@ -322,7 +324,9 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
       const lope = clamp(Math.max(chop, 0.3 * (1 - this.steady) * well) * 1.6, 0, 1), err = (this.idleGoal * (starting ? 1.2 : 1) - rpm) / this.idleGoal;
       const falling = (this.wasRpm ?? rpm) - rpm > 250 * step; this.wasRpm = rpm;
       if (this.ignition && this.pedal < 0.04 && !starting && !(falling && err < -0.3)) this.idleAir = clamp(this.idleAir + clamp(err, -1, 1) * step * this.idleBase * 0.6, this.idleBase * (0.2 + 0.55 * lope), this.idleBase * 6);
-      this.idleQuick = (clamp(err * (1.5 - lope), -0.3, 2.5) + clamp((this.idleGoal * (0.97 - 0.32 * lope) - soon) / this.idleGoal * 3, 0, 3 - 2 * lope) + clamp((0.24 * P0 - P0 - this.pp) / P0 * 8, 0, 1.2 - 0.6 * lope)) * this.idleBase;
+      const over = clamp(soon / this.idleGoal - 1.12, 0, 1) * 2.4; // it races away after a stumble: shut the air at once, or it swings up and down for ever
+      this.idleQuick = Math.min(starting ? 9 : 1.9, clamp(err * (1.5 - lope), -0.3, 2.5) + clamp((this.idleGoal * (0.97 - 0.32 * lope) - soon) / this.idleGoal * 3, 0, 3 - 2 * lope) + clamp((0.24 * P0 - P0 - this.pp) / P0 * 8, 0, 1.2 - 0.6 * lope)) * this.idleBase;
+      if (over > 0) this.idleQuick = Math.min(this.idleQuick, 0) - Math.min(0.75, over) * (this.idleAir - 0.25 * this.idleBase);
       this.late = lope > 0 && !starting ? clamp((this.late || 0) + clamp(err, -0.4, 0.4) * step * 25, -24, 2) : 0;
       this.idleTrim = clamp(err * (45 - 10 * lope) + this.late * lope, -24 - 14 * lope, 12);
     } else { this.idleQuick = 0; this.idleTrim = 0; }
@@ -521,10 +525,10 @@ let at = box(from, 0.4, 0.8 + 3 * pack, 1.4); at = tube(at, 0.5, dd * 0.7, 0.8);
       t.lp += k * (x - t.lp); a.b[w1] = -t.lp;
       const m = (x + t.lp) / a.Z, u = Math.abs(m) / (a.rho * a.S); t.m = m;
       // The jet outside the tip hisses, much more so the faster it is.
-      const j = u * u * a.rho * 0.010 * air * this.both(); t.n1 += 0.35 * (j - t.n1); t.n2 += 0.03 * (t.n1 - t.n2);
-      const raw = t.r / 2 * ((x - t.lp) * 1.2 / a.rho + t.n1 - t.n2); // hot gas is thin: the same pressure in the pipe moves more of it
+      const j = u * u * a.rho * 0.1 * air * this.both(); t.n1 += 0.6 * (j - t.n1); t.n2 += 0.06 * (t.n1 - t.n2);
+      const raw = t.r / 2 * (x - t.lp) * 1.2 / a.rho; // hot gas is thin: the same pressure in the pipe moves more of it
       // Off to the side of a pipe the highest tones are weaker: they leave straight ahead.
-      t.side += (1 - Math.exp(-2 * PI * 200 / t.r * dt)) * (raw - t.side); const sound = t.side;
+      t.side += (1 - Math.exp(-2 * PI * 200 / t.r * dt)) * (raw - t.side); const sound = t.side + t.r / 2 * (t.n1 - t.n2); // the hiss is made in the open air, so it goes everywhere
       if (t.bank === 0) L += sound; else if (t.bank === 1) Rr += sound; else { L += sound * 0.7; Rr += sound * 0.7; }
     }
     for (let i = 0; i < this.shells.length; i++) {

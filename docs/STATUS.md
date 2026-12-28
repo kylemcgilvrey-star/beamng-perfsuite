@@ -203,6 +203,22 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.4.0, December 28, 2026
+
+The owner pointed to a sound mod of the GT350R as the sound the Voodoo should have, and asked for exhaust material and wall thickness, back pressure,
+engine temperature and a better mix in the game.
+
+- **Voodoo against recordings:** the mod's loops were measured at every engine speed: tone in eight bands, uneven orders and noise, on and off the throttle.
+  The real engine is far less even than ours was. Cylinder spread, unequal pipes, gas hiss at the tip and the header sizes were then fitted. On average it was
+  8 dB off before; now it is 1.5 dB off at the engine speeds it was fitted to and 2.4 dB at others in between. It is not the same sound. Nothing from the mod is in the app or here.
+- **New physics:** wall material and thickness, wraps, heat loss along the pipes, wall noise as a sound of its own, bends, back pressure, coolant and oil
+  temperature, cold starts, air temperature, altitude and humidity.
+- **Idle:** engines with a big cam no longer surge to 2000 rpm over and over. Ten recordings of other engines were compared for depth and chop.
+- **Game mix:** sounds at the tips, under the floor, at the intake and in the engine, with four loads instead of two at the tips and the intake. Lifting off
+  drops the sound further, a stab at the pedal hits harder (*Punch in the game*). If the script fails, the game's two sounds play on.
+
+Tested automatically, the script with a stand-in for the game. **Nobody has heard 1.4.0, and the new mix has not run in the real game.**
+
 ## Engine Lab 1.3.2, December 28, 2026
 
 - **Ford 5.2 Voodoo (GT350R)** as a ready-made engine, from the owner's data sheet and Ford's spec sheet. 526 hp at 7500 and 429 lb-ft at 4750 rpm are met

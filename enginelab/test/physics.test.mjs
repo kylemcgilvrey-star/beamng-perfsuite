@@ -109,7 +109,7 @@ test('no buzz at idle: no part cracks harder than recordings of real engines do'
   }
 });
 test('a turbo at its top speed is held there without pulsing', () => {
-  const s = change(preset('Flat-plane'), { 'boost.type': 'turbo', 'boost.psi': 32, 'boost.size': 62, 'boost.gate': 'air', 'exhaust.muffler': 'none' }), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.pedal = 1; e.rpm = e.target = 6500;
+  const s = change(preset('Flat-plane'), { 'boost.type': 'turbo', 'boost.psi': 32, 'boost.size': 62, 'boost.gate': 'air', 'exhaust.muffler': 'none', 'exhaust.pipeDia': 100, 'exhaust.collectorDia': 80, 'exhaust.headerWrap': 'wrap', 'exhaust.bends': 0 }), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.pedal = 1; e.rpm = e.target = 6500;
   for (let i = 0; i < 96000; i++) e.step(); const l = []; for (let k = 0; k < 100; k++) { let n = 0; for (let i = 0; i < 480; i++) { const o = e.step(); n += (o[0] + o[4]) ** 2; } l.push(10 * Math.log10(n / 480)); }
   assert.ok(e.charger.hp.w > e.charger.hp.top * 0.94); assert.ok(Math.max(...l) - Math.min(...l) < 9, `swings by ${Math.max(...l) - Math.min(...l)} dB`);
 });

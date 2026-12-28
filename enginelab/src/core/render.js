@@ -159,12 +159,14 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
   const idle = spec.ecu.idle, red = spec.ecu.redline, level = (k) => (k === 'intake' && blower ? Math.max(S.intake.level, S.boost.level) : S[WHAT[k]].level);
   const db = (l, k) => 10 * Math.log10(energy(l[k]) + 1e-12), peak = (k) => Math.max(...made.filter((l) => l.load === 1 || !on.length).map((l) => db(l, k)), -90), tip = peak('exhaust');
   const top = { exhaust: TOP + 0.2 * past + S.exhaust.level }; // the others are as far below the tips as they are in the app, but never lost and never on top of them
-  top.pipe = Math.max(-27, Math.min(-6, peak('pipe') - tip)) + TOP; top.intake = Math.max(-15, Math.min(-1.5, peak('intake') - tip)) + TOP - 1; top.engine = Math.max(-17, Math.min(-7, peak('engine') - tip)) + TOP;
+  top.pipe = Math.max(-22, Math.min(-6, peak('pipe') - tip)) + TOP; top.intake = Math.max(-7, Math.min(-1.5, peak('intake') - tip)) + TOP; top.engine = Math.max(-10, Math.min(-6, peak('engine') - tip)) + TOP;
   for (const k of PLACES) {
     if (level(k) <= -40) { for (const l of made) l[k].fill(0); continue; }
-    const best = peak(k), deep = { exhaust: [-3, 9.5, 0.5, -6], pipe: [-6, 8, 0.6, -10], intake: [-7, 13, 0.7, -12], engine: [-7, 3, 0.6, -10] }[k]; // dB at idle speed, dB for lifting off at the limit, how closely it follows the engine, how far at most
+    const best = peak(k), deep = { exhaust: [-3, 9.5, 0.5, -6], pipe: [-6, 8, 0.6, -10], intake: [-7, 10, 0.6, -10], engine: [-7, 3, 0.6, -10] }[k]; // dB at idle speed, dB for lifting off at the limit, how closely it follows the engine, how far at most
+    const before = new Map(made.map((l) => [l, db(l, k)]));
     for (const l of made) {
-      const x = db(l, k), u = Math.max(0, Math.min(1, (l.rpm - idle) / (red - idle))), want = deep[0] * (1 - u) - deep[1] * (1 - l.load) ** 1.3 * Math.min(1, 0.12 + 1.6 * u), rel = Math.max(deep[3], Math.min(3, x - best - want));
+      const x = before.get(l), u = Math.max(0, Math.min(1, (l.rpm - idle) / (red - idle))), still = deep[0] * (1 - u), want = still - deep[1] * (0.25 + 1.25 * S.punch) * (1 - l.load) ** 1.3 * Math.min(1, 0.12 + 1.6 * u);
+      const near = (v) => Math.max(deep[3], Math.min(3, v)), full = made.find((f) => f.rpm === l.rpm && f.load === 1), rel = Math.min(near(x - best - want), full ? near(before.get(full) - best - still) : 3); // more pedal is never quieter
       limit(l[k], 10 ** ((Math.min(-7, top[k] + want + deep[2] * rel) - x) / 20), fs);
     }
   }
