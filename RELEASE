@@ -9,6 +9,13 @@ Engine Lab in the hub, a tire editor, force feedback tuning while you drive, and
 - **Gone:** the hub's own engine sounds and the realistic engine starts, with their pages in F3. Cars without an engine from Engine Lab have the game's own sound and starter again. The old sound mod moves to the backup folder
 - **Engines:** five engines with upgrades for the game's petrol cars, with the car's own sound. The hub makes them from your own game; pick one under Engine in the parts selector
 
+**New in 1.15.0**
+
+- **Car interiors with ray tracing:** seats, stitching and switches keep the game's own detail, and cabins are less dark
+- **Performance:** fewer rays inside the car and on open ground, and the work of ray tracing and the F3 menu is spread over many frames instead of coming all at once. Below 60 fps ray tracing lowers its cost sooner
+- **The hub:** searching and opening My mods is quicker, and the hub rests while you play
+- Tested automatically, not confirmed in the real game yet. BeamRT's log now has a line per minute with frame rate and stutters; please send it if the game still stutters
+
 **New in 1.14.0**
 
 - **Ray tracing from the driver's seat:** the inside of the car is no longer grainy and smeared. Tested automatically, not confirmed in the real game yet
