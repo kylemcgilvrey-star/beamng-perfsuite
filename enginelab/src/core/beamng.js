@@ -2,6 +2,7 @@
 // how it sounds comes from the app. The hub makes its engines the same way (installer/Engines.cs).
 import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
+import { LOADS } from './render.js';
 import SCRIPT from '../game/script.js';
 import { credit } from './starter.js';
 
@@ -29,28 +30,50 @@ const drop = (m, which) => { for (const k of Object.keys(m || {})) if (which(k))
 
 // ---------------------------------------------------------------- the cars of the game
 
-// Not cars one would fit these to, or without a petrol engine to go by.
-export const NOT = ['simple_traffic', 'citybus', 'us_semi', 'dumptruck', 'car_crusher', 'large_roller', 'md_series', 'wl40', 'engine_props', 'atv', 'utv'];
-const types = (p) => (typeof p.slotType === 'string' ? [p.slotType] : Array.isArray(p.slotType) ? p.slotType : []);
+// Things with an engine that nobody drives.
+export const NOT = ['simple_traffic', 'car_crusher', 'large_roller', 'engine_props'];
+const NOCAR = /^(prop|trailer|traffic)$/i;
+const types = (p) => (typeof p.slotType === 'string' ? [p.slotType] : Array.isArray(p.slotType) ? p.slotType.filter((t) => typeof t === 'string') : []);
+// Parts by folder. "common" holds what several of the game's cars share. A mod that brings a car can have such a folder too: shared names it.
 export class Garage {
-  constructor() { this.parts = []; this.slots = new Map(); this.names = {}; }
+  constructor() { this.parts = []; this.slots = new Map(); this.names = {}; this.years = {}; this.kinds = {}; this.offers = new Map(); this.shared = new Map(); this.mods = new Map(); }
+  // text: the file as written. The engine slots it names tell which of the shared engines a car takes.
+  note(folder, text) { let o = this.offers.get(folder); if (!o) this.offers.set(folder, o = new Set()); for (const m of text.matchAll(/"(\w*engine\w*)"/gi)) o.add(m[1]); }
+  about(folder, info, words = {}) { const say = (t) => (typeof t !== 'string' ? '' : words[t] ?? (/^\w+\.\S+\.Name$/.test(t) ? '' : t)), name = say(info.Name); this.names[folder] = (name ? [say(info.Brand), name] : [folder]).filter(Boolean).join(' '); this.kinds[folder] = info.Type; const y = info.Years; if (y?.min) this.years[folder] = y.max && y.max !== y.min ? `${y.min} to ${y.max}` : `${y.min}`; }
   add(folder, file) { for (const [name, body] of Object.entries(file)) { if (!isMap(body)) continue; const p = { folder, name, body }; this.parts.push(p); for (const t of types(body)) { const k = folder + '|' + t; if (!this.slots.has(k)) this.slots.set(k, []); this.slots.get(k).push(p); } } }
-  for(folder, list) { return [...new Set(list.flatMap((t) => [...new Set([folder, 'common'])].flatMap((f) => this.slots.get(f + '|' + t) || [])))]; }
+  places(folder) { return [...new Set([folder, this.shared.get(folder), 'common'])].filter(Boolean); }
+  for(folder, list) { const at = this.places(folder); return [...new Set(list.flatMap((t) => at.flatMap((f) => this.slots.get(f + '|' + t) || [])))]; }
+  cars() { const no = new Set(['common', ...this.shared.values(), ...NOT]); return [...new Set([...Object.keys(this.names), ...this.parts.map((p) => p.folder)])].filter((f) => !no.has(f) && !NOCAR.test(this.kinds[f] || '')); }
 }
 const rowsOf = (part) => { const two = Array.isArray(part.slots2); return { two, rows: ((two ? part.slots2 : part.slots) || []).slice(1).filter(Array.isArray) }; };
 const allowed = (r, two) => (two ? (Array.isArray(r[1]) ? r[1].filter((x) => typeof x === 'string') : []) : [r[0]]);
+const isEngine = (r) => Array.isArray(r) && typeof r[0] === 'string' && r[0].startsWith('combustionEngine') && r[1] === 'mainEngine';
+// An engine that can be swapped: a part of its own, not the whole car. What it burns, or null.
+function burns(p) { const m = p.body.mainEngine; if (!isMap(m) || !m.torque || !(p.body.powertrain || []).some(isEngine)) return null; const e = m.requiredEnergyType ?? 'gasoline'; return e === 'gasoline' || e === 'diesel' ? e : null; }
+// Every place for an engine in every car. The engines there show how one sits in it: petrol ones if there are any, else the diesels, whose tank it then keeps.
 export function fits(g) {
-  const all = [];
-  for (const p of g.parts) {
-    const m = p.body.mainEngine, slot = p.body.slotType; if (!isMap(m) || typeof slot !== 'string' || !slot.endsWith('_engine') || !m.torque || m.requiredEnergyType !== 'gasoline' || !rowsOf(p.body).rows.length) continue;
-    if (!(p.body.powertrain || []).some((r) => Array.isArray(r) && r[0] === 'combustionEngine' && r[1] === 'mainEngine')) continue; if (!intakes(g, p).list.length) continue;
-    let f = all.find((x) => x.folder === p.folder && x.slot === slot); if (!f) all.push(f = { folder: p.folder, slot, engines: [] }); f.engines.push(p);
+  const all = [], engines = new Map(); for (const p of g.parts) { const fuel = burns(p); if (fuel) { if (!engines.has(p.folder)) engines.set(p.folder, []); engines.get(p.folder).push({ p, fuel }); } }
+  for (const folder of g.cars()) {
+    const bays = new Map(); for (const at of g.places(folder)) for (const x of engines.get(at) || []) for (const t of types(x.p.body)) if (/engine/i.test(t) && (at === folder || g.offers.get(folder)?.has(t))) { if (!bays.has(t)) bays.set(t, []); bays.get(t).push(x); }
+    for (const [slot, list] of bays) { const petrol = list.filter((x) => x.fuel === 'gasoline'), use = (petrol.length ? petrol : list).map((x) => x.p), breathes = use.filter((p) => intakes(g, folder, p).list.length); all.push({ folder, slot, engines: breathes.length ? breathes : use }); }
   }
   return all.sort((a, b) => (a.folder + a.slot < b.folder + b.slot ? -1 : 1));
 }
-export const carList = (g) => { const m = new Map(); for (const f of fits(g)) { if (!m.has(f.folder)) m.set(f.folder, { id: f.folder, name: g.names[f.folder] || f.folder, fits: [] }); m.get(f.folder).fits.push(f.slot); } return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)); };
+// off: the mod it comes from is switched off in the game.
+export function carList(g) {
+  const m = new Map(), n = new Map(); for (const f of fits(g)) { if (!m.has(f.folder)) m.set(f.folder, { id: f.folder, name: g.names[f.folder] || f.folder, fits: [], ...(g.mods.has(f.folder) ? { mod: true, off: !!g.mods.get(f.folder).off } : {}) }); m.get(f.folder).fits.push(f.slot); }
+  for (const c of m.values()) n.set(c.name, (n.get(c.name) || 0) + 1); for (const c of m.values()) if (n.get(c.name) > 1) c.name += ` (${g.years[c.id] || c.id})`;
+  return [...m.values()].sort((a, b) => !!a.off - !!b.off || a.name.localeCompare(b.name));
+}
+// Cars of mods without an engine that could be swapped.
+export const leftOut = (g) => { const ok = new Set(fits(g).map((f) => f.folder)); return g.cars().filter((c) => g.mods.has(c) && /^(car|truck)$/i.test(g.kinds[c]) && !ok.has(c)).map((c) => g.names[c] || c).sort(); };
 function kindOf(g, folder, r, two) { const t = allowed(r, two); if (g.for(folder, t).some((p) => p.body.mainEngine?.revLimiterRPM !== undefined)) return 'ecu'; if (t.some((x) => x.includes('intake'))) return 'intake'; if (t.some((x) => x.includes('internals'))) return 'block'; return t.some((x) => x.includes('_ecu')) ? 'ecu' : null; }
-function intakes(g, engine) { const { two, rows } = rowsOf(engine.body); for (const r of rows) if (kindOf(g, engine.folder, r, two) === 'intake') { const list = g.for(engine.folder, allowed(r, two)); if (list.length) return { list, standard: list.find((p) => p.name === r[two ? 3 : 1]) || null }; } return { list: [], standard: null }; }
+// The slot where the air goes in: the intake, or on trucks the turbo.
+function intakes(g, folder, engine) {
+  const { two, rows } = rowsOf(engine.body), boosted = (p) => isMap(p.body.turbocharger) || isMap(p.body.supercharger);
+  for (const is of [(r) => kindOf(g, folder, r, two) === 'intake', (r) => !kindOf(g, folder, r, two) && g.for(folder, allowed(r, two)).some(boosted)]) for (const r of rows) if (is(r)) { const list = g.for(folder, allowed(r, two)); if (list.length) return { at: rows.indexOf(r), list, standard: list.find((p) => p.name === r[two ? 3 : 1]) || null }; }
+  return { at: -1, list: [], standard: null };
+}
 const cylindersOf = (p) => { const c = p.body[p.body.mainEngine.soundConfig || 'soundConfig']; return Number(c?.fundamentalFrequencyCylinderCount) || 0; };
 
 function weight(nodes) { let now = 0, total = 0; const seen = new Set(), of = (o, other) => (isMap(o) && typeof o.nodeWeight === 'number' ? o.nodeWeight : other); for (const r of (nodes || []).slice(1)) if (!Array.isArray(r)) now = of(r, now); else if (r.length > 3 && typeof r[0] === 'string' && !seen.has(r[0])) { seen.add(r[0]); total += r.slice(4).reduce((w, o) => of(o, w), now); } return total; }
@@ -105,20 +128,23 @@ function intakePart(s, list, standard, type, charge) {
 
 function enginePart(g, fit, s, made) {
   const inline = s.block.layout === 'I', from = fit.engines.slice().sort((a, b) => Math.abs(cylindersOf(a) - s.block.cylinders) - Math.abs(cylindersOf(b) - s.block.cylinders) || (/_v\d/.test(a.name) === inline) - (/_v\d/.test(b.name) === inline) || (Number(b.body.mainEngine.maxRPM) || 0) - (Number(a.body.mainEngine.maxRPM) || 0))[0];
-  const { list, standard } = intakes(g, from); if (!list.length) return null; const part = copy(from.body), { two, rows } = rowsOf(part), table = two ? part.slots2 : part.slots, name = `lab_${made.id}_${fit.slot}`, own = name + '_intake'; let placed = false;
-  for (const r of rows) { const kind = kindOf(g, fit.folder, r, two); if (!kind) continue; const at = table.indexOf(r); table.splice(at, 1); if (kind !== 'intake' || placed || !g.for(fit.folder, allowed(r, two)).length) continue; placed = true; table.splice(at, 0, two ? [own, [own], [], own, 'Intake', { coreSlot: true }] : [own, own, 'Intake', { coreSlot: true }]); }
+  const { at, list, standard } = intakes(g, fit.folder, from), part = copy(from.body); part.slotType = fit.slot; if (!list.length) { drop(part, (k) => k === 'turbocharger' || k === 'supercharger'); drop(part.mainEngine, (k) => k === 'turbocharger' || k === 'supercharger'); if (!Array.isArray(part.slots2) && !Array.isArray(part.slots)) part.slots = [['type', 'default', 'description']]; }
+  for (const r of part.powertrain) if (isEngine(r)) r[0] = 'combustionEngine'; // a mod's own kind of engine would not know what to do with ours
+  const { two, rows } = rowsOf(part), table = two ? part.slots2 : part.slots, name = `lab_${made.id}_${fit.slot}`, own = name + '_intake', row = two ? [own, [own], [], own, 'Intake', { coreSlot: true }] : [own, own, 'Intake', { coreSlot: true }];
+  rows.forEach((r, i) => { const kind = kindOf(g, fit.folder, r, two), here = table.indexOf(r); if (i === at) table.splice(here, 1, row); else if (kind === 'ecu' || kind === 'block' || (kind && at >= 0)) table.splice(here, 1); });
+  if (at < 0) table.push(row); // an engine in one piece: the intake with the turbo gets a slot of its own
   part.information = { authors: 'BeamNG, Engine Lab', name: `${s.name} (Engine Lab)`, value: made.value };
   const red = s.ecu.redline, limit = `$labLimit${red}`, idle = s.ecu.idle, l = losses(s), m = part.mainEngine, peak = Math.max(...made.curve.torque), pops = s.ecu.pops;
   drop(m, (k) => k.includes('torqueMod') || k.startsWith('revLimiter') || k.startsWith('soundConfig') || ['hasRevLimiter', 'maxPhysicalRPM', 'redlineTorqueDropOffRange', 'starterTorque', 'maxIdleThrottle', 'idleRPMRoughnessRate', 'torqueCompressionBrake', 'pfsSound', 'pfsPops', 'burnEfficiency'].includes(k));
   const chop = clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
   Object.assign(m, { torque: [['rpm', 'torque'], ...torque(s, made.charge ? made.natural : made.curve)], idleRPM: idle, idleRPMRoughness: Math.round(clamp(20 + (chop - 14) * 3 - s.head.vvt, 10, 130)), maxRPM: Math.round(red * 1.04), inertia: s.block.inertia, friction: Math.round(l.still * 10) / 10, dynamicFriction: Math.round(l.drag * 1e4) / 1e4, engineBrakeTorque: Math.round(l.brake),
-    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
+    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, engineLabSounds: made.folder + made.key, engineLabLow: LOADS[1], engineLabHigh: LOADS[2], engineLabPunch: s.sound.punch, rpmSmootherInRate: 40, rpmSmootherOutRate: 40, loadSmootherInRate: 38, loadSmootherOutRate: 26, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
   if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarter: made.starter.file, engineLabStarterRPM: made.starter.rpm }); }
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range(limit, 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -24, 0, 0.5, 'Engine Volume', 'At 0 it is as loud as the game can play it')];
   const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 0.95, minLoadMix: 0, lowShelfGain: 0, lowShelfFreq: 90, highShelfGain: 0, highShelfFreq: 8000, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
   drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine'), intakeMuffling: Math.round((0.35 - 0.35 * s.intake.openness) * 100) / 100 }; part.soundConfigExhaust = tone('exhaust');
   const v = part.vehicleController || {}; drop(v, (k) => k.includes('RPM') || k === 'revMatchThrottle'); const to = (x) => Math.round(x * red / 50) * 50; Object.assign(v, { clutchLaunchStartRPM: idle + 500, clutchLaunchTargetRPM: Math.max(idle + 700, to(0.33)), highShiftDownRPM: [0, 0, 0, 0.47, 0.53, 0.56, 0.6, 0.6].map(to), highShiftUpRPM: `$=${limit}-200` }); part.vehicleController = v;
-  weigh(part.nodes, mass(s)); return { [name]: part, [own]: intakePart(s, list, standard, own, made.charge) };
+  weigh(part.nodes, mass(s)); return { [name]: part, [own]: intakePart(s, list.length ? list : [{ body: {} }], standard, own, made.charge) };
 }
 
 // Everything in the mod: path to text or bytes. mod: what the app rendered { spec, curve, natural, loops }. cars: folders, or empty for all.
@@ -126,10 +152,15 @@ export function modFiles(g, mod, cars = []) {
   const s = mod.spec, id = slug(s.name), key = `${id}_${hash([JSON.stringify({ ...s, about: '' }), ...mod.loops.map((l) => l.exhaust)])}`, folder = `art/sound/enginelab/${key}/`, out = { 'lua/vehicle/extensions/auto/engineLab.lua': SCRIPT }, done = [], skipped = [];
   const made = { id, key, folder, starter: mod.starter ? { file: `${folder}${key}_starter.wav`, rpm: mod.starter.rpm, after: mod.starter.after } : null, curve: mod.curve, natural: mod.natural, charge: hasTurbo(s) && mod.natural ? turbo(s, mod.curve, mod.natural) : null, value: Math.round((3000 + mod.curve.peakPower.kw * 28) / 100) * 100 };
   const all = fits(g).filter((f) => !cars.length || cars.includes(f.folder)); for (const c of cars) if (!all.some((f) => f.folder === c)) skipped.push({ id: c, why: 'no engine bay it fits' });
-  for (const f of all) { const file = enginePart(g, f, s, made); if (!file) { skipped.push({ id: f.folder, why: 'its intake could not be read' }); continue; } out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }
+  for (const f of all) { const file = enginePart(g, f, s, made); out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }
   if (!done.length) throw new Error('This engine fits none of these cars.');
   if (made.starter) { out[made.starter.file] = mod.starter.wav; out[`${folder}credits.txt`] = credit(s); }
-  for (const which of ['engine', 'exhaust']) { const row = (on) => mod.loops.filter((l) => l.on === on).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${on ? 'on' : 'off'}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; }); out[`${folder}${key}_${which}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples: [row(false), row(true)] }, null, 1); }
+  // One recording for each place, load and speed. The two sounds that the game knows run from no load to full. Those that the script adds have the loads
+  // in between as well, in pairs, because the game fades between two rows and no more.
+  const wavs = (which, load) => mod.loops.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${load === 0 ? 'off' : load === 1 ? 'on' : 'l' + Math.round(load * 100)}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; });
+  const blend = (name, which, from, to) => { out[`${folder}${key}_${name}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples: [wavs(which, from), wavs(which, to)] }, null, 1); };
+  for (const which of ['engine', 'exhaust', 'pipe']) blend(which, which, 0, 1);
+  for (const which of ['exhaust', 'intake']) { blend(which + '_low', which, 0, LOADS[1]); blend(which + '_high', which, LOADS[2], 1); }
   const tag = ('LAB' + id.replace(/_/g, '')).toUpperCase().slice(0, 24); out[`mod_info/${tag}/info.json`] = JSON.stringify({ title: `${s.name} (Engine Lab)`, name: `${s.name} (Engine Lab)`, tagid: tag, version_string: '1.0', username: 'Engine Lab', tag_line: `${Math.round(mod.curve.peakPower.hp)} hp. Pick it under Engine in the parts selector` });
   out[`enginelab/${id}.engine`] = JSON.stringify(s, null, 1); return { file: `enginelab_${id}.zip`, files: out, cars: done, skipped, key };
 }

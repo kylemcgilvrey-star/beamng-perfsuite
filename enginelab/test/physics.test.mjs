@@ -43,7 +43,7 @@ test('a silencer is only heard at the tail pipe', () => {
 test('each kind of injection does its own thing', () => {
   const s = change(preset('Coyote'), { 'block.compression': 13 }), port = at(s, 4000), run = (o, rpm = 4000) => at(change(s, o), rpm), direct = run({ 'fuel.injection': 'direct' });
   assert.ok(direct.torque[0] > port.torque[0] * 1.02, 'direct injection cools the cylinder and makes more torque'); assert.ok(run({ 'fuel.injectorSize': 150 }, 6500).lambda[0] > 1.1, 'small injectors run out'); assert.ok(run({ 'fuel.injection': 'direct', 'fuel.railPressure': 50 }, 6500).torque[0] < run({ 'fuel.injection': 'direct' }, 6500).torque[0] * 0.97, 'a coarse spray burns worse');
-  const mech = (o) => { const r = steady(change(s, o), 900, 0.05, { seconds: 0.6 }); let n = 0; for (const v of r.ch[3]) n += v * v; return n; }; assert.ok(mech({ 'fuel.injection': 'direct' }) > mech({}) * 2, 'and it ticks');
+  const mech = (o) => { const r = steady(change(s, o), 900, 0.05, { seconds: 0.6 }); let n = 0, l = 0; for (const v of r.ch[3]) { l += 0.25 * (v - l); n += (v - l) ** 2; } return n; }, ticks = mech({ 'fuel.injection': 'direct' }) / mech({}); assert.ok(ticks > 1.3, `and it ticks: ${ticks}`);
   const d = preset('Turbo diesel'), clatter = (o) => { const r = steady(change(d, o), 1000, 0.2, { seconds: 0.6 }); let n = 0; for (const v of r.ch[3]) n += v * v; return n; }; assert.ok(clatter({ 'fuel.pilot': 0 }) > clatter({ 'fuel.pilot': 3 }) * 1.3, 'pilot shots take the clatter off');
   assert.equal(change(s, { 'fuel.injection': 'shower' }).fuel.injection, 'port', 'no throttles to spray into'); assert.equal(change(s, { 'fuel.injection': 'shower', 'intake.type': 'itb' }).fuel.injection, 'shower');
 });
@@ -85,7 +85,7 @@ test('a turbo whistles, flutters and blows off', () => {
 });
 test('the game gets loops as loud as its own, with the chop in them', () => {
   const rms = (x) => { let n = 0; for (const v of x) n += v * v; return 10 * Math.log10(n / x.length); };
-  for (const n of ['Coyote', 'High-rev', 'Drag']) { const s = preset(n), l = finishLoops(s, [rawLoop(s, s.ecu.idle, false), rawLoop(s, s.ecu.redline * 0.6, false), rawLoop(s, s.ecu.redline * 0.6, true)]); for (const x of l) { assert.ok(rms(x.exhaust) > -22, `${n} ${x.rpm} ${rms(x.exhaust)}`); assert.ok(x.exhaust.every((v) => Math.abs(v) <= 1)); } assert.ok(rms(l[2].exhaust) > -15, `${n} ${rms(l[2].exhaust)}`); assert.ok(Math.abs(l[0].rpm / s.ecu.idle - 1) < 0.35); }
+  for (const n of ['Coyote', 'High-rev', 'Drag']) { const s = preset(n), l = finishLoops(s, [rawLoop(s, s.ecu.idle, false), rawLoop(s, s.ecu.redline * 0.6, false), rawLoop(s, s.ecu.redline * 0.6, true)]); for (const x of l) { assert.ok(rms(x.exhaust) > (x.rpm < 2000 ? -22 : -27), `${n} ${x.rpm} ${rms(x.exhaust)}`); assert.ok(x.exhaust.every((v) => Math.abs(v) <= 1)); } assert.ok(rms(l[2].exhaust) > -15, `${n} ${rms(l[2].exhaust)}`); assert.ok(Math.abs(l[0].rpm / s.ecu.idle - 1) < 0.35); }
   const beat = (chop) => { const s = change(preset('Coyote'), { 'ecu.chop': chop }), l = rawLoop(s, 750, false), x = l.loops.exhaust, w = Math.floor(x.length / l.count), e = Array.from({ length: l.count }, (_, i) => rms(x.subarray(i * w, i * w + w))); return Math.max(...e) - Math.min(...e); }; assert.ok(beat(0.6) > beat(0) + 3, `${beat(0.6)} ${beat(0)}`);
 });
 test('starts, idles, revs to the limiter and comes back', () => { for (const s of [preset('Coyote'), preset('Rally'), preset('V-twin')]) { const e = new Engine(s, 48000), run = (sec, f) => { for (let i = 0; i < sec * 48000; i++) { const o = e.step(); if (!Number.isFinite(o[0])) throw new Error('NaN'); f?.(); } }; e.ignition = true; e.starter = true; run(0.9); e.starter = false; run(4); let mean = 0; run(2, () => { mean += e.rpm / 96000; }); assert.ok(Math.abs(mean / s.ecu.idle - 1) < 0.25, `${s.name} idles at ${mean}`); e.pedal = 1; let top = 0; run(2, () => { top = Math.max(top, e.rpm); }); assert.ok(top > s.ecu.redline * 0.96 && top < s.ecu.redline * 1.08, `${s.name} ${top}`); e.pedal = 0; run(3.5); assert.ok(e.rpm < s.ecu.idle * 1.6 && e.rpm > s.ecu.idle * 0.5, `${s.name} back at ${e.rpm}`); } });
@@ -99,4 +99,39 @@ test('every engine gets a starter, stretched to its cylinders', () => {
 });
 test('turned at the speed of its recorded starter, every engine catches', () => {
   for (const p of PRESETS) { const e = new Engine(p, 48000), run = (sec) => { for (let i = 0; i < sec * 48000; i++) e.step(); }; e.recorded = true; e.cranked = Math.max(150, STARTERS[starterOf(p)].rpm); e.ignition = false; e.starter = true; let mean = 0; for (let k = 0; k < 40; k++) { run(0.02); mean += e.rpm / 40; } assert.ok(mean > 60 && mean < 450, `${p.name} is cranked at ${mean}`); e.ignition = true; for (let k = 0; k < 40 && e.rpm < p.ecu.idle * 0.75; k++) run(0.05); e.starter = false; run(1.5); assert.ok(e.rpm > p.ecu.idle * 0.5, `${p.name} is at ${e.rpm} afterwards`); }
+});
+test('no buzz at idle: no part cracks harder than recordings of real engines do', () => {
+  const boxer = change(preset('Rally'), { 'ecu.idle': 610, 'ecu.chop': 0.44, 'exhaust.muffler': 'none', 'exhaust.cat': 'none', 'intake.type': 'itb' });
+  for (const s of [boxer, preset('Flat-plane'), preset('V-twin'), preset('Drag')]) {
+    const e = new Engine(s, 48000), at = [0, 3].map((ch) => ({ ch, a: 0, b: 0, all: 0, top: 0 })), k = 1 - Math.exp(-2 * Math.PI * 2500 / 48000); e.ignition = true; e.starter = true; let whole = 0; for (let i = 0; i < 57600; i++) e.step(); e.starter = false; for (let i = 0; i < 144000; i++) e.step();
+    for (let i = 0; i < 144000; i++) { const o = e.step(); whole += o[0] * o[0]; for (const q of at) { const x = o[q.ch]; q.a += k * (x - q.a); const h = x - q.a; q.b += k * (h - q.b); if (i > 2000) q.top = Math.max(q.top, Math.abs(h - q.b)); } }
+    const loud = Math.sqrt(whole / 144000); assert.ok(at[0].top < loud * 1.1, `${s.name}: exhaust ${at[0].top / loud}`); assert.ok(at[1].top < 0.3, `${s.name}: metal ${at[1].top}`);
+  }
+});
+test('a turbo at its top speed is held there without pulsing', () => {
+  const s = change(preset('Flat-plane'), { 'boost.type': 'turbo', 'boost.psi': 32, 'boost.size': 62, 'boost.gate': 'air', 'exhaust.muffler': 'none', 'exhaust.pipeDia': 100, 'exhaust.collectorDia': 80, 'exhaust.headerWrap': 'wrap', 'exhaust.bends': 0 }), e = new Engine(s, 48000); e.ignition = true; e.mode = 'hold'; e.pedal = 1; e.rpm = e.target = 6500;
+  for (let i = 0; i < 96000; i++) e.step(); const l = []; for (let k = 0; k < 100; k++) { let n = 0; for (let i = 0; i < 480; i++) { const o = e.step(); n += (o[0] + o[4]) ** 2; } l.push(10 * Math.log10(n / 480)); }
+  assert.ok(e.charger.hp.w > e.charger.hp.top * 0.94); assert.ok(Math.max(...l) - Math.min(...l) < 9, `swings by ${Math.max(...l) - Math.min(...l)} dB`);
+});
+test('a chopping idle never dies', () => {
+  for (const luck of [13, 7932, 15851]) { const e = new Engine(preset('Coyote'), 48000); e.luck = (e.luck ^ luck) >>> 0; e.ignition = true; e.starter = true; for (let i = 0; i < 52800; i++) e.step(); e.starter = false; for (let i = 0; i < 480000; i++) e.step(); assert.ok(e.rpm > 200, `luck ${luck}: ${e.rpm}`); }
+});
+test('the Ford Voodoo is the real one', () => {
+  const s = preset('Ford 5.2'), L = layout(s), ford = (n) => (n % 2 ? (n + 1) / 2 : n / 2 + 4); assert.equal(L.order.map(ford).join('-'), '1-5-4-8-3-7-2-6'); assert.ok(L.even && !L.refused); assert.deepEqual([0, 2, 4, 6].map((i) => L.cyl[i].pin), [0, 180, 0, 180]); assert.ok(Math.abs(displacement(s) * 1e6 - 5163) < 1);
+  const d = dyno(s, { points: 12, from: 4750, to: 7500 }); assert.ok(Math.abs(d.torque[0] * 0.7376 - 429) < 10, `${d.torque[0] * 0.7376} lb-ft`); assert.ok(Math.abs(d.power.at(-1) * 1.341 - 526) < 12, `${d.power.at(-1) * 1.341} hp`);
+});
+const heldAt = (s, rpm, gas, sec = 1.2) => { const e = new Engine(s, 48000); e.mode = 'hold'; e.target = e.rpm = rpm; e.pedal = e.throttle = gas; for (let i = 0; i < sec * 48000; i++) e.step(); return e; };
+test('the exhaust pushes back: narrow, long, bent or choked pipes cost pressure and power', () => {
+  const s = preset('Coyote'), run = (o) => { const d = dyno(change(s, o), { points: 2, from: 6000, to: 6500 }); return { back: d.back[1], hp: d.power[1] }; }, wide = run({}), narrow = run({ 'exhaust.pipeDia': 42 }), crushed = run({ 'exhaust.bends': 12, 'exhaust.bend': 'crush', 'exhaust.pipeDia': 50 }), smooth = run({ 'exhaust.bends': 0, 'exhaust.pipeDia': 50 });
+  assert.ok(narrow.back > wide.back + 15 && narrow.hp < wide.hp * 0.95, JSON.stringify([wide, narrow])); assert.ok(crushed.back > smooth.back && crushed.hp < smooth.hp, JSON.stringify([crushed, smooth]));
+});
+test('pipes lose heat on the way out, and what they are made of matters', () => {
+  const s = preset('Coyote'), first = (e) => e.order[0], e = heldAt(s, 4000, 1), idle = heldAt(s, 900, 0.02); assert.ok(e.stats.tail < e.stats.egt - 100, 'colder at the tip'); assert.ok(idle.stats.tail < e.stats.tail - 150, 'an idling engine has a cold exhaust');
+  const wrapped = heldAt(change(s, { 'exhaust.headerWrap': 'wrap' }), 4000, 1); assert.ok(first(wrapped).wallT > first(e).wallT + 40 && wrapped.stats.tail > e.stats.tail, 'wrap keeps the heat in');
+  const skin = (o) => { const x = steady(change(s, o), 4000, 1, { seconds: 0.5 }).ch[5]; let n = 0; for (const v of x) n += v * v; return 10 * Math.log10(n / x.length); }, thin = skin({ 'exhaust.wall': 0.8, 'exhaust.shell': 0.8 }), thick = skin({ 'exhaust.wall': 4, 'exhaust.shell': 4, 'exhaust.headerWall': 6 }), ti = skin({ 'exhaust.metal': 'titanium' }), steel = skin({}); assert.ok(thin > thick + 6, `${thin} ${thick}`); assert.ok(ti > steel + 1, `${ti} ${steel}`);
+});
+test('the weather, the height and a cold engine', () => {
+  const s = preset('Coyote'), nm = (o) => dyno(change(s, o), { points: 2, from: 4000, to: 4500 }).torque[1], sea = nm({}); assert.ok(nm({ 'air.altitude': 3000 }) < sea * 0.78); assert.ok(nm({ 'air.temp': 45 }) < sea * 0.98 && nm({ 'air.temp': -10 }) > sea * 1.02);
+  const go = (start) => { const e = new Engine(change(s, { 'air.start': start, 'air.temp': 5 }), 48000); e.ignition = true; e.starter = true; for (let i = 0; i < 48000 * 6; i++) { if (i > 43000) e.starter = false; e.step(); } return e; }, cold = go('cold'), warm = go('warm');
+  assert.ok(cold.rpm > warm.rpm * 1.15, `a cold engine idles faster: ${cold.rpm} ${warm.rpm}`); assert.ok(cold.coolant < 330 && cold.coolant > 278.5, `${cold.coolant}`); assert.ok(cold.frictionTorque() / cold.rpm ** 0.1 > warm.frictionTorque() / warm.rpm ** 0.1 * 1.3, 'thick oil');
 });

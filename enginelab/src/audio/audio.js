@@ -27,11 +27,11 @@ function impulse(ctx, r) {
 }
 
 export class Sound {
-  constructor(workletUrl) { this.url = workletUrl; this.places = { exhaustL: [0, 0.3, 3], exhaustR: [0, 0.3, 3], intake: [0, 1.2, 0], mech: [0, 0.9, 0], boost: [0.4, 0.8, 0] }; this.room = 'dyno'; this.mic = 'camera'; this.volume = 0.8; this.ears = null; }
+  constructor(workletUrl) { this.url = workletUrl; this.places = { exhaustL: [0, 0.3, 3], exhaustR: [0, 0.3, 3], intake: [0, 1.2, 0], mech: [0, 0.9, 0], boost: [0.4, 0.8, 0], pipe: [0, 0.25, -1] }; this.room = 'dyno'; this.mic = 'camera'; this.volume = 0.8; this.ears = null; }
   async start(spec, on) {
     const ctx = this.ctx = new AudioContext({ sampleRate: 48000, latencyHint: 0.04 });
     await ctx.audioWorklet.addModule(this.url);
-    this.node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [1, 1, 1, 1, 1] });
+    this.node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, numberOfOutputs: 6, outputChannelCount: [1, 1, 1, 1, 1, 1] });
     this.node.port.onmessage = (e) => on(e.data);
     this.bus = ctx.createGain(); this.bus.gain.value = LEVEL; this.dry = ctx.createGain(); this.wet = ctx.createGain(); this.rev = ctx.createConvolver(); this.rev.normalize = false; this.cabin = ctx.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 20000; this.boom = ctx.createBiquadFilter(); this.boom.type = 'peaking'; this.boom.frequency.value = 78; this.boom.Q.value = 0.8; this.boom.gain.value = 0;
     this.master = ctx.createGain(); this.limit = ctx.createDynamicsCompressor(); this.limit.threshold.value = -4; this.limit.ratio.value = 20; this.limit.attack.value = 0.002; this.limit.release.value = 0.12; this.limit.knee.value = 4;

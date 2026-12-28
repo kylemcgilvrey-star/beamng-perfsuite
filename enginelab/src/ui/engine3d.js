@@ -247,5 +247,5 @@ export function buildEngine(s, mats) {
   update(0, null);
   const T = tips.length ? tips : [{ p: V(0, 0, -2), d: V(0, 0, -1), r: 0.03 }], left = T.filter((t) => t.p.x > 0.01), right = T.filter((t) => t.p.x < -0.01), mean = (l) => l.reduce((a, t) => a.add(t.p), V(0, 0, 0)).multiplyScalar(1 / l.length);
   return { group: g, parts, update, tips, len, topY, height: deck + headH, cut: inline ? { n: V(-1, 0, 0), d: 0 } : flat ? { n: V(0, -1, 0), d: 0 } : { n: V(-Math.cos(half), Math.sin(half), 0), d: 0 },
-    places: { exhaustL: left.length ? mean(left) : mean(T), exhaustR: right.length ? mean(right) : mean(T), intake: inlet, mech: V(0, 0.15, 0), boost: turboSpots[0] || blowerAt || inlet }, litres: displacement(s) * 1000 };
+    places: { exhaustL: left.length ? mean(left) : mean(T), exhaustR: right.length ? mean(right) : mean(T), intake: inlet, mech: V(0, 0.15, 0), pipe: V(0, mean(T).y, mean(T).z * 0.5), boost: turboSpots[0] || blowerAt || inlet }, litres: displacement(s) * 1000 };
 }

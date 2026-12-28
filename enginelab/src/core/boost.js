@@ -3,7 +3,9 @@
 // blades pass, how much air goes through and how hard it is pushed.
 //
 // Flows in kg/s, pressures in pascals above the air outside, sounds in pascals at one metre.
-const P0 = 101325, T0 = 293, R = 287, CP = 1005, PI = Math.PI, TAU = 2 * PI;
+import { P0, T0 } from './air.js';
+
+const R = 287, CP = 1005, PI = Math.PI, TAU = 2 * PI;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const TIP = 620;        // m/s: about as fast as the edge of a wheel cut from one piece can go
 const WHEEL = 1.32;     // outer against inner diameter of a compressor wheel
@@ -95,7 +97,8 @@ export class Charger {
   slow(step, over) {
     if (!this.turbo) return; const psi = this.pb / 6895, goal = this.B.psi, rate = (this.pb - (this.pbWas ?? this.pb)) / 6895 / step; this.pbWas = this.pb;
     this.gate = clamp(this.gate + (psi + clamp(rate * 0.06, -3, 5) - goal * 0.985) * step * 1.8 * Math.min(2, 14 / goal + 0.4), 0, 2.5);
-    this.stages.forEach((w, i) => { w.gate = i ? Math.max(0, this.gate - 0.6) : this.gate; if (w.w > w.top) w.gate = Math.max(w.gate, 2); });
+    // A wheel about to turn too fast is held back too, a little at first. All at once, the gate would bang open and shut, and with it everything one hears.
+    this.stages.forEach((w, i) => { const fast = w.w / w.top; w.held = clamp((w.held || 0) + (fast - 0.97 + clamp((fast - (w.fastWas ?? fast)) / step * 0.12, -0.05, 0.05)) * step * 25, 0, 2.5); w.fastWas = fast; w.gate = Math.max(i ? Math.max(0, this.gate - 0.6) : this.gate, w.held); });
   }
   // power: from the turbines, per stage. flow: what the engine takes. pp: pressure in the manifold. Gives the sound.
   step(dt, flow, power, pp, throttle, rpm, diesel, rnd) {

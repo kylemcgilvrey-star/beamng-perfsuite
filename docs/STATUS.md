@@ -207,6 +207,56 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.4.0, December 28, 2026
+
+The owner pointed to a sound mod of the GT350R as the sound the Voodoo should have, and asked for exhaust material and wall thickness, back pressure,
+engine temperature and a better mix in the game.
+
+- **Voodoo against recordings:** the mod's loops were measured at every engine speed: tone in eight bands, uneven orders and noise, on and off the throttle.
+  The real engine is far less even than ours was. Cylinder spread, unequal pipes, gas hiss at the tip and the header sizes were then fitted. On average it was
+  8 dB off before; now it is 1.5 dB off at the engine speeds it was fitted to and 2.4 dB at others in between. It is not the same sound. Nothing from the mod is in the app or here.
+- **New physics:** wall material and thickness, wraps, heat loss along the pipes, wall noise as a sound of its own, bends, back pressure, coolant and oil
+  temperature, cold starts, air temperature, altitude and humidity.
+- **Idle:** engines with a big cam no longer surge to 2000 rpm over and over. Ten recordings of other engines were compared for depth and chop.
+- **Game mix:** sounds at the tips, under the floor, at the intake and in the engine, with four loads instead of two at the tips and the intake. Lifting off
+  drops the sound further, a stab at the pedal hits harder (*Punch in the game*). If the script fails, the game's two sounds play on.
+
+Tested automatically, the script with a stand-in for the game. **Nobody has heard 1.4.0, and the new mix has not run in the real game.**
+
+## Engine Lab 1.4.1, December 28, 2026
+
+The owner missed cars under the BeamNG tab. The app only read the game's own cars, and only those with a petrol engine and an intake part of their own.
+
+- Cars from mods are listed, zipped or unpacked. Those whose mod is switched off in the game come last and say so.
+- The D-Series, Roamer, ETK 800, K-Series, Bastion, Pigeon and Wigeon share their engines. They stood there together as one entry called "common"; now each is a car of its own.
+- Trucks and buses with diesel engines are listed. A new engine then runs on the diesel in their tank.
+- Engines in one piece, as in most car mods, can be swapped. The intake with the turbo gets a slot of its own.
+- Cars have the names they have in the game. *Look for new cars* reads the mods again.
+
+The list was checked on the owner's computer against their own game and mods: 63 cars, 16 of them switched off. How the parts are made was tested with made-up cars. **No engine has been driven in a modded car or a truck yet.**
+
+## Engine Lab 1.3.2, December 28, 2026
+
+- **Ford 5.2 Voodoo (GT350R)** as a ready-made engine, from the owner's data sheet and Ford's spec sheet. 526 hp at 7500 and 429 lb-ft at 4750 rpm are met
+  within 2 %. Cam timing, port flow, runners and header sizes are estimates. Its sound was not compared with a recording.
+- **Crankshaft:** the up-down-up-down flat crank it has, next to the usual up-down-down-up one.
+
+Tested automatically. The same engine, still with the usual flat crank, was built in the owner's running 1.3.1.
+
+## Engine Lab 1.3.1, December 28, 2026
+
+The owner sent two recordings from the app: a boxer that buzzes at idle and a flat-plane V8 that pulses while boost builds. Both were reproduced with
+the same settings.
+
+- **Buzz at idle:** direct injectors struck the metal within one step, a crack with all tones in it, about 40 times a second. Blows on metal now take
+  as long as they do in reality and injectors are much quieter. The front of an exhaust pulse could also be up to ten times sharper than in recordings
+  of idling engines; it now stays in their range (at most about as high as the exhaust is loud).
+- **Pulsing boost:** a turbo that reached its top speed had its wastegate thrown fully open and shut about 20 times a second, which made the loudness
+  swing by up to 35 dB. The gate now eases open and holds the wheel there. The limiter lets a light engine fall by 7 % at most before fuel is back.
+- **Idle:** a chopping idle left out up to four fires in a row, which could stall a light engine. Now two at most.
+
+Measured and tested automatically. **Nobody has heard 1.3.1 yet.** Engines already in the game keep their old sound until they are installed again.
+
 ## Engine Lab 1.3.0, December 28, 2026
 
 The owner ran 1.2.0 and drove an engine from it: in the game it was weaker than in the app and buzzed, the boost was back to the factory's, and the
