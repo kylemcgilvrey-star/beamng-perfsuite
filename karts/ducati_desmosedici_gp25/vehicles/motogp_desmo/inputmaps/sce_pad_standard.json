@@ -1,0 +1,15 @@
+{
+ "name": "DualSense wireless controller",
+ "imagePack": "ps5",
+ "vendorName": "Sony",
+ "guid": "{0CE6054C-0000-0000-0000-504944564944}",
+ "vidpid": "sce_pad_standard",
+ "bindings": [
+  {
+   "control": "yaxis",
+   "action": "mgp_body",
+   "deadzoneResting": 0.1,
+   "isInverted": true
+  }
+ ]
+}

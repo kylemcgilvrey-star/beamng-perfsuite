@@ -2,12 +2,17 @@
 
 The hub's page **From the maker** shows the mods of the GitHub account `kylemcgilvrey-star`. No list has to be edited.
 
-## The karts
+## The karts, and cars
 
 The karts live in this repository, under `karts/`. `python tools/publish_kart.py add kyle_gokart.zip 11.0 --notes "- What changed"` puts
 a new version in. Commit it; it goes out to everyone once it is on `main`. Mods with a repository of their own work as below.
 
 Each car in the mod's `vehicles/` folder has a card of its own, with the name and text of its `info.json`.
+
+Cars go the same way: `python tools/publish_kart.py add my_car.zip 1.0 --name "My car" --notes "- First version"`. The zip's name stays the
+same for every version, since the hub recognises an installed mod by it, also one that was put in the mods folder by hand. The folder in
+`vehicles/` may have another name. This repository is public, on every branch: what is committed here can be downloaded by
+anyone, before it is on `main` too. So only add a car whose model, textures and sounds may be passed on.
 
 ## Engine Lab
 

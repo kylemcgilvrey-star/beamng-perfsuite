@@ -1,0 +1,24 @@
+{
+ "mgp_body": {
+  "order": 1,
+  "ctx": "vlua",
+  "isCentered": true,
+  "onChange": "electrics.values.mgpBody_input = VALUE",
+  "title": "Rider: sit up / lie flat",
+  "desc": "Back sits the rider up (easier wheelies, more wind drag), forward lies flat behind the screen"
+ },
+ "mgp_body_up": {
+  "order": 2,
+  "ctx": "vlua",
+  "onChange": "electrics.values.mgpBody_input = -VALUE",
+  "title": "Rider: sit up",
+  "desc": "Hold to sit up and pull on the bars"
+ },
+ "mgp_body_down": {
+  "order": 3,
+  "ctx": "vlua",
+  "onChange": "electrics.values.mgpBody_input = VALUE",
+  "title": "Rider: lie flat",
+  "desc": "Hold to lie flat behind the screen"
+ }
+}

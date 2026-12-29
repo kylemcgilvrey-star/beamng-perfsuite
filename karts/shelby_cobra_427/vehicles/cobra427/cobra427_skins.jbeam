@@ -1,0 +1,17 @@
+{
+"c427_skin_stripes":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Twin Le Mans Stripes", "value": 800},
+    "slotType":"paint_design",
+    "globalSkin":"c427_stripes"
+},
+"c427_skin_widestripe":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Wide Centre Stripe", "value": 800},
+    "slotType":"paint_design",
+    "globalSkin":"c427_widestripe"
+},
+"c427_skin_racer":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Stripes with Roundels, #98", "value": 800},
+    "slotType":"paint_design",
+    "globalSkin":"c427_racer"
+}
+}
