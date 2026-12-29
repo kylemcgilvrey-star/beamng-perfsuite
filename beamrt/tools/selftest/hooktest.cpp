@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
 
     Frame& f = Frame::get();
     f.start(dir);
-    check(f.preset().gi_scale == 1 && f.preset().gi_dark_rays == 4 && f.preset().gi_strength == 0.9f, "settings of an older version keep the user's values and get the new sampling");
+    check(f.preset().gi_scale == 2 && f.preset().gi_dark_rays == 2 && f.preset().gi_strength == 0.9f, "settings of an older version keep the user's values and get the new sampling");
     check(f.settings().dlss_model == 0, "nothing about DLSS changes until it is asked for");
     { Settings s = f.settings(); s.dlss_model = 1; f.set_settings(s); ngx::set_model(ngx::DlssModel::dlss45); }
     f.set_queue(queue);

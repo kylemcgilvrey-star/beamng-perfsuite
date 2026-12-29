@@ -419,6 +419,10 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     const auto denoise = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { return p.rr && rr_.evaluate(l, d, in.jitter_x, in.jitter_y, in.reset, inverted, in.cam, near_z, frame_ms); };
     ID3D12Resource* out = renderer_.record(c.list, in, p, governor_.step, denoise, set.show_noisy, error);
     prev_ = in.cam; have_prev_ = true; reset_ = false; drawn_at_ = now;
+    if (out && (renderer_.memory() != said_memory_)) {
+        said_memory_ = renderer_.memory();
+        info("ray tracing holds %.0f MB of video memory: %.0f for pictures of %ux%u, %.0f for the scenery. Ray Reconstruction's own comes on top", double(said_memory_) / 1048576, double(renderer_.pictures()) / 1048576, in.width, in.height, double(said_memory_ - renderer_.pictures()) / 1048576);
+    }
     if (++started_ == 120) DeleteFileW((folder_ + L"starting.flag").c_str());
     if (!error.empty()) { say("Off", error + ". The game draws as usual."); refuse(now); }
     else if (out) { say("Ray tracing"); if (tries_ && now - retry_at_ > 60) tries_ = 0; }

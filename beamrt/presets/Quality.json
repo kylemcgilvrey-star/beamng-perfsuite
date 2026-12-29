@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "name": "Quality",
   "enabled": true,
   "rayReconstruction": true,
@@ -7,13 +7,14 @@
   "reflectionScale": 1,
   "reflectionRange": 1000,
   "reflectionStrength": 1,
-  "maxRoughness": 0.6,
+  "maxRoughness": 0.4,
   "bothLobes": false,
   "gi": true,
-  "giScale": 1,
+  "giScale": 2,
   "giBounces": 2,
   "giRays": 1,
-  "giDarkRays": 4,
+  "giDarkRays": 2,
+  "giHistory": 16,
   "giRange": 300,
   "secondBounceRange": 200,
   "giStrength": 1,
@@ -29,6 +30,6 @@
   "meshStep": 3,
   "cacheRefresh": 3,
   "cacheRange": 600,
-  "rayBudgetMs": 7,
+  "rayBudgetMs": 5,
   "vramBudgetMB": 10240
 }

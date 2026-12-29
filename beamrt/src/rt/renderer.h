@@ -61,6 +61,7 @@ public:
     Times times(uint64_t ticks_per_second);
     uint64_t frame() const { return frame_; }
     uint64_t memory() const { return memory_; }
+    uint64_t pictures() const { return pictures_; }   // the part of it that grows with the resolution
     // For the self-test
     ID3D12Resource* texture(int slot) const { return tex_[slot].res; }
 
@@ -90,17 +91,18 @@ private:
     ID3D12Resource *cb_ = nullptr, *inst_ = nullptr, *readback_ = nullptr, *ts_read_ = nullptr;
     uint8_t *cb_map_ = nullptr, *inst_map_ = nullptr;
     ID3D12QueryHeap* ts_ = nullptr;
-    Tex tex_[BRT_B_COUNT], denoised_;
+    Tex tex_[BRT_B_COUNT];   // the slot of BRT_T_REMOVED stays empty
     ID3D12Resource *blas_mesh_ = nullptr, *blas_world_ = nullptr, *blas_veh_[BRT_VEHICLES] = {}, *tlas_ = nullptr, *scratch_ = nullptr;
     uint64_t scratch_mesh_ = 0, scratch_world_ = 0, scratch_veh_ = 0;
     std::vector<D3D12_RESOURCE_BARRIER> pending_;
     std::vector<Retired> retired_;
     uint32_t w_ = 0, h_ = 0, out_w_ = 0, out_h_ = 0, step_ = 0;
-    uint64_t frame_ = 0, probe_seen_ = 0, memory_ = 0, tick_ = 0;   // frame_: recorded ones, tick_: all
+    uint64_t frame_ = 0, probe_seen_ = 0, memory_ = 0, pictures_ = 0, tick_ = 0;   // frame_: recorded ones, tick_: all
     int idle_ = 0;
     bool world_built_ = false, first_ = true;
     uint64_t stamped_ = 0;
-    uint32_t light_scale_ = 0;   // GI scale of the remembered light, 0 without one
+    bool light_known_ = false;   // whether the last frame left gathered light
+    f4 before_[BRT_VEHICLES] = {};   // where the cars were in the last frame
     bool veh_built_[BRT_VEHICLES] = {};
     int veh_id_[BRT_VEHICLES] = {};
     uint64_t veh_seen_[BRT_VEHICLES] = {};

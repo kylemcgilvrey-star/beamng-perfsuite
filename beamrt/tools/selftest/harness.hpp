@@ -72,9 +72,10 @@ static void barrier(ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_S
 }
 static constexpr auto kSrv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
-static Image read(ID3D12Resource* r) {   // RGBA16F only, in kSrv
+static Image read(ID3D12Resource* r) {   // RGBA16F or RGB10A2, in kSrv
     const auto d = desc_of(r);
-    const UINT pitch = (UINT(d.Width) * 8 + 255) & ~255u;
+    const bool small = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
+    const UINT pitch = (UINT(d.Width) * (small ? 4 : 8) + 255) & ~255u;
     ID3D12Resource* back = make(D3D12_HEAP_TYPE_READBACK, buffer_desc(UINT64(pitch) * d.Height), D3D12_RESOURCE_STATE_COPY_DEST);
     barrier(r, kSrv, D3D12_RESOURCE_STATE_COPY_SOURCE);
     D3D12_TEXTURE_COPY_LOCATION to{}, from{};
@@ -88,7 +89,11 @@ static Image read(ID3D12Resource* r) {   // RGBA16F only, in kSrv
     Image i;
     i.w = int(d.Width); i.h = int(d.Height);
     i.px.resize(size_t(i.w) * size_t(i.h) * 4);
-    for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w * 4; ++x) { uint16_t v; std::memcpy(&v, map + y * int(pitch) + x * 2, 2); i.px[size_t(y * i.w * 4 + x)] = half(v); }
+    if (small) for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w; ++x) {
+        uint32_t v; std::memcpy(&v, map + y * int(pitch) + x * 4, 4);
+        for (int c = 0; c < 4; ++c) i.px[size_t((y * i.w + x) * 4 + c)] = c < 3 ? float(v >> (10 * c) & 1023) / 1023 : float(v >> 30) / 3;
+    }
+    else for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w * 4; ++x) { uint16_t v; std::memcpy(&v, map + y * int(pitch) + x * 2, 2); i.px[size_t(y * i.w * 4 + x)] = half(v); }
     back->Unmap(0, nullptr);
     back->Release();
     return i;
@@ -228,22 +233,22 @@ struct Game {
     }
 };
 
+static constexpr int kGame = -1;   // in place of a slot: the game's own picture, w: 1 where there is sky
 // Averages `n` frames of a slot, which stands in for a perfect denoiser. The self-test has no NVIDIA files.
 [[maybe_unused]] static Image average(Game& g, Renderer& r, const Preset& p, int slot, int n, int view = 0) {
     Image sum;
-    std::vector<float> seen;   // GI pixels that weren't their turn have w below zero and don't count
     for (int i = 0; i < n; ++i) {
         g.draw();
         FrameInputs in = g.inputs();
         in.debug_view = view;
         std::string e;
         if (!r.record(list, in, p, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
-        const Image a = read(r.texture(slot));
+        const Image a = read(slot == kGame ? g.colour : r.texture(slot));
         g.next();
-        if (sum.px.empty()) { sum = a; std::fill(sum.px.begin(), sum.px.end(), 0.f); seen.assign(a.px.size() / 4, 0.f); }
-        for (size_t k = 0; k < seen.size(); ++k) if (slot != BRT_T_GI || a.px[k * 4 + 3] >= 0) { ++seen[k]; for (size_t c = 0; c < 4; ++c) sum.px[k * 4 + c] += a.px[k * 4 + c]; }
+        if (sum.px.empty()) { sum = a; std::fill(sum.px.begin(), sum.px.end(), 0.f); }
+        for (size_t k = 0; k < sum.px.size(); ++k) sum.px[k] += a.px[k];
     }
-    for (size_t k = 0; k < sum.px.size(); ++k) sum.px[k] /= std::max(seen[k / 4], 1.f);
+    for (float& v : sum.px) v /= float(n);
     return sum;
 }
 [[maybe_unused]] static f4 mean(const Image& i, float x0, float y0, float x1, float y1) {

@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
             CHECK(got[i].load(t.str()) && got[i].name == names[i] && got[i].max_roughness > 0);
             CHECK(got[i].reflections && got[i].gi && got[i].sun_shadows && got[i].rr);  // no preset hides an off switch
         }
-        CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 2 && got[0].gi_bounces == 3 && got[1].reflection_scale == 1 && got[1].gi_scale == 1 && got[1].gi_dark_rays == 4 && got[1].gi_bounces == 2);
+        CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 2 && got[0].gi_bounces == 3 && got[1].reflection_scale == 1 && got[1].gi_scale == 2 && got[1].gi_dark_rays == 2 && got[1].gi_bounces == 2);
     }
     {   // VRAM: GI gives way after three seconds over budget, and comes back slowly.
         Governor g;
@@ -202,7 +202,7 @@ int main(int argc, char** argv) {
         CHECK(g.step == 1 && g.wait == 40);
         Preset p;
         g.step = 3; g.ease(p);
-        CHECK(p.gi_dark_rays == 1 && p.gi_scale == 2 && p.reflections && p.reflection_scale == 1);
+        CHECK(p.gi_dark_rays == 1 && p.gi_scale == 4 && p.reflections && p.reflection_scale == 1);
         CHECK(g.tick(14, 0, 0.016) && g.step == 0);
     }
     {   // Far over the limit it goes down at once, and under 60 pictures a second the limit is lower.
@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
         CHECK(old.load("{\"name\":\"Quality\",\"giScale\":2,\"meshStep\":4,\"giStrength\":1.3,\"wetness\":0.4}") && old.version == 1);
         fresh.gi_dark_rays = 6;
         old.update_from(fresh);
-        CHECK(old.gi_scale == 1 && old.gi_dark_rays == 6 && old.mesh_step == 3 && old.gi_strength == 1.3f && old.wetness == 0.4f);
+        CHECK(old.gi_scale == 2 && old.gi_dark_rays == 6 && old.mesh_step == 3 && old.gi_strength == 1.3f && old.wetness == 0.4f);
         Preset now;
         CHECK(now.load(old.json()) && now.version == Preset::kVersion);
         now.gi_scale = 4;
@@ -247,10 +247,14 @@ int main(int argc, char** argv) {
         Preset five;
         CHECK(five.load("{\"version\":5,\"name\":\"Quality\",\"cacheRefresh\":2,\"rayBudgetMs\":10,\"giDarkRays\":6}"));
         five.update_from(Preset{});
-        CHECK(five.cache_refresh == 3 && five.ray_budget_ms == 7 && five.gi_dark_rays == 6);
+        CHECK(five.cache_refresh == 3 && five.ray_budget_ms == 5 && five.gi_dark_rays == 2);
         CHECK(five.load("{\"version\":5,\"name\":\"Quality\",\"cacheRefresh\":1,\"rayBudgetMs\":8}"));
         five.update_from(Preset{});
         CHECK(five.cache_refresh == 1 && five.ray_budget_ms == 8);
+        Preset six;   // the published Quality as people have it, with a strength of their own
+        CHECK(six.load("{\"version\":6,\"name\":\"Quality\",\"giScale\":1,\"giRays\":1,\"giDarkRays\":4,\"maxRoughness\":0.6,\"rayBudgetMs\":7,\"giStrength\":1.2}"));
+        six.update_from(Preset{});
+        CHECK(six.gi_scale == 2 && six.gi_dark_rays == 2 && six.gi_history == 16 && six.max_roughness == 0.4f && six.ray_budget_ms == 5 && six.gi_strength == 1.2f);
     }
     std::printf("%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

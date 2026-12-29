@@ -101,6 +101,10 @@ float3 from_linear(float3 c) {
     return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1 / 2.4) - 0.055);
 }
 
+// The game's picture, linear.
+float3 scene(uint2 p) { GAME(float4, BRT_D_COLOR); return to_linear(g_BRT_D_COLOR.Load(int3(p + F.bases.xy, 0)).rgb); }
+bool is_sky(uint2 p) { SRV2(uint, BRT_T_MASK); return t_BRT_T_MASK.Load(int3(p, 0)) == 255; }
+
 // ---- the sky, collected from the sky pixels seen so far. One extra row holds the average; w says how well a direction is known, and the colour is multiplied by it.
 float3 sky(float3 d) {
     SRV2(float4, BRT_T_SKY);
@@ -128,16 +132,35 @@ struct Lit { uint2 rgb_radius; uint stamp; uint albedo; uint2 incoming; };   // 
 uint2 pack_rgbr(float3 c, float r) { uint4 h = f32tof16(float4(min(c, 60000), r)); return uint2(h.x | (h.y << 16), h.z | (h.w << 16)); }
 float4 unpack_rgbr(uint2 p) { return f16tof32(uint4(p.x & 0xffff, p.x >> 16, p.y & 0xffff, p.y >> 16)); }
 
+// The indirect light a pixel has gathered: the light, the distance along the view axis it belongs to, how many samples it holds
+// (0: borrowed from a neighbour), and how far away the things around it are (the harmonic mean, so close ones count most).
+struct Kept { float3 light; float dist, count, open; };
+// Light with nine bits per colour and one exponent. Rounded at random, or a slow average would get stuck between two steps.
+uint4 pack_kept(Kept k, float dither) {
+    float m = max(max(k.light.r, max(k.light.g, k.light.b)), 1e-4);
+    int e = clamp(int(floor(log2(m))) + 1, -15, 16);
+    uint3 q = min(uint3(k.light * exp2(9.0 - e) + dither), 511);
+    uint v = q.r | q.g << 9 | q.b << 18 | uint(e + 15) << 27;
+    return uint4(v & 0xffff, v >> 16, f32tof16(k.dist), uint(min(k.count, 63)) | uint(saturate((log2(max(k.open, 0.01)) + 6.7) / 16) * 1023) << 6);
+}
+Kept unpack_kept(uint4 p) {
+    uint v = p.x | p.y << 16;
+    Kept k;
+    k.light = float3(v & 511, v >> 9 & 511, v >> 18 & 511) * exp2(float(v >> 27) - 24);
+    k.dist = f16tof32(p.z); k.count = p.w & 63; k.open = exp2((p.w >> 6) / 1023.0 * 16 - 6.7);
+    return k;
+}
+
 // The indirect light that fell on a pixel in the last frame, averaged over time. False where that place wasn't seen.
 bool remembered(uint2 p, float dist, out float3 light) {
     light = 0;
     if (!F.rays.z) return false;
-    SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
+    SRV2(uint4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
     float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
     if (any(q < 0) || any(q >= float2(F.size.xy))) return false;
-    float4 v = t_BRT_T_LIGHT_OLD.Load(int3(uint2(q) / F.rays.z, 0));
-    if (v.w <= 0 || abs(v.w - dist) > 0.1 * dist + 0.3) return false;
-    light = v.rgb;
+    Kept k = unpack_kept(t_BRT_T_LIGHT_OLD.Load(int3(q, 0)));
+    if (k.dist <= 0 || abs(k.dist - dist) > 0.1 * dist + 0.3) return false;
+    light = k.light;
     return true;
 }
 

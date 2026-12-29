@@ -32,8 +32,8 @@ void main(uint2 t : SV_DispatchThreadID) {
     float4 c = g_BRT_D_COLOR.Load(int3(t, 0));
     int2 p = int2(t) - int2(F.bases.xy);
     if (any(p < 0) || any(p >= int2(F.size.xy))) { u_BRT_T_OUTPUT[t] = c; return; }
-    SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NOISY); SRV2(float4, BRT_T_REMOVED);
-    float4 lin = t_BRT_T_HDR.Load(int3(p, 0));
+    SRV2(float4, BRT_T_NOISY); SRV2(float4, BRT_T_REMOVED);
+    float4 lin = float4(to_linear(c.rgb), is_sky(p) ? 1 : 0);
     float3 light = t_BRT_T_NOISY.Load(int3(p, 0)).rgb;
     if (flag(BRT_F_DENOISED)) {
         // Ray Reconstruction gives back a picture without jitter. The game's pixels still have theirs, and the upscaler
@@ -46,7 +46,7 @@ void main(uint2 t : SV_DispatchThreadID) {
     uint view = F.counts.w;
     if (view) {
         SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(float4, BRT_T_SPECULAR); SRV2(float2, BRT_T_MV);
-        SRV2(float4, BRT_T_GI); SRV2(float4, BRT_T_REFLECT); SRV2(float2, BRT_T_SHADOW); SRV2(float, BRT_T_HITDIST); SRV2(uint, BRT_T_MASK);
+        SRV2(float4, BRT_T_REFLECT); SRV2(float2, BRT_T_SHADOW); SRV2(float, BRT_T_HITDIST); SRV2(uint, BRT_T_MASK);
         int3 q = int3(p, 0);
         if (view == 1) o = t_BRT_T_DIFFUSE.Load(q).rgb;
         if (view == 2) o = t_BRT_T_SPECULAR.Load(q).rgb;
@@ -54,7 +54,7 @@ void main(uint2 t : SV_DispatchThreadID) {
         if (view == 4) o = t_BRT_T_NORMAL.Load(q).w;
         if (view == 5) o = float3(t_BRT_T_MV.Load(q) * 0.02 + 0.5, 0.5);
         if (view == 6) o = 1 - exp(-t_BRT_T_LINEAR.Load(q) * 0.02);
-        if (view == 7) o = t_BRT_T_GI.Load(int3(p / F.trace.y, 0)).rgb;
+        if (view == 7) o = t_BRT_T_NOISY.Load(q).rgb;   // the combine pass left the indirect light there
         if (view == 8) o = t_BRT_T_REFLECT.Load(int3(p / F.trace.x, 0)).rgb;
         if (view == 9) o = light;
         if (view == 10) o = t_BRT_T_SHADOW.Load(q).x;

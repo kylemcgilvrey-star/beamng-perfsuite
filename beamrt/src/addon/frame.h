@@ -113,6 +113,7 @@ private:
     bool fg_was_ = false;
     int fps_n_ = 0;
     int started_ = 0;
+    uint64_t said_memory_ = 0;   // the last amount written to the log
     std::vector<float> wrong_depth_;
 };
 
