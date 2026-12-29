@@ -825,10 +825,10 @@ int main(int argc, char** argv) {
                 for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
                     const int c = kind_of(plain.at(u, v)[3]);
                     if (c < 0) continue;
-                    const double r = ratio(u, v);
+                    const double here = ratio(u, v);
                     double near_ = 0; int found = 0;
                     for (const auto& d : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) if (kind_of(plain.at(u + d.first, v + d.second)[3]) == c) { near_ += ratio(u + d.first, v + d.second); ++found; }
-                    if (found >= 2) { off[c] += std::fabs(r - near_ / found); all[c] += 1; light[c] += r; }
+                    if (found >= 2) { off[c] += std::fabs(here - near_ / found); all[c] += 1; light[c] += here; }
                 }
                 if (k == 35) {
                     const std::string name = out + (drive ? "/P_forest_drive_" : "/P_forest_still_");
