@@ -11,7 +11,7 @@ function impulse(ctx, id) {
 }
 
 export class Sound {
-  constructor(workletUrl) { this.url = workletUrl; this.places = { exhaustL: [0, 0.3, 3], exhaustR: [0, 0.3, 3], intake: [0, 1.2, 0], mech: [0, 0.9, 0], boost: [0.4, 0.8, 0], pipe: [0, 0.25, -1] }; this.room = 'dyno'; this.mic = 'camera'; this.volume = 0.8; this.echo = 1; this.ears = null; }
+  constructor(workletUrl) { this.url = workletUrl; this.places = { exhaustL: [0, 0.3, 3], exhaustR: [0, 0.3, 3], intake: [0, 1.2, 0], mech: [0, 0.9, 0], boost: [0.4, 0.8, 0], pipe: [0, 0.25, -1] }; this.room = 'dyno'; this.mic = 'camera'; this.volume = 0.8; this.echo = 1; this.shut = 0; this.ears = null; }
   async start(spec, on) {
     const ctx = this.ctx = new AudioContext({ sampleRate: 48000, latencyHint: 0.04 });
     await ctx.audioWorklet.addModule(this.url);
@@ -39,7 +39,7 @@ export class Sound {
     if (this.mic === 'tail') { p = [m[0] + 0.4, m[1] + 0.5, m[2] - 0.9]; f = [-0.3, -0.35, 1]; } else if (this.mic === 'bay') { p = [0, 1.9, 0.2]; f = [0, -0.6, -1]; } else if (this.mic === 'cabin') { p = [0.35, 1.2, -1.5]; f = [0, 0, 1]; } else if (this.mic === 'pass') { p = [15, 1.5, m[2]]; f = [-1, 0, 0]; }
     const set = (a, v) => (a.setTargetAtTime ? a.setTargetAtTime(v, this.ctx.currentTime, 0.03) : (a.value = v));
     // Far away one turns the recording level up.
-    const up = this.mic === 'pass' ? 4 : 1, now = hear(this.places, p); for (const q of this.pan) { const h = now[q.name]; set(q.near.gain, h.gain * up); set(q.shade.frequency, h.cut); set(q.send.gain, h.send * up); }
+    const up = this.mic === 'pass' ? 4 : 1, now = hear(this.places, p, this.shut); for (const q of this.pan) { const h = now[q.name]; set(q.near.gain, h.gain * up); set(q.shade.frequency, h.cut); set(q.send.gain, h.send * up); }
     if (L.positionX) { set(L.positionX, p[0]); set(L.positionY, p[1]); set(L.positionZ, p[2]); set(L.forwardX, f[0]); set(L.forwardY, f[1]); set(L.forwardZ, f[2]); }
   }
 }

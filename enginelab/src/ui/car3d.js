@@ -19,6 +19,11 @@ async function picture(bytes, r, color) {
 export async function buildCar(car, r) {
   const group = new THREE.Group(), pics = new Map(), get = async (p, color) => { if (!p || !car.pics[p]) return null; const k = p + color; if (!pics.has(k)) pics.set(k, await picture(car.pics[p], r, color).catch(() => null)); return pics.get(k); };
   const paint = new THREE.Color(); if (car.paint) paint.setRGB(...car.paint.slice(0, 3).map((v) => Math.min(1, Math.max(0, v))), THREE.SRGBColorSpace); else paint.set(0x5b6b7a); const all = [];
+  // What opens hangs on its hinge.
+  const hinge = new Map(); for (const h of car.hinges || []) { const outer = new THREE.Group(), inner = new THREE.Group(); outer.position.set(...h.at); inner.position.set(...h.at).negate(); outer.add(inner); group.add(outer); hinge.set(h.id, { ...h, outer, inner, now: 0, to: 0 }); }
+  const swing = (dt) => { let moved = false; for (const h of hinge.values()) { if (h.now === h.to) continue; const d = h.to - h.now, step = dt * 1.4; h.now = Math.abs(d) <= step ? h.to : h.now + Math.sign(d) * step; const e = h.now * h.now * (3 - 2 * h.now); h.outer.rotation[h.axis] = h.angle * Math.PI / 180 * e; moved = true; } return moved; };
+  // what: the name of one part, hood, trunk, doors or all.
+  const open = (what, on = true) => { const l = [...hinge.values()].filter((h) => what === 'all' || h.id === what || h.what === what || what === 'doors' && h.what === 'door'); for (const h of l) h.to = on ? 1 : 0; return l.length; };
   for (const m of car.meshes) {
     const l = car.looks[m.material.toLowerCase()], [color, metal, rough] = LOOK[m.kind] || LOOK.body, map = await get(l?.map, true), palette = await get(l?.palette, false), name = m.material.toLowerCase(), painted = !!l?.painted, clear = l?.clear && !map || l?.clear && /glass|window|windshield/.test(name) || !l && /glass|window/.test(name);
     const mat = new THREE.MeshPhysicalMaterial({ map: clear ? null : map, metalness: clear ? 0 : l?.metal ?? (painted ? 0.25 : metal), roughness: clear ? 0.05 : RUBBER.test(name) ? 0.92 : l?.rough ?? (painted ? 0.32 : rough), side: THREE.DoubleSide, ...(painted && !clear ? { clearcoat: 1, clearcoatRoughness: 0.06 } : {}), ...(l?.cut ? { alphaTest: 0.4 } : {}) });
@@ -27,9 +32,9 @@ export async function buildCar(car, r) {
     if (palette && painted && !clear) mat.onBeforeCompile = (s) => { s.uniforms.pMap = { value: palette }; s.uniforms.pCol = { value: paint }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D pMap; uniform vec3 pCol;').replace('#include <map_fragment>', `#include <map_fragment>\n${map ? 'vec3 pal = texture2D(pMap, vMapUv).rgb; float pk = clamp(pal.r + pal.g + pal.b, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * pCol, pk);' : 'diffuseColor.rgb = pCol;'}`); };
     if (palette && painted) mat.customProgramCacheKey = () => 'paint' + !!map;
     const geo = new THREE.BufferGeometry(), uv = new Float32Array(m.uv); for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - uv[i]; geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const o = new THREE.Mesh(geo, mat); o.castShadow = !clear; o.receiveShadow = true; o.userData = { kind: m.kind, clear, plain: { transparent: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite } }; group.add(o); all.push(o);
+    const o = new THREE.Mesh(geo, mat); o.castShadow = !clear; o.receiveShadow = true; o.userData = { kind: m.kind, clear, plain: { transparent: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite } }; (hinge.get(m.move)?.inner || group).add(o); all.push(o); o.userData.move = m.move;
   }
-  // open: no bonnet, whole, glass: one sees through the body, none: only what it stands on.
+  // open: no hood, whole, glass: one sees through the body, none: only what it stands on.
   const show = (how) => { for (const o of all) { const u = o.userData, ghost = how === 'glass' && u.kind !== 'wheel'; o.visible = u.kind === 'wheel' || how !== 'none' && !(how === 'open' && u.kind === 'lid') && !(ghost && u.clear); Object.assign(o.material, u.plain, ghost ? { transparent: true, opacity: u.kind === 'inside' ? 0.03 : 0.09, depthWrite: false } : {}); o.castShadow = !u.clear && !ghost; o.material.needsUpdate = true; } };
-  return { group, show, free() { for (const o of all) { o.geometry.dispose(); o.material.dispose(); } for (const t of pics.values()) t?.dispose(); } };
+  return { group, show, open, swing, hinges: hinge, free() { for (const o of all) { o.geometry.dispose(); o.material.dispose(); } for (const t of pics.values()) t?.dispose(); } };
 }

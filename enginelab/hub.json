@@ -2,5 +2,5 @@
   "id": "enginelab",
   "name": "Engine Lab",
   "about": "An engine simulator: build an engine in 3D, hear it run, put it on the dyno, and drive it in BeamNG with its own power and sound.",
-  "notes": "- Pick a car from your game: it stands around the engine, with the engine in its bay\n- The exhaust is fitted to that car, with seven places to come out, and its length and sound follow\n- Engines keep their full power in the game: no more cutting out under load\n- Stronger sound in the game, closer to the app\n- Press Update all on the BeamNG page to renew the engines you already installed"
+  "notes": "- Real gas now flows through every pipe: pressure, heat, speed and shock waves are worked out thousands of times a second, from the air filter to the tip\n- Pick a car and Engine Lab designs an exhaust for it: header, pipe lengths and diameters, and a silencer in the size and shape that fits under it\n- Open and close the hood, the trunk and the doors; a closed hood muffles the engine\n- Rooms sound like their real size and walls, with far less echo, and there is a slider for it\n- Pick a car from your game and the engine sits in its bay\n- Engines keep their full power in the game: no more cutting out under load\n- Press Update all on the BeamNG page to renew the engines you already installed"
 }

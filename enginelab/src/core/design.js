@@ -33,16 +33,20 @@ export function beside(car, toEngine, bank) {
   seen.sort((a, b) => a - b); return seen.length < 8 ? 0.45 : clamp(seen[Math.floor(seen.length * 0.04)] - bank.x, 0, 0.6);
 }
 
+// Many cars in the game have a plain sheet for a floor, and their own exhaust goes through it: on the real car that is a tunnel. So where the pipe runs
+// in the sheet there is a hand's width of room around it.
+const TUNNEL = 0.095, HALF = 0.16, sunk = (U, p) => U.at(p[0], p[2]) < p[1] + 0.03;
+
 // The best place for a silencer along a pipe. way: { length, at(s) → { p: [x, y, z], t } }. want: cubic metres. keep: how far the pipe next to it is, or null.
 export function place(car, way, { want, long, pipe, other, own = [] }) {
-  const U = underside(car), n = Math.max(4, Math.floor(way.length / 0.05)), rows = Array.from({ length: n + 1 }, (_, i) => { const { p, t } = way.at(i * way.length / n), h = Math.hypot(t[0], t[2]) || 1; return { s: i * way.length / n, p, side: [-t[2] / h, t[0] / h], steep: h < 0.6 }; }), low = car.ground + CLEAR; let best = null;
+  const U = underside(car), n = Math.max(4, Math.floor(way.length / 0.05)), rows = Array.from({ length: n + 1 }, (_, i) => { const { p, t } = way.at(i * way.length / n), h = Math.hypot(t[0], t[2]) || 1; return { s: i * way.length / n, p, side: [-t[2] / h, t[0] / h], steep: h < 0.6, tunnel: sunk(U, p) }; }), low = car.ground + CLEAR; let best = null;
   const tall = [0.09, 0.11, 0.13, 0.15, 0.17, 0.2].filter((h) => h >= pipe + 0.03);
   const wide = rows.map((r) => tall.map((h) => { // how far a box this tall reaches to each side here
     if (r.steep) return [0, 0]; const bottom = clamp(r.p[1] - h / 2, low, Math.max(low, r.p[1] - pipe / 2)), gap = other ? Math.min(...other.map((q) => Math.hypot(q[0] - r.p[0], q[2] - r.p[2]))) / 2 : 9;
-    return [1, -1].map((k) => { let d = 0; while (d < 0.42) { const x = r.p[0] + r.side[0] * k * (d + CELL / 2), z = r.p[2] + r.side[1] * k * (d + CELL / 2); if (U.at(x, z) < bottom + h - 0.005) break; d += CELL; } return Math.min(d, 0.4, gap - 0.015); });
+    return [1, -1].map((k) => { let d = 0; while (d < 0.42) { const x = r.p[0] + r.side[0] * k * (d + CELL / 2), z = r.p[2] + r.side[1] * k * (d + CELL / 2); if ((r.tunnel && d + CELL / 2 < HALF ? Math.max(U.at(x, z), r.p[1] + TUNNEL) : U.at(x, z)) < bottom + h - 0.005) break; d += CELL; } return Math.min(d, 0.4, gap - 0.015); });
   }));
-  for (const L of [1, 0.85, 0.7, 0.55].map((k) => k * long)) { const span = Math.max(1, Math.round(L / way.length * n)); if (span >= n - 2) continue;
-    for (let a = Math.ceil(0.22 * n); a + span <= n - 1; a++) for (let j = 0; j < tall.length; j++) {
+  for (const L of [1, 0.85, 0.7, 0.55, 0.42].map((k) => k * long)) { const span = Math.max(1, Math.round(L / way.length * n)); if (span >= n - 2) continue;
+    for (let a = Math.ceil((way.length < 1.3 ? 0.12 : 0.22) * n); a + span <= n - 1; a++) for (let j = 0; j < tall.length; j++) {
       let l = 9, r = 9; for (let q = a; q <= a + span; q++) { l = Math.min(l, wide[q][j][0]); r = Math.min(r, wide[q][j][1]); } const half = Math.min(l, r) >= pipe / 2 + 0.01 ? (l + r) / 2 : 0, h = tall[j]; if (!half) continue;
       const w = Math.min(2 * Math.min(l, r), h * 3, Math.max(h, want / (L * h * 0.86))), V = w * h * L * 0.86, mid = rows[a + (span >> 1)], near = own.some((b) => mid.p[2] > b.z0 - 0.15 && mid.p[2] < b.z1 + 0.15), flat = w / h;
       const score = Math.min(1, V / want) + (near ? 0.12 : 0) + 0.06 * L / long - 0.05 * Math.abs(flat - 1.5) + 0.05 * a / n; if (!best || score > best.score) best = { score, from: rows[a].s, long: L, wide: w, tall: h, volume: V, near };
@@ -51,7 +55,10 @@ export function place(car, way, { want, long, pipe, other, own = [] }) {
 }
 
 // The least height there is over the road along a pipe: what the pipe has to fit into.
-function height(car, way) { const U = underside(car); let least = 9; for (let s = 0.35; s < way.length - 0.3; s += 0.05) { const { p, t } = way.at(s); if (Math.abs(t[1]) > 0.5) continue; const y = U.at(p[0], p[2]); if (y > p[1]) least = Math.min(least, y - car.ground - 0.085); } return least; }
+function height(car, way) { const U = underside(car); let least = 9; for (let s = 0.35; s < way.length - 0.3; s += 0.05) { const { p, t } = way.at(s); if (Math.abs(t[1]) > 0.5) continue; const y = sunk(U, p) ? p[1] + TUNNEL * 0.6 : U.at(p[0], p[2]); least = Math.min(least, y - car.ground - 0.085); } return least; }
+
+// Whether both banks end in one pipe: where the car has room for only one, or a small engine doesn't need two.
+export const joins = (car, s, style) => s.block.layout !== 'I' && ['both', 'side', 'dump'].includes(s.exhaust.exit) === false && (car.route.lanes.length < 2 && (style !== 'race' || displacement(s) < 0.0035) || style === 'factory' && displacement(s) < 0.0032);
 
 // s: the engine. ways: where its pipes run in the car. banks: [{ side, x, y, front, back }] in the engine's directions, where its exhaust ports are.
 // Gives { values, why: [sentences] }.
@@ -64,7 +71,7 @@ export function design(car, s, style, { ways, banks, toEngine, joined }) {
   const bore = clamp(2.1 * Math.sqrt(V1 / ((ideal / 0.0254 + 3) * 25)) * 25.4 * (turbo ? 0.94 : 1) * Math.sqrt(boost ** 0.3), 24, 64), od = bore / 1000 + 0.004;
   const most = 0.34 + 1.5 * Math.max(0, side - od) + 0.75 * drop, log = side < od + 0.022 || style === 'factory' && (turbo || side < 0.12);
   if (log) Object.assign(out, { 'exhaust.header': 'log', 'exhaust.primaryLength': mm(clamp(0.09 + side * 0.4, 0.09, 0.16)), 'exhaust.primaryDia': Math.round(bore * 1.9) / 2, 'exhaust.unequal': 10, 'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 4.5, 'exhaust.collectorLength': 200 });
-  else { const len = clamp(turbo ? Math.min(0.42, ideal) : style === 'factory' ? ideal * 0.62 : ideal, 0.2, most), pairs = per === 4 && (style === 'sport' && red > 6900 || style === 'factory'); Object.assign(out, { 'exhaust.header': pairs ? 'pairs' : 'merge', 'exhaust.primaryLength': Math.round(mm(pairs ? len * 0.62 : len) / 5) * 5, 'exhaust.primaryDia': Math.round(bore * 2) / 2, 'exhaust.unequal': style === 'factory' ? 25 : style === 'sport' ? 8 : 3, 'exhaust.headerMetal': D.header, 'exhaust.headerWall': style === 'race' ? 1.2 : 1.6, 'exhaust.collectorLength': style === 'factory' ? 200 : Math.round(clamp(len * 0.45, 0.15, 0.4) * 100) * 10, ...(pairs ? { 'exhaust.secondaryLength': Math.round(mm(len * 0.38) / 5) * 5 } : {}) }); if (len < ideal * 0.8 && !turbo && style !== 'factory') why.push(`The header would like ${mm(ideal)} mm, but only ${mm(len)} mm fit beside the engine.`); }
+  else { const len = clamp(turbo ? Math.min(0.42, ideal) : style === 'factory' ? Math.min(0.42, ideal * 0.45) : ideal, 0.2, most), pairs = per === 4 && (style === 'sport' && red > 6900 || style === 'factory'); Object.assign(out, { 'exhaust.header': pairs ? 'pairs' : 'merge', 'exhaust.primaryLength': Math.round(mm(pairs ? len * 0.62 : len) / 5) * 5, 'exhaust.primaryDia': Math.round(bore * 2) / 2, 'exhaust.unequal': style === 'factory' ? 25 : style === 'sport' ? 8 : 3, 'exhaust.headerMetal': D.header, 'exhaust.headerWall': style === 'race' ? 1.2 : 1.6, 'exhaust.collectorLength': style === 'factory' ? 200 : Math.round(clamp(len * 0.45, 0.15, 0.4) * 100) * 10, ...(pairs ? { 'exhaust.secondaryLength': Math.round(mm(len * 0.38) / 5) * 5 } : {}) }); if (len < ideal * 0.8 && !turbo && style !== 'factory') why.push(`The header would like ${mm(ideal)} mm, but only ${mm(len)} mm fit beside the engine.`); }
   if (log) why.push(style === 'factory' && side >= 0.12 ? 'A cast manifold, as factories use with a turbo.' : side < od + 0.022 ? `There are only ${mm(side)} mm beside the engine, so it gets a tight cast manifold.` : 'A cast manifold.');
   out['exhaust.collectorDia'] = Math.round(clamp(out['exhaust.primaryDia'] * (per >= 4 ? 1.55 : per === 3 ? 1.42 : 1.25), 32, 120));
   // ---- the pipes: wide enough for the gas, as far as they fit under the floor
@@ -78,7 +85,7 @@ export function design(car, s, style, { ways, banks, toEngine, joined }) {
   if (banks.length === 2 && two) { const d = Math.abs(ways[0].length - (ways[1]?.length ?? ways[0].length)); out['exhaust.bankOffset'] = d > 0.06 ? Math.round(d * 100) * 10 : 0; if (d > 0.15) why.push(`One bank has ${mm(d)} mm further to go than the other.`); }
   // ---- silencer
   const main = ways.reduce((a, b) => (b.length > a.length ? b : a)), litres = clamp(displacement(s) * 1000 * D.share / n, 2, 30), other = n === 2 ? Array.from({ length: 40 }, (_, i) => { const w = ways.find((q) => q !== main); return w.at(w.length * i / 39).p; }) : null, spot = place(car, main, { want: litres / 1000, long: style === 'factory' ? 0.5 : style === 'sport' ? 0.45 : 0.35, pipe: pipe / 1000 * (two && joined ? 1.3 : 1), other, own: car.route.boxes || [] });
-  if (!spot) { out['exhaust.muffler'] = 'none'; why.push('There is no room for a silencer anywhere along the pipe.'); } else {
+  if (!spot) { out['exhaust.muffler'] = 'none'; why.push(main.length < 1 ? `There is only ${mm(main.length)} mm between the header and the tip in this car, too little for a silencer.` : 'There is no room for a silencer anywhere along the pipe.'); } else {
     const flat = spot.wide / spot.tall; Object.assign(out, { 'exhaust.muffler': style === 'factory' ? (flat > 1.7 ? 'turbo' : 'stock') : style === 'sport' && s.block.crank === 'cross' && N === 8 && red < 6800 ? 'chambered' : D.muffler, 'exhaust.mufflerLength': Math.round(spot.long * 100) * 10, 'exhaust.mufflerVolume': Math.round(clamp(spot.volume * 1000 / (two && joined ? 1.5 : 1), 1, 40) * 2) / 2, 'exhaust.mufflerFlat': Math.round(clamp(flat, 1, 4) * 20) / 20, 'exhaust.mufflerShape': flat < 1.12 ? 'round' : flat < 2 ? 'oval' : 'box', 'exhaust.tailLength': Math.round(clamp(main.length - spot.from - spot.long, 0.05, 3) * 100) * 10 });
     why.push(`${n === 2 ? 'Each silencer is' : 'The silencer is'} ${flat < 1.12 ? 'round' : flat < 2 ? 'oval' : 'flat'}, ${mm(spot.long)} mm long, ${mm(spot.wide)} wide and ${mm(spot.tall)} tall${spot.near ? ', and sits where the car has its own' : spot.volume < litres / 1000 * 0.75 ? ', the largest that fits under this floor' : ''}.`);
   }

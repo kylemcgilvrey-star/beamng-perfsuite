@@ -196,6 +196,24 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.7.0, December 29, 2026
+
+The owner's wish: simulate everything until it is the same as a real engine and exhaust, even if it costs performance. Exhausts worked out for the car one picks, a hood that opens, rooms with less echo.
+
+- **Gas in the pipes:** the wave model is gone. Every intake and exhaust pipe is a one-dimensional flow of real gas (Euler equations with area changes, friction, heat to the walls and its own temperature
+  everywhere), solved in WebAssembly. Valves, junctions, turbines, catalysts, silencers and open ends work on its pressure and heat, with the speed of sound as the limit. The spark flame is worked out from
+  turbulence and mixture; diesels keep a set burn curve. Against the textbook: no mass lost, shock strength within 1.5 kPa of 40.9, speed of the shock within 14 m/s of 398, pitch of a closed pipe within 1.5 Hz.
+- **Against real engines:** the Voodoo makes 524 hp at 7,500 without being fitted again (Ford: 526). The GM 3.1 V6 was fitted again to 140 hp and 185 lb-ft. Against the recordings in a GT350R sound mod (measured only,
+  nothing of them is in here) the exhaust is off by 6.4 dB per band on average, 1.6.0 by 7.7; at full throttle from 3,000 to 6,000 rpm by about 4.5, 1.6.0 by about 7.
+- **Cost:** a V8 takes six to eight times the computing of 1.6.0. The app measures the load and cuts the pipes more coarsely when the computer can't keep up; Settings has the detail to choose by hand.
+- **Exhaust for the car** (`core/design.js`): room beside the engine and under the floor is measured from the car's shapes. Header length and diameter follow from the cams and the rev limit, pipe diameters from the gas at
+  full power, and the silencer takes the best place, size and shape that fits. Many cars in the game have a plain sheet for a floor with the exhaust going through it: there a tunnel is assumed.
+- **Hood, trunk and doors** open on hinges found from the car's parts. A closed hood takes 8 dB and the high tones off the engine, which is an estimate.
+- **Rooms** (`core/rooms.js`): reverberation from volume, surfaces and textbook absorption, first echoes from mirror images. The echo in the hangar, the parking garage and the tunnel was louder than the engine itself; now
+  it is 4 to 29 dB below it three metres away.
+
+Tested automatically, with the game's Lua, and by looking at pictures of the GT350R, Cobra, Bolide and Hopper in the app. **Not heard, and not run in the real game.** How fast it runs on the owner's computer is not known yet.
+
 ## Engine Lab 1.6.0, December 29, 2026
 
 The owner's report: engines sound different and weaker in the game than in the app, and cars cut out while making power. And a wish: build the engine inside a car.

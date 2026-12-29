@@ -41,6 +41,8 @@ export class Fit {
     this.length = this.ways.reduce((a, w) => a + w.length, 0) / this.ways.length; const tips = this.car.route.tips; // one pipe that comes out on both sides
     this.twin = lanes.length === 1 && (this.exit === 'both' || (this.exit === 'car' && tips.length > 1)) ? (() => { const e = main.at(-1), t = this.exit === 'car' && tips.length > 1 ? V(...tips.reduce((a, b) => (Math.abs(b.p[0] - e.x) > Math.abs(a.p[0] - e.x) ? b : a)).p) : V(-e.x, e.y, e.z); return t.applyMatrix4(this.inv); })() : null; return this;
   }
+  // The pipes' ways for core/design.js, in plain numbers and in the car's directions.
+  get plain() { return this.ways?.map((w) => ({ length: w.length, at: (s) => { const f = w.at(s); return { p: f.p.toArray(), t: f.t.toArray() }; } })); }
   local(f) { const t = f.t.clone().applyQuaternion(this.q.clone().invert()), side = across(f.t).applyQuaternion(this.q.clone().invert()); return { p: f.p.clone().applyMatrix4(this.inv), t, x: side, y: V(0, 0, 0).crossVectors(side, t).normalize() }; }
   // x: beside the middle, as if all pipes ran straight back side by side. part: 0 at the header, 1 at the tip.
   at(x, part, gap) {

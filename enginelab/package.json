@@ -1,7 +1,7 @@
 {
   "name": "engine-lab",
   "productName": "Engine Lab",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Build, tune and hear engines in 3D, and take them to BeamNG.drive",
   "author": "Engine Lab",
   "private": true,

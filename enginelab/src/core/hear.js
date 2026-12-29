@@ -3,7 +3,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // places: { exhaustL, exhaustR, intake, mech, boost, pipe } as [x, y, z]. Gives per part: gain (1 at 1.6 m), cut (Hz above which it is muffled) and send:
 // how loud the part is one metre away from it, for the room to answer to. That doesn't depend on where one stands: up close one hears the engine, far off the room.
-export function hear(places, ear) {
+// shut: 1 with the hood of a car closed over the engine, 0 with it open or without a car.
+export function hear(places, ear, shut = 0) {
   const out = {};
   for (const [name, at] of Object.entries(places)) {
     const v = ear.map((x, i) => x - at[i]), far = Math.hypot(...v);
@@ -19,8 +20,9 @@ export function hear(places, ear) {
     } else {
       // Intake, valve gear and turbo are heard from the front and from above; behind it, the engine and the bulkhead are in the way.
       const back = clamp(-(ear[2] - at[2]) / 2.5, 0, 1); gain *= much * (1 - 0.55 * back); cut *= 0.2 ** back;
+      gain *= 1 - 0.6 * shut; cut *= 0.12 ** shut; // sheet metal and its lining: 8 dB, and most of the high tones
     }
-    out[name] = { gain, cut: Math.max(900, cut), send: much * 1.6 };
+    out[name] = { gain, cut: Math.max(900, cut), send: much * 1.6 * (loudPart || name === 'pipe' ? 1 : 1 - 0.6 * shut) };
   }
   return out;
 }

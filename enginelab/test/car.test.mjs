@@ -15,6 +15,7 @@ import { Fit } from '../src/ui/fit3d.js';
 import { Lab } from '../src/app/lab.js';
 import { clean, PARAMS } from '../src/core/spec.js';
 import * as THREE from 'three';
+import { design, joins, underside, STYLES } from '../src/core/design.js';
 
 const t = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-car-')), dir = path.join(t, 'game/content/vehicles'), bin = path.join(t, 'game/Bin64'), user = path.join(t, 'user'), pack = (o) => zipSync(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, strToU8(v)])));
 fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.join(user, 'mods'), { recursive: true }); const own = Object.fromEntries(Object.entries(SHAPES).filter(([k]) => !k.startsWith('vehicles/common/'))), common = Object.fromEntries(Object.entries(SHAPES).filter(([k]) => k.startsWith('vehicles/common/')));
@@ -49,4 +50,17 @@ test('what follows from the car goes back together with the change it came from'
 test('installed engines are listed, and those of an older version known', () => {
   const spec = JSON.stringify(clean({ name: 'Old one' })); fs.writeFileSync(path.join(user, 'mods/enginelab_old_one.zip'), pack({ 'enginelab/old_one.engine': spec, 'vehicles/tcar/enginelab/lab_old.jbeam': '{}', 'lua/vehicle/extensions/auto/engineLab_abc.lua': '' })); fs.writeFileSync(path.join(user, 'mods/enginelab_new.zip'), pack({ 'enginelab/new.engine': spec, 'vehicles/tcar/enginelab/x.jbeam': '{}', [`lua/vehicle/extensions/auto/${KEY}.lua`]: '' })); fs.writeFileSync(path.join(user, 'mods/enginelab_bad.zip'), 'no zip'); fs.writeFileSync(path.join(user, 'mods/other.zip'), 'x');
   assert.deepEqual(installed(user).map((m) => [m.file, m.old, m.cars]), [['enginelab_new.zip', false, ['tcar']], ['enginelab_old_one.zip', true, ['tcar']]]); assert.equal(installed(user)[1].spec.name, 'Old one'); assert.deepEqual(installed(path.join(t, 'nowhere')), []);
+});
+
+test('the hood opens on its hinge at the windscreen', () => {
+  const h = car.hinges; assert.deepEqual(h.map((x) => x.what), ['hood']); near(h[0].at[2], 0.6, 0.03); assert.equal(h[0].axis, 'x'); assert.ok(h[0].angle < -40); assert.ok(car.meshes.some((m) => m.move === h[0].id && m.kind === 'lid'));
+});
+
+test('an exhaust is worked out from the engine and from the room there is in the car', () => {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), ends = [{ p: V(0.3, -0.05, -0.4), d: V(0, -0.4, -1).normalize() }, { p: V(-0.3, -0.05, -0.4), d: V(0, -0.4, -1).normalize() }], banks = [1, -1].map((side) => ({ side, x: 0.22, y: 0.15, front: 0.2, back: -0.2, low: -0.3 }));
+  const make = (more, style, c = car) => { const s = clean({ car: { id: 'tcar' }, ...more }), one = joins(c, s, style), f = new Fit(c, s).seat(-0.35, -0.2, 0.4).lead(ends, 0.1, one), v = V(0, 0, 0); return design(c, s, style, { ways: f.plain, banks, joined: one, toEngine: (p) => v.set(...p).applyMatrix4(f.inv).toArray() }); };
+  for (const style of ['factory', 'sport', 'race']) { const r = make({}, style); for (const [p, v] of Object.entries(r.values)) { const d = PARAMS[p]; assert.ok(d, p); if (d.options) assert.ok(v in d.options, `${p} ${v}`); else assert.ok(v >= d.min && v <= d.max, `${style} ${p} ${v}`); } assert.ok(r.why.length); assert.ok(STYLES[style].label); }
+  const dia = (o, style = 'sport') => make(o, style).values['exhaust.pipeDia']; assert.ok(dia({}, 'race') >= dia({}, 'factory'), 'a race exhaust is no narrower'); assert.ok(dia({ block: { bore: 70, stroke: 60 } }) < dia({}), 'a small engine gets narrow pipes');
+  // The same car with a high floor has room for more.
+  const high = { ...car, underside: { at: () => 0.6 } }, low = { ...car, underside: { at: () => car.ground + 0.35 } }, size = (c) => make({}, 'factory', c).values['exhaust.mufflerVolume'] || 0; assert.ok(size(high) > size(low), `${size(high)} ${size(low)}`); assert.ok(underside(car).at(0, 0) > 0.2);
 });

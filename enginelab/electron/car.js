@@ -99,7 +99,9 @@ export function loadCar(bin64, user, id, { slots = [], keep = new Map(), step = 
     for (const p of car.list) {
       const line = []; for (let q = p; q; q = q.under) line.push(q); const own = lower(p.slot + ' ' + p.name), inEngine = car.engine && line.includes(car.engine), up = (re) => line.slice(0, -1).some((q) => re.test(lower(q.slot)));
       let kind = 'body'; if (up(WORDS.gearbox) && !/mount/.test(own)) kind = 'gearbox'; else if (WORDS.exhaust.test(own) && !/headerpanel|header_panel|heater/.test(own) || (inEngine && up(/exhaust|header/))) kind = 'exhaust'; else if (inEngine) kind = WORDS.cool.test(own) ? 'body' : 'engine'; else if (WORDS.lid.test(own)) kind = 'lid'; else if (WORDS.tail.test(own)) kind = 'tail'; else if (up(/wheel|tire/) || WORDS.wheel.test(own) && !/steer/.test(own)) kind = 'wheel'; else if (WORDS.inside.test(own)) kind = 'inside';
-      for (const r of Array.isArray(p.body.flexbodies) ? table(p.body.flexbodies) : []) { if (typeof r.mesh !== 'string' || !r.mesh || r.mesh === 'SPOTLIGHT') continue; let k = kind; const m = lower(r.mesh); if (k === 'engine' && WORDS.exhaust.test(m) && !/intake/.test(m)) k = 'exhaust'; else if (k === 'body' && /(^|_)(int|interior|seat|dash)(_|$)/.test(m)) k = 'inside'; if (!want.has(r.mesh)) want.set(r.mesh, parts.from(p.name)); rows.push({ mesh: r.mesh, kind: k, m: matrixOf(r, p.moves, car.vars) }); }
+      const moves = car.engine && inEngine ? null : line.slice(0, -1).findLast((q) => { const w = lower(q.slot + ' ' + q.name); return !WORDS.wheel.test(w) && (WORDS.lid.test(w) || /trunk|tailgate|decklid|deck_lid|bootlid|rearhatch|hatchback|liftgate/.test(w) || /door/.test(w) && !/doorhandle|fuel|filler|gas_?door|frunk/.test(w)); }), swing = moves && lower(moves.slot);
+      if (swing && WORDS.lid.test(swing + lower(moves.name)) && kind === 'body') kind = 'lid';
+      for (const r of Array.isArray(p.body.flexbodies) ? table(p.body.flexbodies) : []) { if (typeof r.mesh !== 'string' || !r.mesh || r.mesh === 'SPOTLIGHT') continue; let k = kind; const m = lower(r.mesh); if (k === 'engine' && WORDS.exhaust.test(m) && !/intake/.test(m)) k = 'exhaust'; else if (k === 'body' && /(^|_)(int|interior|seat|dash)(_|$)/.test(m)) k = 'inside'; if (!want.has(r.mesh)) want.set(r.mesh, parts.from(p.name)); rows.push({ mesh: r.mesh, kind: k, swing, m: matrixOf(r, p.moves, car.vars) }); }
     }
     step('Reading its shapes'); const shapes = new Shapes(files, keep, step), found = shapes.find(want), bins = new Map(), list_ = [], near = { engine: [], gearbox: [], exhaust: [], lid: [], tail: [], body: [] };
     for (const r of rows) for (const part of found.get(r.mesh)?.mesh(r.mesh) || []) {
@@ -111,13 +113,26 @@ export function loadCar(bin64, user, id, { slots = [], keep = new Map(), step = 
     const about = box([...near.body, ...near.lid, ...near.tail]); if (!about) throw new Error('The shapes of this car can\'t be read.'); const bay = seat(near, about), over = new Map(), at = bay.box || { min: bay.at.map((v) => v - 0.3), max: bay.at.map((v) => v + 0.3) };
     for (const [r, t] of list_) if (r.kind === 'lid' || r.kind === 'tail') { const q = over.get(r) || [1e9, -1e9, 0, 0]; for (let i = 0; i < t.pos.length; i += 3) { q[0] = Math.min(q[0], t.pos[i + 2]); q[1] = Math.max(q[1], t.pos[i + 2]); q[2] += t.pos[i + 1]; q[3]++; } over.set(r, q); }
     for (const [r, q] of over) r.kind = Math.min(q[1], at.max[2]) - Math.max(q[0], at.min[2]) > 0.15 && q[2] / q[3] > bay.at[1] ? 'lid' : 'body';
-    for (const [r, t] of list_) { const key = r.kind + '|' + t.material; if (!bins.has(key)) bins.set(key, { kind: r.kind, material: t.material, list: [] }); bins.get(key).list.push(t); }
+    const hinges = swings(list_, about, bay); for (const [r, t] of list_) { const move = hinges.some((h) => h.id === r.swing) ? r.swing : '', key = r.kind + '|' + move + '|' + t.material; if (!bins.has(key)) bins.set(key, { kind: r.kind, move, material: t.material, list: [] }); bins.get(key).list.push(t); }
     step('Reading its colours'); const { looks: l, pics } = looks(files, [...new Set([...bins.values()].map((b) => b.material))]);
     const join = (list, key, w) => { const o = new Float32Array(list.reduce((n, t) => n + t.pos.length / 3 * w, 0)); let at = 0; for (const t of list) { if (t[key]) o.set(t[key], at); at += t.pos.length / 3 * w; } return o; };
-    const meshes = [...bins.values()].map((b) => ({ kind: b.kind, material: b.material, pos: join(b.list, 'pos', 3), nor: join(b.list, 'nor', 3), uv: join(b.list, 'uv', 2) })), all = box(meshes.filter((m) => m.kind !== 'wheel').map((m) => m.pos)), wheels = box(meshes.filter((m) => m.kind === 'wheel').map((m) => m.pos));
+    const meshes = [...bins.values()].map((b) => ({ kind: b.kind, move: b.move, material: b.material, pos: join(b.list, 'pos', 3), nor: join(b.list, 'nor', 3), uv: join(b.list, 'uv', 2) })), all = box(meshes.filter((m) => m.kind !== 'wheel').map((m) => m.pos)), wheels = box(meshes.filter((m) => m.kind === 'wheel').map((m) => m.pos));
     const ground = wheels && wheels.min[1] < all.min[1] - 0.02 ? Math.max(wheels.min[1], all.min[1] - 0.6) : all.min[1] - 0.15; // wheels without their tyres don't reach the floor
-    return { id, look: car.look, meshes, looks: l, pics, box: all, ground, bay, route: route(near.exhaust, all, bay, ground), missing: shapes.missing, paint: car.paints?.[0]?.baseColor || null };
+    return { id, look: car.look, hinges, meshes, looks: l, pics, box: all, ground, bay, route: route(near.exhaust, all, bay, ground), missing: shapes.missing, paint: car.paints?.[0]?.baseColor || null };
   } finally { files.close(); }
+}
+// What opens on this car, and what it turns on. at: a point on the hinge. axis: x across the car, y upright. angle: degrees when it is open.
+export function swings(list, all, bay) {
+  const by = new Map(), out = [], mid = (all.min[2] + all.max[2]) / 2, wide = all.max[0] - all.min[0]; for (const [r, t] of list) if (r.swing) { if (!by.has(r.swing)) by.set(r.swing, []); by.get(r.swing).push([r, t.pos]); }
+  for (const [id, l] of by) {
+    const b = box(l.map((x) => x[1])), c = b.min.map((v, k) => (v + b.max[k]) / 2), long = b.max[2] - b.min[2]; if (long < 0.25) continue;
+    if (/door/.test(id) && !WORDS.lid.test(id)) { if (b.max[0] - b.min[0] > wide * 0.6 || long > 2) continue; const s = c[0] > 0 ? 1 : -1; out.push({ id, what: 'door', name: `${s > 0 ? 'Left' : 'Right'} door`, at: [s > 0 ? b.max[0] - 0.04 : b.min[0] + 0.04, c[1], b.max[2] - 0.03], axis: 'y', angle: -62 * s }); continue; }
+    if (b.max[0] - b.min[0] < 0.5) continue; const back = c[2] < mid, z = back ? b.max[2] : b.min[2], engine = l.some(([r]) => r.kind === 'lid'), near = []; for (const [, p] of l) for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 2] - z) < 0.12) near.push(p[i + 1]); near.sort((x, y) => x - y);
+    out.push({ id, what: engine ? 'hood' : 'trunk', name: engine ? (back ? 'Engine cover' : 'Hood') : back ? 'Trunk' : 'Front lid', at: [0, near[Math.floor(near.length * 0.8)] ?? b.max[1], z], axis: 'x', angle: (back ? 1 : -1) * (engine ? 58 : 68) });
+  }
+  // Two of a kind on one side: the one further back is the rear one.
+  for (const h of out) { const same = out.filter((q) => q.name.replace(' rear', '') === h.name && q !== h); if (h.what === 'door' && same.some((q) => q.at[2] > h.at[2] + 0.2)) h.name = h.name.replace(' door', ' rear door'); else if (same.length && h.what !== 'door') h.name += ' ' + (out.filter((q) => q.what === h.what).indexOf(h) + 1); }
+  return out;
 }
 export function box(list) { const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (const p of list) for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { if (p[i + k] < min[k]) min[k] = p[i + k]; if (p[i + k] > max[k]) max[k] = p[i + k]; } return min[0] > max[0] ? null : { min, max }; }
 // Some cars have the gearbox and the shaft in one shape with the engine. The engine is where it is tall.
