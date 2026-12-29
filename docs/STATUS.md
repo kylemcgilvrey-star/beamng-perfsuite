@@ -148,6 +148,8 @@ After the owner drove 1.7.0's Voodoo in the game: "very compressed", and the sou
 - Above 1.3 kHz the exhaust gets up to 9 dB more at low speeds, where recordings of cars have it and the simulation does not. Full throttle never gets quieter as the revs rise and is always
   louder than rolling. These are corrections of the loops for the game, not physics.
 - **Simulator:** an engine with a small open intake (V-twin) sang at 640 Hz by itself. The filter now swallows 4% of the sound in the duct.
+- **Window that stands still:** where an engine is too much for the computer even at the lowest detail, the sound took all the time there is and the window froze (2 of 5 starts on two slow
+  cores; none of 8 since). It now gets nine tenths at most and leaves out blocks instead, and lowers the detail sooner.
 
 **Not known:** by which law the game fades between two loops, and whether it starts them at the same moment. If it fades with equal power, there is still a swell of 2 to 3 dB half way between two
 loops. A recording from the game would tell. Not heard, and not driven in the game.
