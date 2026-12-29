@@ -1,0 +1,98 @@
+{
+ "fileversion": 2,
+ "actions": {
+  "c427_door_L": {
+   "order": 1,
+   "title": "Open or close left door",
+   "desc": "Unlatch or close the left door",
+   "onDown": "controller.getControllerSafe('c427_door_L_coupler').toggleGroup()"
+  },
+  "c427_door_R": {
+   "order": 2,
+   "title": "Open or close right door",
+   "desc": "Unlatch or close the right door",
+   "onDown": "controller.getControllerSafe('c427_door_R_coupler').toggleGroup()"
+  },
+  "c427_hood": {
+   "order": 3,
+   "title": "Open or close hood",
+   "desc": "Unlatch or close the hood",
+   "onDown": "controller.getControllerSafe('c427_hood_coupler').toggleGroup()"
+  },
+  "c427_trunk": {
+   "order": 4,
+   "title": "Open or close trunk",
+   "desc": "Unlatch or close the trunk",
+   "onDown": "controller.getControllerSafe('c427_trunk_coupler').toggleGroup()"
+  },
+  "c427_lights": {
+   "order": 5,
+   "title": "Headlight switch",
+   "desc": "Cycle off, low beam, high beam",
+   "onDown": "electrics.toggle_lights() controller.getControllerSafe('cobra427').click(true)"
+  },
+  "c427_highbeam": {
+   "order": 6,
+   "title": "High beam",
+   "desc": "Toggle high beam",
+   "onDown": "electrics.toggle_highbeams() controller.getControllerSafe('cobra427').click(true)"
+  },
+  "c427_hazard": {
+   "order": 7,
+   "title": "Hazard switch",
+   "desc": "Toggle hazard lights",
+   "onDown": "electrics.toggle_warn_signal() controller.getControllerSafe('cobra427').click(true)"
+  },
+  "c427_fan": {
+   "order": 8,
+   "title": "Fan switch",
+   "desc": "Toggle the cooling fan switch",
+   "onDown": "controller.getControllerSafe('cobra427').toggleFan()"
+  },
+  "c427_wiper": {
+   "order": 9,
+   "title": "Wiper switch",
+   "desc": "Toggle the wipers",
+   "onDown": "controller.getControllerSafe('cobra427').toggleWiper()"
+  },
+  "c427_ignition": {
+   "order": 10,
+   "title": "Ignition key",
+   "desc": "Turn the key",
+   "onDown": "controller.getControllerSafe('cobra427').key() electrics.toggleIgnitionLevelOnDown()",
+   "onUp": "electrics.toggleIgnitionLevelOnUp()"
+  },
+  "c427_starter": {
+   "order": 11,
+   "title": "Starter button",
+   "desc": "Hold to crank the engine",
+   "onDown": "controller.getControllerSafe('cobra427').starter(true)",
+   "onUp": "controller.getControllerSafe('cobra427').starter(false)"
+  },
+  "c427_horn": {
+   "order": 12,
+   "title": "Horn",
+   "desc": "Sound the horn",
+   "onDown": "electrics.horn(true)",
+   "onUp": "electrics.horn(false)"
+  },
+  "c427_handbrake": {
+   "order": 13,
+   "title": "Handbrake",
+   "desc": "Pull or release the handbrake",
+   "onDown": "input.toggleEvent('parkingbrake')"
+  },
+  "c427_signalL": {
+   "order": 14,
+   "title": "Turn signal left",
+   "desc": "Indicate left",
+   "onDown": "electrics.toggle_left_signal()"
+  },
+  "c427_signalR": {
+   "order": 15,
+   "title": "Turn signal right",
+   "desc": "Indicate right",
+   "onDown": "electrics.toggle_right_signal()"
+  }
+ }
+}

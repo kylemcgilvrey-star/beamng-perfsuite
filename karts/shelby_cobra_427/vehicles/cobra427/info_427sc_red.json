@@ -1,0 +1,21 @@
+{
+ "Configuration": "427 S/C, Rangoon Red",
+ "Description": "Side-oiler S/C, 485 hp",
+ "Config Type": "Factory",
+ "Value": 1500000,
+ "Population": 5,
+ "Drivetrain": "RWD",
+ "Transmission": "Manual",
+ "Fuel Type": "Gasoline",
+ "Propulsion": "ICE",
+ "Induction Type": "NA",
+ "defaultPaintName1": "Rangoon Red",
+ "defaultPaintName2": "Wimbledon White",
+ "defaultPaintName3": "Raven Black",
+ "Power": 492,
+ "Torque": 649,
+ "Weight": 1155,
+ "Top Speed": 79.3,
+ "0-60 mph": 4.13,
+ "0-100 mph": 7.88
+}

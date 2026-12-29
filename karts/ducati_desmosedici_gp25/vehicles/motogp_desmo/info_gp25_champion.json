@@ -1,0 +1,18 @@
+{
+ "Configuration": "GP25 Champion #1",
+ "Description": "Champion's number plate",
+ "Config Type": "Factory",
+ "Value": 9500000,
+ "Population": 2,
+ "Drivetrain": "RWD",
+ "Transmission": "Sequential",
+ "Fuel Type": "Gasoline",
+ "Propulsion": "ICE",
+ "Induction Type": "NA",
+ "Power": 293,
+ "Torque": 127,
+ "Weight": 157,
+ "defaultPaintName1": "Ducati Red",
+ "defaultPaintName2": "Fluo Red",
+ "defaultPaintName3": "Matte Black"
+}

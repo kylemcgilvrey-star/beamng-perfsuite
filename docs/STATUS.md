@@ -48,6 +48,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Cars on From the maker, tested automatically only
+
+- `tools/publish_kart.py` takes mods whose zip is not named after the folder in `vehicles/`. Hubs that are already installed show and update them; no new version of the hub is needed.
+- Tried outside the repository with the owner's Cobra 427, Desmosedici GP25 and GT350R: the packed zips hold the same files as the originals, plus the version. The owner released the Cobra and the Desmosedici, both 1.0. The GT350R isn't in the repository: whether its model may be passed on is open.
+- Not seen in the hub or the game yet.
+
 ## Engine Lab in place of sounds and engine starts, new in 1.16.0, tested automatically only
 
 - The owner asked for it. Gone: the hub's Sounds page, `mods/hub_engine_sound.zip` with `pfsSound.lua`, *Sound* and *Engine start* in F3, `pfsCold.lua`. They are in the history up to 1.15.0.

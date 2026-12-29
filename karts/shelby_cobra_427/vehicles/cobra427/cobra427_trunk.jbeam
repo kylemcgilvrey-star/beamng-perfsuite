@@ -1,0 +1,27 @@
+{
+"c427_trunkbay_sc":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "S/C Trunk, Bare Aluminum with Twin Fuel Pumps", "value": 150},
+    "slotType":"c427_trunkbay",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_trunkbay_sc", ["c427_body"]]
+    ]
+},
+"c427_trunkbay_st":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Street Trunk, Black with Spare Wheel", "value": 150},
+    "slotType":"c427_trunkbay",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_trunkbay_st", ["c427_body"]]
+    ]
+},
+"c427_licenseplate_R":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Rear License Plate", "value": 40},
+    "slotType":"c427_licenseplate_R",
+    "licenseplateFormat":"30-15",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["licenseplate", ["c427_trunk"], [], {"pos": {"x": 0, "y": 2.0352854139886936, "z": 0.575}, "rot": {"x": 0, "y": 0, "z": 180}, "scale": {"x": 1, "y": 1, "z": 1}}]
+    ]
+}
+}
