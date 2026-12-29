@@ -51,7 +51,7 @@ try {
   const t2 = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-live-')), app = await start({ ENGINE_LAB_DATA: path.join(t2, 'data'), ENGINE_LAB_DOCS: path.join(t2, 'docs'), ENGINE_LAB_STILL: '' }), errors = [];
   try {
     const w = await app.firstWindow(); w.on('pageerror', (e) => errors.push(e.stack)); w.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
-    await w.waitForFunction(() => window.engineLab?.lab.dynoNow, null, { timeout: 60000 }); await w.selectOption('#room', 'dyno'); const quick = () => w.evaluate(() => { engineLab.scene.setQuality('low'); engineLab.scene.size(480, 300); }); await quick();
+    await w.waitForFunction(() => window.engineLab?.lab.dynoNow, null, { timeout: 180000 }); if (process.platform === 'linux') assert.equal(await w.evaluate(() => engineLab.scene.quality), 'low'); await w.selectOption('#room', 'dyno'); const quick = () => w.evaluate(() => { engineLab.scene.setQuality('low'); engineLab.scene.size(480, 300); }); await quick();
     const pictures = () => w.evaluate(() => engineLab.scene.time), moves = async (what) => { const a = await pictures(); await w.waitForFunction((a) => engineLab.scene.time > a + 0.05, a, { timeout: 30000 }).catch(() => assert.fail('The picture stands still ' + what + '\n' + errors.join('\n'))); };
     await moves('before the start'); await w.locator('#hello button').click(); await w.waitForFunction(() => engineLab.lab.live?.rpm > 500, null, { timeout: 90000 }); await moves('with the engine running');
     await w.waitForFunction(() => document.querySelector('#read').textContent.match(/Exhaust[1-9]/), null, { timeout: 30000 }); step('the gauges move');

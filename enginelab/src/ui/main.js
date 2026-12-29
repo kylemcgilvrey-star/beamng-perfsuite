@@ -304,7 +304,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (e.key === ' ' && !$('stay').checked) pedal(0); if (e.key.toLowerCase() === 'l') control({ launch: false }); });
 addEventListener('blur', () => { if (!$('stay').checked) pedal(0); }); addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (!f.length) return; if (/\.(engine|json)$/i.test(f[0].name)) guard(async () => { lab.load(JSON.parse(await f[0].text())); }); else guard(() => bringIn(f)); });
 
-const q = memo.get('quality'); if (q) scene.setQuality(q); if (memo.get('paint')) scene.setPaint(memo.get('paint'));
+// Without a graphics card the processor draws the picture, and the engine needs that processor: begin with the plain picture there.
+const q = memo.get('quality') || (scene.drawnByProcessor() ? 'low' : null); if (q) scene.setQuality(q); if (memo.get('paint')) scene.setPaint(memo.get('paint'));
 redraw(); page.bring(); lab.library = desk ? await guard(() => desk.library()) || [] : memo.get('library', []);
 document.body.append(h('div', { id: 'hello' }, h('button', { cls: 'btn main', onclick: () => ignition(true) }, 'Start the engine')));
 tune(); side(); extra('free'); marks(); board(); size(); scene.look('front'); if (scene.fly) scene.fly.t = 0.999; guard(() => lab.dyno()); push();
