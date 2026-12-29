@@ -7,7 +7,7 @@
 - No sparkling dots along the foot of walls: the direction of a surface was wrong in the last row of pixels before a corner.
 - The road behind a moving car isn't left dark: around moving cars, light of earlier frames isn't used (part 18).
 - Fewer rays: one pixel in four has its turn in a frame, in an order without a pattern. In the software renderer the whole frame of ray tracing took 16% less time outside and 34% less in the cabin, the light and reflection rays alone 40 to 50% less. That says nothing exact about an RTX card.
-- Less video memory, without Ray Reconstruction's own: 747 to 421 MB at 2560x1440, 389 to 262 MB at 1707x960 (DLSS Quality on a 1440p screen). No copy of the game's colour, packed materials and light, and textures that are used twice in a frame. Above 1080 lines the screen mesh keeps the detail it has at 1080. Measured in the software renderer; an RTX card needs other sizes for its ray tracing structures. The log now says how much is used and for what.
+- Less video memory, without Ray Reconstruction's own: 747 to 460 MB at 2560x1440, 389 to 301 MB at 1707x960 (DLSS Quality on a 1440p screen). No copy of the game's colour, packed materials and light, and textures that are used twice in a frame. Above 1080 lines the screen mesh keeps the detail it has at 1080. Measured in the software renderer; an RTX card needs other sizes for its ray tracing structures. The log now says how much is used and for what.
 - Settings from older versions get the new sampling; all other choices stay.
 - Tested automatically only.
 

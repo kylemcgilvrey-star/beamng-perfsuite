@@ -1,7 +1,6 @@
 #include "d3d_calls.h"
 #include "renderer.h"
 #include "shaders_generated.h"
-#include <cstdlib>
 #include <cstring>
 
 namespace brt {
@@ -277,7 +276,7 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
             ok = structure(blas_mesh_, bottom(&g), scratch_mesh_, L"BeamRT screen mesh BLAS");
         }
         retire(scratch_);
-        scratch_ = ok ? buffer((std::max(scratch_mesh_, scratch_world_) + scratch_veh_) * (std::getenv("BRT_AS") ? 12 : 1), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, L"BeamRT build scratch") : nullptr;
+        scratch_ = ok ? buffer(scratch_mesh_ + scratch_world_ + scratch_veh_ * (BRT_VEHICLES + 1), D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, L"BeamRT build scratch") : nullptr;
         ok = ok && scratch_;
     }
     if (!ok) { free_targets(); error = "Not enough video memory for the ray tracing buffers"; return false; }
@@ -410,23 +409,13 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
 bool Renderer::vehicle_due(uint32_t i, uint32_t fresh) const { return constants_.veh_half[i].w > 0 && (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0); }
 
 void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
-    static const int trial = std::getenv("BRT_AS") ? std::atoi(std::getenv("BRT_AS")) : 0; uint64_t next = 0;
-    // Two places for scratch memory: one for a large build, one for a small one. A build that finds its place taken waits for the one before.
-    bool taken[2] = {};
-    const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, int place) {
-        if (trial == 3 || taken[place]) {
-            D3D12_RESOURCE_BARRIER b{};
-            b.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-            b.UAV.pResource = trial == 1 || trial == 3 ? nullptr : scratch_;
-            l->ResourceBarrier(1, &b);
-            taken[0] = taken[1] = false;
-        }
-        taken[place] = true;
+    // Every structure has scratch memory of its own. Sharing it, with barriers in between, is allowed and would save a little, but
+    // Microsoft's WARP lost the device over it (self-test parts 13 and 17), and nothing says that no driver would.
+    const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
         d.DestAccelerationStructureData = dest->GetGPUVirtualAddress();
         d.Inputs = in;
-        d.ScratchAccelerationStructureData = scratch_->GetGPUVirtualAddress() + (trial == 2 ? next : place ? std::max(scratch_mesh_, scratch_world_) : 0);
-        next += place ? scratch_veh_ : std::max(scratch_mesh_, scratch_world_);
+        d.ScratchAccelerationStructureData = scratch_->GetGPUVirtualAddress() + scratch;
         l->BuildRaytracingAccelerationStructure(&d, 0, nullptr);
     };
     to(tex_[BRT_B_VERTEX], kSrv); to(tex_[BRT_B_INDEX], kSrv); to(tex_[BRT_B_AABB], kSrv);
@@ -452,7 +441,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
         if (c.veh_half[i].w == 0) continue;   // no structure: never hit
         if (vehicle_due(i, fresh)) {
             const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
-            as(blas_veh_[i], bottom(&g), 1);
+            as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
             veh_built_[i] = true;
         }
         d.AccelerationStructure = blas_veh_[i]->GetGPUVirtualAddress();
@@ -461,15 +450,14 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
         const float m[3][4] = {{x.x, y.x, z.x, p.x}, {x.y, y.y, z.y, p.y}, {x.z, y.z, z.z, p.z}};
         std::memcpy(d.Transform, m, sizeof(m));
     }
-    if (world) {   // after the cars: the first of them is built next to the mesh, and this one next to a later one
+    if (world) {
         const auto g = boxes(aabb, BRT_WORLD_SLOTS);
-        as(blas_world_, bottom(&g), 0);
+        as(blas_world_, bottom(&g), scratch_mesh_);
     }
     D3D12_RESOURCE_BARRIER b{};
     b.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;   // every bottom level before the top level
     l->ResourceBarrier(1, &b);
-    taken[0] = taken[1] = false;
-    as(tlas_, top(inst_->GetGPUVirtualAddress() + frame_ % kRing * kInstances * sizeof(*inst)), 1);
+    as(tlas_, top(inst_->GetGPUVirtualAddress() + frame_ % kRing * kInstances * sizeof(*inst)), scratch_mesh_ + scratch_world_ + scratch_veh_ * BRT_VEHICLES);
     l->ResourceBarrier(1, &b);
 }
 

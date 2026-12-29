@@ -760,19 +760,17 @@ int main(int argc, char** argv) {
         if (!n.init(dev, error)) return 2;
         const float3 noon = g.sun;
         g.sun = {0.3f, 0.25f, 0.92f};
-        Preset q = quality(); const std::string off_ = std::getenv("BRT_OFF") ? std::getenv("BRT_OFF") : ""; const auto has = [&](char x) { return off_.find(x) != std::string::npos; };
-        if (has('g')) q.gi = false; if (has('r')) q.reflections = false; if (has('s')) q.sun_shadows = false;
-        const float pace = has('m') ? 0.f : 0.35f;
+        const Preset q = quality();
+        const float pace = 0.35f;
         const auto place = [&](float at) {
             g.boxes = {{{0, at, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.05f, 0.04f, 1}, {0, pace, 0, 0}}, {{-3.2f, 24, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.4f, 0.42f, 0}, {}},
                        {{6, 16, 1.5f, 0}, {0.2f, 14, 1.5f, 0}, {0.6f, 0.55f, 0.5f, 0}, {}}, {{4.5f, 20, 2.8f, 0}, {1.4f, 12, 0.1f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}}};
-            if (has('c')) g.boxes[1].half_size.w = 0; if (has('1')) g.boxes[0].half_size.w = 0;
             g.look(0.06f, {-0.6f, at - 7.5f, 2.2f}, -0.16f);
         };
         double off = 0, all = 0, trail = 0, trail_worst = 0;
         int shots = 0;
         for (int k = 0; k < 56; ++k) {
-            std::printf("D3D12 frame %d\n", k); std::fflush(stdout); place(pace * float(k)); if (k == 0) g.prev = g.cam;
+            place(pace * float(k)); if (k == 0) g.prev = g.cam;
             g.draw();
             std::string e;
             if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
@@ -784,11 +782,11 @@ int main(int argc, char** argv) {
                 if (plain.at(u, v)[3] > 0.5f || std::max({std::fabs(l - c), std::fabs(rt - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
                 off += std::fabs(x.at(u, v)[1] - 0.25f * (x.at(u - 1, v)[1] + x.at(u + 1, v)[1] + x.at(u, v - 1)[1] + x.at(u, v + 1)[1])); all += x.at(u, v)[1];
             }
-            // The road half a metre to two metres behind the bumper, where the car was a moment ago, against the road beside it.
+            // The road one to two metres behind the bumper, where the car was a moment ago, against the road beside it.
             const float at = pace * float(k) - 2.2f;
             const auto ratio = [&](float side, float y) { return near_point(x, g.cam, {side, y, 0}, 0.012f).y / near_point(plain, g.cam, {side, y, 0}, 0.012f).y; };
             double here = 0;
-            for (const float back : {1.2f, 1.7f, 2.2f}) here += 1 - ratio(0, at - back) / ratio(-2.2f, at - back);
+            for (const float back : {0.9f, 1.3f, 1.7f}) here += 1 - ratio(0, at - back) / ratio(-2.2f, at - back);
             trail += here / 3; trail_worst = std::max(trail_worst, here / 3); ++shots;
             if (k == 55 || k == 54) { save(x, out + "/O_drive_frame.bmp"); save(plain, out + "/O_drive_game.bmp"); }
         }

@@ -275,7 +275,7 @@ static constexpr int kGame = -1;   // in place of a slot: the game's own picture
 }
 [[maybe_unused]] static f4 mean(const Image& i, float x0, float y0, float x1, float y1) {
     f4 s{}; float n = 0;
-    for (int y = int(y0 * float(i.h)); y < int(y1 * float(i.h)); ++y) for (int x = int(x0 * float(i.w)); x < int(x1 * float(i.w)); ++x) { const float* p = i.at(x, y); s.x += p[0]; s.y += p[1]; s.z += p[2]; s.w += p[3]; ++n; }
+    for (int y = std::max(int(y0 * float(i.h)), 0); y < std::min(int(y1 * float(i.h)), i.h); ++y) for (int x = std::max(int(x0 * float(i.w)), 0); x < std::min(int(x1 * float(i.w)), i.w); ++x) { const float* p = i.at(x, y); s.x += p[0]; s.y += p[1]; s.z += p[2]; s.w += p[3]; ++n; }
     return {s.x / n, s.y / n, s.z / n, s.w / n};
 }
 static void where(const Camera& c, float3 p, float& u, float& v) { float w; if (!project(c, p, u, v, w)) u = v = -1; }

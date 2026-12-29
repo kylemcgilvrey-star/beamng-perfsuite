@@ -5,7 +5,7 @@ Ray tracing with far less grain, less video memory and fewer rays. For BeamNG.dr
 
 - **Less fuzz and static:** every pixel now keeps the light it gathered over the last frames and shares it with its neighbours, so the picture is much calmer before it is cleaned up. In the test scene a frame has 60% less grain while driving
 - **Edges:** no more sparkling dots where walls meet the ground
-- **Video memory:** ray tracing itself needs about 40% less at 1440p, and about a third less with DLSS Quality
+- **Video memory:** ray tracing itself needs more than a third less at 1440p, and about a fifth less with DLSS Quality
 - **Speed:** light is traced for one pixel in four per frame, in turns. How many more frames that gives depends on your card and your settings
 - **New setting:** *Samples a pixel gathers*, under Light. Higher is calmer, lower follows changes of light faster
 - Your own ray tracing settings stay, except the number of rays, which starts from the new values
