@@ -23,6 +23,7 @@ local function newEngine(o)
   e.invStarterMaxAV = 1 / e.starterMaxAV
   local at = o.at or air
   e.thermals = { engineBlockTemperature = at, cylinderWallTemperature = at, coolantTemperature = at, oilTemperature = at, exhaustTemperature = at, additionalCoolantEnergyPerStep = 0 }
+  e.applyRevLimiter, e.revLimiterAV, e.tempRevLimiterAV = o.limiter, o.limiter and 733, 7330
   function e:cutIgnition(t) self.cut, self.cuts = t, self.cuts + 1 end
   function e:updateFixedStep() local want = math.max(self.idleAV, self.idleAVOverwrite) - self.outputAV1 self.idleThrottle = math.max(0, math.min(want * 0.02, math.max(self.maxIdleThrottle, self.maxIdleThrottleOverwrite))) end
   function e:updateSounds() self.heard = self.engineVolumeCoef end
@@ -117,6 +118,18 @@ do
   d.run(100) local later = d.e.idleAVOverwrite / d.e.idleAV
   check(later < up, 'and comes down: ' .. later)
   air = was
+end
+do -- nobody loses the spark with the pedal down, and in gear the limiter holds instead of cutting
+  local was = air air = -20
+  local d = newCar({ dies = true }) d.run(0.1) d.start() electrics = { values = { throttle = 1 } } d.e.gas = 0.3 d.run(6) check(d.e.cuts == 0 and d.e.outputAV1 > d.e.idleAV and #errors == 0, 'no stumble with the pedal down: ' .. d.e.cuts)
+  electrics = nil air = was
+  local hits = 0
+  local g = newCar({ limiter = function(e) hits = hits + 1 return 0 end }) g.run(0.1) local e = g.e
+  electrics = { values = { gearIndex = 3, wheelspeed = 30, clutchRatio = 1 } }
+  check(e:applyRevLimiter(700, 1, 0.01) == 1 and e:applyRevLimiter(733 + 3, 1, 0.01) > 0.3 and e:applyRevLimiter(733 + 3, 1, 0.01) < 0.7 and hits == 0, 'in gear it holds')
+  electrics.values.gearIndex = 0 check(e:applyRevLimiter(740, 1, 0.01) == 0 and hits == 1, 'in neutral it cuts')
+  electrics.values.gearIndex, e.tempRevLimiterAV = 1, 400 check(e:applyRevLimiter(500, 1, 0.01) == 0 and hits == 2, 'and so does a limiter for the start')
+  electrics = nil
 end
 c = newCar({ dies = true }) c.run(0.1) c.start() c.run(4) check(c.e.outputAV1 < 1 and #errors == 0, 'it can fire and die') local again = c.start() c.run(4) check(again < 3 and c.e.outputAV1 > c.e.idleAV, 'the second try takes less and holds: ' .. again)
 

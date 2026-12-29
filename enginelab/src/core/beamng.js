@@ -2,7 +2,7 @@
 // how it sounds comes from the app. The hub makes its engines the same way (installer/Engines.cs).
 import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
-import { LOADS } from './render.js';
+import { LIFT } from './render.js';
 import SCRIPT from '../game/script.js';
 import START from '../game/start.js';
 import { forGame, efficiency, header } from './cold.js';
@@ -94,17 +94,21 @@ export function torque(s, curve) {
   for (let r = step; r <= red * 1.25; r += step) { const t = r < first ? curve.torque[0] * (0.45 + 0.55 * r / first) : r <= curve.rpm.at(-1) ? lerp(curve.rpm, curve.torque, r) : top * Math.max(0, 1 - 2.2 * (r / curve.rpm.at(-1) - 1)); rows.push([r, Math.round(Math.max(0, t + l.still + l.drag * r * Math.PI / 30) * 10) / 10]); }
   return rows;
 }
+// The game adds up the temperatures of exhaust, coolant and oil, and above this the turbo seizes bit by bit. With an exhaust that is as hot as a real one
+// every long pull went over the game's own 900 or so, and the power was gone until the car was put back.
+const HOT = 1700;
 const WHEEL = 250000, REACH = 0.72, BACK = 0.000035;
 export function turbo(s, curve, natural) {
   const psi = Math.max(1, Math.max(...curve.boost)), top = Math.max(psi * 1.6, s.boost.psi * 1.15, 8), red = s.ecu.redline, i = curve.boost.findIndex((b) => b >= psi * 0.93), full = Math.max(red * 0.22, curve.rpm[Math.max(0, i)]), l = losses(s);
-  const pressure = [[0, -3.5], [30000, -1.5], [60000, 0.12 * top], [90000, 0.38 * top], [130000, 0.75 * top], [160000, top], [200000, 1.2 * top], [250000, 1.35 * top]].map(([a, b]) => [a, Math.round(b * 100) / 100]), def = [[0, 0, 0]];
+  // Below its speed the turbo adds nothing and takes nothing: the measured torque without it has that in it already.
+  const pressure = [[0, 0], [30000, 0], [60000, 0.12 * top], [90000, 0.38 * top], [130000, 0.75 * top], [160000, top], [200000, 1.2 * top], [250000, 1.35 * top]].map(([a, b]) => [a, Math.round(b * 100) / 100]), def = [[0, 0, 0]];
   for (let r = 500; r <= red * 1.25; r += 500) {
     // The share of its top speed where the turbo should settle, the pressure that gives, and how much of it has to become torque for the measured curve.
     const g = REACH * Math.min(1.4, r / full) ** 1.8, share = Math.min(1, g * g * red / r), p = Math.min(psi + 0.5, lerp(pressure.map((x) => x[0]), pressure.map((x) => x[1]), g * WHEEL)), lost = l.still + l.drag * r * Math.PI / 30, more = (lerp(curve.rpm, curve.torque, r) + lost) / Math.max(1, lerp(natural.rpm, natural.torque, r) + lost) - 1;
     def.push([r, Math.round(Math.max(0.05, Math.min(1.5, p > 0.5 ? more / (0.06 * p) : 0.55)) * 1000) / 1000, Math.round(share * 1000) / 1000]);
   }
   // A car keeps the slider it was saved with. With the boost in its name, an engine with another boost starts with its own.
-  const w = WHEEL * Math.PI / 30, name = `$labBoost${Math.round(psi * 2)}`; return { name, most: Math.max(Math.round(psi * 1.5), Math.round(s.boost.psi)), psi: Math.round(psi * 2) / 2, top, body: { wastegateStart: name, wastegateLimit: `$=${name}+1`, maxExhaustPower: Math.round(w * w * BACK / 0.9), backPressureCoef: BACK, frictionCoef: 12, inertia: Math.round(3 * (s.boost.size / 58) ** 2.2 * (s.boost.count > 1 ? 1.2 : 1) * 100) / 100, pressureRatePSI: 60, damageThresholdTemperature: 900, pressurePSI: pressure, engineDef: def } };
+  const w = WHEEL * Math.PI / 30, name = `$labBoost${Math.round(psi * 2)}`; return { name, most: Math.max(Math.round(psi * 1.5), Math.round(s.boost.psi)), psi: Math.round(psi * 2) / 2, top, body: { wastegateStart: name, wastegateLimit: `$=${name}+1`, maxExhaustPower: Math.round(w * w * BACK / 0.9), backPressureCoef: BACK, frictionCoef: 12, inertia: Math.round(3 * (s.boost.size / 58) ** 2.2 * (s.boost.count > 1 ? 1.2 : 1) * 100) / 100, pressureRatePSI: 60, damageThresholdTemperature: HOT, pressurePSI: pressure, engineDef: def } };
 }
 
 export const slug = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'engine';
@@ -145,11 +149,11 @@ function enginePart(g, fit, s, made) {
   drop(m, (k) => k.includes('torqueMod') || k.startsWith('revLimiter') || k.startsWith('soundConfig') || ['hasRevLimiter', 'maxPhysicalRPM', 'redlineTorqueDropOffRange', 'starterTorque', 'maxIdleThrottle', 'idleRPMRoughnessRate', 'torqueCompressionBrake', 'pfsSound', 'pfsPops', 'burnEfficiency'].includes(k));
   const chop = clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
   Object.assign(m, { torque: [['rpm', 'torque'], ...torque(s, made.charge ? made.natural : made.curve)], idleRPM: idle, idleRPMRoughness: Math.round(clamp(20 + (chop - 14) * 3 - s.head.vvt, 10, 130)), maxRPM: Math.round(red * 1.04), inertia: s.block.inertia, friction: Math.round(l.still * 10) / 10, dynamicFriction: Math.round(l.drag * 1e4) / 1e4, engineBrakeTorque: Math.round(l.brake),
-    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, [KEY]: s.name, burnEfficiency: burn, engineLabStart: oneLine({ ...forGame(s), ...header(s, made.curve), waste: Math.round(made.curve.peakPower.kw * (1 / burn.at(-1)[1] - 1) / 2) }), engineLabPlaces: made.folder + made.key, engineLabLow: LOADS[1], engineLabHigh: LOADS[2], engineLabPunch: s.sound.punch, rpmSmootherInRate: 25, rpmSmootherOutRate: 25, loadSmootherInRate: 20, loadSmootherOutRate: 20, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
+    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, cylinderWallTemperatureDamageThreshold: 260, headGasketDamageThreshold: 4500000, pistonRingDamageThreshold: 4500000, connectingRodDamageThreshold: 4500000, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, [KEY]: s.name, burnEfficiency: burn, engineLabStart: oneLine({ ...forGame(s), ...header(s, made.curve), waste: Math.round(made.curve.peakPower.kw * (1 / burn.at(-1)[1] - 1) / 2) }), rpmSmootherInRate: 25, rpmSmootherOutRate: 25, loadSmootherInRate: 20, loadSmootherOutRate: 20, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
   if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarterRPM: made.starter.rpm }); }
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range(limit, 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -24, 0, 0.5, 'Engine Volume', 'At 0 it is as loud as the game can play it')];
-  const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 0.95, minLoadMix: 0, lowShelfGain: 0, lowShelfFreq: 90, highShelfGain: 0, highShelfFreq: 8000, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
-  drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine'), intakeMuffling: Math.round((0.35 - 0.35 * s.intake.openness) * 100) / 100 }; part.soundConfigExhaust = tone('exhaust');
+  const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 1, minLoadMix: 0, lowShelfGain: LIFT.db, lowShelfFreq: LIFT.low, highShelfGain: LIFT.db, highShelfFreq: LIFT.high, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
+  drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine'), intakeMuffling: 0 }; part.soundConfigExhaust = tone('exhaust');
   const v = part.vehicleController || {}; drop(v, (k) => k.includes('RPM') || k === 'revMatchThrottle'); const to = (x) => Math.round(x * red / 50) * 50; Object.assign(v, { clutchLaunchStartRPM: idle + 500, clutchLaunchTargetRPM: Math.max(idle + 700, to(0.33)), highShiftDownRPM: [0, 0, 0, 0.47, 0.53, 0.56, 0.6, 0.6].map(to), highShiftUpRPM: `$=${limit}-200` }); part.vehicleController = v;
   weigh(part.nodes, mass(s)); return { [name]: part, [own]: intakePart(s, list.length ? list : [{ body: {} }], standard, own, made.charge) };
 }
@@ -162,12 +166,11 @@ export function modFiles(g, mod, cars = []) {
   for (const f of all) { const file = enginePart(g, f, s, made); out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }
   if (!done.length) throw new Error('This engine fits none of these cars.');
   if (made.starter) { out[made.starter.file] = mod.starter.wav; out[`${folder}credits.txt`] = credit(s); }
-  // One recording for each place, load and speed. The two sounds that the game knows run from no load to full. Those that the script adds have the loads
-  // in between as well, in pairs, because the game fades between two rows and no more.
-  const wavs = (which, load) => mod.loops.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${load === 0 ? 'off' : load === 1 ? 'on' : 'l' + Math.round(load * 100)}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; });
-  const blend = (name, which, from, to) => { out[`${folder}${key}_${name}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples: [wavs(which, from), wavs(which, to)] }, null, 1); };
-  for (const which of ['engine', 'exhaust', 'pipe']) blend(which, which, 0, 1);
-  for (const which of ['exhaust', 'intake']) { blend(which + '_low', which, 0, LOADS[1]); blend(which + '_high', which, LOADS[2], 1); }
+  // Two sounds, as every car of the game has them: under the bonnet and at the tips, each with a recording for every speed off the throttle and on it.
+  for (const which of ['engine', 'exhaust']) {
+    const samples = [0, 1].map((load) => mod.loops.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const f = `${folder}${key}_${which}_${load ? 'on' : 'off'}_${String(l.rpm).padStart(5, '0')}.wav`; out[f] = l[which]; return [f, l.rpm]; }));
+    out[`${folder}${key}_${which}.sfxBlend2D.json`] = JSON.stringify({ header: { version: 1 }, eventName: 'event:>Engine>default', samples }, null, 1);
+  }
   const tag = ('LAB' + id.replace(/_/g, '')).toUpperCase().slice(0, 24); out[`mod_info/${tag}/info.json`] = JSON.stringify({ title: `${s.name} (Engine Lab)`, name: `${s.name} (Engine Lab)`, tagid: tag, version_string: '1.0', username: 'Engine Lab', tag_line: `${Math.round(mod.curve.peakPower.hp)} hp. Pick it under Engine in the parts selector` });
   out[`enginelab/${id}.engine`] = JSON.stringify(s, null, 1); return { file: `enginelab_${id}.zip`, files: out, cars: done, skipped, key };
 }

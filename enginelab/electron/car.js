@@ -1,0 +1,120 @@
+// Takes one car out of the game (or out of a mod) as it stands in the showroom: its shapes, its colours, where its engine sits and where its exhaust runs.
+// Everything is read from the person's own game while the app runs. Nothing of it is kept in the app or put into a mod.
+import path from 'node:path';
+import fs from 'node:fs';
+import { Zip, Folder, modsIn } from './game.js';
+import { parse, NOT } from '../src/core/beamng.js';
+import { Collada, place } from '../src/core/collada.js';
+import { assemble, table, matrixOf } from '../src/core/jbeam.js';
+import { route } from '../src/core/route.js';
+
+const lower = (s) => s.toLowerCase(), text = (z, e) => z.read(e).toString('utf8');
+
+// The files a car is made of. Its own come before those that cars share.
+class Files {
+  constructor(bin64, user, id) {
+    this.own = []; this.shared = []; this.open = []; const add = (z, list, test) => { this.open.push(z); for (const e of z.list) if (test(lower(e.name))) list.push({ z, e, name: e.name, low: lower(e.name) }); };
+    const dir = path.join(path.dirname(bin64), 'content', 'vehicles'), want = `vehicles/${lower(id)}/`, file = path.join(dir, id + '.zip');
+    if (fs.existsSync(file)) add(new Zip(file), this.own, (n) => n.startsWith(want));
+    // A mod that brings the car, with everything that lies in it.
+    if (!this.own.length) for (const m of user ? modsIn(user) : []) { let z; try { z = m.unpacked ? new Folder(m.file) : new Zip(m.file); } catch { continue; } if (z.list.some((e) => lower(e.name) === want + 'info.json')) { add(z, this.own, (n) => n.startsWith('vehicles/')); break; } z.close(); }
+    if (!this.own.length) { this.close(); throw new Error('This car was not found in the game.'); }
+    const all = path.join(dir, 'common.zip'); if (fs.existsSync(all)) add(new Zip(all), this.shared, (n) => n.startsWith('vehicles/'));
+  }
+  close() { for (const z of this.open) try { z.close(); } catch { /* closed already */ } }
+}
+
+// Finds parts by name. Reading a file is slow, so only those are read that name the part.
+class Parts {
+  constructor(files) { this.files = files; this.texts = new Map(); this.seen = new Map(); this.done = new Map(); }
+  text(f) { let t = this.texts.get(f); if (t === undefined) { try { t = text(f.z, f.e); } catch { t = ''; } this.texts.set(f, t); } return t; }
+  body(f) { let b = this.done.get(f); if (b === undefined) { try { b = parse(this.text(f)); } catch { b = null; } this.done.set(f, b); } return b; }
+  find(name) {
+    if (this.seen.has(name)) return this.seen.get(name)?.body ?? null; const q = `"${name}"`; let hit = null;
+    for (const list of [this.files.own, this.files.shared]) { for (const f of list) if (f.low.endsWith('.jbeam') && this.text(f).includes(q)) { const b = this.body(f)?.[name]; if (b && typeof b === 'object') { hit = { body: b, file: f }; break; } } if (hit) break; }
+    this.seen.set(name, hit); return hit?.body ?? null;
+  }
+  from(name) { return this.seen.get(name)?.file || null; }
+  main(id) { let any = null; for (const f of this.files.own) if (f.low.endsWith('.jbeam') && /"slotType"\s*:\s*"main"/.test(this.text(f))) for (const [name, body] of Object.entries(this.body(f) || {})) if (body?.slotType === 'main') { const m = { name, body }; if (name === id) return m; any ??= m; } return any; }
+}
+
+const WORDS = { exhaust: /exhaust|muffler|downpipe|tailpipe|catalytic|(^|_)cat(_|$)|midpipe|resonator|header|manifold/, gearbox: /transmission|transaxle|gearbox|trans_/, lid: /hood|bonnet|enginecover|engine_cover|enginelid|engine_lid/, wheel: /wheel|tire|tyre|hubcap/, inside: /interior|seat|dash|steer|doorpanel|gauge|console|rollcage|headliner|carpet|pedal|shifter|radio|mirror_int/, cool: /radiator|intercooler/ };
+const flat = (tree, out = {}) => { for (const [k, v] of Object.entries(tree || {})) { const id = v.id || k; if (v.chosenPartName !== undefined) out[id] ??= v.chosenPartName; flat(v.children, out); } return out; };
+
+// Of all cars the game offers of this kind, the one it shows first, if an engine that can be swapped is in it.
+function build(files, parts, id, slots) {
+  const pcs = files.own.filter((f) => f.low.endsWith('.pc') && lower(path.posix.dirname(f.name)).endsWith('/' + lower(id))), main = parts.main(id); if (!main) throw new Error('The parts of this car can\'t be read.');
+  let first = ''; try { first = lower(parse(text(files.own.find((f) => f.low === `vehicles/${lower(id)}/info.json`).z, files.own.find((f) => f.low === `vehicles/${lower(id)}/info.json`).e)).default_pc || ''); } catch { /* any will do */ }
+  pcs.sort((a, b) => (path.posix.basename(b.low) === first + '.pc') - (path.posix.basename(a.low) === first + '.pc') || (a.low < b.low ? -1 : 1)); let best = null;
+  for (const f of [...pcs.slice(0, 12), null]) {
+    let pc = {}; if (f) try { pc = JSON.parse(text(f.z, f.e).replace(/^\uFEFF/, '')); } catch { try { pc = parse(text(f.z, f.e)); } catch { continue; } }
+    const start = pc.mainPartName && parts.find(pc.mainPartName) ? { name: pc.mainPartName, body: parts.find(pc.mainPartName) } : main, car = { ...assemble(start, (n) => parts.find(n), pc.parts || (pc.partsTree ? flat(pc.partsTree.children || pc.partsTree) : {}), pc.vars || {}), paints: pc.paints || pc.colors, look: f ? path.posix.basename(f.name).slice(0, -3) : '' };
+    car.engine = car.list.find((p) => slots.includes(p.slot) && p.body.mainEngine) || car.list.find((p) => p.body.mainEngine && /engine/i.test(p.slot)); best ??= car; if (car.engine) return car;
+  }
+  return best;
+}
+
+// Which file holds a shape. Its own files first, then shared ones, those in the folder of the part before the others.
+class Shapes {
+  constructor(files, keep) { this.files = files; this.read = new Map(); this.keep = keep; this.spent = 0; }
+  dae(f) { let d = this.read.get(f); if (d === undefined) { try { d = new Collada(f.z.read(f.e)); } catch { d = null; } this.read.set(f, d); if (d) this.keep.set(f.name, [...d.nodes].filter(([, n]) => n.shapes.length).map(([n]) => n)); } return d; }
+  // names: Map of shape to the file of the part that wants it.
+  find(names) {
+    const got = new Map(), left = new Map(names), look = (f) => { const d = this.dae(f); if (d) for (const n of [...left.keys()]) if (d.has(n)) { got.set(n, d); left.delete(n); } }, all = (l) => l.filter((f) => f.low.endsWith('.dae'));
+    const known = (list) => { const m = new Map(); for (const f of list) for (const n of this.keep.get(f.name) || []) if (!m.has(n)) m.set(n, f); return m; }, own = all(this.files.own), shared = all(this.files.shared), where = known([...own, ...shared]);
+    for (const f of new Set([...left.keys()].map((n) => where.get(n)).filter(Boolean))) look(f);
+    for (const f of own) if (left.size && !this.keep.has(f.name)) look(f);
+    const near = (f) => { let most = 0; for (const p of left.values()) if (p) { const a = path.posix.dirname(p.low).split('/'), b = path.posix.dirname(f.low).split('/'); let k = 0; while (k < a.length && a[k] === b[k]) k++; most = Math.max(most, k + (k === a.length ? 1 : 0) + (path.posix.basename(p.low).split(/[_.]/)[0] === path.posix.basename(f.low).split(/[_.]/)[0] ? 0.5 : 0)); } return most; };
+    for (;;) { if (!left.size) break; const next = shared.filter((f) => !this.keep.has(f.name) && !this.read.has(f)).map((f) => [near(f), f]).filter(([k]) => k >= 3).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!next || (this.spent += next.e.full || 0) > 400e6) break; look(next); }
+    this.missing = [...left.keys()]; return got;
+  }
+}
+
+// The game's looks: the colour picture of each material, whether it is painted, and whether one sees through it.
+function looks(files, names) {
+  const out = {}, want = new Set(names.map(lower)), list = [...files.own, ...files.shared].filter((f) => f.low.endsWith('materials.json')), all = new Map();
+  for (const f of list) { if (!want.size) break; let t; try { t = text(f.z, f.e); } catch { continue; } const low = lower(t); if (![...want].some((n) => low.includes(`"${n}"`))) continue; let j; try { j = parse(t); } catch { continue; }
+    for (const [k, m] of Object.entries(j)) { const n = lower(String(m?.mapTo || m?.name || k)); if (!want.has(n)) continue; want.delete(n); const layers = Array.isArray(m.Stages) ? m.Stages : [], a = layers.find((s) => s.baseColorMap || s.colorMap || s.diffuseMap) || layers[0] || {}, num = (v, d) => (typeof v === 'number' ? v : d); all.set(n, { map: a.baseColorMap || a.colorMap || a.diffuseMap || null, palette: layers.map((s) => s.colorPaletteMap).find(Boolean) || null, painted: layers.some((s) => s.colorPaletteMap || s.instanceDiffuse || s.instanceBaseColor), color: a.baseColorFactor || a.diffuseColor || null, metal: num(a.metallicFactor, null), rough: num(a.roughnessFactor, null), clear: !!m.translucent, cut: !!m.alphaTest, glow: layers.some((s) => s.glow || s.emissiveMap) }); } }
+  const byName = new Map([...files.shared, ...files.own].map((f) => [f.low, f])), pics = {}; let spent = 0;
+  const pic = (p) => { if (typeof p !== 'string' || !p) return null; const n = lower(p).replace(/^\//, '').replace(/^(?!vehicles\/)/, ''); const stem = n.replace(/\.(png|dds|jpg|jpeg|tga)$/, ''), f = byName.get(n) || ['.dds', '.png', '.jpg'].map((e) => byName.get(stem + e)).find(Boolean); if (!f) return null; if (pics[f.low]) return f.low; if (spent > 260e6) return null; let b; try { b = f.z.read(f.e); } catch { return null; } const s = shrink(b, 1024); if (!s) return null; spent += s.length; pics[f.low] = s; return f.low; };
+  for (const [n, m] of all) out[n] = { ...m, map: pic(m.map), palette: pic(m.palette) }; return { looks: out, pics };
+}
+// Leaves the largest steps out of a picture in the game's format, and all else as it is.
+export function shrink(b, most) {
+  if (b.length < 128 || b.toString('latin1', 0, 4) !== 'DDS ') return b.length < 12e6 ? new Uint8Array(b) : null;
+  let h = b.readUInt32LE(12), w = b.readUInt32LE(16), n = Math.max(1, b.readUInt32LE(28)); const four = b.toString('latin1', 84, 88), dx10 = four === 'DX10', at = dx10 ? 148 : 128, kind = dx10 ? b.readUInt32LE(128) : 0; const block = four === 'DXT1' || four === 'ATI1' || four === 'BC4U' || [70, 71, 72, 79, 80, 81].includes(kind) ? 8 : /DXT|ATI2|BC5U/.test(four) || (kind >= 73 && kind <= 99) ? 16 : 0; if (!block) return b.length < 24e6 ? new Uint8Array(b) : null;
+  let off = at; while (n > 1 && Math.max(w, h) > most) { off += Math.ceil(w / 4) * Math.ceil(h / 4) * block; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); n--; } if (Math.max(w, h) > 4096) return null;
+  const out = new Uint8Array(at + b.length - off); out.set(b.subarray(0, at)); out.set(b.subarray(off), at); const v = new DataView(out.buffer); v.setUint32(12, h, true); v.setUint32(16, w, true); v.setUint32(28, n, true); return out;
+}
+
+// In the app the front of the car looks towards +z and up is y. The game has the front at -y and up at z.
+const APP = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1];
+export function loadCar(bin64, user, id, { slots = [], keep = new Map(), step = () => {} } = {}) {
+  if (NOT.includes(id)) throw new Error('This is not a car.'); const files = new Files(bin64, user, id);
+  try {
+    step('Reading its parts'); const parts = new Parts(files), car = build(files, parts, id, slots), want = new Map(), rows = [];
+    for (const p of car.list) {
+      const line = []; for (let q = p; q; q = q.under) line.push(q); const own = lower(p.slot + ' ' + p.name), inEngine = car.engine && line.includes(car.engine), up = (re) => line.slice(0, -1).some((q) => re.test(lower(q.slot)));
+      let kind = 'body'; if (up(WORDS.gearbox) && !/mount/.test(own)) kind = 'gearbox'; else if (WORDS.exhaust.test(own) && !/headerpanel|header_panel|heater/.test(own) || (inEngine && up(/exhaust|header/))) kind = 'exhaust'; else if (inEngine) kind = WORDS.cool.test(own) ? 'body' : 'engine'; else if (WORDS.lid.test(own)) kind = 'lid'; else if (up(/wheel|tire/) || WORDS.wheel.test(own) && !/steer/.test(own)) kind = 'wheel'; else if (WORDS.inside.test(own)) kind = 'inside';
+      for (const r of Array.isArray(p.body.flexbodies) ? table(p.body.flexbodies) : []) { if (typeof r.mesh !== 'string' || !r.mesh || r.mesh === 'SPOTLIGHT') continue; let k = kind; const m = lower(r.mesh); if (k === 'engine' && WORDS.exhaust.test(m) && !/intake/.test(m)) k = 'exhaust'; else if (k === 'body' && /(^|_)(int|interior|seat|dash)(_|$)/.test(m)) k = 'inside'; if (!want.has(r.mesh)) want.set(r.mesh, parts.from(p.name)); rows.push({ mesh: r.mesh, kind: k, m: matrixOf(r, p.moves, car.vars) }); }
+    }
+    step('Reading its shapes'); const shapes = new Shapes(files, keep), found = shapes.find(want), bins = new Map(), near = { engine: [], gearbox: [], exhaust: [], lid: [], body: [] };
+    for (const r of rows) for (const part of found.get(r.mesh)?.mesh(r.mesh) || []) {
+      const t = place(place(part, r.m), APP); if (t.pos.some((v) => !Number.isFinite(v))) continue; near[r.kind]?.push(t.pos);
+      if (r.kind === 'engine' || r.kind === 'exhaust') continue; // the ones from the app go there
+      const key = r.kind + '|' + t.material; if (!bins.has(key)) bins.set(key, { kind: r.kind, material: t.material, list: [] }); bins.get(key).list.push(t);
+    }
+    if (!bins.size) throw new Error('The shapes of this car can\'t be read.');
+    step('Reading its colours'); const { looks: l, pics } = looks(files, [...new Set([...bins.values()].map((b) => b.material))]);
+    const join = (list, key, w) => { const o = new Float32Array(list.reduce((n, t) => n + t.pos.length / 3 * w, 0)); let at = 0; for (const t of list) { if (t[key]) o.set(t[key], at); at += t.pos.length / 3 * w; } return o; };
+    const meshes = [...bins.values()].map((b) => ({ kind: b.kind, material: b.material, pos: join(b.list, 'pos', 3), nor: join(b.list, 'nor', 3), uv: join(b.list, 'uv', 2) })), all = box(meshes.filter((m) => m.kind !== 'wheel').map((m) => m.pos)), wheels = box(meshes.filter((m) => m.kind === 'wheel').map((m) => m.pos));
+    const bay = seat(near, all), ground = wheels ? Math.max(wheels.min[1], all.min[1] - 0.6) : all.min[1] - 0.12;
+    return { id, look: car.look, meshes, looks: l, pics, box: all, ground, bay, route: route(near.exhaust, all, bay, ground), missing: shapes.missing, paint: car.paints?.[0]?.baseColor || null };
+  } finally { files.close(); }
+}
+export function box(list) { const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (const p of list) for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { if (p[i + k] < min[k]) min[k] = p[i + k]; if (p[i + k] > max[k]) max[k] = p[i + k]; } return min[0] > max[0] ? null : { min, max }; }
+// Where the car's own engine sits and which way it looks: its gearbox is behind it. turn: degrees to the left, seen from above.
+export function seat(near, all) {
+  const e = box(near.engine), g = box(near.gearbox), mid = (b) => b.min.map((v, k) => (v + b.max[k]) / 2); if (!e) { const z = all.max[2] - (all.max[2] - all.min[2]) * 0.19; return { at: [0, all.min[1] + (all.max[1] - all.min[1]) * 0.42, z], box: null, turn: 0, guess: true }; }
+  let turn = 0; const c = mid(e); if (g) { const d = mid(g).map((v, k) => v - c[k]); turn = Math.abs(d[0]) > Math.abs(d[2]) * 1.15 ? (d[0] > 0 ? 270 : 90) : d[2] > 0 ? 180 : 0; } return { at: c, box: e, turn };
+}

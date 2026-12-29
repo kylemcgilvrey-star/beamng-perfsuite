@@ -76,6 +76,8 @@ local function heat(car, dt, on)
     t.exhaustTemperature = car.pipe
   end
   if not on then return end
+  -- The oil of a strong engine gets hotter than that of the engine this car came with. It brings a cooler of its own.
+  if type(t.oilTemperature) == 'number' and t.oilTemperature > 125 then t.oilTemperature = t.oilTemperature - (t.oilTemperature - 125) * (1 - math.exp(-dt / 4)) end
   -- A radiator that belongs to a small engine would boil behind a big one. As long as nothing leaks, this engine brings the cooling it needs.
   local leaks = damageTracker and damageTracker.getDamage and damageTracker.getDamage('engine', 'radiatorLeak')
   local waste = number(e.waste, 0) * 1000
@@ -214,9 +216,16 @@ local function thickOil(car, on)
   engine.wearFrictionCoef = car.mine.wearFrictionCoef
 end
 
+local function pressed(engine)
+  local e = electrics and electrics.values
+  return math.max(number(e and e.throttle, 0), number(e and e.throttle_input, 0)) > 0.04
+end
+
 local function rough(car, dt)
   local engine, r, e = car.engine, car.run, car.e
   r.time = r.time + dt
+  -- With the pedal down it clears its throat and pulls. Nothing takes the spark away from a driver who asks for power.
+  if pressed(engine) then r.dies = nil return end
   if r.dies and r.time > r.dies then
     engine:cutIgnition(0.05)
     if engine.outputAV1 < engine.starterMaxAV * 0.5 then
@@ -235,7 +244,7 @@ local function rough(car, dt)
   local beat = math.floor(car.angle * e.cylinders / (4 * math.pi))
   if beat ~= car.beat then
     car.beat = beat
-    -- Only near idle: with the pedal down it clears its throat, and the game would make flames of it.
+    -- Only near idle: the game would make flames of it.
     local speed, goal = engine.outputAV1, math.max(engine.idleAV, number(engine.idleAVOverwrite, 0))
     if speed > goal * 0.75 and speed < goal * 1.6 and math.random() < share then
       -- A light engine drops faster, so its stumbles are shorter: it should shake, not stall.
@@ -258,6 +267,26 @@ local function step(car, dt)
     if engine.starterEngagedCoef <= 0 then letGo(car) end
   elseif car.run then
     if running(car) or car.run.dies then rough(car, dt) else car.run = nil end
+  end
+end
+
+-- ---------------------------------------------------------------- the rev limiter
+
+-- A limiter that cuts the spark sounds right on the stand and at the start line, and it stays there. On the road an automatic waits before it shifts, and
+-- while it does, every cut is a kick in the back and the power is gone for the blink that the shift needs. So in gear the engine is held at its limit.
+local HOLD = 60 / RPM
+local function moving()
+  local e = electrics and electrics.values
+  return e ~= nil and math.abs(number(e.wheelspeed, 0)) > 4 and number(e.clutchRatio, 1) > 0.5 and number(e.gearIndex, 0) ~= 0
+end
+local function limiter(car)
+  local engine, was = car.engine, car.engine.applyRevLimiter
+  if type(was) ~= 'function' or not engine.revLimiterAV then return end
+  engine.applyRevLimiter = function(device, av, throttle, dt)
+    -- A lower limit for the start, or one of a damaged engine, is somebody else's business.
+    if car.gone or number(device.tempRevLimiterAV, math.huge) < device.revLimiterAV or not moving() then return was(device, av, throttle, dt) end
+    device.revLimiterActive = false
+    return throttle * clamp(1 - (av - device.revLimiterAV) / HOLD, 0, 1)
   end
 end
 
@@ -331,6 +360,7 @@ local function attach()
           sounds(device, dt)
         end
       end
+      limiter(car)
       cars[#cars + 1] = car
     end
   end

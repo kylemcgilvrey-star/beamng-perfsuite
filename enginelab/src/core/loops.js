@@ -18,23 +18,26 @@ export function anyFft(xr, xi) {
   return [yr, yi];
 }
 
-// How much stronger (dB) than the tones the noise between them may be, by frequency, and the most that is taken from it.
-export const CALM = { exhaust: { rule: [[400, 6], [900, -2], [1800, -7], [6000, -9]], most: 14 }, other: { rule: [[150, 0], [500, -8], [1500, -12]], most: 40 } };
+// How much stronger (dB) than the tones the noise between them may be, by frequency, and the most that is taken from it. fill: how far (dB) what is left
+// is turned up again, so that the sound stays as bright as it was. Where there is nothing but hiss, that would only bring the hiss back, so there it isn't.
+export const CALM = { exhaust: { rule: [[400, 6], [900, -2], [1800, -7], [6000, -9]], most: 14, fill: 9 }, other: { rule: [[150, 0], [500, -8], [1500, -12]], most: 40, fill: 4 } };
 const at = (rule, hz) => { if (hz <= rule[0][0]) return rule[0][1]; for (let i = 1; i < rule.length; i++) if (hz <= rule[i][0]) { const [a, b] = rule[i - 1], [c, d] = rule[i]; return b + (d - b) * Math.log(hz / a) / Math.log(c / a); } return rule.at(-1)[1]; };
 
 // A hiss that comes round every two seconds, higher and lower with the revs, is what static sounds like. What the engine does in every cycle falls on
 // whole multiples of the cycle, all chance between them. So the hiss is turned down there, against the tones around it. Low down, where chance is the
 // burble of an exhaust, it stays. count: the engine cycles in the loop.
-export function calm(x, count, fs, { rule, most }) {
-  const n = x.length, [re, im] = anyFft(x, new Float64Array(n)), hz = fs / n, half = n >> 1, gain = new Float64Array(half + 1).fill(1), floor = 10 ** (-most / 20);
+export function calm(x, count, fs, { rule, most, fill = 0 }) {
+  const n = x.length, [re, im] = anyFft(x, new Float64Array(n)), hz = fs / n, half = n >> 1, gain = new Float64Array(half + 1).fill(1), floor = 10 ** (-most / 20), more = [];
   for (let lo = 50, from = Math.round(lo / hz); from <= half; lo *= 1.26) {
     const to = Math.max(from, Math.min(half, Math.round(lo * 1.26 / hz) - 1)); let tone = 0, rest = 0, tones = 0, rests = 0;
     // At least three tones to go by: seen from further away where they are sparse.
     const wide = Math.max(0, Math.ceil((3 * count - (to - from)) / 2)); for (let i = Math.max(1, from - wide); i <= Math.min(half, to + wide); i++) { const e = re[i] * re[i] + im[i] * im[i]; if (i % count) { rest += e; rests++; } else { tone += e; tones++; } }
     // Some of the hiss falls on the tones as well. What is left without it is what the engine really plays.
     if (tones && rests) { const real = Math.max(0, tone - rest * tones / rests), may = real * 10 ** (at(rule, lo * 1.12) / 10), keep = Math.max(floor, Math.sqrt(real / (tone + 1e-30))), g = Math.max(floor, Math.min(1, Math.sqrt(may / (rest + 1e-30)))); for (let i = from; i <= to; i++) gain[i] = i % count ? g : g < 1 ? Math.max(g, keep) : 1; }
+    if (fill) { let was = 0, is = 0; for (let i = from; i <= to; i++) { const e = re[i] * re[i] + im[i] * im[i]; was += e; is += e * gain[i] * gain[i]; } const share = Math.max(0, tone - (rests ? rest * tones / rests : 0)) / (tone + rest + 1e-30); more.push([Math.log(lo * 1.12), Math.min(fill * Math.min(1, share / 0.15), 10 * Math.log10((was + 1e-30) / (is + 1e-30)))]); }
     from = to + 1;
   }
+  if (more.length) for (let i = 1, k = 0; i <= half; i++) { const f = Math.log(i * hz); while (k < more.length - 2 && f > more[k + 1][0]) k++; const [a, p] = more[k], [b, q] = more[k + 1] || [a + 1, p]; gain[i] *= 10 ** ((p + (q - p) * Math.max(0, Math.min(1, (f - a) / (b - a)))) / 20); }
   for (let i = 1; i <= half; i++) { re[i] *= gain[i]; im[i] *= gain[i]; if (i < n - i) { re[n - i] *= gain[i]; im[n - i] *= gain[i]; } }
   const [yr] = anyFft(re, im.map((v) => -v)), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = yr[i] / n; return y;
 }

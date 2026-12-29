@@ -153,10 +153,10 @@ test('cold starts: longer, slower, rougher, faster idle, and as they are set', (
   const winter = start({}, -25), smooth = start({ 'cold.rough': 0 }, -25), low = start({ 'cold.idle': 0, 'cold.rough': 0 }, -25), mild = start({}, 25); assert.ok(winter.idle > 800 && winter.turns < mild.turns * 0.75 && smooth.idle > low.idle * 1.2 && winter.wild > smooth.wild * 1.5, JSON.stringify({ winter, smooth, low, mild }));
 });
 
-test('loops for the game: no static at light gas, and neighbours that fade into each other run in step', () => {
-  const s = preset('Supercar V10'), full = 460, raw = [[3410, 0.4], [3410, 1], [3770, 1]].map(([rpm, load]) => rawLoop(s, rpm, load, full)), made = finishLoops(s, raw), of = (rpm, load) => made.find((l) => l.rpm === rpm && l.load === load);
-  // Everything above 1.5 kHz, at light gas, in all places together, against the whole.
-  const bands = (x) => { const d = describe(x, 44100), e = (l) => l.reduce((a, b) => a + 10 ** (d.bands[b + ' Hz'] / 10), 0) * d.rms ** 2; return [e([2000, 4000, 8000, 16000]), d.rms ** 2]; }, l = of(3410, 0.4); let high = 0, all = 0; for (const k of ['exhaust', 'intake', 'engine', 'pipe']) { const [h, a] = bands(l[k]); high += h; all += a; }
+test('loops for the game: no static off the gas, and neighbours that fade into each other run in step', () => {
+  const s = preset('Supercar V10'), full = 460, raw = [[3410, 0], [3410, 1], [3770, 1]].map(([rpm, load]) => rawLoop(s, rpm, load, full)), made = finishLoops(s, raw), of = (rpm, load) => made.find((l) => l.rpm === rpm && l.load === load);
+  // Everything above 1.5 kHz, off the gas, in both places together, against the whole.
+  const bands = (x) => { const d = describe(x, 44100), e = (l) => l.reduce((a, b) => a + 10 ** (d.bands[b + ' Hz'] / 10), 0) * d.rms ** 2; return [e([2000, 4000, 8000, 16000]), d.rms ** 2]; }, l = of(3410, 0); let high = 0, all = 0; for (const k of ['exhaust', 'engine']) { const [h, a] = bands(l[k]); high += h; all += a; }
   assert.ok(10 * Math.log10(high / all) < -13, `static ${10 * Math.log10(high / all)}`);
   const a = oneCycle(of(3410, 1).exhaust, of(3410, 1).count), b = oneCycle(of(3770, 1).exhaust, of(3770, 1).count); let both = 0, each = 0; for (let k = 1; k < 1024; k++) { const f = k * 3770 / 120; if (f < 250 || f > 800) continue; both += (a.re[k] + b.re[k]) ** 2 + (a.im[k] + b.im[k]) ** 2; each += a.re[k] ** 2 + a.im[k] ** 2 + b.re[k] ** 2 + b.im[k] ** 2; }
   assert.ok(10 * Math.log10(both / each) > 1, `in step ${10 * Math.log10(both / each)}`);

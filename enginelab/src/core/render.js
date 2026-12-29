@@ -1,7 +1,8 @@
 // Runs engines without a loudspeaker: the dyno, single sounds, and the loops for BeamNG.
 import { Engine, OUT } from './sim.js';
 import { hasTurbo, hasBlower } from './boost.js';
-import { Biquad, Strip, Loudness, Sides, resample } from './dsp.js';
+import { Biquad, Strip, Loudness, Sides, resample, soften } from './dsp.js';
+import { hear } from './hear.js';
 import { calm, inStep, CALM } from './loops.js';
 
 const AVG = ['torque', 've', 'boost', 'map', 'egt', 'spark', 'lambda', 'residual', 'peak', 'fuel', 'retard', 'back', 'metal'];
@@ -98,8 +99,8 @@ function idling(spec, rpm, fs) {
   return { ch: y.map((x) => x), n: whole, count, fs, rpm: name, free: true, twin: e.twin, bare: bare / ch[0].length };
 }
 
-// How hard the engine works in the loops for the game, as a share of its torque at that speed.
-export const LOADS = [0, 0.4, 0.62, 1];
+// How hard the engine works in the loops for the game: off the throttle and on it. The game fades between the two, and knows no more.
+export const LOADS = [0, 1];
 
 // One engine speed for the game: raw loops. Made one at a time, so that several workers can share the work. load: 0 to 1; most: the torque at full throttle.
 export function rawLoop(spec, rpm, load, most = 0, fs = 44100) {
@@ -124,61 +125,51 @@ function limit(y, g, fs) {
   for (let i = 0; i < n; i++) { out[i] = y[i] * sum / (2 * w); sum += need[(i + w) % n] - need[(i - w + n) % n]; } y.set(out);
 }
 
-// Without the ground, the walls and the echoes of the app, a deep exhaust is all bass, and most speakers hardly play that. So what there is between 250 and
-// 1500 Hz is turned up to share, in dB of the whole. Only turned up: tones made up by squeezing the sound are what makes it sound processed.
-function presence(y, fs, share) {
-  const n = y.length, pass = (chain) => { const z = new Float32Array(n); for (let k = -Math.min(n, 9000); k < n; k++) { let v = y[(k + n) % n]; for (const b of chain) v = b.run(v); if (k >= 0) z[k] = v; } return z; };
-  const there = 10 * Math.log10(energy(pass([new Biquad().high(250, 0.707, fs), new Biquad().low(1500, 0.707, fs)])) / (energy(y) + 1e-12) + 1e-12); if (there < share) y.set(pass([new Biquad().peak(620, 0.55, Math.min(9, share - there), fs)]));
+// Runs a chain of filters round the loop until they have settled, so that it stays without a seam.
+function round(x, make, before = 12000) { const n = x.length, f = make(), y = new Float32Array(n); for (let k = -before; k < 0; k++) f(x[((k % n) + n) % n]); for (let i = 0; i < n; i++) y[i] = f(x[i]); return y; }
+
+// The limiter at the end of the app's sound, as browsers have it: 20 to 1 above -4 dB.
+function squeeze(fs) {
+  const at = 1 - Math.exp(-1 / (fs * 0.002)), off = 1 - Math.exp(-1 / (fs * 0.12)); let g = 0;
+  return (v) => { const l = 20 * Math.log10(Math.abs(v) + 1e-9), want = l > -4 ? (-4 - l) * 0.95 : 0; g += (want - g) * (want < g ? at : off); return v * 10 ** (g / 20); };
 }
 
-// All raw loops become what the game plays, one sound for each place on the car: the tips, the pipes under the floor, the mouth of the intake and the
-// engine itself. Levelled and coloured like in the app. record: loops of an imported recording to blend in.
-export const PLACES = ['exhaust', 'pipe', 'intake', 'engine'];
-const WHAT = { exhaust: 'exhaust', pipe: 'pipe', intake: 'intake', engine: 'mech' };
+// The game holds every sound below 0 dB, but lets its two tone controls add to it. Two shelves that meet lift all of it, with a small dip where they
+// do, which the loops make up for. LIFT: what beamng.js writes into the part.
+export const LIFT = { db: 6, low: 600, high: 1000 };
+const dip = (fs) => new Biquad().peak(775, 0.8, 1.8, fs);
+
+// All raw loops become the two sounds the game has for an engine: the exhaust at the tips and the engine under the bonnet. Each goes the whole way that
+// the sound goes in the app, to somebody who stands behind the tips, and to somebody in front of the open bonnet: the same mixer, the same volume, the
+// same limiter. So what plays in the game is what was heard while tuning. record: loops of an imported recording to blend in.
+export const PLACES = ['exhaust', 'engine'];
+const SPOTS = { exhaust: [0, 0.3, -3], pipe: [0, 0.3, -1.5], intake: [0, 1.25, 0.1], mech: [0, 0.95, 0], boost: [0.4, 0.9, 0] };
+const BEHIND = hear(SPOTS, [0.4, 0.8, -3.9]), FRONT = hear(SPOTS, [0.5, 1.5, 1.8]), BUS = 2.8;
 export function finishLoops(spec, raw, fs = 44100, record = null) {
-  const S = spec.sound, blend = record ? S.blend / 100 : 0, on = raw.filter((r) => r.load === 1), most = (f) => Math.sqrt(Math.max(...(on.length ? on : raw).map(f), 1e-6)), loud = new Loudness();
-  loud.tune({ heard: most((r) => energy(r.loops.exhaust) + energy(r.loops.intake) + energy(r.loops.mech) + energy(r.loops.pipe)), bare: most((r) => r.bare) });
-  // How much of the exhaust gets past its silencers, in decibels.
-  const past = Math.max(-24, Math.min(0, 10 * Math.log10(most((r) => energy(r.loops.exhaust)) ** 2 / most((r) => r.bare) ** 2)));
-  const dull = 1 - Math.exp(-2 * Math.PI * 4500 / fs), blower = hasBlower(spec);
+  const S = spec.sound, blend = record ? S.blend / 100 : 0, loud = new Loudness(), blower = hasBlower(spec); loud.tune(loudest(spec, fs));
+  const gainOf = (r) => { loud.fast = r.bare; return loud.update(r.bare, 1, S.range / 100); };
   const made = raw.map((r) => {
-    const n = r.loops.exhaust.length; loud.fast = r.bare; const g = loud.update(r.bare, 1, S.range / 100);
-    const strips = Object.fromEntries(['exhaust', 'pipe', 'intake', 'mech', 'boost', 'record'].map((k) => [k, new Strip(fs)]));
-    for (const k in strips) strips[k].set(k === 'exhaust' ? { ...S[k], depth: S.depth } : S[k]);
-    const rec = blend > 0 ? record(r.rpm, r.on, n) : null;
-    let rg = 0; if (rec) rg = Math.sqrt(energy(r.loops.exhaust)) * g / (Math.sqrt(energy(rec)) + 1e-9);
-    const run = (fn) => { for (let i = 0; i < n; i++) fn(i); const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = fn(i); return y; }; // twice around, so the filters fit the loop
-    const exhaust = run((i) => strips.exhaust.run(r.loops.exhaust[i] * g) * Math.cos(blend * Math.PI / 2) + (rec ? strips.record.run(rec[i] * rg) * Math.sin(blend * Math.PI / 2) : 0));
-    const pipe = run((i) => 1.5 * strips.pipe.run(r.loops.pipe[i] * g));
-    // The game has whistles of its own for turbos, so only the whine of a supercharger is in here: it comes out of the intake.
-    const intake = run((i) => 3 * strips.intake.run(r.loops.intake[i] * g) + (blower ? 3 * strips.boost.run(r.loops.boost[i] * g) : 0));
-    // Valves and injectors tick, and ticks that are turned up are nothing but a buzz.
-    let soft = 0; const engine = run((i) => { soft += dull * (strips.mech.run(r.loops.mech[i] * g) - soft); return 1.4 * soft; });
-    presence(exhaust, fs, -13 + 0.25 * past); return { rpm: r.rpm, count: r.count, on: r.on, load: r.load, exhaust, pipe, intake, engine };
+    // The app follows a drop in loudness slowly: when one lifts off, the volume is still on its way from what it was.
+    const full = raw.filter((f) => f.load === 1).reduce((a, f) => (!a || Math.abs(f.rpm - r.rpm) < Math.abs(a.rpm - r.rpm) ? f : a), null), g = r.load === 1 || r.rpm < spec.ecu.idle * 1.7 || !full ? gainOf(r) : Math.sqrt(gainOf(r) * gainOf(full));
+    const n = r.loops.exhaust.length, over = Math.sqrt(energy(r.loops.exhaust)) * g / 0.26, tame = over > 1 ? over ** -0.5 : 1;
+    const rec = blend > 0 ? record(r.rpm, r.on, n) : null, rg = rec ? Math.sqrt(energy(r.loops.exhaust)) / (Math.sqrt(energy(rec)) + 1e-9) : 0;
+    const part = (x, name, much, at) => round(x, () => { const s = new Strip(fs), dark = new Biquad().low(Math.min(at.cut, fs * 0.45), 0.5, fs); s.set(name === 'exhaust' ? { ...S.exhaust, depth: S.depth } : S[name]); return (v) => dark.run(soften(s.run(v * much) * 0.9)) * at.gain * BUS; });
+    const sum = (...list) => { const y = new Float32Array(n); for (const [x, by] of list) for (let i = 0; i < n; i++) y[i] += x[i] * by; return y; };
+    const tips = [[part(r.loops.exhaust, 'exhaust', g * tame, BEHIND.exhaust), Math.cos(blend * Math.PI / 2)], [part(r.loops.pipe, 'pipe', g, BEHIND.pipe), 1]]; if (rec) tips.push([part(rec, 'record', g * tame * rg, BEHIND.exhaust), Math.sin(blend * Math.PI / 2)]);
+    // The game has whistles of its own for turbos, which go by the pressure, so only the whine of a supercharger is in here.
+    const bay = [[part(r.loops.intake, 'intake', g, FRONT.intake), 1], [part(r.loops.mech, 'mech', g, FRONT.mech), 1]]; if (blower) bay.push([part(r.loops.boost, 'boost', g, FRONT.boost), 1]);
+    const [exhaust, engine] = [tips, bay].map((l) => round(sum(...l), () => { const s = squeeze(fs), d = dip(fs); return (v) => d.run(s(v)); }, 24000));
+    return { rpm: r.rpm, count: r.count, on: r.on, load: r.load, exhaust, engine };
   });
-  // Full throttle from speed to speed, then every other load with the next one above it.
+  // Full throttle from speed to speed, then off the throttle with the one above it.
   for (const k of PLACES) {
     let above = [], last = null; for (const load of [...new Set(made.map((l) => l.load))].sort((a, b) => b - a)) {
       const row = made.filter((l) => l.load === load).sort((a, b) => a.rpm - b.rpm).map((l) => { const to = above.length ? above.reduce((a, b) => (Math.abs(b.rpm - l.rpm) < Math.abs(a.rpm - l.rpm) ? b : a)).cycle : last, o = inStep(l[k], l.count, l.rpm, to); l[k] = o.x; last = o.cycle; return { rpm: l.rpm, cycle: o.cycle }; }); above = row;
     }
   }
-  // The game can only turn a loop down, never up, so they have to be as hot as studio recordings. Full throttle at the rev limit comes closest to full
-  // scale. From there down it follows the engine, but only so far that nothing is lost under tyres and wind. Lifting off is heard at once: the higher the
-  // engine turns, the further the sound falls. An idling engine keeps its voice.
-  const idle = spec.ecu.idle, red = spec.ecu.redline, level = (k) => (k === 'intake' && blower ? Math.max(S.intake.level, S.boost.level) : S[WHAT[k]].level);
-  const db = (l, k) => 10 * Math.log10(energy(l[k]) + 1e-12), peak = (k) => Math.max(...made.filter((l) => l.load === 1 || !on.length).map((l) => db(l, k)), -90), tip = peak('exhaust');
-  const top = { exhaust: TOP + 0.2 * past + S.exhaust.level }; // the others are as far below the tips as they are in the app, but never lost and never on top of them
-  top.pipe = Math.max(-22, Math.min(-6, peak('pipe') - tip)) + TOP; top.intake = Math.max(-7, Math.min(-1.5, peak('intake') - tip)) + TOP; top.engine = Math.max(-10, Math.min(-6, peak('engine') - tip)) + TOP;
-  for (const k of PLACES) {
-    if (level(k) <= -40) { for (const l of made) l[k].fill(0); continue; }
-    const best = peak(k), deep = { exhaust: [-3, 9.5, 0.5, -6], pipe: [-6, 8, 0.6, -10], intake: [-7, 10, 0.6, -10], engine: [-7, 3, 0.6, -10] }[k]; // dB at idle speed, dB for lifting off at the limit, how closely it follows the engine, how far at most
-    const before = new Map(made.map((l) => [l, db(l, k)]));
-    for (const l of made) {
-      const x = before.get(l), u = Math.max(0, Math.min(1, (l.rpm - idle) / (red - idle))), still = deep[0] * (1 - u), want = still - deep[1] * (0.25 + 1.25 * S.punch) * (1 - l.load) ** 1.3 * Math.min(1, 0.12 + 1.6 * u);
-      const near = (v) => Math.max(deep[3], Math.min(3, v)), full = made.find((f) => f.rpm === l.rpm && f.load === 1), rel = Math.min(near(x - best - want), full ? near(before.get(full) - best - still) : 3); // more pedal is never quieter
-      // An intake that has next to nothing to say with the throttle shut isn't turned up until its hiss is as loud as an engine.
-      const up = Math.min(-7, top[k] + want + deep[2] * rel) - x; limit(l[k], 10 ** ((k === 'exhaust' ? up : Math.min(up, top[k] - best + 14)) / 20), fs);
-    }
-  }
+  // Both are turned up by the same amount, until the loudest is as hot as a studio recording. All differences stay as they are in the app.
+  const db = (x) => 10 * Math.log10(energy(x) + 1e-12), most = Math.max(...made.flatMap((l) => PLACES.map((k) => db(l[k])))), up = 10 ** ((TOP - Math.max(most, -40)) / 20);
+  // Only what is far quieter than the tips comes up a little: in the app one can put an ear to it, in the game the camera stays outside.
+  for (const l of made) { const under = db(l.exhaust) - db(l.engine) - 8; limit(l.exhaust, up, fs); limit(l.engine, up * (under > 0 && under < 60 ? 10 ** (under / 40) : 1), fs); }
   return made;
 }
