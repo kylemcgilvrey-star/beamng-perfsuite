@@ -5,7 +5,7 @@ import os from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { zipSync, strToU8 } from 'fflate';
-import { Garage, NOT, parse, carList, leftOut, modFiles } from '../src/core/beamng.js';
+import { Garage, NOT, parse, carList, leftOut, modFiles, KEY } from '../src/core/beamng.js';
 
 const EXE = 'BeamNG.drive.x64.exe', is = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 
@@ -16,11 +16,11 @@ export class Zip {
     try {
       const size = fs.fstatSync(this.fd).size, tail = this.at(Math.max(0, size - 65600), Math.min(size, 65600)), e = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6])); if (e < 0) throw new Error('Not a zip file'); let count = tail.readUInt16LE(e + 10), len = tail.readUInt32LE(e + 12), off = tail.readUInt32LE(e + 16);
       if (off === 0xffffffff || count === 0xffff || len === 0xffffffff) { const l = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 6, 7])); if (l < 0) throw new Error('Not a zip file'); const b = this.at(Number(tail.readBigUInt64LE(l + 8)), 56); count = Number(b.readBigUInt64LE(32)); len = Number(b.readBigUInt64LE(40)); off = Number(b.readBigUInt64LE(48)); }
-      const d = this.at(off, len); this.list = []; for (let p = 0, i = 0; i < count && p + 46 <= d.length && d.readUInt32LE(p) === 0x02014b50; i++) { const n = d.readUInt16LE(p + 28), x = d.readUInt16LE(p + 30), c = d.readUInt16LE(p + 32); let at = d.readUInt32LE(p + 42), z = d.readUInt32LE(p + 20); const full = d.readUInt32LE(p + 24); if (at === 0xffffffff || z === 0xffffffff) for (let q = p + 46 + n; q + 4 <= p + 46 + n + x;) { const id = d.readUInt16LE(q), s = d.readUInt16LE(q + 2); if (id === 1) { let v = q + 4; if (full === 0xffffffff) v += 8; if (z === 0xffffffff) { z = Number(d.readBigUInt64LE(v)); v += 8; } if (at === 0xffffffff) at = Number(d.readBigUInt64LE(v)); } q += 4 + s; } this.list.push({ name: d.toString('utf8', p + 46, p + 46 + n), how: d.readUInt16LE(p + 10), z, at }); p += 46 + n + x + c; }
+      const d = this.at(off, len); this.list = []; for (let p = 0, i = 0; i < count && p + 46 <= d.length && d.readUInt32LE(p) === 0x02014b50; i++) { const n = d.readUInt16LE(p + 28), x = d.readUInt16LE(p + 30), c = d.readUInt16LE(p + 32); let at = d.readUInt32LE(p + 42), z = d.readUInt32LE(p + 20); const full = d.readUInt32LE(p + 24); if (at === 0xffffffff || z === 0xffffffff) for (let q = p + 46 + n; q + 4 <= p + 46 + n + x;) { const id = d.readUInt16LE(q), s = d.readUInt16LE(q + 2); if (id === 1) { let v = q + 4; if (full === 0xffffffff) v += 8; if (z === 0xffffffff) { z = Number(d.readBigUInt64LE(v)); v += 8; } if (at === 0xffffffff) at = Number(d.readBigUInt64LE(v)); } q += 4 + s; } this.list.push({ name: d.toString('utf8', p + 46, p + 46 + n), how: d.readUInt16LE(p + 10), z, at, full }); p += 46 + n + x + c; }
     } catch (e) { this.close(); throw e; }
   }
   at(pos, len) { const b = Buffer.alloc(len); let n = 0; while (n < len) { const r = fs.readSync(this.fd, b, n, len - n, pos + n); if (!r) break; n += r; } return b; }
-  read(e) { const h = this.at(e.at, 30), d = this.at(e.at + 30 + h.readUInt16LE(26) + h.readUInt16LE(28), e.z); return e.how ? inflateRawSync(d, { maxOutputLength: 64e6 }) : d; }
+  read(e) { const h = this.at(e.at, 30), d = this.at(e.at + 30 + h.readUInt16LE(26) + h.readUInt16LE(28), e.z); return e.how ? inflateRawSync(d, { maxOutputLength: 512e6 }) : d; }
   close() { fs.closeSync(this.fd); }
 }
 
@@ -41,7 +41,7 @@ export function userFolder(bin64) {
 export const running = () => { if (process.platform !== 'win32') return false; try { return execFileSync('tasklist', ['/FI', `IMAGENAME eq ${EXE}`, '/NH'], { encoding: 'utf8', windowsHide: true }).includes('BeamNG'); } catch { return false; } };
 
 // A mod that lies there unpacked, read like a zip.
-class Folder {
+export class Folder {
   constructor(dir) { this.dir = dir; this.list = []; const walk = (d, depth) => { let l; try { l = fs.readdirSync(path.join(dir, d), { withFileTypes: true }); } catch { return; } for (const e of l) { const n = d ? d + '/' + e.name : e.name; if (e.isDirectory()) { if (depth < 8) walk(n, depth + 1); } else this.list.push({ name: n }); } }; for (const v of fs.readdirSync(dir)) if (v.toLowerCase() === 'vehicles') walk(v, 1); }
   read(e) { return fs.readFileSync(path.join(this.dir, e.name)); }
   close() {}
@@ -77,6 +77,11 @@ export async function garage(bin64, user) {
     } finally { z.close(); }
   }
   return g;
+}
+// The engines this app put into the game: which cars have them, and whether they were made by an older version.
+export function installed(user) {
+  const dir = path.join(user, 'mods'); let l; try { l = fs.readdirSync(dir).filter((f) => /^enginelab_.*\.zip$/i.test(f)).sort(); } catch { return []; }
+  return l.flatMap((file) => { let z; try { z = new Zip(path.join(dir, file)); } catch { return []; } try { const e = z.list.find((x) => /^enginelab\/[^/]+\.engine$/.test(x.name)); let spec = null; try { spec = JSON.parse(z.read(e).toString('utf8')); } catch { /* from before it was kept in there */ } return [{ file, spec, name: spec?.name || file.slice(10, -4), cars: [...new Set(z.list.map((x) => x.name.match(/^vehicles\/([^/]+)\/enginelab\/./)?.[1]).filter(Boolean))], old: !z.list.some((x) => x.name.endsWith(`/${KEY}.lua`)) }]; } finally { z.close(); } });
 }
 export { carList, leftOut };
 export function build(g, mod, cars) { const m = modFiles(g, mod, cars); return { ...m, zip: zipSync(Object.fromEntries(Object.entries(m.files).map(([k, v]) => [k, typeof v === 'string' ? strToU8(v) : [v, { level: 1 }]])), { level: 6, mtime: new Date(2026, 0, 1) }) }; }

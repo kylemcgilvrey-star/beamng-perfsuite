@@ -1,18 +1,29 @@
 // What an engine is: every value one can tune, its limits, and the ready-made engines.
 // The interface, Claude's tools and the file format are all made from PARAMS, so a new value only has to be added here.
 import { METALS } from './air.js';
+import { EXITS } from './route.js';
 
 const n = (label, unit, min, max, step, def, help) => ({ label, unit, min, max, step, def, help });
 const pick = (label, options, def, help) => ({ label, options, def, help });
 const flag = (label, def, help) => ({ label, flag: true, def, help });
 
 export const SECTIONS = {
-  block: 'Block and crank', head: 'Heads and cams', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
+  car: 'Car', block: 'Block and crank', head: 'Heads and cams', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
   ecu: 'Engine management', exhaust: 'Exhaust', air: 'Air and heat', cold: 'Cold start', sound: 'Sound',
 };
 
 const metals = Object.fromEntries(Object.entries(METALS).map(([k, m]) => [k, m.label]));
 export const PARAMS = {
+  'car.id': { ...flag('Car', '', 'The car this engine is built for, by its name in the game. Empty: the engine stands on its own.'), flag: false, text: true },
+  'car.body': pick('Show the car', { open: 'Without the hood', whole: 'Whole', glass: 'See-through', none: 'Only its wheels' }, 'whole', 'How much of the car is in the way of the engine. The hood opens and shuts on the page Car, or with a click on it.'),
+  'car.z': n('Forward or back', 'mm', -900, 900, 5, 0, 'Moves the engine towards the front (+) or the back (-) of the car. At 0 its back end is where the car\'s own engine ends.'),
+  'car.y': n('Up or down', 'mm', -300, 500, 5, 0, 'At 0 the engine stands as low as the car\'s own.'),
+  'car.x': n('To the side', 'mm', -400, 400, 5, 0, 'Towards the left (+) or the right (-) of the car.'),
+  'car.turn': n('Turned by', '°', -180, 180, 5, 0, 'Seen from above. 90 puts an engine across the car, or a crosswise one along it.'),
+  'car.tilt': n('Tilted back', '°', -10, 15, 0.5, 0, 'Many engines sit a little lower at the gearbox.'),
+  'car.lean': n('Leant over', '°', -60, 60, 1, 0, 'Leans the engine to the side, which makes a tall one fit under a low hood.'),
+  'car.style': pick('Exhaust for this car', { own: 'As I set it', factory: 'Like a factory one', sport: 'Sport', race: 'Race' }, 'sport', 'Works out the header, the pipes and the silencer for this engine in this car, from the room there is beside the engine and under the floor. Every value can be changed afterwards.'),
+  'car.follow': flag('Pipe length follows the car', true, 'The exhaust is as long as its way through this car, and so is its sound. Off: the length you set, stretched to fit only in the picture.'),
   'block.layout': pick('Layout', { I: 'Inline', V: 'V', F: 'Flat (boxer)' }, 'V', 'How the cylinders are arranged. Changes the firing spacing, and with it the note.'),
   'block.cylinders': n('Cylinders', '', 1, 16, 1, 8, 'More cylinders fire more often: a higher, smoother note.'),
   'block.bankAngle': n('Bank angle', '°', 15, 180, 1, 90, 'Angle between the banks of a V. With shared crank pins the wrong angle fires unevenly, and you hear it.'),
@@ -124,9 +135,12 @@ export const PARAMS = {
   'exhaust.muffler': pick('Silencer', { none: 'None', straight: 'Straight-through', chambered: 'Chambered', turbo: 'Folded (turbo style)', stock: 'Standard' }, 'chambered'),
   'exhaust.mufflerLength': n('Silencer length', 'mm', 100, 1200, 10, 450),
   'exhaust.mufflerVolume': n('Silencer volume', 'L', 1, 40, 0.5, 11),
+  'exhaust.mufflerShape': pick('Silencer shape', { round: 'Round', oval: 'Oval', box: 'Flat box' }, 'oval', 'Flat sides swing more easily than round ones, so they hum more.'),
+  'exhaust.mufflerFlat': n('Silencer width', '× height', 1, 4, 0.05, 1.5, 'How much wider than tall it is. A flat one fits under a low floor.'),
   'exhaust.shell': n('Silencer shell', 'mm', 0.5, 5, 0.1, 1.2, 'The skin of the silencer. A thin one hums and lets the low notes through its sides.'),
   'exhaust.packing': n('Silencer packing', '', 0, 1, 0.01, 0.35, 'Sound-absorbing wool. Takes off the rasp.'),
   'exhaust.flap': n('Exhaust flap', '', 0, 1, 0.01, 0, 'A way around the silencer. 0 is closed, 1 is wide open.'),
+  'exhaust.exit': pick('Comes out', EXITS, 'car', 'Where the exhaust leaves the car. The pipes go around what is in the way, and their length follows.'),
   'exhaust.tailLength': n('Tail pipe length', 'mm', 50, 3000, 10, 600),
   'exhaust.tipDia': n('Tip diameter', 'mm', 25, 180, 1, 76),
 
@@ -162,7 +176,7 @@ for (const [c, label] of Object.entries(CHANNELS)) {
 PARAMS['sound.blend'] = n('Recording instead of physics', '%', 0, 100, 1, 0, 'How much of the exhaust comes from an imported recording.');
 PARAMS['sound.depth'] = n('Depth of the exhaust', 'dB', 0, 15, 0.5, 6, 'The weight below 150 Hz. 6 is what the ground next to the tail pipe adds in real life.');
 PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud as it really is: idle is far quieter than full throttle. Less evens it out.');
-PARAMS['sound.rasp'] = n('Shock waves', '×', 0, 3, 0.01, 1.4, 'How strongly loud pulses steepen on their way down the pipe. That is the rasp at full throttle.');
+PARAMS['sound.rasp'] = n('Shock waves', '×', 0.1, 3, 0.01, 1.4, 'Loud pulses steepen into shock waves on their way down the pipe. This is how much of that sharp edge is left once the stream has torn it up: the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
 PARAMS['sound.punch'] = n('Punch in the game', '', 0, 1, 0.01, 0.6, 'BeamNG only. How far the sound falls when you lift, and how hard it hits when you step on it. 0 keeps it even.');
 PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
@@ -346,9 +360,9 @@ export const PRESETS = [
     'block.spread': 5, 'block.friction': 0.88, 'sound.rasp': 0.9, 'sound.air': 3, 'exhaust.header': 'pairs', 'exhaust.secondaryLength': 560, 'exhaust.bankOffset': 50, 'exhaust.headerMetal': 's304', 'exhaust.primaryLength': 480, 'exhaust.primaryDia': 48, 'exhaust.unequal': 45, 'exhaust.collectorLength': 150, 'exhaust.collectorDia': 60, 'exhaust.crossover': 'x', 'exhaust.crossoverAt': 15, 'exhaust.crossoverDia': 34, 'exhaust.pipeLength': 2550, 'exhaust.pipeDia': 70, 'exhaust.cat': 'sport', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 365, 'exhaust.mufflerVolume': 20, 'exhaust.packing': 0.21, 'exhaust.flap': 0.95, 'exhaust.tailLength': 750, 'exhaust.tipDia': 75 }),
   P('GM 3.1 V6 (LH0)', 'The 1990s front-wheel-drive V6: iron block, pushrods, 140 hp. One muffled pipe. Cam timing, ports and exhaust sizes are estimates, set so that power and torque meet the factory figures.', {
     'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 5, 'exhaust.metal': 'aluminised', 'exhaust.wall': 1.4, 'exhaust.bend': 'crush', 'exhaust.bends': 7,
-    'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 2.15,
-    'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 43.7, 'head.exhaustValve': 36.1, 'head.flow': 0.6, 'head.intakeLift': 10.02, 'head.exhaustLift': 10.4, 'head.intakeDuration': 270, 'head.exhaustDuration': 276, 'head.lobeSeparation': 113, 'head.camAdvance': -5, 'head.vvt': 0, 'head.lash': 0.3,
-    'intake.runnerLength': 420, 'intake.runnerDia': 38.5, 'intake.plenum': 5, 'intake.throttle': 52, 'intake.openness': 0.15, 'fuel.type': 'p87', 'fuel.fire': 'batch', 'fuel.lambda': 0.88, 'ecu.chop': 0.0, 'ecu.idle': 700, 'ecu.redline': 6000, 'ecu.pops': 0.05,
+    'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 1.65,
+    'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 43.7, 'head.exhaustValve': 36.1, 'head.flow': 0.63, 'head.intakeLift': 10.02, 'head.exhaustLift': 10.4, 'head.intakeDuration': 270, 'head.exhaustDuration': 276, 'head.lobeSeparation': 113, 'head.camAdvance': -5, 'head.vvt': 0, 'head.lash': 0.3,
+    'intake.runnerLength': 470, 'intake.runnerDia': 38.5, 'intake.plenum': 5, 'intake.throttle': 52, 'intake.openness': 0.15, 'fuel.type': 'p87', 'fuel.fire': 'batch', 'fuel.lambda': 0.88, 'ecu.chop': 0.0, 'ecu.idle': 700, 'ecu.redline': 6000, 'ecu.pops': 0.05,
     'exhaust.header': 'log', 'exhaust.primaryLength': 100, 'exhaust.primaryDia': 34, 'exhaust.collectorLength': 250, 'exhaust.collectorDia': 45, 'exhaust.crossover': 'y', 'exhaust.crossoverAt': 10, 'exhaust.bankOffset': 600, 'exhaust.pipeLength': 2600, 'exhaust.pipeDia': 53, 'exhaust.cat': 'stock', 'exhaust.catAt': 'joined', 'exhaust.muffler': 'stock', 'exhaust.mufflerLength': 500, 'exhaust.mufflerVolume': 10, 'exhaust.tailLength': 700, 'exhaust.tipDia': 50 }),
   P('Tuner straight six 3.0', 'Iron block and a big single turbo.', {
     'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 86, 'block.stroke': 86, 'block.rod': 142, 'block.compression': 9, 'block.inertia': 0.16, 'block.material': 'iron', 'head.intakeValve': 33.6, 'head.exhaustValve': 29, 'head.intakeLift': 10, 'head.exhaustLift': 10, 'head.intakeDuration': 264, 'head.exhaustDuration': 264, 'head.lobeSeparation': 111,

@@ -6,9 +6,11 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { makeMaterials, dress } from './materials.js';
 import { buildEngine } from './engine3d.js';
 import { MADE } from './rooms.js';
+import { Fit, room as roomIn } from './fit3d.js';
+import { buildCar } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, UP = 0.86;
-export const VIEWS = { front: 'Front corner', headers: 'Headers', top: 'From above', exhaust: 'Exhaust', tail: 'Tips', intake: 'Intake', whole: 'Everything', place: 'Wide shot' };
+export const VIEWS = { front: 'Front corner', headers: 'Headers', top: 'From above', exhaust: 'Exhaust', tail: 'Tips', intake: 'Intake', whole: 'Everything', place: 'Wide shot', bay: 'Engine bay', under: 'Under the car', car: 'The whole car' };
 export const MODES = { solid: 'Closed', cut: 'Cut open', xray: 'X-ray', inside: 'Moving parts' };
 
 const QUAD = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -33,17 +35,40 @@ export class Scene {
 
   // ---------------------------------------------------------------- the engine
   setEngine(spec) {
-    this.spec = spec; dress(this.mats.M, spec.exhaust); const old = this.e, e = buildEngine(spec, this.mats);
+    this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit);
     if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
-    this.e = e; this.engineRoot.add(e.group); this.setMode(this.mode); this.hover = null; this.fitStand();
-    for (const f of this.flames) { this.engineRoot.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }
-    this.flames = e.tips.slice(0, 16).map((t) => this.makeFlame(t));
-    return Object.fromEntries(Object.entries(e.places).map(([k, p]) => [k, [p.x, p.y + UP, p.z]]));
+    const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(this.bare ? 'glass' : spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
+    this.e = e; R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
+    for (const f of this.flames) { R.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }
+    this.flames = e.tips.slice(0, 16).map((t) => this.makeFlame(t)); this.space = fit ? roomIn(this.car.data, e.group, fit.m) : null;
+    this.lifting(0); R.updateMatrixWorld(true); return this.spotsOf();
+  }
+  // A lift, so that one can look at the exhaust from below. how: 1 up, 0 on the floor.
+  makeLift() {
+    const g = this.lift ||= new THREE.Group(); if (!g.parent) this.s.add(g); g.traverse((o) => o.geometry?.dispose()); g.clear(); const D = this.car.data, w = (D.box.max[0] - D.box.min[0]) / 2 + 0.42, h = 3.1, paint = new THREE.MeshPhysicalMaterial({ color: 0xb3261c, metalness: 0.3, roughness: 0.4, clearcoat: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.5, roughness: 0.6 }), put = (x, y, z, X, Y, Z, m, to = g) => { const o = new THREE.Mesh(new RoundedBoxGeometry(x, y, z, 2, 0.012), m); o.position.set(X, Y, Z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    const arms = this.arms = new THREE.Group(); g.add(arms); for (const z of [-1.3, 0.9]) { const l = new THREE.PointLight(0xfff3e0, 9, 5, 1.6); l.position.set(z * 0.5, 0.25, z); g.add(l); } const long = (D.box.max[2] - D.box.min[2]) * 0.24; for (const s of [-1, 1]) { put(0.2, h, 0.3, s * (w + 0.1), h / 2, 0, paint); put(0.5, 0.03, 0.6, s * (w + 0.1), 0.015, 0, dark); put(0.08, 0.5, 0.34, s * (w - 0.03), 0.1, 0, dark, arms); for (const q of [-1, 1]) { const a = V(s * (w - 0.05), 0, q * 0.1), b = V(s * (w - 0.72), 0, q * long), o = put(0.09, 0.06, a.distanceTo(b), 0, 0, 0, dark, arms); o.position.copy(a).lerp(b, 0.5); o.lookAt(b.clone()); const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 24), dark); pad.position.copy(b).setY(0.045); arms.add(pad); } } g.visible = !!(this.raised || this.up_);
+  }
+  // How far the hood is closed over the engine: 1 shut, 0 open, or not there.
+  get shut() { if (!this.fit || !['whole', 'glass'].includes(this.spec.car.body)) return 0; const l = [...this.car.hinges.values()].filter((h) => h.what === 'hood'); return l.length ? 1 - Math.max(...l.map((h) => h.now)) : this.car.data.meshes.some((m) => m.kind === 'lid') ? 1 : 0; }
+  open(what, on) { if (!this.fit) throw new Error('Pick a car first'); if (!this.car.open(what, on)) throw new Error('This car has nothing like that to open'); }
+  // What opens under the pointer.
+  lidAt(x, y) { if (!this.fit) return null; this.pick.setFromCamera(new THREE.Vector2(x, y), this.cam); const h = this.pick.intersectObjects([this.car.group, this.e.group], true).find((i) => i.object.visible); return (h?.object.userData.move && this.car.hinges.get(h.object.userData.move)) || null; }
+  raise(how) { this.raised = this.fit ? how : 0; }
+  get height() { const r = this.bounds ? Math.min(1.5, this.bounds[1] + 0.1 - (this.car.data.box.max[1] - this.car.data.ground)) : 1.5; return Math.max(0.5, r); }
+  lifting(dt) {
+    if (!this.car) return; if (this.car.swing(dt)) { this.car.group.updateMatrixWorld(true); } const to = this.raised || 0, was = this.up_ || 0; if (was !== to) this.up_ = Math.abs(to - was) < 0.004 ? to : was + (to - was) * Math.min(1, dt * 5); const y = this.fit ? (this.up_ || 0) * this.height : 0; this.car.group.position.y = y - this.car.data.ground; if (this.fit) this.engineRoot.position.y = this.fit.o.y + this.car.group.position.y; if (this.lift) { this.lift.visible = !!this.fit && this.up_ > 0; this.arms.position.y = y + this.car.data.box.min[1] - this.car.data.ground - 0.02; }
+    if (this.fit && was !== this.up_ && this.up_ === to) { this.engineRoot.updateMatrixWorld(true); this.moved?.(this.spotsOf()); }
+  }
+  spotsOf() { return Object.fromEntries(Object.entries(this.e.places).map(([k, p]) => [k, this.engineRoot.localToWorld(p.clone()).toArray()])); }
+  // The car the engine is built for, as electron/car.js reads it. null: the engine stands on its own again.
+  async setCar(data) {
+    const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; this.fit = this.space = null; if (this.lift) this.lift.visible = false; if (!next) return;
+    next.open('hood'); next.swing(9); this.bare = false; this.up_ = this.raised = 0; next.group.position.set(0, -data.ground, -(data.box.min[2] + data.box.max[2]) / 2); this.s.add(next.group);
   }
   setPaint(hex) { this.mats.M.paint.color.set(hex); this.mats.shell.paint.color.set(hex); }
   setMode(m) {
     if (!MODES[m]) throw new Error('There is no view called ' + m); this.mode = m; if (!this.e) return;
-    this.mats.planes.length = 0; if (m === 'cut') { const p = new THREE.Plane(this.e.cut.n.clone(), 0); p.constant = -this.e.cut.n.dot(V(0, UP, 0)); this.mats.planes.push(p); }
+    this.mats.planes.length = 0; if (m === 'cut') { const p = new THREE.Plane(this.e.cut.n.clone(), 0); this.engineRoot.updateMatrixWorld(); p.applyMatrix4(this.engineRoot.matrixWorld); this.mats.planes.push(p); }
     for (const x of Object.values(this.mats.shell)) { x.clippingPlanes = m === 'cut' ? this.mats.planes : null; x.transparent = m === 'xray'; x.opacity = m === 'xray' ? 0.1 : 1; x.depthWrite = m !== 'xray'; x.needsUpdate = true; }
     const ghost = m === 'cut'; for (const k of ['header', 'steel']) this.mats.M[k].needsUpdate = true;
     this.e.group.traverse((o) => { if (!o.isMesh) return; const part = o.userData.part, sh = Object.values(this.mats.shell).includes(o.material); if (m === 'inside') o.visible = !(sh || ['front', 'intake', 'fuel', 'boost', 'head', 'block', 'ignition'].includes(part)) || part === 'crank'; else o.visible = !(ghost && (part === 'header' || part === 'exhaust') && this.near(o)); });
@@ -156,6 +181,7 @@ export class Scene {
   size(w, h, ratio = 1) { const W = Math.max(2, Math.round(w * ratio)), H = Math.max(2, Math.round(h * ratio)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.main.setSize(W, H); this.aoT.forEach((t) => t.setSize(W >> 1, H >> 1)); this.bl.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.up.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.mirrorT?.setSize(Math.min(1280, W >> 1), Math.min(800, H >> 1)); this.W = W; this.H = H; this.shift(); }
   // Panels cover part of the window: the middle of the picture moves to where it can be seen. pads: share covered left, right and below.
   shift(pads = this.pads) { this.pads = pads; if (!pads || !this.W) return; const [l, r, b] = pads; this.cam.setViewOffset(this.W, this.H, (r - l) / 2 * this.W, b / 2 * this.H, this.W, this.H); }
+  drawnByProcessor() { const g = this.r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|basic render|llvmpipe|software/i.test(String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))); }
   setQuality(q) { this.quality = q; const n = q === 'low' ? 0 : q === 'medium' ? 2 : 4; if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } const m = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048; for (const l of [this.key, this.rim, this.day]) if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.set(m, m); l.shadow.map?.dispose(); l.shadow.map = null; } }
 
   // t: what the engine does now. dt in seconds, speed: slow motion.
@@ -167,10 +193,10 @@ export class Scene {
     if (rpm <= 420 && t) { let d = t.crank + rpm * 6 * (t.age || 0) - this.angle; d -= 720 * Math.round(d / 720); this.angle += Math.abs(d) > 180 ? d : d * Math.min(1, dt * 14) + 0; if (speed < 1) this.angle = t.crank + rpm * 6 * (t.age || 0); } else this.angle += Math.min(rpm, 420 + (rpm - 420) * 0.05) * 6 * dt;
     this.angle = ((this.angle % 720) + 720) % 720; this.e?.update(this.angle, t);
     const H = THREE.MathUtils.clamp(((t?.rpm ? t.egt : 300) - 780) / 520, 0, 1); this.hot = (this.hot || 0) + (H * (0.35 + 0.65 * (t?.throttle || 0)) - (this.hot || 0)) * Math.min(1, dt * 0.35); this.mats.M.header.emissiveIntensity = this.hot ** 2 * 1.1; this.mats.M.hot.emissiveIntensity = this.hot ** 1.6 * 1.8; this.glowLight.intensity = this.hot ** 2 * 1.5; if (this.e) this.glowLight.position.copy(this.e.places.boost).setY(-0.1);
-    let fl = 0; for (const f of this.flames) { f.k *= Math.exp(-dt * 13); f.o.visible = f.k > 0.03; if (!f.o.visible) continue; f.o.material.uniforms.k.value = f.k; f.o.material.uniforms.t.value = this.time; f.o.scale.set(f.t.r * 0.95, f.len * (0.6 + 0.5 * f.k), f.t.r * 0.95); fl = Math.max(fl, f.k); this.flash.position.copy(f.t.p).addScaledVector(f.t.d, 0.2).add(this.engineRoot.position); } this.flash.intensity = fl * 9;
+    let fl = 0; for (const f of this.flames) { f.k *= Math.exp(-dt * 13); f.o.visible = f.k > 0.03; if (!f.o.visible) continue; f.o.material.uniforms.k.value = f.k; f.o.material.uniforms.t.value = this.time; f.o.scale.set(f.t.r * 0.95, f.len * (0.6 + 0.5 * f.k), f.t.r * 0.95); fl = Math.max(fl, f.k); this.engineRoot.localToWorld(this.flash.position.copy(f.t.p).addScaledVector(f.t.d, 0.2)); } this.flash.intensity = fl * 9;
     // A running engine shakes on its mounts.
     if (this.e) { const k = t?.rpm > 60 ? 0.0007 * Math.max(0.3, 1.6 - t.rpm / 2500) * (1 + (t.throttle || 0)) : 0; this.e.group.rotation.z = Math.sin(this.time * 71) * k * 1.4 + Math.sin(this.time * 47) * k; this.e.group.position.y = Math.sin(this.time * 83) * k * 0.4; }
-    this.draw();
+    this.lifting(dt); this.draw();
   }
   draw() {
     const r = this.r, pass = (q, to, u) => { for (const k in u) q.material.uniforms[k].value = u[k]; r.setRenderTarget(to); q.render(r); };
@@ -183,8 +209,17 @@ export class Scene {
 
   // ---------------------------------------------------------------- camera and mouse
   look(view) {
+    if (this.fit) return this.lookIn(view); if (['bay', 'under', 'car'].includes(view)) view = { bay: 'top', under: 'exhaust', car: 'whole' }[view];
     const e = this.e, l = e.len, to = (p, t) => this.goto(V(...p), V(...t)); const tip = e.tips.reduce((a, t) => a.add(t.p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, e.tips.length)), far = Math.max(1, l / 0.55);
     if (view === 'front') to([1.75 * far, 1.62, 1.75 * far], [0, UP + 0.12, 0]); else if (view === 'cut') { const n = e.cut.n; to([-n.x * 2.1 * far, UP + 0.42 - n.y * 1.2, 0.5 * far], [0, UP + 0.1, 0]); } else if (view === 'headers') to([1.8 * far, UP + 0.12, -0.6], [0.1, UP - 0.02, -0.15]); else if (view === 'top') to([0.15, 2.75 + l * 0.7, 0.7], [0, UP + 0.2, 0]); else if (view === 'intake') to([-0.85 * far, UP + 0.95, 1.05 * far], [0, UP + 0.32, 0]); else if (view === 'exhaust') to([3.3, 2.1, tip.z * 0.25], [0, UP - 0.45, tip.z * 0.55]); else if (view === 'tail') to([0.75, 0.75, Math.max(tip.z - 1.0, -(this.bounds?.[2] ?? 9) + 0.1)], [tip.x, UP + tip.y, tip.z + 0.3]); else if (view === 'place') to([this.room === 'parking' || this.room === 'showroom' ? 4.0 : 4.3, 1.1, 3.8], [-0.6, UP + 0.55, -1.2]); else if (view === 'whole') to([3.1, 2.3, 2.6], [0, UP - 0.2, tip.z * 0.35]); else throw new Error('There is no view called ' + view);
+  }
+  // The same views with a car around the engine.
+  lookIn(view) {
+    const low = ['under', 'tail'].includes(view), bare = view === 'exhaust' && this.spec.car.body !== 'none'; if (bare !== !!this.bare) { this.bare = bare; this.car.show(bare ? 'glass' : this.spec.car.body); } /* the whole exhaust at once is only seen through the car */ this.raise(low ? 1 : 0); const lift = low ? this.height : 0;
+    const R = this.engineRoot, D = this.car.data, off = this.car.group.position, at = (p) => R.localToWorld(p.clone()).setY(0).add(V(0, p.clone().applyMatrix4(this.fit.m).y - D.ground + lift, 0)), e = this.e, c = at(V(0, 0.1, 0)), half = (D.box.max[0] - D.box.min[0]) / 2, tall = D.box.max[1] - D.ground, nose = D.box.max[2] + off.z, tail = D.box.min[2] + off.z, long = nose - tail, out = c.z >= 0 ? 1 : -1, to = (p, t) => { const b = this.bounds, q = V(...p); if (b) q.set(THREE.MathUtils.clamp(q.x, -b[0], b[0]), Math.min(q.y, b[1]), THREE.MathUtils.clamp(q.z, -b[2], b[2])); this.goto(q, t.isVector3 ? t : V(...t)); }, tips = e.tips.map((t) => at(t.p)), tip = tips.reduce((a, p) => a.add(p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, tips.length));
+    if (view === 'front' || view === 'bay') to([c.x + half * (view === 'bay' ? 0.5 : 1.35), Math.max(tall, c.y) + (view === 'bay' ? 1.25 : 0.55), c.z + out * (view === 'bay' ? 1.15 : 1.9)], c); else if (view === 'top' || view === 'intake') to([c.x + 0.05, c.y + 2.1, c.z + out * 0.35], c); else if (view === 'cut') { const n = e.cut.n.clone().applyQuaternion(R.quaternion); to([c.x - n.x * 2.3, c.y + 0.6 - n.y, c.z - n.z * 2.3 + 0.4], c); }
+    else if (view === 'headers') to([half + 1.0, c.y + 0.35, c.z - out * 0.2], c); else if (view === 'exhaust') to([half + Math.max(1.2, Math.abs(c.z - tail) * 0.52), 2.3, tail * 0.62 + c.z * 0.38], [0, 0.15, tail * 0.52 + c.z * 0.48]); else if (view === 'under') to([0.3, 0.12, tail * 0.7 + c.z * 0.3], [0, lift + 0.25, tail * 0.3 + c.z * 0.7]); else if (view === 'tail') to([tip.x + 0.8, lift + 0.15, tail - 1.5], [tip.x * 0.5, tip.y + 0.05, tip.z]);
+    else if (view === 'whole' || view === 'car' || view === 'place') to([half + long * 0.62, tall * 1.25, out * long * 0.78], [0, tall * 0.36, 0]); else throw new Error('There is no view called ' + view);
   }
   goto(p, t) { this.fly = { t: 0, p0: this.cam.position.clone(), p1: p, t0: this.ctl.target.clone(), t1: t }; }
   lookAt(part) { const o = this.e?.parts[part]; if (!o) return false; const b = new THREE.Box3(); for (const m of o) b.expandByObject(m); const c = b.getCenter(V()), s = b.getSize(V()).length(); const d = this.cam.position.clone().sub(this.ctl.target).setY(0.45).normalize(); this.goto(c.clone().addScaledVector(d, Math.max(0.7, Math.min(3.4, s * 1.15))), c); return true; }

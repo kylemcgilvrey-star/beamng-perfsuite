@@ -2,8 +2,8 @@
 
 Build an engine, tune it, hear it, and drive it in BeamNG.drive.
 
-- **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, burning, knock, pressure waves in the
-  intake and in each exhaust pipe. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
+- **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, the flame, knock. Every pipe is cut into
+  slices of a centimetre or so, and the gas in each has its own pressure, speed and heat: waves, shocks, friction and hot spots come out by themselves. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
   change the engine.
 - **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, injection, timing, rev limit, pops,
   headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
@@ -23,12 +23,19 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
   altitude, humidity, coolant, oil and cold starts count as well, and the page Cold start sets how it cranks, idles and stumbles in winter, in the app and in the game. Gauges show back pressure, coolant and the heat at the tip.
 - **No two cylinders are alike:** *Cylinder differences* and unequal pipes give the uneven growl that recordings of real engines have.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
-- **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
+- **An exhaust for this car:** the app measures the room beside the engine and under the floor, and works out the header, the pipes, the crossover and the
+  silencer with its size, shape and place: like a factory one, sport or race. It says why it chose what it did, and every value can be changed.
+- **Hood, trunk and doors** open and close. A closed hood muffles the engine.
+- **Inside your car:** pick a car from your game, mods included. It stands around the engine, with the engine in its bay and the exhaust led under it the way
+  the car's own runs, or out at both sides, one side, the middle, in front of the rear wheels or under the floor. Pipe length and sound follow. The app says
+  how much room is left under the hood and above the road, and lifts the car so you see it from below. The car is read from your game and kept nowhere.
+- **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon. How each answers follows from its size and what
+  its walls are made of.
 - **Starters:** nine recorded ones, picked by cylinder count or by hand, stretched to the engine at hand. They also crank it in the game.
 - **Boost that is really made:** the turbine only gets what the exhaust gives it. If the turbo can't reach the pressure you set, the app says why, and
   one button finds one that does.
 - **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
-  sound are the engine's own. It plays from four places (tips, pipes under the floor, intake, engine) with four loads in between idle pedal and full.
+  sound are the engine's own. *Update all* renews engines that an older version installed.
 
 Keys: S starts and stops, Space revs, L launch control, arrows shift, Ctrl+Z and Ctrl+Y, H hides the panels, F11 full screen.
 
@@ -52,6 +59,8 @@ npm run test:app     # the whole app; needs playwright, and xvfb-run on Linux
 npm run dist         # Windows installer, on Windows
 ```
 
-`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`, `rooms.js` (how
+`src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `gas.js` (the gas in the pipes; its sums are in `src/gas/gas.c`, and
+`node tools/gas.mjs` compiles them with clang into `gas.wasm.js`), `design.js` (the exhaust for a car), `render.js` (dyno and loops), `recording.js`, `beamng.js`, `rooms.js` (how
 each place sounds; how it looks is in `src/ui/rooms.js`).
+`electron/car.js` reads a car (`collada.js` its shapes, `jbeam.js` its parts, `route.js` the way of its exhaust), `src/ui/fit3d.js` puts the engine into it.
 `src/audio` plays it, `src/ui` shows it, `src/app` is what the buttons and Claude share, `electron` is the Windows side.

@@ -23,8 +23,10 @@ export class Lab {
     return { changed: list.map((c) => ({ path: c.path, from: c.from, to: c.to, ...(Object.hasOwn(changes, c.path) && !same(changes[c.path], c.to) ? { note: `${changes[c.path]} was asked for; the nearest that works is ${c.to}` } : Object.hasOwn(changes, c.path) ? {} : { note: 'follows from the rest' }) })) };
   }
   put(spec, list, by, more = {}) { this.spec = spec; const now = Date.now(); for (const c of list) this.marks[c.path] = { by, at: now, from: c.from }; if (by === 'you') this.seenByClaude(list); this.tell('spec', list, by, more); }
+  // What follows from the car and not from a person: it belongs to the change before it, so undo takes back both.
+  follow(changes) { const next = clone(this.spec); for (const [p, v] of Object.entries(changes)) set(next, p, check(p, v)); const done = clean(next), list = Object.keys(changes).filter((p) => !same(get(done, p), get(this.spec, p))).map((p) => ({ path: p, from: get(this.spec, p), to: get(done, p) })); if (!list.length) return false; const marks = { ...this.marks }; this.put(done, list, 'car', { follow: true }); this.marks = marks; return true; }
   seenByClaude(list) { const u = this.edits ||= {}; for (const c of list) u[c.path] = { from: u[c.path]?.from ?? c.from, to: c.to }; }
-  load(raw, { by = 'you', file = null } = {}) { const s = clean(raw), list = Object.keys(PARAMS).filter((p) => !same(get(s, p), get(this.spec, p))).map((p) => ({ path: p, from: get(this.spec, p), to: get(s, p) })); this.back.push({ spec: this.spec, by, why: 'Opened ' + s.name, list: [] }); this.forth = []; this.spec = s; this.file = file; this.marks = {}; this.dynoNow = this.dynoWas = null; this.tell('spec', list, by, { opened: true }); }
+  load(raw, { by = 'you', file = null } = {}) { const s = clean(raw), kept = !s.car.id && !!this.spec.car.id; if (!s.car.id && this.spec.car.id) Object.assign(s.car, { id: this.spec.car.id, style: this.spec.car.style, body: this.spec.car.body, follow: this.spec.car.follow }); /* the car stays, and gets this engine */ const list = Object.keys(PARAMS).filter((p) => !same(get(s, p), get(this.spec, p))).map((p) => ({ path: p, from: get(this.spec, p), to: get(s, p) })); this.back.push({ spec: this.spec, by, why: 'Opened ' + s.name, list: [] }); this.forth = []; this.spec = s; this.file = file; this.marks = {}; this.dynoNow = this.dynoWas = null; this.tell('spec', list, by, { opened: true, kept }); }
   step(from, to, what, by) { const x = from.pop(); if (!x) return { note: `There is nothing to ${what}.` }; const list = Object.keys(PARAMS).filter((p) => !same(get(x.spec, p), get(this.spec, p))).map((p) => ({ path: p, from: get(this.spec, p), to: get(x.spec, p) })); to.push({ ...x, spec: this.spec, drag: undefined }); this.put(x.spec, list, by, { undo: what, opened: x.spec.name !== this.spec.name }); return { [what === 'undo' ? 'undone' : 'redone']: list.map((c) => c.path), engine: x.spec.name }; }
   undo(by = 'you') { return this.step(this.back, this.forth, 'undo', by); }
   redo(by = 'you') { return this.step(this.forth, this.back, 'redo', by); }
@@ -32,7 +34,7 @@ export class Lab {
 
   // ---------------------------------------------------------------- measuring
   async dyno(points = 16) {
-    const spec = this.spec, d = await this.pool.run('dyno', { spec, points }, 'dyno'); if (spec !== this.spec) { const s = { ...spec, sound: 0 }, n = { ...this.spec, sound: 0 }; if (!same(s, n)) return d; }
+    const spec = this.spec, d = await this.pool.run('dyno', { spec, points }, 'dyno'); if (spec !== this.spec) { const s = { ...spec, sound: 0, car: 0 }, n = { ...this.spec, sound: 0, car: 0 }; if (!same(s, n)) return d; }
     if (this.dynoNow && !same(this.dynoNow.torque, d.torque)) this.dynoWas = this.dynoNow; this.dynoNow = d; this.tell('dyno', d, this.dynoWas); return d;
   }
   facts() { const s = this.spec, L = layout(s); return { name: s.name, about: s.about, displacement_litres: Math.round(displacement(s) * 1e5) / 100, firing_order: L.order.join('-'), degrees_between_firings: L.gaps, even_firing: L.even, ...(L.note ? { note: L.note } : {}) }; }

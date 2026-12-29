@@ -2,6 +2,7 @@
 
 // Pressure in pascals and temperature in kelvin outside. Every engine sets them before it takes a step, so all equations use the same air.
 export let P0 = 101325, T0 = 293;
+export const SIGMA = 5.67e-8;
 export function breathe(p, t) { P0 = p; T0 = t; }
 
 // The standard atmosphere, and the share of the air that is water and does not burn.
