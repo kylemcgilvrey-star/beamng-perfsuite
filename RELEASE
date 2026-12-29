@@ -1,7 +1,14 @@
-Ray tracing with far less grain, less video memory and fewer rays. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Ray tracing without static on trees, grass and far hills. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Trees, grass and far scenery:** the static there is gone in the test scene, 1/30 of what it was on leaves and 1/8 far away. Leaves also keep the game's own sharp texture
+- **Speed:** fewer rays for foliage and far scenery. How many more frames that gives depends on your card and where you drive
+- Small traced contact shadows inside grass and leaves are left out; the game's own shadows stay
+- Tested automatically, not confirmed in the real game yet
+
+**New in 1.17.0**
 
 - **Less fuzz and static:** every pixel now keeps the light it gathered over the last frames and shares it with its neighbours, so the picture is much calmer before it is cleaned up. In the test scene a frame has 60% less grain while driving
 - **Edges:** no more sparkling dots where walls meet the ground
