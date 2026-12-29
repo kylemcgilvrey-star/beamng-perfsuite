@@ -37,7 +37,7 @@ export class Scene {
   setEngine(spec) {
     this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit);
     if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
-    const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
+    const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(this.bare ? 'glass' : spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
     this.e = e; R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
     for (const f of this.flames) { R.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }
     this.flames = e.tips.slice(0, 16).map((t) => this.makeFlame(t)); this.space = fit ? roomIn(this.car.data, e.group, fit.m) : null;
@@ -63,7 +63,7 @@ export class Scene {
   // The car the engine is built for, as electron/car.js reads it. null: the engine stands on its own again.
   async setCar(data) {
     const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; this.fit = this.space = null; if (this.lift) this.lift.visible = false; if (!next) return;
-    next.open('hood'); next.swing(9); this.up_ = this.raised = 0; next.group.position.set(0, -data.ground, -(data.box.min[2] + data.box.max[2]) / 2); this.s.add(next.group);
+    next.open('hood'); next.swing(9); this.bare = false; this.up_ = this.raised = 0; next.group.position.set(0, -data.ground, -(data.box.min[2] + data.box.max[2]) / 2); this.s.add(next.group);
   }
   setPaint(hex) { this.mats.M.paint.color.set(hex); this.mats.shell.paint.color.set(hex); }
   setMode(m) {
@@ -214,10 +214,10 @@ export class Scene {
   }
   // The same views with a car around the engine.
   lookIn(view) {
-    const low = ['exhaust', 'under', 'tail'].includes(view); this.raise(low ? 1 : 0); const lift = low ? this.height : 0;
+    const low = ['under', 'tail'].includes(view), bare = view === 'exhaust' && this.spec.car.body !== 'none'; if (bare !== !!this.bare) { this.bare = bare; this.car.show(bare ? 'glass' : this.spec.car.body); } /* the whole exhaust at once is only seen through the car */ this.raise(low ? 1 : 0); const lift = low ? this.height : 0;
     const R = this.engineRoot, D = this.car.data, off = this.car.group.position, at = (p) => R.localToWorld(p.clone()).setY(0).add(V(0, p.clone().applyMatrix4(this.fit.m).y - D.ground + lift, 0)), e = this.e, c = at(V(0, 0.1, 0)), half = (D.box.max[0] - D.box.min[0]) / 2, tall = D.box.max[1] - D.ground, nose = D.box.max[2] + off.z, tail = D.box.min[2] + off.z, long = nose - tail, out = c.z >= 0 ? 1 : -1, to = (p, t) => { const b = this.bounds, q = V(...p); if (b) q.set(THREE.MathUtils.clamp(q.x, -b[0], b[0]), Math.min(q.y, b[1]), THREE.MathUtils.clamp(q.z, -b[2], b[2])); this.goto(q, t.isVector3 ? t : V(...t)); }, tips = e.tips.map((t) => at(t.p)), tip = tips.reduce((a, p) => a.add(p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, tips.length));
     if (view === 'front' || view === 'bay') to([c.x + half * (view === 'bay' ? 0.5 : 1.35), Math.max(tall, c.y) + (view === 'bay' ? 1.25 : 0.55), c.z + out * (view === 'bay' ? 1.15 : 1.9)], c); else if (view === 'top' || view === 'intake') to([c.x + 0.05, c.y + 2.1, c.z + out * 0.35], c); else if (view === 'cut') { const n = e.cut.n.clone().applyQuaternion(R.quaternion); to([c.x - n.x * 2.3, c.y + 0.6 - n.y, c.z - n.z * 2.3 + 0.4], c); }
-    else if (view === 'headers') to([half + 1.0, c.y + 0.35, c.z - out * 0.2], c); else if (view === 'exhaust') to([half * 0.5, 0.1, (tail + c.z) / 2 + 1.1], [-0.05, lift + 0.15, tail * 0.55 + c.z * 0.45]); else if (view === 'under') to([0.35, 0.3, tail + 0.35], [0, lift + 0.2, (tail + c.z) / 2]); else if (view === 'tail') to([tip.x + 0.8, lift + 0.15, tail - 1.5], [tip.x * 0.5, tip.y + 0.05, tip.z]);
+    else if (view === 'headers') to([half + 1.0, c.y + 0.35, c.z - out * 0.2], c); else if (view === 'exhaust') to([half + Math.max(1.2, Math.abs(c.z - tail) * 0.52), 2.3, tail * 0.62 + c.z * 0.38], [0, 0.15, tail * 0.52 + c.z * 0.48]); else if (view === 'under') to([0.3, 0.12, tail * 0.7 + c.z * 0.3], [0, lift + 0.25, tail * 0.3 + c.z * 0.7]); else if (view === 'tail') to([tip.x + 0.8, lift + 0.15, tail - 1.5], [tip.x * 0.5, tip.y + 0.05, tip.z]);
     else if (view === 'whole' || view === 'car' || view === 'place') to([half + long * 0.62, tall * 1.25, out * long * 0.78], [0, tall * 0.36, 0]); else throw new Error('There is no view called ' + view);
   }
   goto(p, t) { this.fly = { t: 0, p0: this.cam.position.clone(), p1: p, t0: this.ctl.target.clone(), t1: t }; }
