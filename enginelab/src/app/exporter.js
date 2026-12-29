@@ -10,8 +10,8 @@ export async function renderMod(spec, bank, pool, step = () => {}) {
   const [curve, natural] = await Promise.all([pool.run('dyno', { spec, points: 24 }).then(tick), blown ? pool.run('dyno', { spec: bare, points: 24 }).then(tick) : Promise.resolve(null).then(tick)]);
   const most = (rpm) => { const i = Math.max(1, curve.rpm.findIndex((r) => r >= rpm)), a = curve.rpm[i - 1], x = Math.max(0, Math.min(1, (rpm - a) / (curve.rpm[i] - a))); return rpm > curve.rpm.at(-1) ? curve.torque.at(-1) : curve.torque[i - 1] * (1 - x) + curve.torque[i] * x; };
   const raw = await Promise.all(LOADS.flatMap((load) => list.map((rpm) => pool.run('loop', { spec, rpm, load, most: most(rpm) }).then(tick))));
-  step(0.96, 'Mixing'); const loops = (await pool.run('finish', { spec, raw, bank })).map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })); step(1);
-  return { spec, curve, natural, loops };
+  step(0.96, 'Mixing'); const [mixed, spun] = await Promise.all([pool.run('finish', { spec, raw, bank }), pool.run('turbo', { spec, raw })]), turbo = spun && { full: spun.full, loops: spun.loops.map((l) => ({ ...l, turbo: wav(l.turbo, 44100) })) }, loops = mixed.map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })); step(1);
+  return { spec, curve, natural, loops, turbo };
 }
 export const loopName = (which, load, rpm) => `${which}_${load === 0 ? 'off' : load === 1 ? 'on' : 'load' + Math.round(load * 100)}_${rpm}.wav`;
 export const loopZip = ({ spec, loops }) => zipSync({ 'engine.json': strToU8(JSON.stringify(spec, null, 2)), ...Object.fromEntries(loops.flatMap((l) => PLACES.map((k) => [loopName(k, l.load, l.rpm), l[k]]))) }, { level: 1 });

@@ -3,7 +3,8 @@ import { Engine, OUT } from './sim.js';
 import { hasTurbo, hasBlower } from './boost.js';
 import { Biquad, Strip, Loudness, Sides, resample, soften } from './dsp.js';
 import { hear } from './hear.js';
-import { calm, even, inStep, CALM } from './loops.js';
+import { calm, even, bite, inStep, CALM } from './loops.js';
+import { turboLoops } from './spool.js';
 
 const AVG = ['torque', 've', 'boost', 'map', 'egt', 'spark', 'lambda', 'residual', 'peak', 'fuel', 'retard', 'back', 'metal'];
 
@@ -60,7 +61,7 @@ export function steady(spec, rpm, gas, { fs = 48000, seconds = 1, cycles, settle
   for (let last = e.cyl[0].phi, k = 0; k < cycle * 2; k++) { e.step(); const p = e.cyl[0].phi; if (p < last) break; last = p; }
   const ch = OUT.map(() => new Float32Array(all)); let peak = 0, bare = 0;
   for (let i = 0; i < all; i++) { const o = e.step(); for (let c = 0; c < OUT.length; c++) ch[c][i] = o[c]; bare += e.bare * e.bare; }
-  return { ch, n, count, fs, rpm, stats: { ...e.stats }, peak, twin: e.twin, bare: bare / all };
+  return { ch, n, count, fs, rpm, stats: { ...e.stats }, peak, twin: e.twin, bare: bare / all, spin: e.turbo ? e.charger.hp.w / e.charger.hp.top : 0, flow: e.turbo ? e.charger.hp.x : 0 };
 }
 
 // Both tail pipes in one channel, as heard from beside the car.
@@ -108,24 +109,26 @@ export function rawLoop(spec, rpm, load, most = 0, fs = 44100) {
   load = Number(load); const on = load > 0;
   if (!on) spec = { ...spec, ecu: { ...spec.ecu, pops: 0, antilag: false } }; // the game sets off its own pops
   // Long enough that nobody hears it come round, and of all such lengths the one that is closest to a whole number of samples.
-  const least = Math.max(rpm < 1600 ? 16 : 12, Math.round(1.7 * rpm / 120)), off = (c) => { const x = c * 120 * fs / rpm; return Math.abs(x - Math.round(x)) / x; }; let cycles = least + (least & 1); for (let c = cycles; c < least * 1.2 + 4; c += 2) if (off(c) < off(cycles) - 1e-9) cycles = c;
+  const least = Math.max(rpm < 1600 ? 16 : 12, Math.round(2.5 * rpm / 120)), off = (c) => { const x = c * 120 * fs / rpm; return Math.abs(x - Math.round(x)) / x; }; let cycles = least + (least & 1); for (let c = cycles; c < least * 1.2 + 4; c += 2) if (off(c) < off(cycles) - 1e-9) cycles = c;
   const s = (!on && rpm < spec.ecu.idle * 1.7 && idling(spec, rpm, fs)) || steady(spec, rpm, load === 1 ? 1 : load * 0.5, { fs, cycles, torque: on && load < 1 ? load * most : undefined });
   const loops = { exhaust: seam(together(s), s.n), intake: seam(s.ch[2], s.n), mech: seam(s.ch[3], s.n), boost: seam(s.ch[4], s.n), pipe: seam(s.ch[5], s.n) };
   // A free idle swings, so its tones don't stay in place and it is left alone. Above it the hiss goes bit by bit: all at once would be heard as a step.
   const much = on ? 1 : Math.max(0, Math.min(1, (rpm / spec.ecu.idle - 1.7) / 1.3));
   if (!s.free) for (const k of ['exhaust', 'intake', 'mech', 'pipe']) { const c = k === 'exhaust' ? CALM.exhaust : CALM.other; if (much > 0) loops[k] = calm(loops[k], s.count, fs, { ...c, most: c.most * much, fill: c.fill * much }); }
-  return { rpm: s.rpm, on, load, count: s.count, loops, bare: s.bare };
+  return { rpm: s.rpm, on, load, count: s.count, loops, bare: s.bare, spin: s.spin || 0, flow: s.flow || 0 };
 }
 
 const energy = (x) => { let e = 0; for (const v of x) e += v * v; return e / x.length; };
 
 // How loud the loudest loop is on average, in dB below full scale. An engine is all beats: their peaks stand about 10 dB above that and need the room.
-const TOP = -11;
+const TOP = -10;
 // The app evens the volume out a good deal, as one sits next to a loudspeaker. In a car that takes the life out of it, so the game gets more of the real
 // difference between idling, rolling and flat out: this much of what the app takes away is taken away here.
 const EVENED = 0.6;
-// Recordings of cars keep more of the crackle above 1 kHz at low speeds than pipes that are only calculated: about 10 dB at idle, nothing near the redline.
-const CRISP = 9;
+// How far (dB) the octaves from 500 Hz to 8 kHz are below the whole sound in recordings of cars at full throttle, at low speeds and at the redline.
+const BITE = [[-14, -13, -17, -20, -25], [-8, -8, -10, -13, -18]];
+// How much quieter (dB) a quarter of the way up the revs is than the redline. That is what makes an engine scream when it gets there.
+const CLIMB = 4;
 
 // Turns a loop up and holds its peaks below full scale, without clipping them: the volume dips for a few milliseconds around each. It runs round the end.
 function limit(y, g, fs) {
@@ -138,8 +141,8 @@ function limit(y, g, fs) {
 function round(x, make, before = 12000) { const n = x.length, f = make(), y = new Float32Array(n); for (let k = -before; k < 0; k++) f(x[((k % n) + n) % n]); for (let i = 0; i < n; i++) y[i] = f(x[i]); return y; }
 
 // The game holds every sound below 0 dB, but lets its two tone controls add to it. Two shelves that meet lift all of it, with a small dip where they
-// do, which the loops make up for. LIFT: what beamng.js writes into the part.
-export const LIFT = { db: 6, low: 600, high: 1000 };
+// do, which the loops make up for. LIFT: what beamng.js writes into the part. The tips get a little more of the high tones (tips), for their edge.
+export const LIFT = { db: 6, tips: 8, low: 600, high: 1000 };
 const dip = (fs) => new Biquad().peak(775, 0.8, 1.8, fs);
 
 // All raw loops become the two sounds the game has for an engine: the exhaust at the tips and the engine under the bonnet. Each goes the whole way that
@@ -157,22 +160,24 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
     const n = r.loops.exhaust.length, over = Math.sqrt(energy(r.loops.exhaust)) * g / 0.26, tame = over > 1 ? over ** -0.5 : 1;
     const rec = blend > 0 ? record(r.rpm, r.on, n) : null, rg = rec ? Math.sqrt(energy(r.loops.exhaust)) / (Math.sqrt(energy(rec)) + 1e-9) : 0;
     // The ground lifts the low tones only right at the tips, and the game's camera is further away: half of that.
-    const part = (x, name, much, at) => round(x, () => { const tips = name === 'exhaust' || name === 'pipe', s = new Strip(fs), dark = new Biquad().low(Math.min(at.cut, fs * 0.45), 0.5, fs), crisp = new Biquad().shelf(1300, tips ? CRISP * Math.max(0, 1 - r.rpm / spec.ecu.redline) : 0, fs, true); s.set(name === 'exhaust' ? { ...S.exhaust, depth: S.depth / 2 } : S[name]); return (v) => dark.run(crisp.run(soften(s.run(v * much) * 0.9))) * at.gain * BUS; });
+    const part = (x, name, much, at) => round(x, () => { const s = new Strip(fs), dark = new Biquad().low(Math.min(at.cut, fs * 0.45), 0.5, fs); s.set(name === 'exhaust' ? { ...S.exhaust, depth: S.depth / 2 } : S[name]); return (v) => dark.run(soften(s.run(v * much) * 0.9)) * at.gain * BUS; });
     const sum = (...list) => { const y = new Float32Array(n); for (const [x, by] of list) for (let i = 0; i < n; i++) y[i] += x[i] * by; return y; };
     const tips = [[part(r.loops.exhaust, 'exhaust', g * tame, BEHIND.exhaust), Math.cos(blend * Math.PI / 2)], [part(r.loops.pipe, 'pipe', g, BEHIND.pipe), 1]]; if (rec) tips.push([part(rec, 'record', g * tame * rg, BEHIND.exhaust), Math.sin(blend * Math.PI / 2)]);
-    // The game has whistles of its own for turbos, which go by the pressure, so only the whine of a supercharger is in here.
-    const bay = [[part(r.loops.intake, 'intake', g, FRONT.intake), 1], [part(r.loops.mech, 'mech', g, FRONT.mech), 1]]; if (blower) bay.push([part(r.loops.boost, 'boost', g, FRONT.boost), 1]);
+    // A turbo doesn't follow the revs, so it is a sound of its own (spool.js). Only the whine of a supercharger is in here.
+    const bay = [[part(r.loops.intake, 'intake', g, FRONT.intake), 1], [part(r.loops.mech, 'mech', g, FRONT.mech), 1]]; if (blower) bay.push([part(r.loops.boost, 'boost', g, FRONT.boost), 1.7]);
     const [exhaust, engine] = [tips, bay].map((l) => round(sum(...l), () => { const d = dip(fs); return (v) => d.run(v); }));
-    return { rpm: r.rpm, count: r.count, on: r.on, load: r.load, exhaust, engine };
+    const u = Math.min(1, r.rpm / spec.ecu.redline), least = BITE[0].map((v, i) => v + (BITE[1][i] - v) * u - (r.load ? 0 : 6));
+    return { rpm: r.rpm, count: r.count, on: r.on, load: r.load, exhaust: bite(exhaust, fs, least, 0.6, 16), engine };
   });
   for (const k of PLACES) for (const load of new Set(made.map((l) => l.load))) even(made.filter((l) => l.load === load), k, fs, k === 'exhaust' ? 0.5 : 0.7, k === 'exhaust' ? 5 : 9);
   // A quiet exhaust brakes the pulses of a hard working engine far more than those of one that rolls. Off the gas it may boom, but not drown out full throttle.
   const db = (x) => 10 * Math.log10(energy(x) + 1e-12), pulls = made.filter((l) => l.load === 1).map((l) => ({ rpm: l.rpm, db: db(l.exhaust) }));
   // Flat out, an engine that revs higher is not the quieter one: in recordings of cars it stays about as loud as it was, or gets louder.
   let top = -99; for (const l of made.filter((l) => l.load === 1).sort((a, b) => a.rpm - b.rpm)) { const is = db(l.exhaust), by = Math.max(0, top - 1 - is) * 0.7; top = Math.max(top, is); if (by) { const g = 10 ** (by / 20); l.exhaust = l.exhaust.map((v) => v * g); pulls.find((p) => p.rpm === l.rpm).db += by; } }
+  for (const l of made) if (l.load === 1) { const low = CLIMB * Math.max(0, Math.min(1, (1 - l.rpm / spec.ecu.redline) / 0.75)), g = 10 ** (-low / 20); l.exhaust = l.exhaust.map((v) => v * g); pulls.find((p) => p.rpm === l.rpm).db -= low; }
   if (pulls.length) for (const l of made) if (l.load === 0 && l.rpm > spec.ecu.idle * 1.7) { const over = db(l.exhaust) + 6 - pulls.reduce((a, b) => (Math.abs(b.rpm - l.rpm) < Math.abs(a.rpm - l.rpm) ? b : a)).db; if (over > 0) { const by = 10 ** (-over * 0.85 / 20); l.exhaust = l.exhaust.map((v) => v * by); } }
   // In the game the wind, the tires and the road are there too: what would get lost under them comes most of the way back up.
-  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - 10 - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * 0.7 / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
+  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - (l.load === 0 && l.rpm > spec.ecu.idle * 1.7 ? 15 : 10) - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * 0.7 / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
   // Full throttle from speed to speed, then off the throttle with the one above it.
   for (const k of PLACES) {
     let above = [], last = null; for (const load of [...new Set(made.map((l) => l.load))].sort((a, b) => b - a)) {
@@ -185,3 +190,5 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
   for (const l of made) { const under = db(l.exhaust) - db(l.engine) - 8; limit(l.exhaust, up, fs); limit(l.engine, up * (under > 0 && under < 60 ? 10 ** (under * 0.65 / 20) : 1), fs); }
   return made;
 }
+// The turbo's own loops, by its speed instead of the engine's.
+export const finishTurbo = (spec, raw, fs = 44100) => turboLoops(spec, raw, FRONT, TOP, fs);

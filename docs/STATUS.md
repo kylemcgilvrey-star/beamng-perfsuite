@@ -137,7 +137,21 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
-## New in 1.8.0, tested automatically only
+## Engine Lab 1.9.0, tested automatically only
+
+After the owner drove 1.8.0 in the game: better, but "weak and digital sounding" and "almost zero turbo noise". Measured on the two engines installed there, against recordings of a GT350R and
+against what the app itself plays:
+- **Turbo:** its sound from the app was never in the mod; the game played a whistle of its own, faintly. Now the turbo is a third sound of the kind the game has for engines
+  (`src/core/spool.js`, 16 speeds, off and on the throttle), driven by the real speed of the game's turbo from `src/game/script.js`. At full boost it is 7 dB closer to the engine than in the app in
+  front of the hood, as the game's camera is behind the car. Slider "Turbo Volume" in the tuning menu. If the script fails, the game's whistle plays as before. The blow-off is still the game's, louder.
+- **Digital:** above 1.2 kHz, 20 to 90 % of a recording is chance that differs from turn to turn; in our loops it was 1 to 4 %, as `calm` took it for hiss. It now leaves about as much as recordings have,
+  which is nearly all that the app plays, and loops are 2.5 s long instead of 1.7. **This could bring back the static the owner heard in 1.4 and 1.5**; the tests for that still pass.
+- **Weak:** below 3000 rpm our loops were about 20 dB short above 2 kHz, and 2000 rpm was as loud as the redline. Octaves from 500 Hz up come 60 % of the way to what recordings have (`bite` in
+  `src/core/loops.js`), full throttle gets 4 dB louder up to the redline, and the tips' high shelf is 8 dB instead of 6. These are corrections of the loops for the game, not physics.
+
+**Not known:** how the turbo's voice sits in the game's own mix. The game's script was only run against stand-ins.
+
+## Engine Lab 1.8.0, tried by the owner: "better", still weak and digital
 
 After the owner drove 1.7.0's Voodoo in the game: "very compressed", and the sound "has steps where it changes".
 - **Compressed:** true. In the installed mod every loop had about the same loudness: off the throttle 1 dB below full throttle (recordings of a GT350R: about 10), idle as loud as the

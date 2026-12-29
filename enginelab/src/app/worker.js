@@ -1,5 +1,5 @@
 // The slow sums, away from the window and the sound.
-import { dyno, steady, together, rawLoop, finishLoops } from '../core/render.js';
+import { dyno, steady, together, rawLoop, finishLoops, finishTurbo } from '../core/render.js';
 import { describe, Strip, soften } from '../core/dsp.js';
 import { fromRecording, fromLoops, loopOf } from '../core/recording.js';
 
@@ -14,6 +14,7 @@ const jobs = {
   },
   loop: ({ spec, rpm, load, most }) => rawLoop(spec, rpm, load, most),
   finish: ({ spec, raw, bank }) => finishLoops(spec, raw, 44100, bank ? loopOf(bank) : null),
+  turbo: ({ spec, raw }) => finishTurbo(spec, raw),
   recording: ({ sound, fs, options }) => fromRecording(sound, fs, options),
   loops: ({ list, options }) => fromLoops(list, options),
 };

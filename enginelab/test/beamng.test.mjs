@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { parse, text, turbo } from '../src/core/beamng.js';
-import { dyno, rawLoop, finishLoops, LOADS, PLACES } from '../src/core/render.js';
+import { dyno, rawLoop, finishLoops, finishTurbo, LOADS, PLACES } from '../src/core/render.js';
 import { wav, readWav } from '../src/core/dsp.js';
 import { PRESETS, clone } from '../src/core/spec.js';
 import * as game from '../electron/game.js';
@@ -17,7 +17,8 @@ fs.writeFileSync(path.join(root, 'game/content/vehicles/tcar.zip'), zipSync({ 'v
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const at = (rows, r) => { for (let i = 1; i < rows.length; i++) if (r <= rows[i][0]) return rows[i - 1][1] + (rows[i][1] - rows[i - 1][1]) * (r - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]); return 0; };
-const starter = { wav: wav(new Float32Array(900), 44100), rpm: 180, after: 0.8 }, mod = (spec) => { const small = (s) => dyno(s, { points: 10 }), bare = clone(spec); bare.boost.type = 'none'; const curve = small(spec), raw = [1000, 4000].flatMap((rpm) => LOADS.map((load) => rawLoop(spec, rpm, load, at(curve.rpm.map((r, i) => [r, curve.torque[i]]), rpm)))); return { spec, starter, curve, natural: spec.boost.type === 'none' ? null : small(bare), loops: finishLoops(spec, raw).map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })) }; };
+const spun = (t) => t && { full: t.full, loops: t.loops.map((l) => ({ ...l, turbo: wav(l.turbo, 44100) })) };
+const starter = { wav: wav(new Float32Array(900), 44100), rpm: 180, after: 0.8 }, mod = (spec) => { const small = (s) => dyno(s, { points: 10 }), bare = clone(spec); bare.boost.type = 'none'; const curve = small(spec), raw = [1000, 4000].flatMap((rpm) => LOADS.map((load) => rawLoop(spec, rpm, load, at(curve.rpm.map((r, i) => [r, curve.torque[i]]), rpm)))); return { spec, starter, curve, natural: spec.boost.type === 'none' ? null : small(bare), turbo: spun(finishTurbo(spec, raw)), loops: finishLoops(spec, raw).map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })) }; };
 
 test('reads the game\'s loose JSON and writes strict JSON', () => { const p = parse(CAR); assert.equal(p.tcar_engine_v8.slots.length, 6); assert.equal(p.tcar_engine_v8.nodes[6][4].nodeWeight, 20); assert.deepEqual(JSON.parse(text(p)), JSON.parse(JSON.stringify(p))); assert.throws(() => parse('{"a" 1}')); });
 test('finds the user folder that startup.ini names', () => assert.equal(game.userFolder(bin), user));
@@ -30,7 +31,7 @@ test('puts a V8 into the car', async () => {
   const q = e.mainEngine; for (const [i, rpm] of m.curve.rpm.entries()) if (rpm > 1000) { const got = at(q.torque.slice(1), rpm) - q.friction - q.dynamicFriction * rpm * Math.PI / 30; assert.ok(Math.abs(got - m.curve.torque[i]) < m.curve.peakTorque.nm * 0.03, `${rpm}: ${got} for ${m.curve.torque[i]}`); }
   for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]], b = JSON.parse(strFromU8(z[`${c.sampleFolder}${c.sampleName}.sfxBlend2D.json`])); assert.equal(b.samples.length, 2); for (const l of b.samples) { assert.equal(l.length, 2); for (const [f, rpm] of l) { const s = readWav(z[f]); assert.equal(s.fs, 44100); assert.ok(s.x.length / s.fs * rpm / 120 > 5); } } }
   assert.equal(Object.keys(z).filter((k) => k.endsWith('.sfxBlend2D.json')).length, 2, 'two sounds, as every car has them'); assert.ok(!Object.keys(q).some((k) => /engineLabPlaces|engineLabLow/.test(k)));
-  for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]]; assert.ok(c.lowShelfGain === 6 && c.highShelfGain === 6 && c.maxLoadMix === 1 && c.mainGain === '$labVolume'); }
+  for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]]; assert.ok(c.lowShelfGain === 6 && c.highShelfGain === (w === 'soundConfig' ? 6 : 8) && c.maxLoadMix === 1 && c.mainGain === '$labVolume'); }
   for (const s of JSON.stringify(e).matchAll(/\$lab\w+/g)) assert.ok(e.variables.some((v) => v[0] === s[0]), s[0] + ' is declared'); assert.ok(z[q.starterSample], 'its starter is in the mod'); assert.ok(Object.keys(z).some((k) => k.endsWith('/credits.txt'))); assert.equal(q.starterSampleExhaust, undefined); 
   const lua = Object.keys(z).filter((k) => k.endsWith('.lua')); assert.equal(lua.length, 2); assert.ok(!z['lua/vehicle/extensions/auto/engineLab.lua'], 'a mod from before has a script under that name, and the game takes one of the two'); const [, key] = lua[0].match(/auto\/(engineLab_\w+)\.lua$/); assert.equal(q[key], 'Coyote-style V8 5.0'); for (const f of lua) assert.ok(strFromU8(z[f]).includes(`local KEY = '${key}'`), f);
   // Heat: the game turns what the table leaves over into it. An engine that wastes nothing stays cold.
@@ -41,6 +42,8 @@ test('puts a V8 into the car', async () => {
 test('puts a four into the other kind of slots, and a big turbo into a V8', async () => {
   const g = await game.garage(bin), four = game.build(g, mod(PRESETS.find((p) => p.name.startsWith('High-rev'))), []); const p = Object.values(JSON.parse(four.files['vehicles/tcar/enginelab/' + Object.keys(four.files).find((f) => f.endsWith('.jbeam')).split('/').pop()])); assert.equal(p[0].slots2[1].length, 6); assert.equal(p[0].slots2[2][0], 'tcar_transmission');
   const s = clone(PRESETS[0]); s.name = 'Boosted'; Object.assign(s.boost, { type: 'turbo', psi: 12, size: 62, count: 2 }); const m = mod(s), r = game.build(g, m, ['tcar']), parts = Object.values(JSON.parse(Object.entries(r.files).find(([f]) => f.endsWith('.jbeam'))[1])), t = parts[1].turbocharger; assert.equal(t.bovSoundFileName, 'event:>Bov'); assert.match(t.wastegateStart, /^\$labBoost\d+$/); assert.ok(t.damageThresholdTemperature > 1500, 'a hot exhaust, hot coolant and hot oil together are no reason to seize'); assert.ok(t.pressurePSI.every(([, p]) => p >= 0), 'below its speed it takes nothing'); assert.equal(parts[1].variables[1][0], t.wastegateStart); assert.equal(parts[1].mainEngine.turbocharger, 'turbocharger');
+  // The turbo is a sound of its own, by the speed of its wheel: at the boost it was set to, it turns as fast as in the app.
+  const told = parts[1].mainEngine.engineLabTurbo.match(/^file=(.+);per=([\d.]+)$/), blend = JSON.parse(r.files[told[1]]), speed = at(t.pressurePSI.map(([a, b]) => [b, a]), turbo(s, m.curve, m.natural).psi); assert.equal(blend.samples.length, 2); for (const l of blend.samples) { assert.equal(l.length, 16); for (const [f] of l) assert.ok(r.files[f], f); } assert.ok(Math.abs(speed * told[2] / m.turbo.full - 1) < 0.02, `${speed} ${told[2]}`); assert.equal(parts[1].mainEngine.engineLabTurboGain, '$labTurbo'); assert.ok(parts[1].variables.some((v) => v[0] === '$labTurbo'));
   // Boost and natural torque together give the measured curve, once the turbo is up to speed.
   const q = parts[0].mainEngine, c = turbo(s, m.curve, m.natural); for (const [i, rpm] of m.curve.rpm.entries()) if (rpm > 4500 && rpm < 7200) { const lost = q.friction + q.dynamicFriction * rpm * Math.PI / 30, eff = at(t.engineDef.map((d) => [d[0], d[1]]), rpm), got = at(q.torque.slice(1), rpm) * (1 + 0.06 * (c.psi + 0.5) * eff) - lost; assert.ok(Math.abs(got / m.curve.torque[i] - 1) < 0.08, `${rpm}: ${got} for ${m.curve.torque[i]}`); }
 });

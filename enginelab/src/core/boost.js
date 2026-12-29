@@ -43,12 +43,12 @@ export class Wheel {
 }
 
 // What one hears of a wheel: the hum of the shaft, the whistle of its blades with a ragged edge to it, and the rush of the air.
-class Whistle {
+export class Whistle {
   constructor(fs, blades, count) { this.fs = fs; this.blades = blades; this.count = count; this.at = 0; this.at2 = 0.3; this.rush = new Band(fs); this.wander = 0; this.saw = Array.from({ length: 5 }, (_, i) => SPREAD[(i * 3 + blades) % SPREAD.length]); }
   run(wheel, noise, level, dt) {
     const f = wheel.w / TAU, u = clamp(wheel.w / wheel.top, 0, 1.2), load = clamp(wheel.x, 0, 1), B = this.blades;
     this.wander += 0.0006 * (noise - this.wander); const turn = f * dt * (1 + 0.25 * this.wander);
-    this.at = (this.at + turn) % 4096; this.at2 = (this.at2 + turn * 1.013) % 4096;
+    this.at = (this.at + turn) % 4096; this.at2 = (this.at2 + turn * 78 / 77) % 4096;
     if (u < 0.04) return 0;
     const tone = (at) => {
       // Near the speed of sound every blade drags a shock along, each a little different: the wheel growls at multiples of its own speed too.
