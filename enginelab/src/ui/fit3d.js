@@ -37,6 +37,7 @@ export class Fit {
       if (crosswise && e.p.z > this.o.z + 0.08) { const y = Math.max(low, Math.min(e.p.y - 0.1, this.o.y - 0.3)); path.push(V(e.p.x, y, e.p.z - 0.12), V(l[0].x * 0.5 + e.p.x * 0.5, y, back)); from = path.at(-1); }
       const rest = l.filter((p) => p.z < from.z - Math.max(0.22, 0.75 * Math.hypot(p.x - from.x, p.y - from.y))); if (!rest.length) { const t = l.at(-1).clone(); t.z = Math.min(t.z, from.z - 0.35); rest.push(t.clone().add(V(0, 0, 0.12)), t); } path.push(...rest); return new Way(path);
     });
+    this.bends = Math.min(14, Math.round(this.ways.reduce((a, w) => { let turn = 0; for (let i = 3; i <= w.n; i += 3) turn += w.t[i].angleTo(w.t[i - 3]); return a + turn; }, 0) / this.ways.length / (Math.PI / 2)));
     this.length = this.ways.reduce((a, w) => a + w.length, 0) / this.ways.length; const tips = this.car.route.tips; // one pipe that comes out on both sides
     this.twin = lanes.length === 1 && (this.exit === 'both' || (this.exit === 'car' && tips.length > 1)) ? (() => { const e = main.at(-1), t = this.exit === 'car' && tips.length > 1 ? V(...tips.reduce((a, b) => (Math.abs(b.p[0] - e.x) > Math.abs(a.p[0] - e.x) ? b : a)).p) : V(-e.x, e.y, e.z); return t.applyMatrix4(this.inv); })() : null; return this;
   }

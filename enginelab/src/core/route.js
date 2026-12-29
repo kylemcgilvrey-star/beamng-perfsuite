@@ -22,6 +22,8 @@ export function route(exhaust, all, bay, ground) {
   let back = 1e9; for (const p of pts) back = Math.min(back, p[2]); const slices = new Map(); for (const p of pts) { const k = Math.floor((p[2] - back) / SLICE); if (!slices.has(k)) slices.set(k, []); slices.get(k).push(p); }
   // The tips: what ends furthest back on each side. A pipe that ends in front of the rear wheels is one, too.
   const row = [...slices.keys()].sort((a, b) => a - b).map((k) => ({ z: back + (k + 0.5) * SLICE, g: groups(slices.get(k)) })), ends = []; for (const r of row.slice(0, 7)) for (const g of r.g) if (g.wide < 0.34 && !ends.some((e) => Math.abs(e.x - g.x) < 0.2)) ends.push({ ...g, z: r.z - SLICE / 2 });
+  // The car's own silencers: where its exhaust is much thicker than a pipe over some length.
+  const boxes = []; for (const r of row) { const fat = r.g.filter((g) => g.wide > 0.17 && g.y1 - g.y0 > 0.09); if (!fat.length) continue; const last = boxes.at(-1); if (last && r.z - last.z1 < SLICE * 1.6) last.z1 = r.z; else boxes.push({ z0: r.z, z1: r.z }); }
   if (!ends.length) { const g = row[0].g[0]; ends.push({ ...g, z: row[0].z }); } ends.sort((a, b) => b.x - a.x); const sides = ends.length > 1 ? [ends[0], ends.at(-1)] : [ends[0]];
   const lanes = sides.map((e) => {
     let x = e.x, y = e.y; const l = [[x, y, e.z]]; for (const r of row) { if (r.z <= e.z + 0.03 || r.z > from) continue; const g = r.g.reduce((a, b) => { const d = (q) => (x < q.lo ? q.lo - x : x > q.hi ? x - q.hi : 0) + 0.2 * Math.abs(q.x - x); return !a || d(b) < d(a) ? b : a; }, null); if (!g) continue;
@@ -29,7 +31,7 @@ export function route(exhaust, all, bay, ground) {
       const to = g.wide > 0.26 ? clampTo(x, g.lo + 0.08, g.hi - 0.08) : g.x; x += clampTo(to - x, -0.12, 0.12); y += clampTo(g.y - y, -0.07, 0.07); l.push([x, y, r.z]); }
     return smooth(l.reverse(), 4);
   });
-  return { own: true, tips: sides.map((e) => ({ p: [e.x, e.y, e.z], r: clampTo((e.y1 - e.y0) / 2, 0.02, 0.09) })), lanes, low };
+  return { own: true, tips: sides.map((e) => ({ p: [e.x, e.y, e.z], r: clampTo((e.y1 - e.y0) / 2, 0.02, 0.09) })), lanes, low, boxes: boxes.filter((b) => b.z1 - b.z0 >= 0.1) };
 }
 export const lengthOf = (l) => l.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1], p[2] - l[i - 1][2]) : 0), 0);
 
