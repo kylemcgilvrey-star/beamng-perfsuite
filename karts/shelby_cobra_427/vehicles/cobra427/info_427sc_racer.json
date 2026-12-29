@@ -1,0 +1,21 @@
+{
+ "Configuration": "427 S/C, Competition",
+ "Description": "S/C with roundels and a 4.09 axle for short tracks",
+ "Config Type": "Factory",
+ "Value": 1500000,
+ "Population": 2,
+ "Drivetrain": "RWD",
+ "Transmission": "Manual",
+ "Fuel Type": "Gasoline",
+ "Propulsion": "ICE",
+ "Induction Type": "NA",
+ "defaultPaintName1": "Ivy Green",
+ "defaultPaintName2": "Wimbledon White",
+ "defaultPaintName3": "Raven Black",
+ "Power": 492,
+ "Torque": 649,
+ "Weight": 1155,
+ "Top Speed": 73.2,
+ "0-60 mph": 4.43,
+ "0-100 mph": 7.84
+}

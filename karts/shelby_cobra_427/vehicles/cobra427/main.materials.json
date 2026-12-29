@@ -1,0 +1,2616 @@
+{
+ "cobra427_paint": {
+  "name": "cobra427_paint",
+  "mapTo": "cobra427_paint",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/cobra427/textures/c427_pal_solid.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.18,
+    "detailScale": [
+     96,
+     96
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_paint.skin.c427_stripes": {
+  "name": "cobra427_paint.skin.c427_stripes",
+  "mapTo": "cobra427_paint.skin.c427_stripes",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/cobra427/textures/c427_pal_stripes.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.18,
+    "detailScale": [
+     96,
+     96
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_paint.skin.c427_widestripe": {
+  "name": "cobra427_paint.skin.c427_widestripe",
+  "mapTo": "cobra427_paint.skin.c427_widestripe",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/cobra427/textures/c427_pal_wide.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.18,
+    "detailScale": [
+     96,
+     96
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_paint.skin.c427_racer": {
+  "name": "cobra427_paint.skin.c427_racer",
+  "mapTo": "cobra427_paint.skin.c427_racer",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/cobra427/textures/c427_pal_racer.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.18,
+    "detailScale": [
+     96,
+     96
+    ],
+    "normalDetailMapUseUV": 1,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_racer_base.color.png",
+    "baseColorMapUseUV": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_paint_inner": {
+  "name": "cobra427_paint_inner",
+  "mapTo": "cobra427_paint_inner",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/cobra427/textures/c427_pal_solid.color.png",
+    "clearCoatFactor": 0
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_chrome": {
+  "name": "cobra427_chrome",
+  "mapTo": "cobra427_chrome",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.556,
+     0.554,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.045
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_metal": {
+  "name": "cobra427_metal",
+  "mapTo": "cobra427_metal",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.56,
+     0.57,
+     0.58,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.32
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_aluminium": {
+  "name": "cobra427_aluminium",
+  "mapTo": "cobra427_aluminium",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.3,
+    "normalMap": "/vehicles/cobra427/textures/c427_cast.normal.png",
+    "normalMapStrength": 0.06
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_louvre": {
+  "name": "cobra427_louvre",
+  "mapTo": "cobra427_louvre",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3,
+     0.3,
+     0.3,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.55
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_exhaust": {
+  "name": "cobra427_exhaust",
+  "mapTo": "cobra427_exhaust",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.556,
+     0.554,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.16
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_heatshield": {
+  "name": "cobra427_heatshield",
+  "mapTo": "cobra427_heatshield",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.22
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_mag": {
+  "name": "cobra427_mag",
+  "mapTo": "cobra427_mag",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.66,
+     0.65,
+     0.63,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/cobra427/textures/c427_mag_r.data.png",
+    "normalMap": "/vehicles/cobra427/textures/c427_cast.normal.png",
+    "normalMapStrength": 0.35
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_mag_polished": {
+  "name": "cobra427_mag_polished",
+  "mapTo": "cobra427_mag_polished",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.09
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_cast": {
+  "name": "cobra427_cast",
+  "mapTo": "cobra427_cast",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.62,
+     0.62,
+     0.61,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.52,
+    "normalMap": "/vehicles/cobra427/textures/c427_cast.normal.png",
+    "normalMapStrength": 0.5
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_sheet": {
+  "name": "cobra427_sheet",
+  "mapTo": "cobra427_sheet",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.81,
+     0.82,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.36
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_sheet_bright": {
+  "name": "cobra427_sheet_bright",
+  "mapTo": "cobra427_sheet_bright",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.88,
+     0.885,
+     0.89,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.24
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_gold": {
+  "name": "cobra427_gold",
+  "mapTo": "cobra427_gold",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.56,
+     0.2,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.26
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_grease_blue": {
+  "name": "cobra427_grease_blue",
+  "mapTo": "cobra427_grease_blue",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.045,
+     0.115,
+     0.165,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.34,
+    "clearCoatFactor": 0.4,
+    "clearCoatRoughnessFactor": 0.1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_cadmium": {
+  "name": "cobra427_cadmium",
+  "mapTo": "cobra427_cadmium",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.72,
+     0.65,
+     0.48,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.34
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_dichromate": {
+  "name": "cobra427_dichromate",
+  "mapTo": "cobra427_dichromate",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7,
+     0.55,
+     0.27,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.36
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_disc": {
+  "name": "cobra427_disc",
+  "mapTo": "cobra427_disc",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.56,
+     0.54,
+     0.52,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.3
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_fan": {
+  "name": "cobra427_fan",
+  "mapTo": "cobra427_fan",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.33
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_reflector": {
+  "name": "cobra427_reflector",
+  "mapTo": "cobra427_reflector",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.06
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_black": {
+  "name": "cobra427_black",
+  "mapTo": "cobra427_black",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.018,
+     0.018,
+     0.018,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.62
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_black_metal": {
+  "name": "cobra427_black_metal",
+  "mapTo": "cobra427_black_metal",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.02,
+     0.02,
+     0.021,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.34
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_black_gloss": {
+  "name": "cobra427_black_gloss",
+  "mapTo": "cobra427_black_gloss",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.013,
+     0.013,
+     0.013,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.14
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_frame": {
+  "name": "cobra427_frame",
+  "mapTo": "cobra427_frame",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.014,
+     0.014,
+     0.015,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.3,
+    "clearCoatFactor": 0.35,
+    "clearCoatRoughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_underbody": {
+  "name": "cobra427_underbody",
+  "mapTo": "cobra427_underbody",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.02,
+     0.019,
+     0.018,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.86
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_mesh_black": {
+  "name": "cobra427_mesh_black",
+  "mapTo": "cobra427_mesh_black",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.012,
+     0.012,
+     0.012,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.75
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_spring_black": {
+  "name": "cobra427_spring_black",
+  "mapTo": "cobra427_spring_black",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.018,
+     0.018,
+     0.019,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.38
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_damper": {
+  "name": "cobra427_damper",
+  "mapTo": "cobra427_damper",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.075,
+     0.008,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.28
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_leather": {
+  "name": "cobra427_leather",
+  "mapTo": "cobra427_leather",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.022,
+     0.021,
+     0.02,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/cobra427/textures/c427_leather_r.data.png",
+    "normalMap": "/vehicles/cobra427/textures/c427_leather.normal.png",
+    "normalMapStrength": 0.35
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_carpet": {
+  "name": "cobra427_carpet",
+  "mapTo": "cobra427_carpet",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.016,
+     0.016,
+     0.017,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.96,
+    "normalMap": "/vehicles/cobra427/textures/c427_carpet.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_webbing": {
+  "name": "cobra427_webbing",
+  "mapTo": "cobra427_webbing",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.2,
+     0.01,
+     0.01,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.8,
+    "normalMap": "/vehicles/cobra427/textures/c427_webbing.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_rubber": {
+  "name": "cobra427_rubber",
+  "mapTo": "cobra427_rubber",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.021,
+     0.021,
+     0.021,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.82
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_wood": {
+  "name": "cobra427_wood",
+  "mapTo": "cobra427_wood",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.38,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.06,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_wood.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_gauges": {
+  "name": "cobra427_gauges",
+  "mapTo": "cobra427_gauges",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.55,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_gauges.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_needle": {
+  "name": "cobra427_needle",
+  "mapTo": "cobra427_needle",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.78,
+     0.7,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.45
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_badge": {
+  "name": "cobra427_badge",
+  "mapTo": "cobra427_badge",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.35,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.05,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_badge.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_emblem": {
+  "name": "cobra427_emblem",
+  "mapTo": "cobra427_emblem",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.35,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.05,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_emblem.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_mag_silver": {
+  "name": "cobra427_mag_silver",
+  "mapTo": "cobra427_mag_silver",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.74,
+     0.74,
+     0.72,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_hub": {
+  "name": "cobra427_hub",
+  "mapTo": "cobra427_hub",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.22,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.05,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_hub.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_plaque": {
+  "name": "cobra427_plaque",
+  "mapTo": "cobra427_plaque",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.34,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_plaque.color.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_an_red": {
+  "name": "cobra427_an_red",
+  "mapTo": "cobra427_an_red",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.42,
+     0.012,
+     0.018,
+     1
+    ],
+    "metallicFactor": 0.9,
+    "roughnessFactor": 0.24
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_an_blue": {
+  "name": "cobra427_an_blue",
+  "mapTo": "cobra427_an_blue",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.012,
+     0.055,
+     0.36,
+     1
+    ],
+    "metallicFactor": 0.9,
+    "roughnessFactor": 0.24
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_braid": {
+  "name": "cobra427_braid",
+  "mapTo": "cobra427_braid",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.62,
+     0.62,
+     0.6,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.46
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_radiator": {
+  "name": "cobra427_radiator",
+  "mapTo": "cobra427_radiator",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0.6,
+    "roughnessFactor": 0.55,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_radiator.color.png",
+    "normalMap": "/vehicles/cobra427/textures/c427_radiator.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_tire": {
+  "name": "cobra427_tire",
+  "mapTo": "cobra427_tire",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_tire.color.png",
+    "roughnessMap": "/vehicles/cobra427/textures/c427_tire_r.data.png",
+    "normalMap": "/vehicles/cobra427/textures/c427_tire.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ford_blue": {
+  "name": "cobra427_ford_blue",
+  "mapTo": "cobra427_ford_blue",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.004,
+     0.052,
+     0.27,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.3,
+    "clearCoatFactor": 0.3,
+    "clearCoatRoughnessFactor": 0.1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_vc_black": {
+  "name": "cobra427_vc_black",
+  "mapTo": "cobra427_vc_black",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.014,
+     0.014,
+     0.014,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.56,
+    "normalMap": "/vehicles/cobra427/textures/c427_cast.normal.png",
+    "normalMapStrength": 0.8
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_white_ceramic": {
+  "name": "cobra427_white_ceramic",
+  "mapTo": "cobra427_white_ceramic",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.79,
+     0.76,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.16
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_white_plastic": {
+  "name": "cobra427_white_plastic",
+  "mapTo": "cobra427_white_plastic",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7,
+     0.69,
+     0.63,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.38
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_filter": {
+  "name": "cobra427_filter",
+  "mapTo": "cobra427_filter",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.62,
+     0.27,
+     0.075,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.92
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_glass": {
+  "name": "cobra427_glass",
+  "mapTo": "cobra427_glass",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.62,
+     0.58,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.0,
+    "opacityFactor": 0.1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "cobra427_glass_int": {
+  "name": "cobra427_glass_int",
+  "mapTo": "cobra427_glass_int",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.62,
+     0.58,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.0,
+    "opacityFactor": 0.06
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "cobra427_gauge_glass": {
+  "name": "cobra427_gauge_glass",
+  "mapTo": "cobra427_gauge_glass",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.8,
+     0.8,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.0,
+    "opacityFactor": 0.05
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "cobra427_headlight_glass": {
+  "name": "cobra427_headlight_glass",
+  "mapTo": "cobra427_headlight_glass",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.9,
+     0.9,
+     0.9,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.0,
+    "opacityFactor": 0.14
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "cobra427_glass_dmg": {
+  "name": "cobra427_glass_dmg",
+  "mapTo": "cobra427_glass_dmg",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorMap": "/vehicles/cobra427/textures/c427_glass_dmg.color.png",
+    "opacityMap": "/vehicles/cobra427/textures/c427_glass_dmg_o.data.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 0.25
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "cobra427_signal_L": {
+  "name": "cobra427_signal_L",
+  "mapTo": "cobra427_signal_L",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_signal_L_on": {
+  "name": "cobra427_signal_L_on",
+  "mapTo": "cobra427_signal_L_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.3,
+     0.01
+    ],
+    "emissiveIntensityNits": 2450.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_signal_L_on_intense": {
+  "name": "cobra427_signal_L_on_intense",
+  "mapTo": "cobra427_signal_L_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.3,
+     0.01
+    ],
+    "emissiveIntensityNits": 7000,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_signal_R": {
+  "name": "cobra427_signal_R",
+  "mapTo": "cobra427_signal_R",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_signal_R_on": {
+  "name": "cobra427_signal_R_on",
+  "mapTo": "cobra427_signal_R_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.3,
+     0.01
+    ],
+    "emissiveIntensityNits": 2450.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_signal_R_on_intense": {
+  "name": "cobra427_signal_R_on_intense",
+  "mapTo": "cobra427_signal_R_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.34,
+     0.075,
+     0.003,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.3,
+     0.01
+    ],
+    "emissiveIntensityNits": 7000,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight": {
+  "name": "cobra427_taillight",
+  "mapTo": "cobra427_taillight",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_on": {
+  "name": "cobra427_taillight_on",
+  "mapTo": "cobra427_taillight_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 280.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_on_intense": {
+  "name": "cobra427_taillight_on_intense",
+  "mapTo": "cobra427_taillight_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 2800,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_L": {
+  "name": "cobra427_taillight_L",
+  "mapTo": "cobra427_taillight_L",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_L_on": {
+  "name": "cobra427_taillight_L_on",
+  "mapTo": "cobra427_taillight_L_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 280.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_L_on_intense": {
+  "name": "cobra427_taillight_L_on_intense",
+  "mapTo": "cobra427_taillight_L_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 2800,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_R": {
+  "name": "cobra427_taillight_R",
+  "mapTo": "cobra427_taillight_R",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_R_on": {
+  "name": "cobra427_taillight_R_on",
+  "mapTo": "cobra427_taillight_R_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 280.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_taillight_R_on_intense": {
+  "name": "cobra427_taillight_R_on_intense",
+  "mapTo": "cobra427_taillight_R_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.004,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.012,
+     0.006
+    ],
+    "emissiveIntensityNits": 2800,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_bulb": {
+  "name": "cobra427_headlight_bulb",
+  "mapTo": "cobra427_headlight_bulb",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.79,
+     0.72,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_bulb_on": {
+  "name": "cobra427_headlight_bulb_on",
+  "mapTo": "cobra427_headlight_bulb_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.79,
+     0.72,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.82,
+     0.55
+    ],
+    "emissiveIntensityNits": 9100.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_bulb_on_intense": {
+  "name": "cobra427_headlight_bulb_on_intense",
+  "mapTo": "cobra427_headlight_bulb_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.79,
+     0.72,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.82,
+     0.55
+    ],
+    "emissiveIntensityNits": 26000,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_green": {
+  "name": "cobra427_ind_green",
+  "mapTo": "cobra427_ind_green",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.12,
+     0.03,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_green_on": {
+  "name": "cobra427_ind_green_on",
+  "mapTo": "cobra427_ind_green_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.12,
+     0.03,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     0.05,
+     1,
+     0.2
+    ],
+    "emissiveIntensityNits": 244.99999999999997,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_green_on_intense": {
+  "name": "cobra427_ind_green_on_intense",
+  "mapTo": "cobra427_ind_green_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.12,
+     0.03,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     0.05,
+     1,
+     0.2
+    ],
+    "emissiveIntensityNits": 700,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_blue": {
+  "name": "cobra427_ind_blue",
+  "mapTo": "cobra427_ind_blue",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.03,
+     0.18,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_blue_on": {
+  "name": "cobra427_ind_blue_on",
+  "mapTo": "cobra427_ind_blue_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.03,
+     0.18,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     0.08,
+     0.25,
+     1
+    ],
+    "emissiveIntensityNits": 91.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_blue_on_intense": {
+  "name": "cobra427_ind_blue_on_intense",
+  "mapTo": "cobra427_ind_blue_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.03,
+     0.18,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     0.08,
+     0.25,
+     1
+    ],
+    "emissiveIntensityNits": 260,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_red": {
+  "name": "cobra427_ind_red",
+  "mapTo": "cobra427_ind_red",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.16,
+     0.006,
+     0.006,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_red_on": {
+  "name": "cobra427_ind_red_on",
+  "mapTo": "cobra427_ind_red_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.16,
+     0.006,
+     0.006,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.04,
+     0.02
+    ],
+    "emissiveIntensityNits": 91.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_ind_red_on_intense": {
+  "name": "cobra427_ind_red_on_intense",
+  "mapTo": "cobra427_ind_red_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.16,
+     0.006,
+     0.006,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissiveFactor": [
+     1,
+     0.04,
+     0.02
+    ],
+    "emissiveIntensityNits": 260,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_gauges_on": {
+  "name": "cobra427_gauges_on",
+  "mapTo": "cobra427_gauges_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.55,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_gauges.color.png",
+    "emissiveMap": "/vehicles/cobra427/textures/c427_gauges_glow.data.png",
+    "emissiveFactor": [
+     1,
+     0.78,
+     0.45
+    ],
+    "emissiveIntensityNits": 156.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_gauges_on_intense": {
+  "name": "cobra427_gauges_on_intense",
+  "mapTo": "cobra427_gauges_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.55,
+    "baseColorMap": "/vehicles/cobra427/textures/c427_gauges.color.png",
+    "emissiveMap": "/vehicles/cobra427/textures/c427_gauges_glow.data.png",
+    "emissiveFactor": [
+     1,
+     0.78,
+     0.45
+    ],
+    "emissiveIntensityNits": 260,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_reflector": {
+  "name": "cobra427_headlight_reflector",
+  "mapTo": "cobra427_headlight_reflector",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.06
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_reflector_on": {
+  "name": "cobra427_headlight_reflector_on",
+  "mapTo": "cobra427_headlight_reflector_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.06,
+    "emissiveFactor": [
+     1,
+     0.8,
+     0.5
+    ],
+    "emissiveIntensityNits": 1680.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "cobra427_headlight_reflector_on_intense": {
+  "name": "cobra427_headlight_reflector_on_intense",
+  "mapTo": "cobra427_headlight_reflector_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.912,
+     0.914,
+     0.92,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.06,
+    "emissiveFactor": [
+     1,
+     0.8,
+     0.5
+    ],
+    "emissiveIntensityNits": 4200,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ }
+}

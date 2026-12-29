@@ -9,6 +9,11 @@
 #include <dxgi1_4.h>
 #include <fstream>
 
+#ifdef __MINGW32__   // its headers know these two without their numbers
+__CRT_UUID_DECL(ID3D12InfoQueue, 0x0742a90b, 0xc387, 0x483f, 0xb9, 0x46, 0x30, 0xa7, 0xe4, 0xe6, 0x14, 0x58)
+__CRT_UUID_DECL(ID3D12Debug1, 0xaffaa4ca, 0x63fe, 0x4d8e, 0xb8, 0xad, 0x15, 0x90, 0x00, 0xaf, 0x43, 0x04)
+#endif
+
 using namespace brt;
 
 static int failed = 0, passed = 0;
@@ -28,6 +33,22 @@ static ID3D12Fence* fence;
 static UINT64 fence_at = 0;
 static HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
 
+// What Microsoft's debug layer has to say, when it is on (BRT_DEBUG=1).
+static void complaints() {
+    ID3D12InfoQueue* q = nullptr;
+    if (!dev || FAILED(dev->QueryInterface(IID_PPV_ARGS(&q)))) return;
+    static int said = 0;
+    for (UINT64 i = 0; i < q->GetNumStoredMessages(); ++i) {
+        SIZE_T n = 0;
+        q->GetMessage(i, nullptr, &n);
+        std::vector<char> m(n);
+        auto* t = reinterpret_cast<D3D12_MESSAGE*>(m.data());
+        if (SUCCEEDED(q->GetMessage(i, t, &n)) && t->Severity <= D3D12_MESSAGE_SEVERITY_WARNING && ++said <= 40) std::printf("D3D12 %d: %.600s\n", int(t->ID), t->pDescription);
+    }
+    q->ClearStoredMessages();
+    q->Release();
+    std::fflush(stdout);
+}
 static void submit() {
     HR(list->Close());
     ID3D12CommandList* l[] = {list};
@@ -35,7 +56,8 @@ static void submit() {
     HR(queue->Signal(fence, ++fence_at));
     HR(fence->SetEventOnCompletion(fence_at, done));
     WaitForSingleObject(done, INFINITE);
-    if (fence->GetCompletedValue() == UINT64_MAX) die("the device was removed", dev->GetDeviceRemovedReason());
+    complaints();
+    if (FAILED(dev->GetDeviceRemovedReason())) die("the device was removed", dev->GetDeviceRemovedReason());
     HR(alloc->Reset());
     HR(list->Reset(alloc, nullptr));
 }
@@ -72,9 +94,10 @@ static void barrier(ID3D12Resource* r, D3D12_RESOURCE_STATES a, D3D12_RESOURCE_S
 }
 static constexpr auto kSrv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
-static Image read(ID3D12Resource* r) {   // RGBA16F only, in kSrv
+static Image read(ID3D12Resource* r) {   // RGBA16F or RGB10A2, in kSrv
     const auto d = desc_of(r);
-    const UINT pitch = (UINT(d.Width) * 8 + 255) & ~255u;
+    const bool packed = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
+    const UINT pitch = (UINT(d.Width) * (packed ? 4 : 8) + 255) & ~255u;
     ID3D12Resource* back = make(D3D12_HEAP_TYPE_READBACK, buffer_desc(UINT64(pitch) * d.Height), D3D12_RESOURCE_STATE_COPY_DEST);
     barrier(r, kSrv, D3D12_RESOURCE_STATE_COPY_SOURCE);
     D3D12_TEXTURE_COPY_LOCATION to{}, from{};
@@ -88,7 +111,11 @@ static Image read(ID3D12Resource* r) {   // RGBA16F only, in kSrv
     Image i;
     i.w = int(d.Width); i.h = int(d.Height);
     i.px.resize(size_t(i.w) * size_t(i.h) * 4);
-    for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w * 4; ++x) { uint16_t v; std::memcpy(&v, map + y * int(pitch) + x * 2, 2); i.px[size_t(y * i.w * 4 + x)] = half(v); }
+    if (packed) for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w; ++x) {
+        uint32_t v; std::memcpy(&v, map + y * int(pitch) + x * 4, 4);
+        for (int c = 0; c < 4; ++c) i.px[size_t((y * i.w + x) * 4 + c)] = c < 3 ? float(v >> (10 * c) & 1023) / 1023 : float(v >> 30) / 3;
+    }
+    else for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w * 4; ++x) { uint16_t v; std::memcpy(&v, map + y * int(pitch) + x * 2, 2); i.px[size_t(y * i.w * 4 + x)] = half(v); }
     back->Unmap(0, nullptr);
     back->Release();
     return i;
@@ -228,33 +255,49 @@ struct Game {
     }
 };
 
+static constexpr int kGame = -1;   // in place of a slot: the game's own picture, w: 1 where there is sky
 // Averages `n` frames of a slot, which stands in for a perfect denoiser. The self-test has no NVIDIA files.
 [[maybe_unused]] static Image average(Game& g, Renderer& r, const Preset& p, int slot, int n, int view = 0) {
     Image sum;
-    std::vector<float> seen;   // GI pixels that weren't their turn have w below zero and don't count
     for (int i = 0; i < n; ++i) {
         g.draw();
         FrameInputs in = g.inputs();
         in.debug_view = view;
         std::string e;
         if (!r.record(list, in, p, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
-        const Image a = read(r.texture(slot));
+        const Image a = read(slot == kGame ? g.colour : r.texture(slot));
         g.next();
-        if (sum.px.empty()) { sum = a; std::fill(sum.px.begin(), sum.px.end(), 0.f); seen.assign(a.px.size() / 4, 0.f); }
-        for (size_t k = 0; k < seen.size(); ++k) if (slot != BRT_T_GI || a.px[k * 4 + 3] >= 0) { ++seen[k]; for (size_t c = 0; c < 4; ++c) sum.px[k * 4 + c] += a.px[k * 4 + c]; }
+        if (sum.px.empty()) { sum = a; std::fill(sum.px.begin(), sum.px.end(), 0.f); }
+        for (size_t k = 0; k < sum.px.size(); ++k) sum.px[k] += a.px[k];
     }
-    for (size_t k = 0; k < sum.px.size(); ++k) sum.px[k] /= std::max(seen[k / 4], 1.f);
+    for (float& v : sum.px) v /= float(n);
     return sum;
 }
 [[maybe_unused]] static f4 mean(const Image& i, float x0, float y0, float x1, float y1) {
     f4 s{}; float n = 0;
-    for (int y = int(y0 * float(i.h)); y < int(y1 * float(i.h)); ++y) for (int x = int(x0 * float(i.w)); x < int(x1 * float(i.w)); ++x) { const float* p = i.at(x, y); s.x += p[0]; s.y += p[1]; s.z += p[2]; s.w += p[3]; ++n; }
+    for (int y = std::max(int(y0 * float(i.h)), 0); y < std::min(int(y1 * float(i.h)), i.h); ++y) for (int x = std::max(int(x0 * float(i.w)), 0); x < std::min(int(x1 * float(i.w)), i.w); ++x) { const float* p = i.at(x, y); s.x += p[0]; s.y += p[1]; s.z += p[2]; s.w += p[3]; ++n; }
     return {s.x / n, s.y / n, s.z / n, s.w / n};
 }
 static void where(const Camera& c, float3 p, float& u, float& v) { float w; if (!project(c, p, u, v, w)) u = v = -1; }
 [[maybe_unused]] static f4 near_point(const Image& i, const Camera& c, float3 p, float r = 0.02f) { float u, v; where(c, p, u, v); return mean(i, u - r, v - r, u + r, v + r); }
 
+// Says where a crash happened: a software renderer runs shaders on this process's own threads.
+static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
+    HMODULE m = nullptr;
+    char name[MAX_PATH] = "?";
+    const auto* at = static_cast<const char*>(e->ExceptionRecord->ExceptionAddress);
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, at, &m)) GetModuleFileNameA(m, name, MAX_PATH);
+    std::printf("FAIL crash 0x%08lx in %s + 0x%llx\n", static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode), name, static_cast<unsigned long long>(m ? at - reinterpret_cast<const char*>(m) : 0));
+    std::fflush(stdout);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 static void open_device(bool warp) {
+    SetUnhandledExceptionFilter(crashed);
+    if (std::getenv("BRT_DEBUG")) {
+        ID3D12Debug1* d = nullptr;
+        if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&d)))) { d->EnableDebugLayer(); if (std::getenv("BRT_DEBUG")[0] == '2') d->SetEnableGPUBasedValidation(TRUE); std::printf("debug layer on\n"); }
+        else std::printf("no debug layer here\n");
+    }
     IDXGIFactory4* factory = nullptr;
     IDXGIAdapter* adapter = nullptr;
     if (warp) { HR(CreateDXGIFactory1(IID_PPV_ARGS(&factory))); HR(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter))); }

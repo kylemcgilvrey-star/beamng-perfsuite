@@ -17,6 +17,17 @@ float3 depth_normal(int2 p, float c, float3 at) {
     return dot(n, at) > 0 ? -n : n;
 }
 
+// The same with a better choice of the neighbour: the side is taken whose last two pixels lead straight to this one. At the foot of a wall
+// the nearer neighbour can lie on the wall; the road's last row of pixels then faced the wrong way and sparkled.
+float3 sharp_normal(int2 p, float c, float3 at) {
+    int2 x = int2(1, 0), y = int2(0, 1);
+    float l = inv_distance(p - x), r = inv_distance(p + x), u = inv_distance(p - y), d = inv_distance(p + y);
+    bool left = abs(2 * l - inv_distance(p - 2 * x) - c) < abs(2 * r - inv_distance(p + 2 * x) - c), up = abs(2 * u - inv_distance(p - 2 * y) - c) < abs(2 * d - inv_distance(p + 2 * y) - c);
+    float3 dx = left ? at - position(p - x, l) : position(p + x, r) - at, dy = up ? at - position(p - y, u) : position(p + y, d) - at;
+    float3 n = normalize(cross(dy, dx));
+    return dot(n, at) > 0 ? -n : n;
+}
+
 // Close by, single triangles of a seat or a dashboard cover many pixels, and each came out as a flat facet with a light of its own.
 // Averaged over a centimetre or two of the same surface they bend like the game's do; real edges stay.
 float3 round_normal(int2 p, float c, float3 at, float3 n) {
@@ -47,24 +58,23 @@ float3 decode_normal(float4 t, uint code) {
 [numthreads(8, 8, 1)]
 void main(uint2 p : SV_DispatchThreadID) {
     if (any(p >= F.size.xy)) return;
-    GAME(float4, BRT_D_COLOR);
     GAME(float2, BRT_D_MOTION);
-    UAV2(float4, BRT_T_HDR); UAV2(float, BRT_T_LINEAR); UAV2(float4, BRT_T_NORMAL); UAV2(float4, BRT_T_DIFFUSE);
+    UAV2(float, BRT_T_LINEAR); UAV2(float4, BRT_T_NORMAL); UAV2(float4, BRT_T_DIFFUSE);
     UAV2(float4, BRT_T_SPECULAR); UAV2(uint, BRT_T_MASK); UAV2(float2, BRT_T_MV);
 
     float inv = inv_distance(p);
-    float3 c = to_linear(g_BRT_D_COLOR.Load(int3(p + F.bases.xy, 0)).rgb);
+    float3 c = scene(p);
     uint2 mp = min(uint2((p + 0.5) / float2(F.size.xy) * float2(F.mv_info.zw)), F.mv_info.zw - 1) + F.mv_info.xy;
     float2 mv = g_BRT_D_MOTION.Load(int3(mp, 0)) * F.jitter.zw;
     u_BRT_T_MV[p] = mv;
 
     if (inv * F.depth_map.z <= 1) {   // sky. The defaults are the ones the integration guide recommends.
-        u_BRT_T_HDR[p] = float4(c, 1); u_BRT_T_LINEAR[p] = SKY_DISTANCE; u_BRT_T_NORMAL[p] = float4(-F.cam_fwd.xyz, 1);
+        u_BRT_T_LINEAR[p] = SKY_DISTANCE; u_BRT_T_NORMAL[p] = float4(-F.cam_fwd.xyz, 1);
         u_BRT_T_DIFFUSE[p] = float4(0.5, 0.5, 0.5, 0); u_BRT_T_SPECULAR[p] = 0; u_BRT_T_MASK[p] = 255;
         return;
     }
     float3 rel = position(p, inv);
-    float3 gn = depth_normal(p, inv, rel), n = gn, v = -normalize(rel);
+    float3 gn = sharp_normal(p, inv, rel), n = gn, v = -normalize(rel);
     if (F.buffers.x) {
         GAME(float4, BRT_D_GNORMAL);
         float3 t = decode_normal(g_BRT_D_GNORMAL.Load(int3(p + F.bases.zw, 0)), F.buffers.x);
@@ -139,10 +149,9 @@ void main(uint2 p : SV_DispatchThreadID) {
         albedo *= share;
         spec *= coat ? min(share.r, min(share.g, share.b)) : share;   // a clear coat has no colour of its own
     }
-    u_BRT_T_HDR[p] = float4(c, 0);
     u_BRT_T_LINEAR[p] = 1 / inv;
     u_BRT_T_NORMAL[p] = float4(n, max(rough, 0.02));
     u_BRT_T_DIFFUSE[p] = float4(albedo * (1 - metal), coat ? 1 : 0);
-    u_BRT_T_SPECULAR[p] = float4(spec, metal);
+    u_BRT_T_SPECULAR[p] = float4(spec, 0);
     u_BRT_T_MASK[p] = mask;
 }

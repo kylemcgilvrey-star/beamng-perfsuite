@@ -13,7 +13,7 @@ void insert(uint2 block : SV_DispatchThreadID) {
     uint s = seed_of(block, 11);
     uint2 p = block * 4 + uint2(rnd2(s) * 4);
     if (any(p >= F.size.xy)) return;
-    SRV2(uint, BRT_T_MASK); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_DIFFUSE);
+    SRV2(uint, BRT_T_MASK); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE);
     uint mask = t_BRT_T_MASK.Load(int3(p, 0));
     if (mask >= 254) return;   // sky, and movers without a box of their own: they would leave ghosts behind
     float w = t_BRT_T_LINEAR.Load(int3(p, 0));
@@ -54,7 +54,7 @@ void insert(uint2 block : SV_DispatchThreadID) {
     InterlockedExchange(b_BRT_B_LIGHT[slot].stamp, F.size.z + 1, before);
     if (before == F.size.z + 1) return;
     fresh = fresh || before == 0;
-    float3 rgb = t_BRT_T_HDR.Load(int3(p, 0)).rgb;
+    float3 rgb = scene(p);
     float radius = cell * 0.75, blend = fresh ? 1 : mask ? 0.5 : 0.15;
     if (!fresh) {
         Geom g = b_BRT_B_GEOM[slot];

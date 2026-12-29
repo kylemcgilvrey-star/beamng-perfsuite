@@ -275,14 +275,15 @@ local RT = {
     { 'reflectionScale', 'Resolution', { FULL, HALF, QUARTER } },
     { 'reflectionRange', 'Range', 20, 1000, 10, '%.0f m' }, { 'reflectionStrength', 'Strength', 0, 2, 0.05, '%.2f' },
     { 'maxRoughness', 'Roughest surface that reflects', 0.1, 1, 0.05, '%.2f' },
-    { 'bothLobes', 'Trace clear coat and base paint separately', 'check', 'Cleaner paint, more rays' },
+    { 'bothLobes', 'Trace clear coat and base paint separately', 'check', 'The paint below the coat gets rays of its own. More rays, more grain' },
     { 'paintRoughness', 'Paint roughness', 0.02, 0.5, 0.01, '%.2f' }, { 'worldRoughness', 'World roughness', 0.1, 1, 0.05, '%.2f' },
     { 'wetness', 'Wet ground', 0, 1, 0.05, '%.2f' },
   },
   gi = {
     { 'gi', 'Ray traced global illumination', 'check', 'Includes ambient occlusion: keep the game\'s AO off or low' },
-    { 'giScale', 'Resolution', { FULL, HALF, QUARTER, EIGHTH } },
+    { 'giScale', 'Pixels traced per frame', { FULL, HALF, QUARTER, EIGHTH } },   -- in both directions, in turns
     { 'giRays', 'Rays per pixel in the open', 1, 8, 1 }, { 'giDarkRays', 'Rays in dark and closed places', 1, 16, 1, '%.0f', 'Under cars, in shade, indoors and at night. Raise it if those places are grainy' },
+    { 'giHistory', 'Samples a pixel gathers', 1, 60, 1, '%.0f', 'More is calmer, fewer follows changes of light faster' },
     { 'giBounces', 'Bounces', 1, 4, 1, '%.0f', 'The last one uses the light of earlier frames, so 2 costs no more than 1' }, { 'giRange', 'Range', 10, 500, 10, '%.0f m' }, { 'secondBounceRange', 'Range after the first bounce', 5, 500, 5, '%.0f m' },
     { 'giStrength', 'Strength', 0, 2, 0.05, '%.2f' },
   },

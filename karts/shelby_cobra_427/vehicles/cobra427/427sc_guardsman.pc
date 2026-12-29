@@ -1,0 +1,87 @@
+{
+ "format": 2,
+ "mainPartName": "cobra427",
+ "model": "cobra427",
+ "parts": {
+  "c427_chassis": "c427_chassis",
+  "c427_body": "c427_body",
+  "c427_engine": "c427_engine_427sc",
+  "c427_suspension_F": "c427_suspension_F",
+  "c427_suspension_R": "c427_suspension_R",
+  "c427_fueltank": "c427_fueltank",
+  "paint_design": "c427_skin_stripes",
+  "licenseplate_design_2_1": "",
+  "c427_seat_L": "c427_seat_L",
+  "c427_seat_R": "c427_seat_R",
+  "c427_steeringwheel": "c427_steeringwheel",
+  "c427_rollbar": "c427_rollbar",
+  "c427_dash": "c427_dash_sc",
+  "c427_mirror_int": "c427_mirror_int_rect",
+  "c427_trunkbay": "c427_trunkbay_sc",
+  "c427_hood": "c427_hood",
+  "c427_trunk": "c427_trunk",
+  "c427_door_L": "c427_door_L",
+  "c427_door_R": "c427_door_R",
+  "c427_lights": "c427_lights",
+  "c427_quickjack": "c427_quickjack",
+  "c427_transmission": "c427_transmission_close",
+  "c427_exhaust": "c427_exhaust_side",
+  "c427_wheel_F": "c427_wheel_F_halibrand",
+  "c427_brake_F": "c427_brake_F",
+  "c427_spring_F": "c427_spring_F",
+  "c427_arb_F": "c427_arb_F",
+  "c427_steering": "c427_steering",
+  "c427_wheeldata_F": "c427_wheeldata_F",
+  "c427_wheel_R": "c427_wheel_R_halibrand",
+  "c427_brake_R": "c427_brake_R",
+  "c427_spring_R": "c427_spring_R",
+  "c427_arb_R": "c427_arb_R",
+  "c427_diff": "c427_diff_354",
+  "c427_wheeldata_R": "c427_wheeldata_R",
+  "seat_occupant_FL": "occupant_generic",
+  "seat_occupant_FR": "",
+  "c427_hoodscoop": "c427_hoodscoop",
+  "c427_licenseplate_R": "c427_licenseplate_R",
+  "c427_tire_F": "c427_tire_F_billboard",
+  "c427_tire_R": "c427_tire_R_billboard"
+ },
+ "paints": [
+  {
+   "baseColor": [
+    0.0627,
+    0.1529,
+    0.3608,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  {
+   "baseColor": [
+    0.902,
+    0.8824,
+    0.8118,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  {
+   "baseColor": [
+    0.0392,
+    0.0392,
+    0.0431,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  }
+ ],
+ "vars": {}
+}

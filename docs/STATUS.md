@@ -48,6 +48,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Cars on From the maker, tested automatically only
+
+- `tools/publish_kart.py` takes mods whose zip is not named after the folder in `vehicles/`. Hubs that are already installed show and update them; no new version of the hub is needed.
+- Tried outside the repository with the owner's Cobra 427, Desmosedici GP25 and GT350R: the packed zips hold the same files as the originals, plus the version. The owner released the Cobra and the Desmosedici, both 1.0. The GT350R isn't in the repository: whether its model may be passed on is open.
+- Not seen in the hub or the game yet.
+
 ## Engine Lab in place of sounds and engine starts, new in 1.16.0, tested automatically only
 
 - The owner asked for it. Gone: the hub's Sounds page, `mods/hub_engine_sound.zip` with `pfsSound.lua`, *Sound* and *Engine start* in F3, `pfsCold.lua`. They are in the history up to 1.15.0.
@@ -89,6 +95,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - 1.14.0, BeamRT 0.4.7: the user found ray tracing very noisy and fuzzy inside the cockpit. Reproduced in the self-test (part 17): the grain of a
   single frame on the dashboard went from 0.243 to 0.057. All 17 parts pass. Not seen in the game, and the cost on the RTX card isn't measured.
 - 1.14.0, hub: cards for Engine Lab and the Baja Kart, and a link to Soundstage 3D. Reading the lists is tested automatically; the workflow installs
+- 1.17.0, BeamRT 0.5.0: the user confirmed in the game that 1.15.0 runs better, but still saw fuzz and static, and wanted less video memory and more speed. Light is gathered over time and from neighbours instead of traced on a checkerboard; memory for ray tracing went from 747 to 460 MB at 2560x1440 in the software renderer. A first version left the road dark behind a moving car, found and fixed with self-test part 18. **Tested automatically only.** To check in the game: grain and speed against 1.15.0 (the log has a line per minute), light lagging behind when driving into a tunnel or switching on lamps, and the video memory line in the log.
 - 1.15.0, BeamRT 0.4.8: the user and a second player found interiors still bad and the newer version slower. Interiors keep the game's surface detail (self-test part 17: 96% of a cloth pattern, and the check fails without the change). Fewer rays, work spread over frames, and lighter Lua in both mods. **Tested automatically only; the speed on an RTX card isn't measured.** BeamRT's log now has a line per minute with frame rate, stutters and ray cost, to be read after the next drive.
 - 1.15.0, hub: searching and opening My mods no longer decodes every icon again, long lists fill in while the window stays usable, and zips are read four at a time. It stands still behind the running game, and the updater downloads with background priority. Installing an app is now tested with a made-up installer, and each build installs the published karts and apps from GitHub for real. Engine Lab isn't published yet, so its card doesn't show until this is on main.
   Engine Lab like the hub does. The hub's own download can only be tried once the release `apps` exists.

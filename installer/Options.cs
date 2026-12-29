@@ -202,12 +202,13 @@ namespace PerfSuite.Setup
             Slide("reflectionRange", "Range", 20, 1000, 10, " m");
             Slide("reflectionStrength", "Strength", 0, 2, 0.05);
             Slide("maxRoughness", "Roughest surface that reflects", 0.1, 1, 0.05);
-            Check("bothLobes", "Trace clear coat and base paint separately", null, "Cleaner paint, more rays");
+            Check("bothLobes", "Trace clear coat and base paint separately", null, "The paint below the coat gets rays of its own. More rays, more grain");
             In("Ray tracing", "Light", "ray");
             Check("gi", "Ray traced global illumination", null, "Includes ambient occlusion: keep the game's off or low");
-            Pick("giScale", "Resolution", Size + "|8=Eighth");
+            Pick("giScale", "Pixels traced per frame", Size + "|8=Eighth");
             Slide("giRays", "Rays per pixel in the open", 1, 8, 1);
             Slide("giDarkRays", "Rays in dark and closed places", 1, 16, 1, "", "Raise it if places under cars or indoors are grainy");
+            Slide("giHistory", "Samples a pixel gathers", 1, 60, 1, "", "More is calmer, fewer follows changes of light faster");
             Slide("giBounces", "Bounces", 1, 4, 1);
             Slide("giRange", "Range", 10, 500, 10, " m");
             Slide("secondBounceRange", "Range after the first bounce", 5, 500, 5, " m");

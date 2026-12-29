@@ -1,0 +1,21 @@
+{
+ "Configuration": "428 Street",
+ "Description": "428 Police Interceptor, 355 hp, Blue Dot tires, 3.31 axle",
+ "Config Type": "Factory",
+ "Value": 1000000,
+ "Population": 20,
+ "Drivetrain": "RWD",
+ "Transmission": "Manual",
+ "Fuel Type": "Gasoline",
+ "Propulsion": "ICE",
+ "Induction Type": "NA",
+ "defaultPaintName1": "Raven Black",
+ "defaultPaintName2": "Wimbledon White",
+ "defaultPaintName3": "Raven Black",
+ "Power": 356,
+ "Torque": 567,
+ "Weight": 1155,
+ "Top Speed": 69.3,
+ "0-60 mph": 5.19,
+ "0-100 mph": 9.68
+}

@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "name": "Balanced",
   "enabled": true,
   "rayReconstruction": true,
@@ -7,13 +7,14 @@
   "reflectionScale": 2,
   "reflectionRange": 800,
   "reflectionStrength": 1,
-  "maxRoughness": 0.5,
+  "maxRoughness": 0.4,
   "bothLobes": false,
   "gi": true,
   "giScale": 2,
   "giBounces": 2,
   "giRays": 1,
-  "giDarkRays": 4,
+  "giDarkRays": 1,
+  "giHistory": 16,
   "giRange": 250,
   "secondBounceRange": 200,
   "giStrength": 1,
@@ -29,6 +30,6 @@
   "meshStep": 4,
   "cacheRefresh": 4,
   "cacheRange": 500,
-  "rayBudgetMs": 4.5,
+  "rayBudgetMs": 3.5,
   "vramBudgetMB": 10240
 }

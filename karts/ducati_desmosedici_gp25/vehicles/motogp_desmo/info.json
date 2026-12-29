@@ -1,0 +1,92 @@
+{
+ "Name": "Desmosedici GP25",
+ "Brand": "Ducati",
+ "Author": "Custom BeamNG Cars",
+ "Country": "Italy",
+ "Type": "Car",
+ "Body Style": "Motorcycle",
+ "Years": {
+  "min": 2025,
+  "max": 2025
+ },
+ "Description": "2025 MotoGP prototype: 1000 cc desmodromic V4, 157 kg, seamless gearbox, aero wings, rider with working countersteering, traction control and anti-wheelie.",
+ "paints": {
+  "Fluo Red": {
+   "baseColor": [
+    0.8,
+    0.045,
+    0.008,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.25
+  },
+  "Ducati Red": {
+   "baseColor": [
+    0.62,
+    0.01,
+    0.012,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.3
+  },
+  "Matte Black": {
+   "baseColor": [
+    0.03,
+    0.03,
+    0.032,
+    1.2
+   ],
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.3,
+   "metallic": 0,
+   "roughness": 0.55
+  },
+  "White": {
+   "baseColor": [
+    0.85,
+    0.85,
+    0.84,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.25
+  },
+  "Fluo Yellow": {
+   "baseColor": [
+    0.75,
+    0.85,
+    0.03,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.03,
+   "metallic": 0,
+   "roughness": 0.3
+  },
+  "Racing Blue": {
+   "baseColor": [
+    0.012,
+    0.05,
+    0.38,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0.3,
+   "roughness": 0.3
+  }
+ },
+ "defaultPaintName1": "Ducati Red",
+ "defaultPaintName2": "Fluo Red",
+ "defaultPaintName3": "Matte Black",
+ "default_pc": "gp25_race",
+ "slotVariables": {}
+}
