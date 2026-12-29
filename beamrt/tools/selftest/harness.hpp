@@ -28,6 +28,22 @@ static ID3D12Fence* fence;
 static UINT64 fence_at = 0;
 static HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
 
+// What Microsoft's debug layer has to say, when it is on (BRT_DEBUG=1).
+static void complaints() {
+    ID3D12InfoQueue* q = nullptr;
+    if (!dev || FAILED(dev->QueryInterface(IID_PPV_ARGS(&q)))) return;
+    static int said = 0;
+    for (UINT64 i = 0; i < q->GetNumStoredMessages(); ++i) {
+        SIZE_T n = 0;
+        q->GetMessage(i, nullptr, &n);
+        std::vector<char> m(n);
+        auto* t = reinterpret_cast<D3D12_MESSAGE*>(m.data());
+        if (SUCCEEDED(q->GetMessage(i, t, &n)) && t->Severity <= D3D12_MESSAGE_SEVERITY_WARNING && ++said <= 40) std::printf("D3D12 %d: %.600s\n", int(t->ID), t->pDescription);
+    }
+    q->ClearStoredMessages();
+    q->Release();
+    std::fflush(stdout);
+}
 static void submit() {
     HR(list->Close());
     ID3D12CommandList* l[] = {list};
@@ -35,7 +51,8 @@ static void submit() {
     HR(queue->Signal(fence, ++fence_at));
     HR(fence->SetEventOnCompletion(fence_at, done));
     WaitForSingleObject(done, INFINITE);
-    if (fence->GetCompletedValue() == UINT64_MAX) die("the device was removed", dev->GetDeviceRemovedReason());
+    complaints();
+    if (FAILED(dev->GetDeviceRemovedReason())) die("the device was removed", dev->GetDeviceRemovedReason());
     HR(alloc->Reset());
     HR(list->Reset(alloc, nullptr));
 }
@@ -260,6 +277,11 @@ static void where(const Camera& c, float3 p, float& u, float& v) { float w; if (
 [[maybe_unused]] static f4 near_point(const Image& i, const Camera& c, float3 p, float r = 0.02f) { float u, v; where(c, p, u, v); return mean(i, u - r, v - r, u + r, v + r); }
 
 static void open_device(bool warp) {
+    if (std::getenv("BRT_DEBUG")) {
+        ID3D12Debug1* d = nullptr;
+        if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&d)))) { d->EnableDebugLayer(); if (std::getenv("BRT_DEBUG")[0] == '2') d->SetEnableGPUBasedValidation(TRUE); std::printf("debug layer on\n"); }
+        else std::printf("no debug layer here\n");
+    }
     IDXGIFactory4* factory = nullptr;
     IDXGIAdapter* adapter = nullptr;
     if (warp) { HR(CreateDXGIFactory1(IID_PPV_ARGS(&factory))); HR(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter))); }

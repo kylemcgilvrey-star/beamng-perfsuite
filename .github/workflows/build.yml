@@ -42,8 +42,28 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: ./beamrt/tools/build.ps1 -Warp -Only RelWithDebInfo
+      - run: ./beamrt/tools/build.ps1 -Warp -Only RelWithDebInfo -Tests nothing
         shell: pwsh
+      - shell: pwsh
+        run: |
+          Set-Location beamrt/out/RelWithDebInfo
+          Copy-Item ../../presets/*.json (New-Item -ItemType Directory -Force presets)
+          try { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 | Out-Null } catch { "no tools: $_" }
+          New-Item -ItemType Directory -Force pictures | Out-Null
+          $runs = @()
+          foreach ($t in 1..3) { foreach ($p in 13, 17, 18) { foreach ($v in 'now', '1', '2', '3') { $runs += ,@($p, $v, '') } } }
+          $runs = @(@(13, 'now', '1'), @(17, 'now', '1')) + $runs
+          $runs | ForEach-Object -ThrottleLimit 2 -Parallel {
+            $p, $v, $d = $_
+            $env:BRT_AS = $null; $env:BRT_DEBUG = $null
+            $vars = @{}; if ($v -ne 'now') { $vars.BRT_AS = $v }; if ($d) { $vars.BRT_DEBUG = $d }
+            $log = "x$p$v$d$([guid]::NewGuid()).txt"
+            $q = Start-Process ./beamrt_selftest.exe -ArgumentList "pictures --warp --part $p" -PassThru -NoNewWindow -RedirectStandardOutput $log -Environment $vars
+            $null = $q.Handle
+            if (-not $q.WaitForExit(300000)) { $q.Kill() }
+            "TRIAL part $p memory $v debug '$d': exit $($q.ExitCode) " + ((Get-Content $log | Where-Object { $_ -match 'FAIL|D3D12|debug layer' }) -join "`n   TRIAL ")
+          }
+          exit 1
       - run: ./beamrt/tools/build_installer.ps1 -Parts
         shell: pwsh
       - uses: actions/upload-artifact@v4
