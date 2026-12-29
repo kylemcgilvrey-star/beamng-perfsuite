@@ -1,0 +1,64 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#000;overflow:hidden}
+</style></head><body><canvas id="c" width="800" height="520"></canvas><script>
+// screen: top 480 rows. the strip below holds the 11 lights of the bezel, 72 px each: 0-3 left side, 4-7 right side, 8 top left, 9 top right, 10 top middle
+var c=document.getElementById('c').getContext('2d'),mph=false,D={},vm=0,lmL=0,lmR=0,tOn=0,ig=0,rideT=0,lt=0,sT=0,sV=-1,best=0,pk=0,pkT=0;
+var F='"Roboto Condensed","Arial Narrow",Arial,sans-serif',W='#f4f6f8',G='#8b96a5',DK='#12161c',LN='#2a313b';
+function t(s,x,y,px,col,al,w){c.font=(w||'bold')+' '+px+'px '+F;c.fillStyle=col;c.textAlign=al||'left';c.textBaseline='middle';c.fillText(s,x,y)}
+function r(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function fr(x,y,w,h,col){c.strokeStyle=col||LN;c.lineWidth=2;c.strokeRect(x+1,y+1,w-2,h-2)}
+function map(x,y,n,v,col,act){r(x,y,84,66,act?col:DK);r(x,y,7,66,col);t(n,x+18,y+17,19,act?'#000':G);t(v,x+76,y+42,40,act?'#000':W,'right')}
+function led(i,col){r(i*72,480,72,40,col||'#1c1c1a')}
+function N(v){return +v||0}
+function fmt(s){var m=Math.floor(s/60),q=s-m*60;return m+':'+(q<10?'0':'')+q.toFixed(1)}
+function draw(){
+ var now=Date.now()/1000,dt=Math.min(.2,Math.max(0,now-lt));lt=now;
+ r(0,0,800,520,'#000');
+ var on=N(D.ignitionLevel);if(!(on>0)){ig=0;return}
+ if(!ig){ig=1;tOn=now;vm=lmL=lmR=0;rideT=0;best=0;sV=-1}
+ var up=now-tOn,i;
+ if(up<1.6){ // power-on: lamp test and name
+  r(0,0,800,480,'#0a0c10');t('DUCATI CORSE',400,205,84,W,'center','italic bold');r(150,262,500,6,'#c8102e');t('DESMOSEDICI GP25   ECU OK',400,306,30,G,'center');
+  var q=Math.floor(up/1.6*12);for(i=0;i<11;i++)led(i,i<=q?['#1fe04e','#ffc400','#ff2414','#2f7dff'][Math.min(3,Math.floor(up/.4))]:0);return}
+ var rpm=N(D.rpm),run=rpm>800,v=Math.abs(N(D.wheelspeed)),k=mph?2.23694:3.6,sp=v*k,g=Math.round(N(D.gearIndex)),L=N(D.mgpLean),th=N(D.throttle),br=N(D.brake),bl=now%.12<.06,sl=now%.5<.25,wt=N(D.watertemp),fu=N(D.fuelVolume);
+ if(v>.5)rideT+=dt;if(sp>vm)vm=sp;if(Math.abs(L)<68){if(L>lmR)lmR=L;if(-L>lmL)lmL=-L}
+ // 0 to 100 km/h or 60 mph clock
+ var tg=mph?26.822:27.778;if(v<.3)sV=0;else if(sV===0&&v>=.3){sV=1;sT=now}if(sV===1&&v>=tg){best=now-sT;sV=2}
+ // rev bar, 4000 to 18500, wedge shaped
+ var f=(rpm-4000)/14500,x0=16,wd=768,n=48,sh=rpm>17600;
+ for(i=0;i<n;i++){var a=i/n,h=24+34*Math.pow(a,1.4),col=a<.62?'#22d455':a<.83?'#ffc61a':'#ff2616';if(sh&&bl)col='#3d8dff';r(x0+i*16,66-h,13,h,a<f?col:'#151a21')}
+ for(i=4;i<=18;i+=2)t(i,x0+(i-4)/14.5*wd+(i==4?6:0),83,20,i>=17?'#ff5140':G,'center');
+ // left: maps, with the colours of the three buttons on the bar
+ var tc=N(D.mgpTC)>.04,aw=N(D.mgpAW)>.04;
+ map(14,104,'TC',N(D.mgpTCs),'#ff2a22',tc);map(106,104,'AW',N(D.mgpAWs),'#ff8a1e',aw);
+ map(14,178,'EB',N(D.mgpEBs),'#20c04a',th<.02&&v>8&&run);map(106,178,'PWR',N(D.mgpRHD)>.3?'S':'1','#ffc61a',false);
+ // throttle and brake
+ r(14,254,176,18,DK);r(14,254,176*Math.min(1,th),18,'#22d455');t('THR',20,264,15,th>.2?'#000':G);
+ r(14,277,176,18,DK);r(14,277,176*Math.min(1,br),18,'#ff2a22');t('BRK',20,287,15,br>.2?'#fff':G);
+ // gear
+ var gc=g>0?(sh&&bl?'#3d8dff':W):'#35e070';t(g>0?g:g<0?'R':'N',330,202,216,gc,'center');
+ // speed and shift data
+ t(Math.round(sp),774,146,112,W,'right');t(mph?'mph':'km/h',774,206,26,G,'right');t('VMAX',470,206,22,G);t(Math.round(vm),540,206,30,'#ffc61a');
+ fr(462,228,324,68);t('RPM',474,247,20,G);t(Math.round(rpm/50)*50,774,263,48,W,'right');t((mph?'0-60':'0-100')+(best?'  '+best.toFixed(2):'  -.--'),474,277,22,best?'#35e070':G);
+ // lean, with the largest angle each way
+ var cx=400,cy=332;r(14,308,772,2,LN);
+ r(150,322,500,20,DK);var lw=Math.min(1,Math.abs(L)/65)*250;r(L<0?cx-lw:cx,322,lw,20,Math.abs(L)>55?'#ff8a1e':'#45b4ff');r(cx-1,318,3,28,W);
+ r(cx-Math.min(1,lmL/65)*250-2,318,4,28,'#ffc61a');r(cx+Math.min(1,lmR/65)*250-2,318,4,28,'#ffc61a');
+ t('L '+Math.round(lmL)+'°',140,332,26,'#ffc61a','right');t('R '+Math.round(lmR)+'°',660,332,26,'#ffc61a');t(Math.round(Math.abs(L))+'°',cx,364,30,W,'center');
+ // bottom row
+ var B=[['WATER',wt?Math.round(wt)+'°':'--',wt>112?'#ff3a2c':W],['FUEL L',fu.toFixed(1),fu<2?(sl?'#ff3a2c':W):W],['RIDE',fmt(rideT),W],['SLIP %',Math.max(0,Math.round(N(D.mgpSlip)*100)),N(D.mgpSlip)>.2?'#ffc61a':W]];
+ for(i=0;i<4;i++){fr(14+i*195,384,187,86);t(B[i][0],26+i*195,402,20,G);t(B[i][1],190+i*195,440,46,B[i][2],'right')}
+ // messages over the bottom row, most urgent first
+ var m=null;
+ if(!run)m=['ENGINE STOP','#c8102e','#fff',sl||1];else if(N(D.mgpCrash)>0)m=['CRASH','#c8102e','#fff'];else if(N(D.mgpLaunch)>0)m=['LAUNCH','#20c04a','#000'];else if(wt>118)m=['WATER TEMP',sl?'#c8102e':'#400','#fff'];else if(fu<1)m=['LOW FUEL',sl?'#ffc61a':'#430','#000'];else if(N(D.mgpRHD)>.3)m=['RIDE HEIGHT DOWN','#2f7dff','#fff'];
+ if(m){r(14,384,772,86,m[1]);t(m[0],400,429,62,m[2],'center')}
+ // lights: sides fill from below, then the top three, then everything flashes blue at the shift point
+ var s=(rpm-13000)/4400,o=[3,2,1,0],lc=['#1fe04e','#1fe04e','#ffc400','#ffc400'];
+ for(i=0;i<11;i++)led(i,0);
+ if(run&&N(D.mgpLaunch)>0){for(i=0;i<8;i++)led(i,sl?'#2f7dff':0)}
+ else if(sh){for(i=0;i<11;i++)led(i,bl?'#2f7dff':0)}
+ else{for(i=0;i<4;i++)if(s>i*.18){led(o[i],lc[i]);led(4+o[i],lc[i])}if(s>.74){led(8,'#ff2414');led(9,'#ff2414')}if(s>.90)led(10,'#ff2414');if(tc&&bl)led(10,'#ffc400')}
+}
+window.setup=function(s){mph=!!(s&&s.uiUnitLength==='imperial')};window.updateMode=function(){};
+window.updateData=function(d){if(d&&d.electrics)D=d.electrics;draw()};draw();
+</script></body></html>

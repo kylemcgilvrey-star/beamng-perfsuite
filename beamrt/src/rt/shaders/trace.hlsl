@@ -120,9 +120,9 @@ Hit closest(float3 o, float3 d, float tmax) {
     if (!any_) { h.t = SKY_DISTANCE; return h; }
     h.ok = true; h.t = q.CommittedRayT(); h.incoming = -1;
     if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) {   // on screen: the picture itself has the light
-        SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(uint, BRT_T_MASK);
+        SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(uint, BRT_T_MASK);
         uint2 p = min(uint2(saturate(to_screen(o + d * h.t).xy) * F.size.xy), F.size.xy - 1);
-        h.radiance = t_BRT_T_HDR.Load(int3(p, 0)).rgb;
+        h.radiance = scene(p);
         h.normal = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz;
         h.albedo = t_BRT_T_DIFFUSE.Load(int3(p, 0)).rgb;
         uint m = t_BRT_T_MASK.Load(int3(p, 0)); inside = m > 0 && m < 254;
@@ -146,12 +146,12 @@ Hit closest(float3 o, float3 d, float tmax) {
 
 struct Surface { bool sky; float3 rel, normal, view; float dist, rough; float3 diffuse, spec; bool coat; uint mask; float3 lit; };
 Surface surface(uint2 p) {
-    SRV2(float4, BRT_T_HDR); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(float4, BRT_T_SPECULAR); SRV2(uint, BRT_T_MASK);
+    SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(float4, BRT_T_SPECULAR); SRV2(uint, BRT_T_MASK);
     Surface s;
     float w = t_BRT_T_LINEAR.Load(int3(p, 0));
-    float4 n = t_BRT_T_NORMAL.Load(int3(p, 0)), d = t_BRT_T_DIFFUSE.Load(int3(p, 0)), c = t_BRT_T_HDR.Load(int3(p, 0));
-    s.sky = c.a > 0.5; s.lit = c.rgb; s.rel = view_ray(pixel_uv(p)) * w; s.dist = length(s.rel); s.view = -s.rel / max(s.dist, 1e-4);
-    s.normal = n.xyz; s.rough = n.w; s.diffuse = d.rgb; s.coat = d.a > 0.5; s.spec = t_BRT_T_SPECULAR.Load(int3(p, 0)).rgb; s.mask = t_BRT_T_MASK.Load(int3(p, 0));
+    float4 n = t_BRT_T_NORMAL.Load(int3(p, 0)), d = t_BRT_T_DIFFUSE.Load(int3(p, 0));
+    s.lit = scene(p); s.rel = view_ray(pixel_uv(p)) * w; s.dist = length(s.rel); s.view = -s.rel / max(s.dist, 1e-4);
+    s.normal = n.xyz; s.rough = n.w; s.diffuse = d.rgb; s.coat = d.a > 0.5; s.spec = t_BRT_T_SPECULAR.Load(int3(p, 0)).rgb; s.mask = t_BRT_T_MASK.Load(int3(p, 0)); s.sky = s.mask == 255;
     return s;
 }
 // The screen mesh is coarser than the pixels, so rays start about one of its cells above the surface.
@@ -160,7 +160,7 @@ float3 lift(Surface s) { return s.rel + s.normal * (0.004 + s.dist * F.cam_up.w 
 // Whether the game has this place in the sun, 0 to 1. A pixel alone can't tell: pale stone in shade is as bright as asphalt in
 // the sun. Next to sunlit ground of its kind it can. Drawing a shadow where there is one already makes darker patches in it.
 float sunlit(uint2 p, Surface s) {
-    SRV2(float4, BRT_T_HDR); SRV2(float4, BRT_T_NORMAL); SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK);
+    SRV2(float4, BRT_T_NORMAL); SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK);
     float here = luminance(s.lit) / dot(s.normal, F.sun.xyz), most = here;
     float3 t, b; basis(s.normal, t, b);
     for (uint i = 0; i < 32; ++i) {   // rings of 0.5, 1.4, 3.7 and 10 m on the surface
@@ -171,7 +171,7 @@ float sunlit(uint2 p, Surface s) {
         [branch] if (abs(t_BRT_T_LINEAR.Load(at) - q.z) > 0.1 * q.z + 0.1) continue;   // another surface
         float3 n = t_BRT_T_NORMAL.Load(at).xyz;
         [branch] if (dot(n, s.normal) < 0.7 || t_BRT_T_MASK.Load(at) != s.mask) continue;
-        most = max(most, luminance(t_BRT_T_HDR.Load(at).rgb) / max(dot(n, F.sun.xyz), 0.2));
+        most = max(most, luminance(scene(at.xy)) / max(dot(n, F.sun.xyz), 0.2));
     }
     return smoothstep(0.4, 0.65, here / max(most, 1e-5));
 }
@@ -255,12 +255,12 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
     FromScenery = s.mask == 0;
     uint seed = seed_of(p, 3);
     float3 o = lift(s), got = 0; float dist = 0;
-    // Coated paint has two layers. Either both are traced, or one is picked by how much it reflects.
+    // Coated paint has two layers. The rays follow the sharp one. What the soft one below shows is blurred so much that the light the
+    // pixel has gathered will do: the combine pass adds it, without noise. Picking one of the two per ray was most of the grain on cars.
     float base_rough = s.coat ? 0.4 : s.rough, top = s.coat ? saturate(EnvBRDFApprox2(0.04, s.rough * s.rough, dot(s.normal, s.view)).g / max(s.spec.g, 1e-4)) : 1;
     bool both = s.coat && flag(BRT_F_BOTH_LOBES);
-    bool first_is_top = both || rnd(seed) < top;
     for (uint i = 0; i < (both ? 2u : 1u); ++i) {
-        bool is_top = i == 0 && first_is_top;
+        bool is_top = i == 0;
         float rough = is_top ? s.rough : base_rough, weight = both ? (is_top ? top : 1 - top) : 1;
         float3 h = ggx_half(s.normal, s.view, rough * rough, rnd2(seed)), d = reflect(-s.view, h);
         if (dot(d, s.normal) <= 0.01) d = normalize(d - s.normal * (dot(d, s.normal) - 0.02));
@@ -329,70 +329,91 @@ uint gi_rays(Surface s, uint2 p) {
     return max(uint(round(lerp(float(F.rays.x), float(F.rays.y), dark))), 1);
 }
 
+// Which pixel of a cell has its turn. Every pixel gets one within scale x scale frames, in an order each cell draws anew every round:
+// a fixed one, like a chessboard, is a pattern Ray Reconstruction takes for a part of the picture.
+uint2 whose_turn(uint2 cell, uint scale) {
+    if (scale == 1) return cell;
+    uint n = scale * scale, s = cell.x + cell.y * 16381u + F.size.z / n * 0x9E3779B9u;
+    pcg(s); s ^= cell.y * 0xC2B2AE35u;
+    uint i = (F.size.z + pcg(s) % n) % n;
+    return min(cell * scale + uint2(i % scale, i / scale), F.size.xy - 1);
+}
+
+// What this pixel gathered before, found by its motion. Between four old pixels one is picked by chance: always taking the
+// nearest one, light would stand still on the screen while the surface moves slowly, and mixing them would blur it a bit every frame.
+bool had_before(uint2 p, float3 rel, float dist, float3 n, uint mask, inout uint seed, out Kept k) {
+    k = (Kept)0;
+    if (!F.rays.z) return false;
+    SRV2(uint4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
+    float2 q = float2(p) + rnd2(seed) * 0.998 + 0.001 + t_BRT_T_MV.Load(int3(p, 0));
+    if (any(q < 0) || any(q >= float2(F.size.xy))) return false;
+    k = unpack_kept(t_BRT_T_LIGHT_OLD.Load(int3(q, 0)));
+    float then = mask == 0 ? to_prev_screen(rel).z : dist, pixel = 2 * dist * F.cam_up.w / F.size.y;
+    return k.dist > 0 && abs(k.dist - then) < 0.015 * dist + 0.01 + 3 * pixel / max(abs(dot(n, normalize(rel))), 0.05);
+}
+
+// How many samples a pixel may hold. Few where the light changes: on the road, a passing car takes its shade along. Below 2 the whole
+// cell takes this frame's light, or a pixel would show for three more frames that the car was there.
+float room(float3 rel, uint mask) {
+    float most = F.rays.z, turns = F.trace.y * F.trace.y;
+    if (mask == 254) return min(most, 4);
+    for (uint i = 0; i < F.counts.x; ++i) {
+        if (F.veh_half[i].w == 0) continue;
+        float moved = max(F.veh_pos[i].w * turns, 1e-3);
+        if (mask == i + 1) { most = min(most, max(4 / moved, 6)); continue; }
+        float3 q = abs(to_vehicle(i, rel)) - F.veh_half[i].xyz;
+        if (all(q < 1.5 + 2 * moved)) most = min(most, max(1 / moved, 1));
+    }
+    return most;
+}
+
+// One pixel per cell gets rays; all of them carry on what they have.
 [numthreads(8, 8, 1)]
 void diffuse(uint2 cell : SV_DispatchThreadID) {
     uint scale = F.trace.y;
     if (any(cell * scale >= F.size.xy)) return;
-    UAV2(float4, BRT_T_GI); UAV2(float4, BRT_T_KEEP_NEW);
-    u_BRT_T_KEEP_NEW[cell] = 0;
-    uint2 p = pick_pixel(cell, scale, 4);
-    Surface s = surface(p);
-    if (s.sky || traced_share(s.dist) <= 0) { u_BRT_T_GI[cell] = float4(s.sky ? 0 : game_ambient(s.normal), SKY_DISTANCE); return; }
-    uint seed = seed_of(p, 5), rays = gi_rays(s, p);
-    bool cabin = in_cabin(s.rel), rest = scale == 1 && ((p.x + p.y + F.size.z) & 1) != 0;   // rest: the other pixels' turn
-    // Far away the dark line where something meets the ground is only a pixel or two wide, and a neighbour's light would wash it out:
-    // there every pixel is traced. The change is scattered over 50 to 80 m, so it doesn't draw a line on the ground.
-    uint side = p.x * 7919u + p.y * 16381u; side = pcg(side);
-    if (rest && !cabin && rays <= F.rays.x && dot(s.rel, F.cam_fwd.xyz) < 50 + 30 * float(side & 1023) / 1023) { u_BRT_T_GI[cell] = float4(0, 0, 0, -1); return; }   // the combine pass asks a neighbour
-    float4 had = 0;
-    if (cabin) {
-        SRV2(float4, BRT_T_KEEP_OLD); SRV2(float4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
-        float w = dot(s.rel, F.cam_fwd.xyz); float2 q = float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0));
-        if (F.rays.z == scale && all(q >= 0) && all(q < float2(F.size.xy))) {
-            int3 c = int3(uint2(q) / scale, 0);
-            if (abs(t_BRT_T_LIGHT_OLD.Load(c).w - w) < 0.03 * w + 0.01) had = t_BRT_T_KEEP_OLD.Load(c);
+    UAV2(uint4, BRT_T_LIGHT_NEW); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(uint, BRT_T_MASK);
+    uint2 turn = whose_turn(cell, scale);
+    uint seed = seed_of(cell, 5);
+    Surface s = surface(turn);
+    float along = dot(s.rel, F.cam_fwd.xyz);
+    Kept mine = (Kept)0;
+    bool traced = !s.sky && traced_share(s.dist) > 0;
+    if (traced) {
+        bool known = had_before(turn, s.rel, along, s.normal, s.mask, seed, mine);
+        float hold = room(s.rel, s.mask);
+        uint rays = gi_rays(s, turn);
+        if (hold < 2) rays = max(rays, 2 * F.rays.y);
+        // The rays of one pixel spread evenly, from frame to frame as well (R2 sequence): few of them then show far more of the windows
+        // of a cabin or the gap beside a sill. Each pixel starts somewhere else, so there is nothing in it to see from pixel to pixel.
+        uint h = turn.x + turn.y * 16381u; pcg(h); h ^= turn.y * 0xC2B2AE35u; pcg(h);
+        float2 start = frac(rnd2(h) + float(F.size.z / (scale * scale) & 1023) * rays * float2(0.7548776662, 0.5698402910));
+        float3 o = lift(s), sum = 0; float close = 0;
+        for (uint r = 0; r < rays; ++r) {
+            float t;
+            FromScenery = s.mask == 0;
+            sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t);
+            close += 1 / (t + 0.02);
         }
-        if (rest && had.w >= 4) { u_BRT_T_KEEP_NEW[cell] = had; u_BRT_T_GI[cell] = float4(had.rgb, 1); return; }
-        if (had.w >= 4) rays = min(rays, 2);   // it holds enough of them already
+        float n = known ? min(mine.count + 1, hold) : 1;
+        mine.light = lerp(mine.light, sum / rays, 1 / n);
+        mine.open = 1 / lerp(1 / (mine.open + 0.02), close / rays, 1 / n) - 0.02;
+        mine.count = n; mine.dist = along;
     }
-    float3 o = lift(s), sum = 0; float first = SKY_DISTANCE;
-    float2 start = rnd2(seed);   // the rays of one pixel spread evenly (R2 sequence); from pixel to pixel it stays white noise
-    // In a car few rays find a window. There each pixel goes on with its own sequence from frame to frame and keeps the last ones:
-    // the same rays then show far more of the windows, which leaves Ray Reconstruction something to work with. Nothing is
-    // mixed between pixels, that is its job.
-    if (cabin) { uint h = p.x + p.y * 16381u; pcg(h); h ^= p.y * 0xC2B2AE35u; pcg(h); start = frac(rnd2(h) + ((F.size.z >> (scale == 1 ? 1 : 0)) & 1023) * rays * float2(0.7548776662, 0.5698402910)); }
-    for (uint r = 0; r < rays; ++r) { float t; FromScenery = s.mask == 0; sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t); first = min(first, t); }
-    sum /= rays;
-    if (cabin) {
-        float n = min(had.w + 1, 14);
-        sum = lerp(had.rgb, sum, 1 / n);
-        u_BRT_T_KEEP_NEW[cell] = float4(sum, n);
+    for (uint y = 0; y < scale; ++y) for (uint x = 0; x < scale; ++x) {
+        uint2 p = cell * scale + uint2(x, y);
+        if (any(p >= F.size.xy)) continue;
+        if (all(p == turn) && traced) { u_BRT_T_LIGHT_NEW[p] = pack_kept(mine, rnd(seed)); continue; }
+        uint mask = t_BRT_T_MASK.Load(int3(p, 0));
+        if (mask == 255) { u_BRT_T_LIGHT_NEW[p] = 0; continue; }
+        float w = t_BRT_T_LINEAR.Load(int3(p, 0)); float3 n = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz, rel = view_ray(pixel_uv(p)) * w;
+        Kept k; float hold = room(rel, mask);
+        if (had_before(p, rel, w, n, mask, seed, k) && (hold >= 2 || scale == 1)) k.count = min(k.count, hold);
+        else {   // new in the picture: the neighbour's, until it has its own
+            bool same = traced && mask == s.mask && dot(n, s.normal) > 0.9 && abs(dot(rel - s.rel, s.normal)) < 0.02 + 0.01 * w;
+            k.light = same ? mine.light : game_ambient(n); k.open = same ? mine.open : 1; k.count = 0;
+        }
+        k.dist = w;
+        u_BRT_T_LIGHT_NEW[p] = pack_kept(k, rnd(seed));
     }
-    u_BRT_T_GI[cell] = float4(sum, first);
-}
-
-// Averages the light over time for the bounces of the next frame. The picture itself never shows this average, so what
-// it is late with, or gets wrong at an edge, only reaches the picture weakened by one more bounce.
-[numthreads(8, 8, 1)]
-void remember(uint2 cell : SV_DispatchThreadID) {
-    uint scale = F.trace.y;
-    if (any(cell * scale >= F.size.xy)) return;
-    UAV2(float4, BRT_T_LIGHT_NEW); SRV2(float4, BRT_T_GI); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_HDR);
-    uint2 p = pick_pixel(cell, scale, 4);
-    float w = t_BRT_T_LINEAR.Load(int3(p, 0));
-    if (t_BRT_T_HDR.Load(int3(p, 0)).a > 0.5) { u_BRT_T_LIGHT_NEW[cell] = 0; return; }
-    float3 now = 0, before; float n = 0;
-    int2 last = int2((F.size.xy + scale - 1) / scale) - 1;
-    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
-        int2 c = int2(cell) + int2(x, y);
-        if (any(c < 0) || any(c > last)) continue;
-        if (abs(t_BRT_T_LINEAR.Load(int3(pick_pixel(c, scale, 4), 0)) - w) > 0.05 * w + 0.05) continue;
-        float4 g = t_BRT_T_GI.Load(int3(c, 0));
-        if (g.w < 0) continue;
-        now += g.rgb; ++n;
-    }
-    bool known = remembered(p, w, before);
-    if (n > 0) now = known ? lerp(before, now / n, 0.12) : now / n;
-    else { SRV2(float4, BRT_T_NORMAL); now = known ? before : game_ambient(t_BRT_T_NORMAL.Load(int3(p, 0)).xyz); }
-    u_BRT_T_LIGHT_NEW[cell] = float4(min(now, 1000), w);
 }

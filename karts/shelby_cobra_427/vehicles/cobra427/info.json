@@ -1,0 +1,204 @@
+{
+ "Name": "427 S/C",
+ "Brand": "Shelby",
+ "Author": "Custom BeamNG Cars",
+ "Country": "United States",
+ "Type": "Car",
+ "Body Style": "Roadster",
+ "Years": {
+  "min": 1965,
+  "max": 1967
+ },
+ "Derby Class": "Light",
+ "Description": "Coil-spring Cobra 427 S/C: aluminium body on a twin-tube frame, FE side-oiler V8, four-speed Toploader, side pipes.",
+ "paints": {
+  "Guardsman Blue": {
+   "baseColor": [
+    0.0627,
+    0.1529,
+    0.3608,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Rangoon Red": {
+   "baseColor": [
+    0.6275,
+    0.0627,
+    0.0784,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Ivy Green": {
+   "baseColor": [
+    0.0706,
+    0.1569,
+    0.1098,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Raven Black": {
+   "baseColor": [
+    0.0392,
+    0.0392,
+    0.0431,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Wimbledon White": {
+   "baseColor": [
+    0.902,
+    0.8824,
+    0.8118,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Silver Mink": {
+   "baseColor": [
+    0.6627,
+    0.6745,
+    0.6784,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.03,
+   "metallic": 0.85,
+   "roughness": 0.36
+  },
+  "Charcoal Grey": {
+   "baseColor": [
+    0.2039,
+    0.2157,
+    0.2314,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.03,
+   "metallic": 0.35,
+   "roughness": 0.42
+  },
+  "Princess Blue": {
+   "baseColor": [
+    0.3686,
+    0.5333,
+    0.6588,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Bright Blue Metallic": {
+   "baseColor": [
+    0.0706,
+    0.2471,
+    0.549,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.03,
+   "metallic": 0.7,
+   "roughness": 0.36
+  },
+  "Shelby Yellow": {
+   "baseColor": [
+    0.8863,
+    0.702,
+    0.1059,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Poppy Orange": {
+   "baseColor": [
+    0.7843,
+    0.2588,
+    0.102,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.2
+  },
+  "Dark Moss Green": {
+   "baseColor": [
+    0.1608,
+    0.2039,
+    0.1647,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.03,
+   "metallic": 0.45,
+   "roughness": 0.42
+  },
+  "Bare Polished Aluminium": {
+   "baseColor": [
+    0.8627,
+    0.8706,
+    0.8745,
+    1.2
+   ],
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.0,
+   "metallic": 1,
+   "roughness": 0.15,
+   "class": "custom"
+  },
+  "Brushed Aluminium": {
+   "baseColor": [
+    0.9412,
+    0.9451,
+    0.9451,
+    1.2
+   ],
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.0,
+   "metallic": 1,
+   "roughness": 0.34,
+   "class": "custom"
+  },
+  "Satin Black": {
+   "baseColor": [
+    0.0627,
+    0.0627,
+    0.0667,
+    1.2
+   ],
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.3,
+   "metallic": 0,
+   "roughness": 0.55,
+   "class": "custom"
+  }
+ },
+ "defaultPaintName1": "Guardsman Blue",
+ "defaultPaintName2": "Wimbledon White",
+ "defaultPaintName3": "Raven Black",
+ "default_pc": "427sc_guardsman",
+ "slotVariables": {}
+}

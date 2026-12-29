@@ -108,7 +108,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 c = alb * light;
     if (gloss > 0) { float3 v = normalize(d), m = reflect(v, n); c += (0.04 + 0.96 * pow(1 - saturate(-dot(v, n)), 5)) * (m.z > 0 ? sky(m) : 0.2 * sky(float3(0, 0, 0.5))); }
     if (mode.z > 0 && alb.r > 5) c = alb;   // a lamp
-    colour[p] = float4(c, 1);
+    colour[p] = float4(c, 0);   // w: sky, for the test
     depth[p] = (size.z / t - size.z / size.w) / (1 - size.z / size.w);   // reversed: 1 near, 0 far
     motion[p] = (q - uv) * size.xy * mode.y;
 }

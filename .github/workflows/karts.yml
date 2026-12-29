@@ -3,9 +3,9 @@ name: Karts
 on:
   push:
     branches: [main]
-    paths: ['karts/**', 'tools/publish_kart.py', '.github/workflows/karts.yml']
+    paths: ['karts/**', 'tools/publish_kart.py', 'tests/kart_tests.py', '.github/workflows/karts.yml']
   pull_request:
-    paths: ['karts/**', 'tools/publish_kart.py', '.github/workflows/karts.yml']
+    paths: ['karts/**', 'tools/publish_kart.py', 'tests/kart_tests.py', '.github/workflows/karts.yml']
 permissions:
   contents: write
 concurrency: { group: 'karts-${{ github.ref }}' }
@@ -15,4 +15,5 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tests/kart_tests.py
       - run: python3 tools/publish_kart.py publish ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}

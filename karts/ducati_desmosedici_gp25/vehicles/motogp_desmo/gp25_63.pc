@@ -1,0 +1,58 @@
+{
+ "format": 2,
+ "mainPartName": "motogp_desmo",
+ "model": "motogp_desmo",
+ "parts": {
+  "mgp_frame": "mgp_frame",
+  "mgp_engine": "mgp_engine",
+  "mgp_gearbox": "mgp_gearbox",
+  "mgp_fork": "mgp_fork",
+  "mgp_wheel_F": "mgp_wheel_F",
+  "mgp_swingarm": "mgp_swingarm",
+  "mgp_wheel_R": "mgp_wheel_R",
+  "mgp_fairing": "mgp_fairing",
+  "mgp_tank": "mgp_tank",
+  "mgp_rider": "mgp_rider",
+  "mgp_electronics": "mgp_electronics",
+  "paint_design": "mgp_skin_factory63"
+ },
+ "paints": [
+  {
+   "baseColor": [
+    0.62,
+    0.01,
+    0.012,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.3
+  },
+  {
+   "baseColor": [
+    0.8,
+    0.045,
+    0.008,
+    1.2
+   ],
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.02,
+   "metallic": 0,
+   "roughness": 0.25
+  },
+  {
+   "baseColor": [
+    0.03,
+    0.03,
+    0.032,
+    1.2
+   ],
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.3,
+   "metallic": 0,
+   "roughness": 0.55
+  }
+ ],
+ "vars": {}
+}

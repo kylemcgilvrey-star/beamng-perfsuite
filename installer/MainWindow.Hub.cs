@@ -649,7 +649,7 @@ namespace PerfSuite.Setup
             {
                 var g = new Game(Path.Combine(tmp, "Bin64"), Path.Combine(tmp, "user"));
                 foreach (var f in new[] { g.In(@"BeamRT\presets\Quality.json"), g.In(@"BeamRT\active.json") })
-                    File.WriteAllText(f, "{\"name\":\"Quality\",\"enabled\":true,\"reflections\":true,\"reflectionScale\":1,\"reflectionRange\":600,\"reflectionStrength\":1,\"maxRoughness\":0.6,\"bothLobes\":false,\"gi\":true,\"giScale\":1,\"giRays\":1,\"giDarkRays\":4}");
+                    File.WriteAllText(f, "{\"name\":\"Quality\",\"enabled\":true,\"reflections\":true,\"reflectionScale\":1,\"reflectionRange\":600,\"reflectionStrength\":1,\"maxRoughness\":0.4,\"bothLobes\":false,\"gi\":true,\"giScale\":2,\"giRays\":1,\"giDarkRays\":2,\"giHistory\":16}");
                 File.WriteAllText(g.In(@"BeamRT\settings.json"), "{\"preset\":\"Quality\"}");
                 File.WriteAllText(g.In(@"BeamRT\manifest.json"), "{\"version\": \"" + BeamRt.Packed() + "\"}");
                 File.WriteAllText(g.In("BeamRT.addon64"), "x");

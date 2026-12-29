@@ -9,19 +9,20 @@
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 6;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. 6: lighter. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 7;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. 6: lighter. 7: light gathered over time and from neighbours. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
     bool enabled = true, rr = true;
     // Reflections. Scale: 1 traces every pixel, 2 every second in both directions, 4 every fourth.
     bool reflections = true;
     int reflection_scale = 1;
-    float reflection_range = 1000, reflection_strength = 1, max_roughness = 0.6f;
-    bool both_lobes = false;       // trace clear coat and base paint separately instead of picking one per pixel
+    float reflection_range = 1000, reflection_strength = 1, max_roughness = 0.4f;
+    bool both_lobes = false;       // trace the base paint under a clear coat too, instead of lighting it with the light gathered around
     // Global illumination
     bool gi = true;
-    int gi_scale = 1, gi_bounces = 2;
-    int gi_rays = 1, gi_dark_rays = 4;   // per traced pixel: in the open, and where it is dark or closed in
+    int gi_scale = 2, gi_bounces = 2;   // scale: one pixel of scale x scale gets rays in a frame, in turns
+    int gi_rays = 1, gi_dark_rays = 2;   // per traced pixel: in the open, and where it is dark or closed in
+    int gi_history = 16;           // samples a pixel gathers over time before the oldest fade out
     float gi_range = 300, second_bounce_range = 200, gi_strength = 1;
     // Shadows
     bool sun_shadows = true, local_shadows = true;
@@ -34,7 +35,7 @@ struct Preset {
     int cache_refresh = 3;         // frames between world cache rebuilds; each does its share of the table
     float cache_range = 600;
     float vram_budget_mb = 10240;
-    float ray_budget_ms = 7;       // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
+    float ray_budget_ms = 5;       // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
 
     template <class F> static void fields(F&& f) {
         f("enabled", &Preset::enabled, 0, 1); f("rayReconstruction", &Preset::rr, 0, 1);
@@ -42,7 +43,7 @@ struct Preset {
         f("reflectionRange", &Preset::reflection_range, 10, 2000); f("reflectionStrength", &Preset::reflection_strength, 0, 2);
         f("maxRoughness", &Preset::max_roughness, 0.05f, 1); f("bothLobes", &Preset::both_lobes, 0, 1);
         f("gi", &Preset::gi, 0, 1); f("giScale", &Preset::gi_scale, 1, 8); f("giBounces", &Preset::gi_bounces, 1, 4);
-        f("giRays", &Preset::gi_rays, 1, 8); f("giDarkRays", &Preset::gi_dark_rays, 1, 16);
+        f("giRays", &Preset::gi_rays, 1, 8); f("giDarkRays", &Preset::gi_dark_rays, 1, 16); f("giHistory", &Preset::gi_history, 1, 60);
         f("giRange", &Preset::gi_range, 5, 1000); f("secondBounceRange", &Preset::second_bounce_range, 1, 1000); f("giStrength", &Preset::gi_strength, 0, 2);
         f("sunShadows", &Preset::sun_shadows, 0, 1); f("localShadows", &Preset::local_shadows, 0, 1); f("shadowScope", &Preset::shadow_scope, 0, 2);
         f("sunShadowRange", &Preset::sun_shadow_range, 5, 400); f("sunShadowReach", &Preset::sun_shadow_reach, 0.2f, 100); f("sunAngle", &Preset::sun_angle_deg, 0, 3);
@@ -94,10 +95,14 @@ struct Preset {
         const auto grow = [](float& at, float to, std::initializer_list<float> old) { for (float o : old) if (at == o) { at = std::max(at, to); return; } };
         grow(reflection_range, fresh.reflection_range, {300, 600}); grow(gi_range, fresh.gi_range, {200, 400});
         grow(sun_shadow_range, fresh.sun_shadow_range, {50, 80, 150}); grow(cache_range, fresh.cache_range, {250, 400, 600});
-        if (version < 6) {
+        if (version < 7) {   // a ray count that fitted single noisy pixels is far too many now
+            gi_scale = fresh.gi_scale, gi_rays = fresh.gi_rays, gi_dark_rays = fresh.gi_dark_rays, gi_history = fresh.gi_history;
+            for (float o : {0.75f, 0.6f, 0.5f}) if (max_roughness == o) { max_roughness = std::min(max_roughness, fresh.max_roughness); break; }
+        }
+        if (version < 7) {
             if (cache_refresh >= 2 && cache_refresh <= 3) cache_refresh = std::max(cache_refresh, fresh.cache_refresh);
             grow(second_bounce_range, fresh.second_bounce_range, {5});
-            for (float o : {10.f, 6.f, 4.f}) if (ray_budget_ms == o) { ray_budget_ms = std::min(ray_budget_ms, fresh.ray_budget_ms > 0 ? fresh.ray_budget_ms : o); break; }
+            for (float o : {10.f, 7.f, 6.f, 4.5f, 4.f, 3.f}) if (ray_budget_ms == o) { ray_budget_ms = std::min(ray_budget_ms, fresh.ray_budget_ms > 0 ? fresh.ray_budget_ms : o); break; }
         }
         version = kVersion;
     }

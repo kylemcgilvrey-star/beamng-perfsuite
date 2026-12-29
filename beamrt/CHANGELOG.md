@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Far less grain. Version 0.4.8 traced light for every second pixel like a chessboard and gave the others a copy of one noisy neighbour, which NVIDIA's guide for Ray Reconstruction advises against. Now every pixel keeps the light of its last 16 samples, found again by its motion, and uses what eight places near it on the same surface have gathered. How far away those lie follows from what is around, so contact shadows stay sharp. Ray Reconstruction is still the only denoiser. Grain of a single frame before it, in the self-test: 0.050 to 0.020 while driving (new part 18), 0.037 to 0.024 in the cabin. Under a car a pixel's change from frame to frame went from 0.607 to 0.067.
+- The soft layer of paint under a clear coat no longer gets its rays by chance: it is lit by the light gathered around it. All reflection rays follow the sharp layer. Dull plastic does without reflection rays (*Roughest surface that reflects* is 0.4 in Quality).
+- No sparkling dots along the foot of walls: the direction of a surface was wrong in the last row of pixels before a corner.
+- The road behind a moving car isn't left dark: around moving cars, light of earlier frames isn't used (part 18).
+- Fewer rays: one pixel in four has its turn in a frame, in an order without a pattern. In the software renderer the whole frame of ray tracing took 16% less time outside and 34% less in the cabin, the light and reflection rays alone 40 to 50% less. That says nothing exact about an RTX card.
+- Less video memory, without Ray Reconstruction's own: 747 to 460 MB at 2560x1440, 389 to 301 MB at 1707x960 (DLSS Quality on a 1440p screen). No copy of the game's colour, packed materials and light, and textures that are used twice in a frame. Above 1080 lines the screen mesh keeps the detail it has at 1080. Measured in the software renderer; an RTX card needs other sizes for its ray tracing structures. The log now says how much is used and for what.
+- Settings from older versions get the new sampling; all other choices stay.
+- Tested automatically only.
+
 ## 0.4.8
 
 - Interiors keep their detail. Ray Reconstruction turned the pattern of seats, stitching and switches into flat colour. On car surfaces without clear coat, the traced light is now put under the game's own picture of the surface, so its texture stays as sharp as the game draws it. In the self-test 96% of a fine cloth pattern is left (part 17). Cabins are also less dark, 70% of the game's brightness instead of 50%, and round trim no longer shows facets when the game gives no normals.

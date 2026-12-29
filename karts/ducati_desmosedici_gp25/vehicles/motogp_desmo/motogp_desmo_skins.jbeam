@@ -1,0 +1,17 @@
+{
+"mgp_skin_factory93":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Factory Team #93", "value": 5000},
+    "slotType":"paint_design",
+    "globalSkin":"mgpd_factory93"
+},
+"mgp_skin_factory63":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Factory Team #63", "value": 5000},
+    "slotType":"paint_design",
+    "globalSkin":"mgpd_factory63"
+},
+"mgp_skin_factory1":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Factory Team #1", "value": 5000},
+    "slotType":"paint_design",
+    "globalSkin":"mgpd_factory1"
+}
+}

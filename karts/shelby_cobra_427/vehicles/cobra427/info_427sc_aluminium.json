@@ -1,0 +1,21 @@
+{
+ "Configuration": "427 S/C, Bare Aluminium",
+ "Description": "Side-oiler S/C in polished bare aluminium",
+ "Config Type": "Factory",
+ "Value": 2500000,
+ "Population": 1,
+ "Drivetrain": "RWD",
+ "Transmission": "Manual",
+ "Fuel Type": "Gasoline",
+ "Propulsion": "ICE",
+ "Induction Type": "NA",
+ "defaultPaintName1": "Bare Polished Aluminium",
+ "defaultPaintName2": "Raven Black",
+ "defaultPaintName3": "Raven Black",
+ "Power": 492,
+ "Torque": 649,
+ "Weight": 1155,
+ "Top Speed": 79.3,
+ "0-60 mph": 4.13,
+ "0-100 mph": 7.88
+}

@@ -1,0 +1,500 @@
+{
+"c427_wheel_F_halibrand":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Halibrand 15x7.5 Pin-Drive Front Wheels", "value": 3200},
+    "slotType":"c427_wheel_F",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_wheel_FL", ["wheel_FL", "c427_wheelhub_FL"]],
+        ["cobra_wheel_FR", ["wheel_FR", "c427_wheelhub_FR"]]
+    ],
+    "nodes":[
+        ["id", "posX", "posY", "posZ"],
+        {"nodeWeight": 5.2, "group": "c427_wheelhub_FL", "frictionCoef": 0.5, "collision": true, "selfCollision": true, "nodeMaterial": "|NM_METAL", "engineGroup": "", "flashPoint": false, "burnRate": false, "smokePoint": false, "specHeat": false, "selfIgnition": false, "chemEnergy": false},
+        ["fw1l", 0.6112, -1.143, 0.322, {"staticCollision": false}],
+        ["fw1ll", 0.8112, -1.143, 0.322, {"staticCollision": false}],
+        {"group": "c427_wheelhub_FR"},
+        ["fw1r", -0.6112, -1.143, 0.322, {"staticCollision": false}],
+        ["fw1rr", -0.8112, -1.143, 0.322, {"staticCollision": false}],
+        {"nodeWeight": 1, "group": ""}
+    ],
+    "beams":[
+        ["id1:", "id2:"],
+        {"beamType": "|NORMAL", "beamPrecompression": 1, "beamLongBound": 1, "beamShortBound": 1, "beamLimitSpring": "", "beamLimitDamp": "", "beamLimitDampRebound": "", "beamDampRebound": "", "beamDampFast": "", "beamDampReboundFast": "", "beamDampVelocitySplit": "", "beamSpring": 2001000, "beamDamp": 30, "beamDeform": 78500, "beamStrength": 434000, "breakGroup": "", "deformGroup": "", "breakGroupType": 0, "optional": false},
+        ["fw1l", "fw1ll"],
+        ["fw1r", "fw1rr"],
+        {"beamSpring": 1001000, "beamDamp": 100, "beamDeform": 20000, "beamStrength": "FLT_MAX"}
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false, "hasTire": false},
+        {"hubRadius": 0.196},
+        {"wheelOffset": 0.0},
+        {"hubWidth": 0.171},
+        {"numRays": 16},
+        {"hubTreadBeamSpring": 751000, "hubTreadBeamDamp": 9},
+        {"hubPeripheryBeamSpring": 751000, "hubPeripheryBeamDamp": 9},
+        {"hubSideBeamSpring": 1001000, "hubSideBeamDamp": 9},
+        {"hubNodeWeight": 0.45},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 95000, "hubBeamStrength": 140000}
+    ],
+    "slots2":[
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["c427_tire_F", ["c427_tire_F"], [], "c427_tire_F_billboard", "Front Tires"]
+    ]
+},
+"c427_tire_F_billboard":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "8.15-15 Billboard Racing Bias-Ply Front Tires", "value": 700},
+    "slotType":"c427_tire_F",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 24, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Front"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_FL", ["tire_FL", "wheel_FL"]],
+        ["cobra_tire_FR", ["tire_FR", "wheel_FR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.186},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.24},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 0.75},
+        {"noLoadCoef": 1.42},
+        {"loadSensitivitySlope": 0.00014},
+        {"fullLoadCoef": 0.6},
+        {"softnessCoef": 0.93},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_tire_F_bluedot":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "8.15-15 Blue Dot Street Bias-Ply Front Tires", "value": 700},
+    "slotType":"c427_tire_F",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 26, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Front"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_FL", ["tire_FL", "wheel_FL"]],
+        ["cobra_tire_FR", ["tire_FR", "wheel_FR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.186},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.24},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.98},
+        {"slidingFrictionCoef": 0.98},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.3},
+        {"loadSensitivitySlope": 0.000125},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.74},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_tire_F_modern":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "8.15-15 Modern Sport Radial Front Tires", "value": 700},
+    "slotType":"c427_tire_F",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_F", "range", "psi", "Wheels", 28, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Front"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_FL", ["tire_FL", "wheel_FL"]],
+        ["cobra_tire_FR", ["tire_FR", "wheel_FR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.186},
+        {"wheelSideBeamSpring": "$=$tirepressure_F*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.24},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_F"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.48},
+        {"loadSensitivitySlope": 0.00012},
+        {"fullLoadCoef": 0.6},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_wheel_R_halibrand":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Halibrand 15x9.5 Pin-Drive Rear Wheels", "value": 3200},
+    "slotType":"c427_wheel_R",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_wheel_RL", ["wheel_RL", "c427_wheelhub_RL"]],
+        ["cobra_wheel_RR", ["wheel_RR", "c427_wheelhub_RR"]]
+    ],
+    "nodes":[
+        ["id", "posX", "posY", "posZ"],
+        {"nodeWeight": 5.2, "group": "c427_wheelhub_RL", "frictionCoef": 0.5, "collision": true, "selfCollision": true, "nodeMaterial": "|NM_METAL", "engineGroup": "", "flashPoint": false, "burnRate": false, "smokePoint": false, "specHeat": false, "selfIgnition": false, "chemEnergy": false},
+        ["rw1l", 0.63, 1.143, 0.322, {"staticCollision": false}],
+        ["rw1ll", 0.83, 1.143, 0.322, {"staticCollision": false}],
+        {"group": "c427_wheelhub_RR"},
+        ["rw1r", -0.63, 1.143, 0.322, {"staticCollision": false}],
+        ["rw1rr", -0.83, 1.143, 0.322, {"staticCollision": false}],
+        {"nodeWeight": 1, "group": ""}
+    ],
+    "beams":[
+        ["id1:", "id2:"],
+        {"beamType": "|NORMAL", "beamPrecompression": 1, "beamLongBound": 1, "beamShortBound": 1, "beamLimitSpring": "", "beamLimitDamp": "", "beamLimitDampRebound": "", "beamDampRebound": "", "beamDampFast": "", "beamDampReboundFast": "", "beamDampVelocitySplit": "", "beamSpring": 2001000, "beamDamp": 30, "beamDeform": 78500, "beamStrength": 434000, "breakGroup": "", "deformGroup": "", "breakGroupType": 0, "optional": false},
+        ["rw1l", "rw1ll"],
+        ["rw1r", "rw1rr"],
+        {"beamSpring": 1001000, "beamDamp": 100, "beamDeform": 20000, "beamStrength": "FLT_MAX"}
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false, "hasTire": false},
+        {"hubRadius": 0.196},
+        {"wheelOffset": 0.0},
+        {"hubWidth": 0.221},
+        {"numRays": 16},
+        {"hubTreadBeamSpring": 751000, "hubTreadBeamDamp": 9},
+        {"hubPeripheryBeamSpring": 751000, "hubPeripheryBeamDamp": 9},
+        {"hubSideBeamSpring": 1001000, "hubSideBeamDamp": 9},
+        {"hubNodeWeight": 0.5},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 95000, "hubBeamStrength": 140000}
+    ],
+    "slots2":[
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["c427_tire_R", ["c427_tire_R"], [], "c427_tire_R_billboard", "Rear Tires"]
+    ]
+},
+"c427_tire_R_billboard":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "9.15-15 Billboard Racing Bias-Ply Rear Tires", "value": 700},
+    "slotType":"c427_tire_R",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 24, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Rear"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_RL", ["tire_RL", "wheel_RL"]],
+        ["cobra_tire_RR", ["tire_RR", "wheel_RR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.226},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.3},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 0.75},
+        {"noLoadCoef": 1.5},
+        {"loadSensitivitySlope": 0.00014},
+        {"fullLoadCoef": 0.6},
+        {"softnessCoef": 0.93},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_tire_R_bluedot":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "9.15-15 Blue Dot Street Bias-Ply Rear Tires", "value": 700},
+    "slotType":"c427_tire_R",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 26, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Rear"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_RL", ["tire_RL", "wheel_RL"]],
+        ["cobra_tire_RR", ["tire_RR", "wheel_RR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.226},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.3},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 0.98},
+        {"slidingFrictionCoef": 0.98},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.37},
+        {"loadSensitivitySlope": 0.000125},
+        {"fullLoadCoef": 0.55},
+        {"softnessCoef": 0.74},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_tire_R_modern":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "9.15-15 Modern Sport Radial Rear Tires", "value": 700},
+    "slotType":"c427_tire_R",
+    "variables":[
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$tirepressure_R", "range", "psi", "Wheels", 28, 0, 50, "Tire Pressure", "Cold tire pressure", {"stepDis": 0.5, "subCategory": "Rear"}]
+    ],
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_tire_RL", ["tire_RL", "wheel_RL"]],
+        ["cobra_tire_RR", ["tire_RR", "wheel_RR"]]
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"hasTire": true},
+        {"enableTireReinfBeams": true},
+        {"enableTireLbeams": true},
+        {"enableTireSideReinfBeams": false},
+        {"enableTreadReinfBeams": true},
+        {"enableTirePeripheryReinfBeams": true},
+        {"radius": 0.331},
+        {"tireWidth": 0.226},
+        {"wheelSideBeamSpring": "$=$tirepressure_R*650", "wheelSideBeamDamp": 40},
+        {"wheelSideBeamSpringExpansion": 450000, "wheelSideBeamDampExpansion": 60},
+        {"wheelSideTransitionZone": 0.05, "wheelSideBeamPrecompression": 0.965},
+        {"wheelReinfBeamSpring": 22000, "wheelReinfBeamDamp": 150},
+        {"wheelReinfBeamDampCutoffHz": 500, "wheelReinfBeamPrecompression": 0.985},
+        {"wheelTreadBeamSpring": 95000, "wheelTreadBeamDamp": 60},
+        {"wheelTreadBeamDampCutoffHz": 500, "wheelTreadBeamPrecompression": 0.975},
+        {"wheelTreadReinfBeamSpring": 150000, "wheelTreadReinfBeamDamp": 60},
+        {"wheelTreadReinfBeamDampCutoffHz": 500, "wheelTreadReinfBeamPrecompression": 0.975},
+        {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 45},
+        {"wheelPeripheryBeamDampCutoffHz": 500, "wheelPeripheryBeamPrecompression": 0.975},
+        {"wheelPeripheryReinfBeamSpring": 95000, "wheelPeripheryReinfBeamDamp": 45},
+        {"wheelPeripheryReinfBeamDampCutoffHz": 500, "wheelPeripheryReinfBeamPrecompression": 0.975},
+        {"nodeWeight": 0.3},
+        {"nodeMaterial": "|NM_RUBBER"},
+        {"pressurePSI": "$tirepressure_R"},
+        {"dragCoef": 5},
+        {"frictionCoef": 1.0},
+        {"slidingFrictionCoef": 1.0},
+        {"stribeckExponent": 1.5},
+        {"stribeckVelMult": 1.0},
+        {"treadCoef": 1.0},
+        {"noLoadCoef": 1.55},
+        {"loadSensitivitySlope": 0.00012},
+        {"fullLoadCoef": 0.6},
+        {"softnessCoef": 0.85},
+        {"wheelSideBeamDeform": 22000, "wheelSideBeamStrength": 26000},
+        {"wheelTreadBeamDeform": 20000, "wheelTreadBeamStrength": 24000},
+        {"wheelPeripheryBeamDeform": 50000, "wheelPeripheryBeamStrength": 50000}
+    ]
+},
+"c427_wheel_F_sunburst":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Sunburst Ten-Spoke Front Wheels", "value": 3200},
+    "slotType":"c427_wheel_F",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_wheel_sb_FL", ["wheel_FL", "c427_wheelhub_FL"]],
+        ["cobra_wheel_sb_FR", ["wheel_FR", "c427_wheelhub_FR"]]
+    ],
+    "nodes":[
+        ["id", "posX", "posY", "posZ"],
+        {"nodeWeight": 5.2, "group": "c427_wheelhub_FL", "frictionCoef": 0.5, "collision": true, "selfCollision": true, "nodeMaterial": "|NM_METAL", "engineGroup": "", "flashPoint": false, "burnRate": false, "smokePoint": false, "specHeat": false, "selfIgnition": false, "chemEnergy": false},
+        ["fw1l", 0.6112, -1.143, 0.322, {"staticCollision": false}],
+        ["fw1ll", 0.8112, -1.143, 0.322, {"staticCollision": false}],
+        {"group": "c427_wheelhub_FR"},
+        ["fw1r", -0.6112, -1.143, 0.322, {"staticCollision": false}],
+        ["fw1rr", -0.8112, -1.143, 0.322, {"staticCollision": false}],
+        {"nodeWeight": 1, "group": ""}
+    ],
+    "beams":[
+        ["id1:", "id2:"],
+        {"beamType": "|NORMAL", "beamPrecompression": 1, "beamLongBound": 1, "beamShortBound": 1, "beamLimitSpring": "", "beamLimitDamp": "", "beamLimitDampRebound": "", "beamDampRebound": "", "beamDampFast": "", "beamDampReboundFast": "", "beamDampVelocitySplit": "", "beamSpring": 2001000, "beamDamp": 30, "beamDeform": 78500, "beamStrength": 434000, "breakGroup": "", "deformGroup": "", "breakGroupType": 0, "optional": false},
+        ["fw1l", "fw1ll"],
+        ["fw1r", "fw1rr"],
+        {"beamSpring": 1001000, "beamDamp": 100, "beamDeform": 20000, "beamStrength": "FLT_MAX"}
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false, "hasTire": false},
+        {"hubRadius": 0.196},
+        {"wheelOffset": 0.0},
+        {"hubWidth": 0.171},
+        {"numRays": 16},
+        {"hubTreadBeamSpring": 751000, "hubTreadBeamDamp": 9},
+        {"hubPeripheryBeamSpring": 751000, "hubPeripheryBeamDamp": 9},
+        {"hubSideBeamSpring": 1001000, "hubSideBeamDamp": 9},
+        {"hubNodeWeight": 0.45},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 95000, "hubBeamStrength": 140000}
+    ],
+    "slots2":[
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["c427_tire_F", ["c427_tire_F"], [], "c427_tire_F_billboard", "Front Tires"]
+    ]
+},
+"c427_wheel_R_sunburst":{
+    "information":{"authors": "Custom BeamNG Cars", "name": "Sunburst Ten-Spoke Rear Wheels", "value": 3200},
+    "slotType":"c427_wheel_R",
+    "flexbodies":[
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["cobra_wheel_sb_RL", ["wheel_RL", "c427_wheelhub_RL"]],
+        ["cobra_wheel_sb_RR", ["wheel_RR", "c427_wheelhub_RR"]]
+    ],
+    "nodes":[
+        ["id", "posX", "posY", "posZ"],
+        {"nodeWeight": 5.2, "group": "c427_wheelhub_RL", "frictionCoef": 0.5, "collision": true, "selfCollision": true, "nodeMaterial": "|NM_METAL", "engineGroup": "", "flashPoint": false, "burnRate": false, "smokePoint": false, "specHeat": false, "selfIgnition": false, "chemEnergy": false},
+        ["rw1l", 0.63, 1.143, 0.322, {"staticCollision": false}],
+        ["rw1ll", 0.83, 1.143, 0.322, {"staticCollision": false}],
+        {"group": "c427_wheelhub_RR"},
+        ["rw1r", -0.63, 1.143, 0.322, {"staticCollision": false}],
+        ["rw1rr", -0.83, 1.143, 0.322, {"staticCollision": false}],
+        {"nodeWeight": 1, "group": ""}
+    ],
+    "beams":[
+        ["id1:", "id2:"],
+        {"beamType": "|NORMAL", "beamPrecompression": 1, "beamLongBound": 1, "beamShortBound": 1, "beamLimitSpring": "", "beamLimitDamp": "", "beamLimitDampRebound": "", "beamDampRebound": "", "beamDampFast": "", "beamDampReboundFast": "", "beamDampVelocitySplit": "", "beamSpring": 2001000, "beamDamp": 30, "beamDeform": 78500, "beamStrength": 434000, "breakGroup": "", "deformGroup": "", "breakGroupType": 0, "optional": false},
+        ["rw1l", "rw1ll"],
+        ["rw1r", "rw1rr"],
+        {"beamSpring": 1001000, "beamDamp": 100, "beamDeform": 20000, "beamStrength": "FLT_MAX"}
+    ],
+    "pressureWheels":[
+        ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+        {"disableMeshBreaking": false, "disableHubMeshBreaking": false, "enableHubcaps": false, "hasTire": false},
+        {"hubRadius": 0.196},
+        {"wheelOffset": 0.0},
+        {"hubWidth": 0.221},
+        {"numRays": 16},
+        {"hubTreadBeamSpring": 751000, "hubTreadBeamDamp": 9},
+        {"hubPeripheryBeamSpring": 751000, "hubPeripheryBeamDamp": 9},
+        {"hubSideBeamSpring": 1001000, "hubSideBeamDamp": 9},
+        {"hubNodeWeight": 0.5},
+        {"hubNodeMaterial": "|NM_METAL"},
+        {"hubFrictionCoef": 0.5},
+        {"hubBeamDeform": 95000, "hubBeamStrength": 140000}
+    ],
+    "slots2":[
+        ["name", "allowTypes", "denyTypes", "default", "description"],
+        ["c427_tire_R", ["c427_tire_R"], [], "c427_tire_R_billboard", "Rear Tires"]
+    ]
+}
+}

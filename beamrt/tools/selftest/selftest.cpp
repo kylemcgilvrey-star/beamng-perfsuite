@@ -1,5 +1,5 @@
 // Runs the real ray tracing code against a small Direct3D 12 scene with known answers, without the game.
-// Usage: beamrt_selftest [output folder] [--warp] [--part 1..15]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
+// Usage: beamrt_selftest [output folder] [--warp] [--part 1..18]. The parts don't depend on each other and can run side by side. Exit code 0 when everything holds.
 #include "harness.hpp"
 #include "blur_generated.h"
 #include "../../src/core/budget.hpp"
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     if (!part(2) && !part(3) && !part(5)) { g.look(0, {0, -2, 1.6f}); g.prev = g.cam; }
     else for (int i = 0; i <= 24; ++i) { g.look(3.14159f * (1 - float(std::max(i - 10, 0)) / 14), {0, -2, 1.6f}); step(r, p); }
     for (int i = 0; i < 6; ++i) step(r, p);
-    const Image game = average(g, r, p, BRT_T_HDR, 1);
+    const Image game = average(g, r, p, kGame, 1);
     const float3 dir = g.sun * -1.f;   // the pillar's shadow falls away from the sun
     if (part(2)) {
     const Image reflection = average(g, r, p, BRT_T_REFLECT, 24);
@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
     check(wall > 0.9 * rays, "the clear coat's rays reach the wall behind the camera at the right distance: share", double(wall) / rays, 0.9);
     check(single > 20 && red > 0.95 * single, "and find it red: share", double(red) / std::max(single, 1), 0.95);
 
-    const Image gi = average(g, r, p, BRT_T_GI, 64);
+    const Image gi = average(g, r, p, BRT_T_OUTPUT, 64, 7);
     save(gi, out + "/3_gi.bmp");
     const f4 by_green = near_point(gi, g.cam, {6.3f, 12, 0}, 0.012f), open_ = near_point(gi, g.cam, {-3, 16, 0}, 0.012f);
     check(by_green.y / by_green.z > 1.15 * open_.y / open_.z, "the green wall colours the ground next to it: green over blue, compared with open ground", double(by_green.y / by_green.z) / double(open_.y / open_.z), 1.15);
@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
         const float3 under{0.5f, 5, 0}, open_{2.6f, 5, 0};
         Preset one = q;
         one.gi_scale = 1;
-        const Image gi = average(g, n, one, BRT_T_GI, 24);
+        const Image gi = average(g, n, one, BRT_T_OUTPUT, 24, 7);
         save(gi, out + "/8_under_car_gi.bmp");
         float a = 0, b = 0;
         for (int i = -2; i <= 2; ++i) { a += spot(gi, under + float3{0, 0.2f * float(i), 0}) / 5; b += spot(gi, open_ + float3{0, 0.2f * float(i), 0}) / 5; }
@@ -259,7 +259,7 @@ int main(int argc, char** argv) {
             pp.gi_scale = 1;   // ray against ray: the traced light itself, before anything else is added
             double spread = 0, level = 0;
             std::vector<Image> frames;
-            for (int i = 0; i < 14; ++i) frames.push_back(average(g, n, pp, BRT_T_GI, 1));
+            for (int i = 0; i < 14; ++i) frames.push_back(average(g, n, pp, BRT_T_OUTPUT, 1, 7));
             for (int i = -6; i <= 6; ++i) for (int k = 0; k < 2; ++k) {
                 const float3 at = under + float3{0.2f + 0.2f * float(k), 0.12f * float(i), 0};
                 double m = 0, v = 0;
@@ -275,14 +275,14 @@ int main(int argc, char** argv) {
         // The same light with six bounces really traced, as the reference.
         Preset full = q;
         full.gi_bounces = 6; full.gi_rays = full.gi_dark_rays = 8;
-        const Image ref = average(g, n, full, BRT_T_GI, 8);
+        const Image ref = average(g, n, full, BRT_T_OUTPUT, 8, 7);
         float ra = 0, rb = 0;
         for (int i = -2; i <= 2; ++i) { ra += spot(ref, under + float3{0, 0.2f * float(i), 0}) / 5; rb += spot(ref, open_ + float3{0, 0.2f * float(i), 0}) / 5; }
         std::printf("      reference with six bounces: under the car %.4f, open road %.4f\n", double(ra), double(rb));
         check(std::abs(a / ra - 1) < 0.25f, "remembered light gives what six traced bounces give, under the car: ratio off by", std::abs(a / ra - 1), 0.25);
         check(std::abs(b / rb - 1) < 0.1f, "and on the open road: ratio off by", std::abs(b / rb - 1), 0.1);
         std::printf("      grain under the car: one ray %.3f, Quality %.3f; light %.4f, open road %.4f\n", with1, with4, double(a), double(b));
-        check(with4 < 0.65 * with1, "Quality's extra rays make the light under the car less grainy: share of the grain left", with4 / with1, 0.65);
+        check(with4 < 0.15, "the light under the car holds still from frame to frame: spread of a pixel", with4, 0.15);
         const Image seen = average(g, n, q, BRT_T_OUTPUT, 12, 10);   // shadows alone
         // The body's long side faces the sun or not as a whole: no panel of the car may shade parts of it.
         float lo = 1, hi = 0;
@@ -308,10 +308,10 @@ int main(int argc, char** argv) {
         g.sun.y = std::fabs(g.sun.y) * (sunny ? -1.f : 1.f);
         const Preset q = quality();
         for (int i = 0; i < 30; ++i) { g.look(0.25f - 0.01f * float(i), {0, -250 + 10.f * float(i), 1.6f}, 0.2f); if (!i) g.prev = g.cam; step(n, q); }
-        const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 20);
+        const Image before = average(g, n, q, kGame, 1), after = average(g, n, q, BRT_T_OUTPUT, 20);
         const std::string tag = sunny ? "sunny" : "shade", what = sunny ? "a sunlit mountain" : "a mountain in shade";
         save(before, out + "/A_" + tag + "_game.bmp"); save(after, out + "/B_" + tag + ".bmp");
-        { save(average(g, n, q, BRT_T_OUTPUT, 12, 10), out + "/C_" + tag + "_shadows.bmp"); save(average(g, n, q, BRT_T_GI, 12), out + "/C_" + tag + "_gi.bmp"); }
+        { save(average(g, n, q, BRT_T_OUTPUT, 12, 10), out + "/C_" + tag + "_shadows.bmp"); save(average(g, n, q, BRT_T_OUTPUT, 12, 7), out + "/C_" + tag + "_gi.bmp"); }
         double sum = 0; int blocks = 0, dark = 0; float worst = 1;
         for (int y = 0; y + 6 <= before.h * 2 / 3; y += 6) for (int x = 0; x + 6 <= before.w; x += 6) {
             double a = 0, b = 0; bool sky = false;
@@ -338,7 +338,7 @@ int main(int argc, char** argv) {
         const Preset q = quality();
         g.look(-1.25f, {4.2f, 3.6f, 0.9f}, -0.12f); g.prev = g.cam;
         for (int i = 0; i < 6; ++i) step(n, q);
-        const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 32), spec = average(g, n, q, BRT_T_SPECULAR, 1);
+        const Image before = average(g, n, q, kGame, 1), after = average(g, n, q, BRT_T_OUTPUT, 32), spec = average(g, n, q, BRT_T_SPECULAR, 1);
         save(before, out + "/D_tyres_game.bmp"); save(after, out + "/E_tyres.bmp");
         const auto spot = [&](const Image& i, float3 at) { float u, v; where(g.cam, at, u, v); return mean(i, u - 0.01f, v - 0.015f, u + 0.01f, v + 0.015f).y; };
         for (const float z : {0.2f, 0.34f, 0.55f}) {
@@ -389,7 +389,7 @@ int main(int argc, char** argv) {
         for (const bool low : {false, true}) {
             g.look(0, {0, 0.2f, low ? 1.9f : 3.2f}, low ? -0.12f : -0.4f); g.prev = g.cam;
             for (int i = 0; i < 8; ++i) step(n, q);
-            const Image before = average(g, n, q, BRT_T_HDR, 1), after = average(g, n, q, BRT_T_OUTPUT, 24), spec = average(g, n, q, BRT_T_SPECULAR, 1);
+            const Image before = average(g, n, q, kGame, 1), after = average(g, n, q, BRT_T_OUTPUT, 24), spec = average(g, n, q, BRT_T_SPECULAR, 1);
             const std::string tag = low ? "low" : "high";
             save(before, out + "/G_matte_" + tag + "_game.bmp"); save(after, out + "/H_matte_" + tag + ".bmp");
             const auto spot = [&](const Image& i, float3 at) { float u, v; where(g.cam, at, u, v); return mean(i, u - 0.008f, v - 0.006f, u + 0.008f, v + 0.006f).y; };
@@ -416,7 +416,7 @@ int main(int argc, char** argv) {
         const Preset q = quality();
         g.look(0, {0, -2, 1.7f}); g.prev = g.cam;
         for (int i = 0; i < 12; ++i) step(n, q);
-        save(average(g, n, q, BRT_T_HDR, 1), out + "/I_plants_game.bmp");
+        save(average(g, n, q, kGame, 1), out + "/I_plants_game.bmp");
         save(average(g, n, q, BRT_T_OUTPUT, 1, 10), out + "/I_plants_shadows.bmp");
         // How much the picture's brightness against the game's own of the same frame changes from one group of frames to the next.
         const auto flicker = [&](int view, const Preset& pp) {
@@ -429,7 +429,7 @@ int main(int argc, char** argv) {
                     in.debug_view = view;
                     std::string e;
                     if (!n.record(list, in, pp, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
-                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(g.colour);
                     g.next();
                     size_t at = 0;
                     for (int y = 0; y + 8 <= a.h * 3 / 4; y += 8) for (int x = 0; x + 8 <= a.w; x += 8, ++at) {
@@ -491,7 +491,7 @@ int main(int argc, char** argv) {
                     g.draw();
                     std::string e;
                     if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
-                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(g.colour);
                     if (!i && !k) { save(b, out + "/K_rough_" + (low ? "low" : "high") + "_game.bmp"); save(a, out + "/K_rough_" + (low ? "low" : "high") + "_result.bmp"); }
                     g.next(); drive();
                     size_t cell = 0;
@@ -543,7 +543,7 @@ int main(int argc, char** argv) {
                 if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
                 if (i < 20) submit();
                 else {
-                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+                    const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(g.colour);
                     if (ours.px.empty()) { ours = a; theirs = b; } else for (size_t k = 0; k < a.px.size(); ++k) { ours.px[k] += a.px[k]; theirs.px[k] += b.px[k]; }
                 }
                 g.next(); at += 0.1f; place(0.1f);
@@ -582,7 +582,7 @@ int main(int argc, char** argv) {
                 g.zoom = 5;
                 g.look(0, {0, 0, 0.25f * far_[i]}, -std::atan(0.25f)); g.prev = g.cam;
                 for (int k = 0; k < 3; ++k) step(n, q);
-                const Image a = average(g, n, q, BRT_T_OUTPUT, 24), b = average(g, n, q, BRT_T_HDR, 16);
+                const Image a = average(g, n, q, BRT_T_OUTPUT, 24), b = average(g, n, q, kGame, 16);
                 const float3 foot{0, far_[i] - 0.6f - 0.4f, 0};
                 float u, v;
                 where(g.cam, foot, u, v);
@@ -615,7 +615,7 @@ int main(int argc, char** argv) {
             in.reset = restart;
             std::string e;
             if (!n.record(list, in, q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
-            const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(n.texture(BRT_T_HDR));
+            const Image a = read(n.texture(BRT_T_OUTPUT)), b = read(g.colour);
             g.next();
             // Places in shade in the lower half: no sky in it, and sunlight would hide what the rest does.
             const float bright = mean(b, 0, 0.55f, 1, 1).y;
@@ -703,7 +703,7 @@ int main(int argc, char** argv) {
                 std::string e;
                 if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
                 if (k < 15) { submit(); g.next(); continue; }
-                const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(n.texture(BRT_T_HDR));
+                const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
                 g.next();
                 for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
                     const float3 d = g.cam.fwd + g.cam.right * ((2 * (float(u) + 0.5f) / float(x.w) - 1) * g.cam.tan_x) + g.cam.up * ((1 - 2 * (float(v) + 0.5f) / float(x.h)) * g.cam.tan_y);
@@ -732,7 +732,7 @@ int main(int argc, char** argv) {
             std::string e;
             if (!n.record(list, g.inputs(), full, 0, smooth, true, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
             if (k < 22) { submit(); g.next(); continue; }
-            const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(n.texture(BRT_T_HDR));
+            const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
             g.next();
             const auto fine = [](const Image& i, int u, int v) { return double(i.at(u, v)[1] - 0.25f * (i.at(u - 2, v)[1] + i.at(u + 2, v)[1] + i.at(u, v - 2)[1] + i.at(u, v + 2)[1])); };
             for (int v = 2; v + 2 < x.h; ++v) for (int u = 2; u + 2 < x.w; ++u) {
@@ -752,6 +752,49 @@ int main(int argc, char** argv) {
         n.release();
         g.still = false; g.cabin = false; g.sun = noon; g.open = {};
         g.day();
+    }
+    // --- 18. Driving behind a car, 0.35 m from frame to frame (100 km/h at 80 frames), past walls and a parked car: how grainy a single
+    // frame is before Ray Reconstruction, and whether the shade under the car trails behind it on the road.
+    if (part(18)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.sun = {0.3f, 0.25f, 0.92f};
+        const Preset q = quality();
+        const float pace = 0.35f;
+        const auto place = [&](float at) {
+            g.boxes = {{{0, at, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.05f, 0.04f, 1}, {0, pace, 0, 0}}, {{-3.2f, 24, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.4f, 0.42f, 0}, {}},
+                       {{6, 16, 1.5f, 0}, {0.2f, 14, 1.5f, 0}, {0.6f, 0.55f, 0.5f, 0}, {}}, {{4.5f, 20, 2.8f, 0}, {1.4f, 12, 0.1f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}}};
+            g.look(0.06f, {-0.6f, at - 7.5f, 2.2f}, -0.16f);
+        };
+        double off = 0, all = 0, trail = 0, trail_worst = 0;
+        int shots = 0;
+        for (int k = 0; k < 56; ++k) {
+            place(pace * float(k)); if (k == 0) g.prev = g.cam;
+            g.draw();
+            std::string e;
+            if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+            if (k < 40 || k % 3) { submit(); g.next(); continue; }
+            const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
+            g.next();
+            for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
+                const float c = plain.at(u, v)[1], l = plain.at(u - 1, v)[1], rt = plain.at(u + 1, v)[1], t = plain.at(u, v - 1)[1], o = plain.at(u, v + 1)[1];
+                if (plain.at(u, v)[3] > 0.5f || std::max({std::fabs(l - c), std::fabs(rt - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
+                off += std::fabs(x.at(u, v)[1] - 0.25f * (x.at(u - 1, v)[1] + x.at(u + 1, v)[1] + x.at(u, v - 1)[1] + x.at(u, v + 1)[1])); all += x.at(u, v)[1];
+            }
+            // The road one to two metres behind the bumper, where the car was a moment ago, against the road beside it.
+            const float at = pace * float(k) - 2.2f;
+            const auto ratio = [&](float side, float y) { return near_point(x, g.cam, {side, y, 0}, 0.012f).y / near_point(plain, g.cam, {side, y, 0}, 0.012f).y; };
+            double here = 0;
+            for (const float back : {0.9f, 1.3f, 1.7f}) here += 1 - ratio(0, at - back) / ratio(-2.2f, at - back);
+            trail += here / 3; trail_worst = std::max(trail_worst, here / 3); ++shots;
+            if (k == 55 || k == 54) { save(x, out + "/O_drive_frame.bmp"); save(plain, out + "/O_drive_game.bmp"); }
+        }
+        std::printf("      while driving: grain %.4f of the brightness; road behind the car darker by %.3f\n", off / all, trail / shots);
+        check(off / all < 0.03, "one frame is calm before Ray Reconstruction while driving: grain", off / all, 0.03);
+        check(trail_worst < 0.12, "the shade under a car doesn't trail behind it: road behind the bumper darker by", trail_worst, 0.12);
+        n.release();
+        g.sun = noon; g.day();
     }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);
