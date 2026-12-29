@@ -44,6 +44,21 @@ export function calm(x, count, fs, { rule, most, fill = 0 }) {
 
 // ---------------------------------------------------------------- loops that fade into each other
 
+// A pipe or a plenum answers to one speed and not to the next, and where the game goes from loop to loop that is a jump. Each loop is moved part of the way
+// (much: 0 to 1, at most this many dB) to what its neighbours are like, octave by octave. rows: loops of one load, their sound under the name k.
+const OCTAVES = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000];
+export function even(rows, k, fs, much, most) {
+  rows = rows.slice().sort((a, b) => a.rpm - b.rpm); if (rows.length < 5) return;
+  const seen = rows.map((r) => { const n = r[k].length, [re, im] = anyFft(r[k], new Float64Array(n)), hz = fs / n; return { n, re, im, hz, db: OCTAVES.map((f) => { let e = 0; for (let i = Math.max(1, Math.round(f / Math.SQRT2 / hz)); i < Math.min(n >> 1, f * Math.SQRT2 / hz); i++) e += re[i] * re[i] + im[i] * im[i]; return 10 * Math.log10(e / n / n + 1e-12); }) }; });
+  const loud = seen.map((s) => 10 * Math.log10(s.db.reduce((a, v) => a + 10 ** (v / 10), 0))), near = (r, of, wide) => { let sum = 0, w = 0; rows.forEach((o, j) => { const d = Math.log(o.rpm / r.rpm) / wide, g = Math.exp(-d * d / 2); if (g > 0.02) { sum += g * 10 ** (of(j) / 20); w += g; } }); return 20 * Math.log10(sum / w); };
+  rows.forEach((r, at) => {
+    const s = seen[at], tone = OCTAVES.map((_, b) => Math.max(-most, Math.min(most, much * (near(r, (j) => seen[j].db[b], 0.12) - s.db[b])))),
+      is = 10 * Math.log10(s.db.reduce((a, v, b) => a + 10 ** ((v + tone[b]) / 10), 0)), all = Math.max(-most, Math.min(most, much * (near(r, (j) => loud[j], 0.35) - is))), by = tone.map((v) => v + all);
+    const { n, re, im, hz } = s, half = n >> 1; for (let i = 1; i <= half; i++) { const o = Math.max(0, Math.min(OCTAVES.length - 1.001, Math.log2(i * hz / OCTAVES[0]))), a = Math.floor(o), g = 10 ** ((by[a] + (by[a + 1] - by[a]) * (o - a)) / 20); re[i] *= g; im[i] *= g; if (i < n - i) { re[n - i] *= g; im[n - i] *= g; } }
+    const [yr] = anyFft(re, im.map((v) => -v)), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = yr[i] / n; r[k] = y;
+  });
+}
+
 const M = 2048;
 // One engine cycle, the mean of all in the loop, as a spectrum: entry k is the k-th multiple of the cycle.
 export function oneCycle(x, count) {

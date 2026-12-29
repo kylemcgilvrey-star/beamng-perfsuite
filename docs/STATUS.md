@@ -130,6 +130,21 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## New in 1.8.0, tested automatically only
+
+After the owner drove 1.7.0's Voodoo in the game: "very compressed", and the sound "has steps where it changes".
+- **Compressed:** true. In the installed mod every loop had about the same loudness: off the throttle 1 dB below full throttle (recordings of a GT350R: about 10), idle as loud as the
+  redline, peaks 5 to 9 dB above the average (recordings 8 to 12). The app's limiter ran over every loop, and its loudness evening did the rest. The limiter is out, the evening is weaker, the
+  loops keep their beats. Off the throttle is now 8 to 9 dB down for the Voodoo, idle about the same.
+- **Steps:** 36 speeds instead of 24 (7% apart instead of 10.5%; sound mods in use have 32 to 36, the game's own cars up to 31, more has not been seen to work), hiss is no longer
+  taken out all at once above idle, and each loop is moved part of the way to its neighbours, octave by octave (`even` in `src/core/loops.js`).
+- Above 1.3 kHz the exhaust gets up to 9 dB more at low speeds, where recordings of cars have it and the simulation does not. Full throttle never gets quieter as the revs rise and is always
+  louder than rolling. These are corrections of the loops for the game, not physics.
+- **Simulator:** an engine with a small open intake (V-twin) sang at 640 Hz by itself. The filter now swallows 4% of the sound in the duct.
+
+**Not known:** by which law the game fades between two loops, and whether it starts them at the same moment. If it fades with equal power, there is still a swell of 2 to 3 dB half way between two
+loops. A recording from the game would tell. Not heard, and not driven in the game.
+
 ## New in 1.7.0, tested automatically only
 
 - The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.

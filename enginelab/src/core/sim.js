@@ -514,9 +514,10 @@ export class Engine {
     const A = this.air; A.gone = (A.gone ?? intakeFlow) + (charged ? 0.35 : 1) * (intakeFlow - (A.was ?? intakeFlow)); A.was = intakeFlow; A.gone += (intakeFlow - A.gone) * 20 * dt; const takes = Math.min(charged ? A.gone : intakeFlow, choke(duct.rhoF, duct.uF, duct.ZF * duct.SF, duct.SF));
     // Single throttles stand in the box itself, all others at the end of the duct. Without a box around them, each is a mouth of its own.
     const bare = this.itb && !charged ? s.intake.openness ** 2 : 0; gas.far(duct, this.itb ? 0 : takes, 2 * duct.outF - (this.itb ? 0 : duct.ZF * takes), CPA * this.Tp);
-    // From the mouth into the box, from the box into the duct. Along the pipes, the air in the mouth flows backwards: its far end is the open one.
-    { const hm = 0.5 / (mouth.rhoB * mouth.S * mouth.S), full = P0 + box.q, md = fits(duct, through(box.q, 2 * duct.outB, duct.ZB, 0.55 / (duct.rhoB * duct.S * duct.S), 0), full, T0), mm = fits(mouth, through(box.q, 2 * mouth.outB, mouth.ZB, hm, hm * box.K), full, T0);
-      gas.near(duct, md, 2 * duct.outB + duct.ZB * md, CPA * T0); gas.near(mouth, mm, 2 * mouth.outB + mouth.ZB * mm, CPA * T0); box.q = clamp(box.q - 1.4 * R * T0 / box.V * (md + mm + (this.itb ? takes * (1 - bare) : 0)) * dt, -0.6 * P0, 0.6 * P0); }
+    // From the mouth into the box, through the paper of the filter, which swallows a little sound (4%: without it a small intake sings by itself at the pitch
+    // of its duct), and from the box into the duct. Along the pipes, the air in the mouth flows backwards: its far end is the open one.
+    { const hm = 0.5 / (mouth.rhoB * mouth.S * mouth.S), full = P0 + box.q, md = fits(duct, through(box.q, 2 * duct.outB, duct.ZB * 1.04, 0.55 / (duct.rhoB * duct.S * duct.S), 0), full, T0), mm = fits(mouth, through(box.q, 2 * mouth.outB, mouth.ZB, hm, hm * box.K), full, T0);
+      gas.near(duct, md, 2 * duct.outB + duct.ZB * md, CPA * T0); gas.near(mouth, mm, 2 * mouth.outB + mouth.ZB * mm, CPA * T0); const k = 1.4 * R * T0 / box.V * dt; box.q = clamp(box.q - k * (md + mm + (this.itb ? takes * (1 - bare) : 0)) / (1 + k * (1 / duct.ZB + 1 / mouth.ZB)), -0.6 * P0, 0.6 * P0); } // with what the pipes give back in this step: without that a small box fed itself and hummed
     const drawn = this.open1(this.lips, dt) + bare * (intakeFlow - (A.last || 0)) * fs / (4 * PI), hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.004 * air;
     A.hs = (A.hs || 0) + 0.15 * (hiss - (A.hs || 0)); A.last = intakeFlow; A.lp += A.a * (drawn - A.lp);
     out[2] = (A.lp + A.hs * 2.4) * 1.5;
