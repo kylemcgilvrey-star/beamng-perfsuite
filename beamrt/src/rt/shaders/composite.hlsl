@@ -42,6 +42,9 @@ void main(uint2 t : SV_DispatchThreadID) {
         float3 same;
         light = relight(p, t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, same) ? same : max(g_BRT_D_DENOISED.SampleLevel(Linear, pixel_uv(p), 0).rgb, 0);
     }
+    // Among leaves and far away the new light has no noise to clean up. Taken as it is, every leaf and rock stays as sharp and as still as
+    // the game drew it. Ray Reconstruction can't follow leaves in the wind: the game's motion vectors don't have it.
+    light = lerp(light, t_BRT_T_NOISY.Load(int3(p, 0)).rgb, t_BRT_T_REMOVED.Load(int3(p, 0)).a);
     float3 o = lin.a > 0.5 ? lin.rgb : max(lin.rgb - t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, 0) + light;
     uint view = F.counts.w;
     if (view) {

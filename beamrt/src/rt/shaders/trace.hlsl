@@ -62,18 +62,6 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
 
 RayDesc make_ray(float3 o, float3 d, float tmax) { RayDesc r; r.Origin = o; r.Direction = d; r.TMin = 0.001; r.TMax = tmax; return r; }
 
-// Foliage around this place of the picture, 0 to 1. Its shadows are left to the game's shadow maps.
-float frayed(float2 uv) {
-    SRV2(uint, BRT_T_MASK); SRV2(float, BRT_T_FRAY);
-    uint m = t_BRT_T_MASK.Load(int3(min(uint2(saturate(uv) * F.size.xy), F.size.xy - 1), 0));
-    if (m >= 1 && m <= BRT_VEHICLES) return 0;
-    float2 q = saturate(uv) * F.size.xy / 8 - 0.5, f = frac(q);
-    int2 a = int2(floor(q)), last = int2((F.size.xy + 7) / 8) - 1;
-    float4 v = float4(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)),
-                      t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)));
-    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
-}
-
 // chance: as in visible_on_screen. Behind foliage the discs decide, which are averages over time and hold still.
 bool visible(float3 o, float3 d, float tmax, uint mask, float chance) {
     float under; uint car;
@@ -217,9 +205,11 @@ void shadows(uint2 p : SV_DispatchThreadID) {
     if (dot(dir, s.normal) > 0) {
         float3 o = lift(s);
         float chance = rnd(seed);
-        if (frayed(pixel_uv(p)) > chance) v = 1;
+        if (frayed(pixel_uv(p)) > chance || (F.rays.z && softness(p, dot(s.rel, F.cam_fwd.xyz), s.mask) > 0.95)) v = 1;   // combine.hlsl uses no traced shadow there
         else if (sun) {
-            float t = blocked_on_screen(o, dir, reach, chance), len = F.rays.w * 0.001 * clamp(s.dist / 25, 1, 4);   // longer far off, where shadow maps are coarse and pixels large
+            float len = F.rays.w * 0.001 * clamp(s.dist / 25, 1, 4);   // longer far off, where shadow maps are coarse and pixels large
+            reach = max(len, 20);   // nothing farther away changes the picture, and through a wood a long ray is an expensive one
+            float t = blocked_on_screen(o, dir, reach, chance);
             open = t >= reach;
             v = open ? 1 : smoothstep(0.35 * len, len, t);
             // Where one cell of the mesh spans much of that length along the ground, or the light only grazes the surface,
@@ -352,21 +342,6 @@ bool had_before(uint2 p, float3 rel, float dist, float3 n, uint mask, inout uint
     return k.dist > 0 && abs(k.dist - then) < 0.015 * dist + 0.01 + 3 * pixel / max(abs(dot(n, normalize(rel))), 0.05);
 }
 
-// How many samples a pixel may hold. Few where the light changes: on the road, a passing car takes its shade along. Below 2 the whole
-// cell takes this frame's light, or a pixel would show for three more frames that the car was there.
-float room(float3 rel, uint mask) {
-    float most = F.rays.z, turns = F.trace.y * F.trace.y;
-    if (mask == 254) return min(most, 4);
-    for (uint i = 0; i < F.counts.x; ++i) {
-        if (F.veh_half[i].w == 0) continue;
-        float moved = max(F.veh_pos[i].w * turns, 1e-3);
-        if (mask == i + 1) { most = min(most, max(4 / moved, 6)); continue; }
-        float3 q = abs(to_vehicle(i, rel)) - F.veh_half[i].xyz;
-        if (all(q < 1.5 + 2 * moved)) most = min(most, max(1 / moved, 1));
-    }
-    return most;
-}
-
 // One pixel per cell gets rays; all of them carry on what they have.
 [numthreads(8, 8, 1)]
 void diffuse(uint2 cell : SV_DispatchThreadID) {
@@ -378,11 +353,23 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
     Surface s = surface(turn);
     float along = dot(s.rel, F.cam_fwd.xyz);
     Kept mine = (Kept)0;
-    bool traced = !s.sky && traced_share(s.dist) > 0;
+    // Among leaves and far away whole tiles share their light, and a quarter of the rays does. Whole groups of threads rest in turns: a group
+    // takes as long as its longest ray, so resting here and there within one would save nothing.
+    uint rest = cell.x / 8 + cell.y / 8 * 16381u; pcg(rest);
+    bool together = !s.sky && F.rays.z && softness(turn, along, s.mask) > 0.6, traced = !s.sky && traced_share(s.dist) > 0 && (!together || (F.size.z + pcg(rest)) % 4 == 0);
+    bool known = false; float hold = 0;
     if (traced) {
-        bool known = had_before(turn, s.rel, along, s.normal, s.mask, seed, mine);
-        float hold = room(s.rel, s.mask);
-        uint rays = gi_rays(s, turn);
+        known = had_before(turn, s.rel, along, s.normal, s.mask, seed, mine);
+        hold = room(s.rel, s.mask);
+        // Scenery that has gathered all it needs, with no car moving next to it, skips every other round, again in whole groups.
+        float enough = max(F.rays.z * 0.75, 4);
+        if (known && s.mask == 0 && hold >= enough && !in_cabin(s.rel)) {
+            hold = enough;
+            if (mine.count >= floor(enough) && ((F.size.z / (scale * scale) + pcg(rest)) & 1)) traced = false;
+        }
+    }
+    if (traced) {
+        uint rays = together ? 1 : gi_rays(s, turn);
         if (hold < 2) rays = max(rays, 2 * F.rays.y);
         // The rays of one pixel spread evenly, from frame to frame as well (R2 sequence): few of them then show far more of the windows
         // of a cabin or the gap beside a sill. Each pixel starts somewhere else, so there is nothing in it to see from pixel to pixel.
@@ -407,7 +394,7 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
         uint mask = t_BRT_T_MASK.Load(int3(p, 0));
         if (mask == 255) { u_BRT_T_LIGHT_NEW[p] = 0; continue; }
         float w = t_BRT_T_LINEAR.Load(int3(p, 0)); float3 n = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz, rel = view_ray(pixel_uv(p)) * w;
-        Kept k; float hold = room(rel, mask);
+        Kept k; hold = room(rel, mask);
         if (had_before(p, rel, w, n, mask, seed, k) && (hold >= 2 || scale == 1)) k.count = min(k.count, hold);
         else {   // new in the picture: the neighbour's, until it has its own
             bool same = traced && mask == s.mask && dot(n, s.normal) > 0.9 && abs(dot(rel - s.rel, s.normal)) < 0.02 + 0.01 * w;

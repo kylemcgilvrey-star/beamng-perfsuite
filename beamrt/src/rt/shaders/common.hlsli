@@ -126,6 +126,36 @@ float3 game_ambient(float3 n) {
 // slow, or a ring of it would be seen moving along with the camera.
 float traced_share(float dist) { return 1 - smoothstep(0.8, 1.6, dist / F.ranges.y); }
 
+// Foliage around this place of the picture, 0 to 1, from the tiles of the fray pass.
+float fray_at(float2 uv) {
+    SRV2(float, BRT_T_FRAY);
+    float2 q = saturate(uv) * F.size.xy / 8 - 0.5, f = frac(q);
+    int2 a = int2(floor(q)), last = int2((F.size.xy + 7) / 8) - 1;
+    float4 v = float4(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)),
+                      t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)));
+    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
+}
+float frayed(float2 uv) {   // not on cars
+    SRV2(uint, BRT_T_MASK);
+    uint m = t_BRT_T_MASK.Load(int3(min(uint2(saturate(uv) * F.size.xy), F.size.xy - 1), 0));
+    return m >= 1 && m <= BRT_VEHICLES ? 0 : fray_at(uv);
+}
+// Where single pixels can't hold light of their own, 0 to 1: among leaves the next frame shows another leaf there, and far away one pixel
+// covers metres of trees and rocks. The light of such places comes from soften.hlsl, and their texture stays the game's.
+// A wall or a trunk behind some grass is solid all the same: its depth goes on evenly. So is a road far away; trees on
+// a hill there differ from each other by less than leaves close by, so the test gets stricter with the distance.
+// Each of eight directions counts for itself: at the foot of a wall the road goes on evenly to one side only.
+#define SOLID(inverse, p) { float here = inverse(p); uint even = 0; for (uint i_ = 0; i_ < 9; ++i_) { int2 o_ = 2 * (int2(i_ % 3, i_ / 3) - 1); \
+    if (i_ != 4) even += abs(inverse(p + 2 * o_) + here - 2 * inverse(p + o_)) < max(0.012 * min(1, 40 * here), 0.002) * here ? 1 : 0; } solid = saturate((even - 2.0) / 2); }
+float inv_linear(int2 p) { SRV2(float, BRT_T_LINEAR); return 1 / t_BRT_T_LINEAR.Load(int3(clamp(p, 0, int2(F.size.xy) - 1), 0)); }
+float softness(uint2 p, float dist, uint mask) {
+    if (mask >= 1 && mask <= BRT_VEHICLES) return 0;
+    float far_ = smoothstep(60, 140, dist), loose = fray_at((p + 0.5) / float2(F.size.xy)), solid = 0;
+    if (max(far_, loose) <= 0) return 0;
+    SOLID(inv_linear, int2(p))
+    return max(far_, loose) * (1 - solid);
+}
+
 // ---- the persistent cache of surfaces seen before
 struct Geom { float3 pos; uint normal; };
 struct Lit { uint2 rgb_radius; uint stamp; uint albedo; uint2 incoming; };   // stamp: frame last seen + 1, 0 when empty
@@ -174,3 +204,18 @@ float3 to_vehicle(uint i, float3 rel) { float3 d = rel + F.cam_pos.xyz - F.veh_p
 bool in_cabin(float3 rel) { return flag(BRT_F_INSIDE) && all(abs(to_vehicle(0, rel)) <= F.veh_half[0].xyz) && dot(rel, rel) < 9; }
 float3 veh_dir_in(uint i, float3 v) { return float3(dot(v, F.veh_x[i].xyz), dot(v, F.veh_y[i].xyz), dot(v, veh_z(i))); }
 float3 veh_dir_out(uint i, float3 v) { return F.veh_x[i].xyz * v.x + F.veh_y[i].xyz * v.y + veh_z(i) * v.z; }
+
+// How many samples a pixel may hold. Few where the light changes: on the road, a passing car takes its shade along. Below 2 the whole
+// cell takes this frame's light, or a pixel would show for three more frames that the car was there.
+float room(float3 rel, uint mask) {
+    float most = F.rays.z, turns = F.trace.y * F.trace.y;
+    if (mask == 254) return min(most, 4);
+    for (uint i = 0; i < F.counts.x; ++i) {
+        if (F.veh_half[i].w == 0) continue;
+        float moved = max(F.veh_pos[i].w * turns, 1e-3);
+        if (mask == i + 1) { most = min(most, max(4 / moved, 6)); continue; }
+        float3 q = abs(to_vehicle(i, rel)) - F.veh_half[i].xyz;
+        if (all(q < 1.5 + 2 * moved)) most = min(most, max(1 / moved, 1));
+    }
+    return most;
+}

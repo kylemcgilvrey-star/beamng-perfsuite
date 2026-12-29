@@ -89,22 +89,24 @@ struct FrameConstants {
 #define BRT_T_REFLECT 6      // noisy reflection at reflection resolution, w: hit distance. After the combine pass the clean light goes here
 #define BRT_T_SHADOW 7       // x: visibility of the light that was picked, y: 0 no light, 0.5 something is in its way, 1 nothing is
 #define BRT_T_NOISY 8        // what Ray Reconstruction gets
-#define BRT_T_REMOVED 9      // what comes out of the game's picture in exchange. Lies in LIGHT_OLD, which nobody needs by then
+#define BRT_T_REMOVED 9      // what comes out of the game's picture in exchange, w: how much of the new light goes past Ray Reconstruction. Lies in LIGHT_OLD, which nobody needs by then
 #define BRT_T_HITDIST 10
 #define BRT_T_SKY 11
 #define BRT_T_OUTPUT 12
 #define BRT_T_LIGHT_NEW 13   // indirect light every pixel has gathered over the last frames, packed: see Kept
 #define BRT_T_LIGHT_OLD 14   // the same from the last frame
 #define BRT_T_FRAY 15        // per 8 x 8 pixels: 1 where leaves, grass or wire break the picture up, 0 on solid things
-#define BRT_T_COUNT 16
-#define BRT_B_VERTEX 16
-#define BRT_B_INDEX 17
-#define BRT_B_KEYS 18
-#define BRT_B_GEOM 19
-#define BRT_B_LIGHT 20
-#define BRT_B_AABB 21
-#define BRT_B_PROBE 22
-#define BRT_B_COUNT 23
+#define BRT_T_SOFT_NEW 16    // per 8 x 8 pixels, two side by side: the indirect light on the nearer and on the farther things there, against the game's. See soften.hlsl
+#define BRT_T_SOFT_OLD 17    // the same from the last frame
+#define BRT_T_COUNT 18
+#define BRT_B_VERTEX 18
+#define BRT_B_INDEX 19
+#define BRT_B_KEYS 20
+#define BRT_B_GEOM 21
+#define BRT_B_LIGHT 22
+#define BRT_B_AABB 23
+#define BRT_B_PROBE 24
+#define BRT_B_COUNT 25
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

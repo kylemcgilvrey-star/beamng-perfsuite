@@ -96,6 +96,15 @@ void main(uint2 p : SV_DispatchThreadID) {
     if (mask && still && (height + 1) * F.veh_half[mask - 1].z < 0.3 && dot(gn, veh_z(mask - 1)) > 0.7) mask = 0;
     else if (!mask && !still) mask = 254;
 
+    // Leaves have no surface a depth buffer could show: their normals come out as noise, and with them the light and what Ray Reconstruction
+    // is told about the place. Together they are lit like something round that faces the sky and the camera.
+    if ((mask == 0 || mask == 254) && F.rays.z) {
+        float loose = max(fray_at(to_prev_screen(rel).xy), smoothstep(80, 200, 1 / inv)), solid = 0;
+        if (loose > 0) SOLID(inv_distance, int2(p))
+        loose *= 1 - solid;
+        if (loose > 0) n = normalize(lerp(n, normalize(float3(0, 0, 1) + 0.6 * v), loose));
+    }
+
     // Materials. Without the game's own buffers these are estimates, and the overlay says so.
     float3 mean = game_ambient(float3(0, 0, 1));
     // Brighter than most things are in shade, and turned to the sun: then most of the light is the sun's, about three
