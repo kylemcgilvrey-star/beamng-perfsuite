@@ -15,7 +15,7 @@ import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile, time
 REPO = 'kylemcgilvrey-star/beamng-perfsuite'
 TAG = 'karts'
 PROGRAMS = ('.exe', '.dll', '.bat', '.cmd', '.ps1', '.msi', '.scr', '.vbs', '.com', '.asi', '.addon64')   # the hub refuses these
-INTRO = 'The karts in the BeamNG Mods Hub, under From the maker. The hub installs them and keeps them up to date.'
+INTRO = 'The karts and cars in the BeamNG Mods Hub, under From the maker. The hub installs them and keeps them up to date.'
 
 
 def number(version):

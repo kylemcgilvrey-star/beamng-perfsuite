@@ -1,0 +1,14 @@
+{
+ "name": "XBox Controller 1",
+ "devicetype": "xinput",
+ "guid": "xinput0",
+ "vidpid": "XIDevice",
+ "version": 1,
+ "bindings": [
+  {
+   "control": "thumbly",
+   "action": "mgp_body",
+   "deadzoneResting": 0.1
+  }
+ ]
+}

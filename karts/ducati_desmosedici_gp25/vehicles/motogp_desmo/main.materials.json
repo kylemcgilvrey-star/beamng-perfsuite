@@ -1,0 +1,1758 @@
+{
+ "mgpd_paint": {
+  "name": "mgpd_paint",
+  "mapTo": "mgpd_paint",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_solid.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.12,
+    "detailScale": [
+     60,
+     60
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_paint.skin.mgpd_factory93": {
+  "name": "mgpd_paint.skin.mgpd_factory93",
+  "mapTo": "mgpd_paint.skin.mgpd_factory93",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_race.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.12,
+    "detailScale": [
+     60,
+     60
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory93.color.png",
+    "diffuseMapUseUV": 1,
+    "opacityMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory93_o.data.png",
+    "opacityMapUseUV": 1,
+    "metallicFactor": 0,
+    "roughnessFactor": 0.25,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {}
+  ],
+  "activeLayers": 2,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_paint.skin.mgpd_factory63": {
+  "name": "mgpd_paint.skin.mgpd_factory63",
+  "mapTo": "mgpd_paint.skin.mgpd_factory63",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_race.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.12,
+    "detailScale": [
+     60,
+     60
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory63.color.png",
+    "diffuseMapUseUV": 1,
+    "opacityMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory63_o.data.png",
+    "opacityMapUseUV": 1,
+    "metallicFactor": 0,
+    "roughnessFactor": 0.25,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {}
+  ],
+  "activeLayers": 2,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_paint.skin.mgpd_factory1": {
+  "name": "mgpd_paint.skin.mgpd_factory1",
+  "mapTo": "mgpd_paint.skin.mgpd_factory1",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_race.color.png",
+    "colorPaletteMapUseUV": 1,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03,
+    "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+    "detailNormalMapStrength": 0.12,
+    "detailScale": [
+     60,
+     60
+    ],
+    "normalDetailMapUseUV": 1
+   },
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory1.color.png",
+    "diffuseMapUseUV": 1,
+    "opacityMap": "/vehicles/motogp_desmo/textures/mgpd_decal_factory1_o.data.png",
+    "opacityMapUseUV": 1,
+    "metallicFactor": 0,
+    "roughnessFactor": 0.25,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {}
+  ],
+  "activeLayers": 2,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_suit": {
+  "name": "mgpd_suit",
+  "mapTo": "mgpd_suit",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_suit.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_suit_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_suit_m.color.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_suit.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_glove": {
+  "name": "mgpd_glove",
+  "mapTo": "mgpd_glove",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_glove.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_glove_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_glove_m.color.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_glove.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_helm": {
+  "name": "mgpd_helm",
+  "mapTo": "mgpd_helm",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_helm.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_helm_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_helm_m.color.png",
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_helm.skin.mgpd_factory93": {
+  "name": "mgpd_helm.skin.mgpd_factory93",
+  "mapTo": "mgpd_helm.skin.mgpd_factory93",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_helm93.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_helm_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_helm93_m.color.png",
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_helm.skin.mgpd_factory63": {
+  "name": "mgpd_helm.skin.mgpd_factory63",
+  "mapTo": "mgpd_helm.skin.mgpd_factory63",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_helm63.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_helm_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_helm63_m.color.png",
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_helm.skin.mgpd_factory1": {
+  "name": "mgpd_helm.skin.mgpd_factory1",
+  "mapTo": "mgpd_helm.skin.mgpd_factory1",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_helm1.color.png",
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_helm_r.data.png",
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_helm1_m.color.png",
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.03
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_helmet": {
+  "name": "mgpd_helmet",
+  "mapTo": "mgpd_helmet",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_solid.color.png",
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_leather": {
+  "name": "mgpd_leather",
+  "mapTo": "mgpd_leather",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1.5,
+    "instanceDiffuse": true,
+    "colorPaletteMap": "/vehicles/motogp_desmo/textures/mgpd_pal_solid.color.png",
+    "clearCoatFactor": 0,
+    "clearCoatRoughnessFactor": 0.04,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_leather.normal.png",
+    "normalMapStrength": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_liner": {
+  "name": "mgpd_liner",
+  "mapTo": "mgpd_liner",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.03,
+     0.03,
+     0.033,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.92,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_pad.normal.png",
+    "normalMapStrength": 0.8
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_gasket": {
+  "name": "mgpd_gasket",
+  "mapTo": "mgpd_gasket",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.016,
+     0.016,
+     0.017,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.42
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_piping": {
+  "name": "mgpd_piping",
+  "mapTo": "mgpd_piping",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.32,
+     0.012,
+     0.014,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_black_metal": {
+  "name": "mgpd_black_metal",
+  "mapTo": "mgpd_black_metal",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.022,
+     0.022,
+     0.024,
+     1
+    ],
+    "metallicFactor": 0.4,
+    "roughnessFactor": 0.38,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.15
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_mag": {
+  "name": "mgpd_mag",
+  "mapTo": "mgpd_mag",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3,
+     0.29,
+     0.27,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.45,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.15
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_radiator": {
+  "name": "mgpd_radiator",
+  "mapTo": "mgpd_radiator",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0.4,
+    "roughnessFactor": 0.6,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_radiator.color.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_radiator.normal.png",
+    "normalMapStrength": 1
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_black_gloss": {
+  "name": "mgpd_black_gloss",
+  "mapTo": "mgpd_black_gloss",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.012,
+     0.012,
+     0.012,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.14,
+    "clearCoatFactor": 0.6,
+    "clearCoatRoughnessFactor": 0.05
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_black": {
+  "name": "mgpd_black",
+  "mapTo": "mgpd_black",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.02,
+     0.02,
+     0.02,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.62
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_carbon": {
+  "name": "mgpd_carbon",
+  "mapTo": "mgpd_carbon",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "clearCoatFactor": 0.85,
+    "clearCoatRoughnessFactor": 0.06,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_carbon.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_carbon_r.data.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_carbon.normal.png",
+    "normalMapStrength": 0.35
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_alu": {
+  "name": "mgpd_alu",
+  "mapTo": "mgpd_alu",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.62,
+     0.62,
+     0.63,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.34,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.03
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_alu_dark": {
+  "name": "mgpd_alu_dark",
+  "mapTo": "mgpd_alu_dark",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.25,
+     0.25,
+     0.26,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.42,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.06
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_steel": {
+  "name": "mgpd_steel",
+  "mapTo": "mgpd_steel",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.56,
+     0.57,
+     0.58,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.28
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_gold": {
+  "name": "mgpd_gold",
+  "mapTo": "mgpd_gold",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.5,
+     0.15,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.24
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_chrome": {
+  "name": "mgpd_chrome",
+  "mapTo": "mgpd_chrome",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.6,
+     0.61,
+     0.62,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.07
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_tireF": {
+  "name": "mgpd_tireF",
+  "mapTo": "mgpd_tireF",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_tireF.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_tireF_r.data.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_slick.normal.png",
+    "normalMapStrength": 0.5
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_tireR": {
+  "name": "mgpd_tireR",
+  "mapTo": "mgpd_tireR",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_tireR.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_tireR_r.data.png",
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_slick.normal.png",
+    "normalMapStrength": 0.5
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_rubber": {
+  "name": "mgpd_rubber",
+  "mapTo": "mgpd_rubber",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.02,
+     0.02,
+     0.02,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.85
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_rim": {
+  "name": "mgpd_rim",
+  "mapTo": "mgpd_rim",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.018,
+     0.018,
+     0.018,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.36,
+    "clearCoatFactor": 0.3,
+    "clearCoatRoughnessFactor": 0.15
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_disc": {
+  "name": "mgpd_disc",
+  "mapTo": "mgpd_disc",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_disc.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_disc_r.data.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_disc_steel": {
+  "name": "mgpd_disc_steel",
+  "mapTo": "mgpd_disc_steel",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5,
+     0.5,
+     0.5,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.28
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_pad": {
+  "name": "mgpd_pad",
+  "mapTo": "mgpd_pad",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.022,
+     0.022,
+     0.023,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.88,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_pad.normal.png",
+    "normalMapStrength": 0.8
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_engine": {
+  "name": "mgpd_engine",
+  "mapTo": "mgpd_engine",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.13,
+     0.13,
+     0.135,
+     1
+    ],
+    "metallicFactor": 0.7,
+    "roughnessFactor": 0.48,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.25
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_ti": {
+  "name": "mgpd_ti",
+  "mapTo": "mgpd_ti",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_ti.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_ti_r.data.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_rainlight": {
+  "name": "mgpd_rainlight",
+  "mapTo": "mgpd_rainlight",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.45,
+     0.01,
+     0.01,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.15,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_red_ano": {
+  "name": "mgpd_red_ano",
+  "mapTo": "mgpd_red_ano",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5,
+     0.012,
+     0.012,
+     1
+    ],
+    "metallicFactor": 0.85,
+    "roughnessFactor": 0.3
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_blue": {
+  "name": "mgpd_blue",
+  "mapTo": "mgpd_blue",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.04,
+     0.4,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.3
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_white": {
+  "name": "mgpd_white",
+  "mapTo": "mgpd_white",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.82,
+     0.82,
+     0.8,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.35
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_leather_w": {
+  "name": "mgpd_leather_w",
+  "mapTo": "mgpd_leather_w",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.8,
+     0.78,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.48,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_leather.normal.png",
+    "normalMapStrength": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_leather_k": {
+  "name": "mgpd_leather_k",
+  "mapTo": "mgpd_leather_k",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.02,
+     0.02,
+     0.021,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.52,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_leather.normal.png",
+    "normalMapStrength": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_skin": {
+  "name": "mgpd_skin",
+  "mapTo": "mgpd_skin",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.5,
+     0.26,
+     0.17,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_hair": {
+  "name": "mgpd_hair",
+  "mapTo": "mgpd_hair",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.03,
+     0.017,
+     0.01,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.7
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_eye": {
+  "name": "mgpd_eye",
+  "mapTo": "mgpd_eye",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.72,
+     0.68,
+     0.65,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.08,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_iris": {
+  "name": "mgpd_iris",
+  "mapTo": "mgpd_iris",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1,
+     0.045,
+     0.015,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.06,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_chain": {
+  "name": "mgpd_chain",
+  "mapTo": "mgpd_chain",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.55,
+     0.45,
+     0.25,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.35
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_yellow": {
+  "name": "mgpd_yellow",
+  "mapTo": "mgpd_yellow",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.8,
+     0.55,
+     0.0,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_green": {
+  "name": "mgpd_green",
+  "mapTo": "mgpd_green",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.05,
+     0.5,
+     0.05,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.4
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_orange": {
+  "name": "mgpd_orange",
+  "mapTo": "mgpd_orange",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.75,
+     0.03,
+     0.004,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.3,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_calip": {
+  "name": "mgpd_calip",
+  "mapTo": "mgpd_calip",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.24,
+     0.22,
+     0.2,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.34,
+    "normalMap": "/vehicles/motogp_desmo/textures/mgpd_cast.normal.png",
+    "normalMapStrength": 0.2
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_rainlight_on": {
+  "name": "mgpd_rainlight_on",
+  "mapTo": "mgpd_rainlight_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.45,
+     0.01,
+     0.01,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.15,
+    "clearCoatFactor": 1,
+    "clearCoatRoughnessFactor": 0.04,
+    "emissiveFactor": [
+     1,
+     0.03,
+     0.02
+    ],
+    "emissiveIntensityNits": 2500,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_stick": {
+  "name": "mgpd_stick",
+  "mapTo": "mgpd_stick",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.28,
+    "clearCoatFactor": 0.6,
+    "clearCoatRoughnessFactor": 0.04,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_stick.color.png",
+    "opacityMap": "/vehicles/motogp_desmo/textures/mgpd_stick_o.data.png"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5,
+  "alphaTest": true,
+  "alphaRef": 110
+ },
+ "mgpd_disc_on": {
+  "name": "mgpd_disc_on",
+  "mapTo": "mgpd_disc_on",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_disc.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_disc_r.data.png",
+    "emissiveFactor": [
+     1,
+     0.16,
+     0.02
+    ],
+    "emissiveIntensityNits": 315.0,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_disc_on_intense": {
+  "name": "mgpd_disc_on_intense",
+  "mapTo": "mgpd_disc_on_intense",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorMap": "/vehicles/motogp_desmo/textures/mgpd_disc.color.png",
+    "roughnessMap": "/vehicles/motogp_desmo/textures/mgpd_disc_r.data.png",
+    "emissiveFactor": [
+     1,
+     0.16,
+     0.02
+    ],
+    "emissiveIntensityNits": 900,
+    "glow": true
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ },
+ "mgpd_glass": {
+  "name": "mgpd_glass",
+  "mapTo": "mgpd_glass",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.62,
+     0.66,
+     0.68,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0,
+    "opacityFactor": 0.16
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": false
+ },
+ "mgpd_visor": {
+  "name": "mgpd_visor",
+  "mapTo": "mgpd_visor",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.012,
+     0.011,
+     0.014,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.02,
+    "opacityFactor": 0.7
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": true
+ },
+ "mgpd_strip": {
+  "name": "mgpd_strip",
+  "mapTo": "mgpd_strip",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.012,
+     0.011,
+     0.014,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.25,
+    "opacityFactor": 0.66
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "PreMulAlpha",
+  "version": 1.5,
+  "translucent": true,
+  "translucentRecvShadows": true,
+  "castShadows": false,
+  "translucentZWrite": true
+ },
+ "mgpd_dashscreen": {
+  "name": "mgpd_dashscreen",
+  "mapTo": "mgpd_dashscreen",
+  "class": "Material",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.01,
+     0.01,
+     0.012,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.12,
+    "emissive": true,
+    "emissiveFactor": [
+     1,
+     1,
+     1
+    ],
+    "emissiveIntensityNits": 2600,
+    "emissiveMap": "@mgpd_dash"
+   },
+   {},
+   {},
+   {}
+  ],
+  "activeLayers": 1,
+  "dynamicCubemap": true,
+  "materialTag0": "beamng",
+  "materialTag1": "vehicle",
+  "translucentBlendOp": "None",
+  "version": 1.5
+ }
+}
