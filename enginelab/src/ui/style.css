@@ -42,3 +42,4 @@ progress{width:100%;height:6px;appearance:none;border:0}progress::-webkit-progre
 @media (max-height:680px){#left,#right{bottom:66px}#bottom{height:46px}#drive{height:212px}#charts,#read{display:none}}
 body.photo .panel,body.photo #toast,body.photo #label,body.photo #hello{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.cars.tall{max-height:none;overflow:visible}.cars .pick{display:flex;gap:8px;width:100%;padding:7px 8px;background:none;border:0;text-align:left}.cars .pick:hover{background:rgba(236,231,221,.08)}

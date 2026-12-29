@@ -23,12 +23,15 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
   altitude, humidity, coolant, oil and cold starts count as well, and the page Cold start sets how it cranks, idles and stumbles in winter, in the app and in the game. Gauges show back pressure, coolant and the heat at the tip.
 - **No two cylinders are alike:** *Cylinder differences* and unequal pipes give the uneven growl that recordings of real engines have.
 - **Recordings of real engines:** a rev-up, loops with the speed in their names, or a BeamNG mod. The app finds the engine speed and blends them in.
+- **Inside your car:** pick a car from your game, mods included. It stands around the engine, with the engine in its bay and the exhaust led under it the way
+  the car's own runs, or out at both sides, one side, the middle, in front of the rear wheels or under the floor. Pipe length and sound follow. The app says
+  how much room is left under the hood and above the road, and lifts the car so you see it from below. The car is read from your game and kept nowhere.
 - **In 3D:** closed, cut open, x-ray or only the moving parts, in 15 places that one sees and hears, from a dyno cell to a canyon.
 - **Starters:** nine recorded ones, picked by cylinder count or by hand, stretched to the engine at hand. They also crank it in the game.
 - **Boost that is really made:** the turbine only gets what the exhaust gives it. If the turbo can't reach the pressure you set, the app says why, and
   one button finds one that does.
 - **To the game:** pick cars, press Install in BeamNG, choose the engine in the parts selector. Power, boost, inertia, weight, rev limit and
-  sound are the engine's own. It plays from four places (tips, pipes under the floor, intake, engine) with four loads in between idle pedal and full.
+  sound are the engine's own. *Update all* renews engines that an older version installed.
 
 Keys: S starts and stops, Space revs, L launch control, arrows shift, Ctrl+Z and Ctrl+Y, H hides the panels, F11 full screen.
 
@@ -54,4 +57,5 @@ npm run dist         # Windows installer, on Windows
 
 `src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `render.js` (dyno and loops), `recording.js`, `beamng.js`, `rooms.js` (how
 each place sounds; how it looks is in `src/ui/rooms.js`).
+`electron/car.js` reads a car (`collada.js` its shapes, `jbeam.js` its parts, `route.js` the way of its exhaust), `src/ui/fit3d.js` puts the engine into it.
 `src/audio` plays it, `src/ui` shows it, `src/app` is what the buttons and Claude share, `electron` is the Windows side.

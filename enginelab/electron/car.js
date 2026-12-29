@@ -13,13 +13,13 @@ const lower = (s) => s.toLowerCase(), text = (z, e) => z.read(e).toString('utf8'
 // The files a car is made of. Its own come before those that cars share.
 class Files {
   constructor(bin64, user, id) {
-    this.own = []; this.shared = []; this.open = []; const add = (z, list, test) => { this.open.push(z); for (const e of z.list) if (test(lower(e.name))) list.push({ z, e, name: e.name, low: lower(e.name) }); };
+    this.own = []; this.shared = []; this.open = []; const add = (z, list, test, from) => { this.open.push(z); for (const e of z.list) if (test(lower(e.name))) list.push({ z, e, name: e.name, low: lower(e.name), key: `${from}|${e.name}|${e.full ?? 0}` }); };
     const dir = path.join(path.dirname(bin64), 'content', 'vehicles'), want = `vehicles/${lower(id)}/`, file = path.join(dir, id + '.zip');
-    if (fs.existsSync(file)) add(new Zip(file), this.own, (n) => n.startsWith(want));
+    if (fs.existsSync(file)) add(new Zip(file), this.own, (n) => n.startsWith(want), id);
     // A mod that brings the car, with everything that lies in it.
-    if (!this.own.length) for (const m of user ? modsIn(user) : []) { let z; try { z = m.unpacked ? new Folder(m.file) : new Zip(m.file); } catch { continue; } if (z.list.some((e) => lower(e.name) === want + 'info.json')) { add(z, this.own, (n) => n.startsWith('vehicles/')); break; } z.close(); }
+    if (!this.own.length) for (const m of user ? modsIn(user) : []) { let z; try { z = m.unpacked ? new Folder(m.file) : new Zip(m.file); } catch { continue; } if (z.list.some((e) => lower(e.name) === want + 'info.json')) { add(z, this.own, (n) => n.startsWith('vehicles/'), m.name); break; } z.close(); }
     if (!this.own.length) { this.close(); throw new Error('This car was not found in the game.'); }
-    const all = path.join(dir, 'common.zip'); if (fs.existsSync(all)) add(new Zip(all), this.shared, (n) => n.startsWith('vehicles/'));
+    const all = path.join(dir, 'common.zip'); if (fs.existsSync(all)) add(new Zip(all), this.shared, (n) => n.startsWith('vehicles/'), 'common');
   }
   close() { for (const z of this.open) try { z.close(); } catch { /* closed already */ } }
 }
@@ -56,16 +56,19 @@ function build(files, parts, id, slots) {
 
 // Which file holds a shape. Its own files first, then shared ones, those in the folder of the part before the others.
 class Shapes {
-  constructor(files, keep) { this.files = files; this.read = new Map(); this.keep = keep; this.spent = 0; }
-  dae(f) { let d = this.read.get(f); if (d === undefined) { try { d = new Collada(f.z.read(f.e)); } catch { d = null; } this.read.set(f, d); if (d) this.keep.set(f.name, [...d.nodes].filter(([, n]) => n.shapes.length).map(([n]) => n)); } return d; }
+  constructor(files, keep, step) { this.files = files; this.read = new Map(); this.keep = keep; this.step = step; }
+  dae(f) { let d = this.read.get(f); if (d === undefined) { try { d = new Collada(f.z.read(f.e)); } catch { d = null; } this.keep.set(f.key, d ? [...d.nodes].filter(([, n]) => n.shapes.length).map(([n]) => n) : []); } return d; }
   // names: Map of shape to the file of the part that wants it.
   find(names) {
-    const got = new Map(), left = new Map(names), look = (f) => { const d = this.dae(f); if (d) for (const n of [...left.keys()]) if (d.has(n)) { got.set(n, d); left.delete(n); } }, all = (l) => l.filter((f) => f.low.endsWith('.dae'));
-    const known = (list) => { const m = new Map(); for (const f of list) for (const n of this.keep.get(f.name) || []) if (!m.has(n)) m.set(n, f); return m; }, own = all(this.files.own), shared = all(this.files.shared), where = known([...own, ...shared]);
-    for (const f of new Set([...left.keys()].map((n) => where.get(n)).filter(Boolean))) look(f);
-    for (const f of own) if (left.size && !this.keep.has(f.name)) look(f);
-    const near = (f) => { let most = 0; for (const p of left.values()) if (p) { const a = path.posix.dirname(p.low).split('/'), b = path.posix.dirname(f.low).split('/'); let k = 0; while (k < a.length && a[k] === b[k]) k++; most = Math.max(most, k + (k === a.length ? 1 : 0) + (path.posix.basename(p.low).split(/[_.]/)[0] === path.posix.basename(f.low).split(/[_.]/)[0] ? 0.5 : 0)); } return most; };
-    for (;;) { if (!left.size) break; const next = shared.filter((f) => !this.keep.has(f.name) && !this.read.has(f)).map((f) => [near(f), f]).filter(([k]) => k >= 3).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!next || (this.spent += next.e.full || 0) > 400e6) break; look(next); }
+    const got = new Map(), left = new Map(names), all = (l) => l.filter((f) => f.low.endsWith('.dae')), own = all(this.files.own), shared = all(this.files.shared), words = (f) => f.low.split(/[/_.]+/).filter((w) => w.length > 2 && !['vehicles', 'common', 'jbeam', 'dae'].includes(w));
+    const near = (f, p) => { if (!p) return 0; const a = path.posix.dirname(p.low).split('/'), b = path.posix.dirname(f.low).split('/'), w = new Set(words(p)); let k = 0; while (k < a.length && a[k] === b[k]) k++; return k + words(f).filter((x) => w.has(x)).length; };
+    const look = (f) => { const d = this.dae(f); let hit = false; if (d) for (const n of [...left.keys()]) if (d.has(n)) { got.set(n, d); left.delete(n); hit = true; } this.read.set(f, hit ? d : null); };
+    // Those whose place is known, each from the file that lies closest to its part.
+    const where = new Map(); for (const [list, more] of [[own, 100], [shared, 0]]) for (const f of list) for (const n of this.keep.get(f.key) || []) if (left.has(n)) { const k = more + near(f, left.get(n)); if (!(where.get(n)?.[0] >= k)) where.set(n, [k, f]); }
+    for (const f of new Set([...where.values()].map(([, f]) => f))) look(f);
+    // The rest: all that was never looked into, the likely ones first.
+    const wanted = [...new Set(left.values())], most = (f) => wanted.reduce((m, p) => Math.max(m, near(f, p)), 0), rest = [...own.map((f) => [100, f]), ...shared.map((f) => [most(f), f])].filter(([, f]) => !this.keep.has(f.key)).sort((a, b) => b[0] - a[0]);
+    for (const [i, [, f]] of rest.entries()) { if (!left.size) break; this.step(`Looking for its shapes, file ${i + 1} of ${rest.length}. The next car will be quicker.`); look(f); }
     this.missing = [...left.keys()]; return got;
   }
 }
@@ -98,7 +101,7 @@ export function loadCar(bin64, user, id, { slots = [], keep = new Map(), step = 
       let kind = 'body'; if (up(WORDS.gearbox) && !/mount/.test(own)) kind = 'gearbox'; else if (WORDS.exhaust.test(own) && !/headerpanel|header_panel|heater/.test(own) || (inEngine && up(/exhaust|header/))) kind = 'exhaust'; else if (inEngine) kind = WORDS.cool.test(own) ? 'body' : 'engine'; else if (WORDS.lid.test(own)) kind = 'lid'; else if (WORDS.tail.test(own)) kind = 'tail'; else if (up(/wheel|tire/) || WORDS.wheel.test(own) && !/steer/.test(own)) kind = 'wheel'; else if (WORDS.inside.test(own)) kind = 'inside';
       for (const r of Array.isArray(p.body.flexbodies) ? table(p.body.flexbodies) : []) { if (typeof r.mesh !== 'string' || !r.mesh || r.mesh === 'SPOTLIGHT') continue; let k = kind; const m = lower(r.mesh); if (k === 'engine' && WORDS.exhaust.test(m) && !/intake/.test(m)) k = 'exhaust'; else if (k === 'body' && /(^|_)(int|interior|seat|dash)(_|$)/.test(m)) k = 'inside'; if (!want.has(r.mesh)) want.set(r.mesh, parts.from(p.name)); rows.push({ mesh: r.mesh, kind: k, m: matrixOf(r, p.moves, car.vars) }); }
     }
-    step('Reading its shapes'); const shapes = new Shapes(files, keep), found = shapes.find(want), bins = new Map(), list_ = [], near = { engine: [], gearbox: [], exhaust: [], lid: [], tail: [], body: [] };
+    step('Reading its shapes'); const shapes = new Shapes(files, keep, step), found = shapes.find(want), bins = new Map(), list_ = [], near = { engine: [], gearbox: [], exhaust: [], lid: [], tail: [], body: [] };
     for (const r of rows) for (const part of found.get(r.mesh)?.mesh(r.mesh) || []) {
       const t = place(place(part, r.m), APP); if (t.pos.some((v) => !Number.isFinite(v))) continue; near[r.kind]?.push(t.pos);
       if (r.kind === 'engine' || r.kind === 'exhaust') continue; // the ones from the app go there

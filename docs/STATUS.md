@@ -196,6 +196,22 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.6.0, December 29, 2026
+
+The owner's report: engines sound different and weaker in the game than in the app, and cars cut out while making power. And a wish: build the engine inside a car.
+
+- **Cutting out:** the game adds up exhaust, coolant and oil heat for the turbo and lets it burn out at a sum that a hard-driven engine reaches in a minute. The owner's 1,150 hp six
+  fell to 190 hp that way. Our engines now have limits that fit what they are, a stumble when cold no longer happens with the pedal down, and the rev limit holds softly in gear.
+  With the game's own Lua, 17 engines were run flat out for four minutes each: power within 2 % of the app's dyno from start to end, no cuts.
+- **Sound:** the loops go through the app's own chain (tone, loudness, limiter), so their balance is the one heard behind the car in the app, and the game gets two sounds,
+  engine and exhaust, as it does for its own cars. The extra places and load steps of 1.5 are gone: they were quieter and depended on a script. Measured, 5 to 15 dB louder than 1.5.1.
+- **Update all** on the BeamNG page renews installed engines from what is stored in their mods. Engines made with a recording have to be installed again by hand.
+- **Car page:** a car from the game or a mod around the engine. Read from .dae, .jbeam and materials at run time, in a process of its own; nothing of it is stored or shipped.
+  Engine position, seven exhaust exits, room under the hood and above the road, a lift. Pipe length follows from the way under the car and changes the physics.
+
+Tested automatically, with the game's Lua, and by looking at pictures of the GT350R, Cobra, Bolide, Hopper and Pickup in the app. **Not heard, and not run in the real game.** The game's shared parts
+(`common.zip`: many wheels, tyres and the pickup's frame) were not there for the tests, so cars that need them were only seen without. In the game the visible engine stays the car's own.
+
 ## Engine Lab 1.5.1, December 28, 2026
 
 The owner drove 1.5.0 (the V10) in the game: cold engines should idle high until they are warm, the sound was still very processed, and there was static while

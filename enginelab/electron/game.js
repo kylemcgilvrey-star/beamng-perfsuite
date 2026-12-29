@@ -5,7 +5,7 @@ import os from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { zipSync, strToU8 } from 'fflate';
-import { Garage, NOT, parse, carList, leftOut, modFiles } from '../src/core/beamng.js';
+import { Garage, NOT, parse, carList, leftOut, modFiles, KEY } from '../src/core/beamng.js';
 
 const EXE = 'BeamNG.drive.x64.exe', is = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 
@@ -77,6 +77,11 @@ export async function garage(bin64, user) {
     } finally { z.close(); }
   }
   return g;
+}
+// The engines this app put into the game: which cars have them, and whether they were made by an older version.
+export function installed(user) {
+  const dir = path.join(user, 'mods'); let l; try { l = fs.readdirSync(dir).filter((f) => /^enginelab_.*\.zip$/i.test(f)).sort(); } catch { return []; }
+  return l.flatMap((file) => { let z; try { z = new Zip(path.join(dir, file)); } catch { return []; } try { const e = z.list.find((x) => /^enginelab\/[^/]+\.engine$/.test(x.name)); let spec = null; try { spec = JSON.parse(z.read(e).toString('utf8')); } catch { /* from before it was kept in there */ } return [{ file, spec, name: spec?.name || file.slice(10, -4), cars: [...new Set(z.list.map((x) => x.name.match(/^vehicles\/([^/]+)\/enginelab\/./)?.[1]).filter(Boolean))], old: !z.list.some((x) => x.name.endsWith(`/${KEY}.lua`)) }]; } finally { z.close(); } });
 }
 export { carList, leftOut };
 export function build(g, mod, cars) { const m = modFiles(g, mod, cars); return { ...m, zip: zipSync(Object.fromEntries(Object.entries(m.files).map(([k, v]) => [k, typeof v === 'string' ? strToU8(v) : [v, { level: 1 }]])), { level: 6, mtime: new Date(2026, 0, 1) }) }; }

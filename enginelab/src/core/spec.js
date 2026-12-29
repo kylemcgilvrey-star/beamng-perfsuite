@@ -15,13 +15,13 @@ export const SECTIONS = {
 const metals = Object.fromEntries(Object.entries(METALS).map(([k, m]) => [k, m.label]));
 export const PARAMS = {
   'car.id': { ...flag('Car', '', 'The car this engine is built for, by its name in the game. Empty: the engine stands on its own.'), flag: false, text: true },
-  'car.body': pick('Show the car', { open: 'Without the bonnet', whole: 'Whole', glass: 'See-through', none: 'Only its wheels' }, 'open', 'How much of the car is in the way of the engine.'),
+  'car.body': pick('Show the car', { open: 'Without the hood', whole: 'Whole', glass: 'See-through', none: 'Only its wheels' }, 'open', 'How much of the car is in the way of the engine.'),
   'car.z': n('Forward or back', 'mm', -900, 900, 5, 0, 'Moves the engine towards the front (+) or the back (-) of the car. At 0 its back end is where the car\'s own engine ends.'),
   'car.y': n('Up or down', 'mm', -300, 500, 5, 0, 'At 0 the engine stands as low as the car\'s own.'),
   'car.x': n('To the side', 'mm', -400, 400, 5, 0, 'Towards the left (+) or the right (-) of the car.'),
   'car.turn': n('Turned by', '°', -180, 180, 5, 0, 'Seen from above. 90 puts an engine across the car, or a crosswise one along it.'),
   'car.tilt': n('Tilted back', '°', -10, 15, 0.5, 0, 'Many engines sit a little lower at the gearbox.'),
-  'car.lean': n('Leant over', '°', -60, 60, 1, 0, 'Leans the engine to the side, which makes a tall one fit under a low bonnet.'),
+  'car.lean': n('Leant over', '°', -60, 60, 1, 0, 'Leans the engine to the side, which makes a tall one fit under a low hood.'),
   'car.follow': flag('Pipe length follows the car', true, 'The exhaust is as long as its way through this car, and so is its sound. Off: the length you set, stretched to fit only in the picture.'),
   'block.layout': pick('Layout', { I: 'Inline', V: 'V', F: 'Flat (boxer)' }, 'V', 'How the cylinders are arranged. Changes the firing spacing, and with it the note.'),
   'block.cylinders': n('Cylinders', '', 1, 16, 1, 8, 'More cylinders fire more often: a higher, smoother note.'),

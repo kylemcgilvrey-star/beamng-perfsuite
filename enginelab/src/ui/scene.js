@@ -57,7 +57,7 @@ export class Scene {
   spotsOf() { return Object.fromEntries(Object.entries(this.e.places).map(([k, p]) => [k, this.engineRoot.localToWorld(p.clone()).toArray()])); }
   // The car the engine is built for, as electron/car.js reads it. null: the engine stands on its own again.
   async setCar(data) {
-    const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; if (!next) return;
+    const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; this.fit = this.space = null; if (this.lift) this.lift.visible = false; if (!next) return;
     this.up_ = this.raised = 0; next.group.position.set(0, -data.ground, -(data.box.min[2] + data.box.max[2]) / 2); this.s.add(next.group);
   }
   setPaint(hex) { this.mats.M.paint.color.set(hex); this.mats.shell.paint.color.set(hex); }
@@ -213,7 +213,7 @@ export class Scene {
     const R = this.engineRoot, D = this.car.data, off = this.car.group.position, at = (p) => R.localToWorld(p.clone()).setY(0).add(V(0, p.clone().applyMatrix4(this.fit.m).y - D.ground + lift, 0)), e = this.e, c = at(V(0, 0.1, 0)), half = (D.box.max[0] - D.box.min[0]) / 2, tall = D.box.max[1] - D.ground, nose = D.box.max[2] + off.z, tail = D.box.min[2] + off.z, long = nose - tail, out = c.z >= 0 ? 1 : -1, to = (p, t) => { const b = this.bounds, q = V(...p); if (b) q.set(THREE.MathUtils.clamp(q.x, -b[0], b[0]), Math.min(q.y, b[1]), THREE.MathUtils.clamp(q.z, -b[2], b[2])); this.goto(q, t.isVector3 ? t : V(...t)); }, tips = e.tips.map((t) => at(t.p)), tip = tips.reduce((a, p) => a.add(p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, tips.length));
     if (view === 'front' || view === 'bay') to([c.x + half * (view === 'bay' ? 0.5 : 1.35), Math.max(tall, c.y) + (view === 'bay' ? 1.25 : 0.55), c.z + out * (view === 'bay' ? 1.15 : 1.9)], c); else if (view === 'top' || view === 'intake') to([c.x + 0.05, c.y + 2.1, c.z + out * 0.35], c); else if (view === 'cut') { const n = e.cut.n.clone().applyQuaternion(R.quaternion); to([c.x - n.x * 2.3, c.y + 0.6 - n.y, c.z - n.z * 2.3 + 0.4], c); }
     else if (view === 'headers') to([half + 1.0, c.y + 0.35, c.z - out * 0.2], c); else if (view === 'exhaust') to([half * 0.7, 0.12, c.z + out * 0.45], [-0.05, lift + 0.02, tail * 0.55 + c.z * 0.45]); else if (view === 'under') to([0.35, 0.3, tail + 0.35], [0, lift + 0.2, (tail + c.z) / 2]); else if (view === 'tail') to([tip.x + 0.8, lift + 0.15, tail - 1.5], [tip.x * 0.5, tip.y + 0.05, tip.z]);
-    else if (view === 'whole' || view === 'car' || view === 'place') to([half + long * 0.52, tall * 1.25, out * long * 0.62], [0, tall * 0.36, 0]); else throw new Error('There is no view called ' + view);
+    else if (view === 'whole' || view === 'car' || view === 'place') to([half + long * 0.62, tall * 1.25, out * long * 0.78], [0, tall * 0.36, 0]); else throw new Error('There is no view called ' + view);
   }
   goto(p, t) { this.fly = { t: 0, p0: this.cam.position.clone(), p1: p, t0: this.ctl.target.clone(), t1: t }; }
   lookAt(part) { const o = this.e?.parts[part]; if (!o) return false; const b = new THREE.Box3(); for (const m of o) b.expandByObject(m); const c = b.getCenter(V()), s = b.getSize(V()).length(); const d = this.cam.position.clone().sub(this.ctl.target).setY(0.45).normalize(); this.goto(c.clone().addScaledVector(d, Math.max(0.7, Math.min(3.4, s * 1.15))), c); return true; }

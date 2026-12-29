@@ -39,7 +39,7 @@ export class Collada {
   // The triangles of a mesh by material: [{ material, pos, nor, uv }], three corners after three corners, moved to where the file has them.
   mesh(name) { const n = this.nodes.get(name); return n ? n.shapes.flatMap((s) => this.shape(s).map((p) => place(p, n.m))) : []; }
   shape({ id, as }) {
-    const b = this.b, from = this.shapes.get(id); if (from === undefined) return []; const end = b.indexOf('</geometry>', from, 'latin1'), at = (t, i) => { const p = b.indexOf(t, i, 'latin1'); return p < 0 || p > end ? -1 : p; }, sources = {}, out = []; let verts = null;
+    let from = this.shapes.get(id); if (from === undefined) return []; const stop = this.b.indexOf('</geometry>', from, 'latin1'), b = this.b.subarray(from, stop < 0 ? this.b.length : stop); from = 0; /* only this shape: a search for what isn't in it would go through the whole file */ const at = (t, i) => b.indexOf(t, i, 'latin1'), sources = {}, out = []; let verts = null;
     for (let i = at('<source ', from); i >= 0; i = at('<source ', i + 8)) {
       const h = b.toString('latin1', i, b.indexOf(62, i) + 1), z = at('</source>', i), fa = at('<float_array', i); if (fa < 0 || fa > z) continue; const fe = b.indexOf(62, fa), count = Number(attr(b.toString('latin1', fa, fe + 1), 'count')) || 0, a = new Float32Array(count); if (count) floats(b, fe + 1, b.indexOf(60, fe), a);
       sources[attr(h, 'id')] = { a, step: Number(b.toString('latin1', fe, z).match(/stride="(\d+)"/)?.[1]) || 3 };
