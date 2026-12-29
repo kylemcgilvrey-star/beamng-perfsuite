@@ -74,8 +74,8 @@ static constexpr auto kSrv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
 static Image read(ID3D12Resource* r) {   // RGBA16F or RGB10A2, in kSrv
     const auto d = desc_of(r);
-    const bool small = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
-    const UINT pitch = (UINT(d.Width) * (small ? 4 : 8) + 255) & ~255u;
+    const bool packed = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
+    const UINT pitch = (UINT(d.Width) * (packed ? 4 : 8) + 255) & ~255u;
     ID3D12Resource* back = make(D3D12_HEAP_TYPE_READBACK, buffer_desc(UINT64(pitch) * d.Height), D3D12_RESOURCE_STATE_COPY_DEST);
     barrier(r, kSrv, D3D12_RESOURCE_STATE_COPY_SOURCE);
     D3D12_TEXTURE_COPY_LOCATION to{}, from{};
@@ -89,7 +89,7 @@ static Image read(ID3D12Resource* r) {   // RGBA16F or RGB10A2, in kSrv
     Image i;
     i.w = int(d.Width); i.h = int(d.Height);
     i.px.resize(size_t(i.w) * size_t(i.h) * 4);
-    if (small) for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w; ++x) {
+    if (packed) for (int y = 0; y < i.h; ++y) for (int x = 0; x < i.w; ++x) {
         uint32_t v; std::memcpy(&v, map + y * int(pitch) + x * 4, 4);
         for (int c = 0; c < 4; ++c) i.px[size_t((y * i.w + x) * 4 + c)] = c < 3 ? float(v >> (10 * c) & 1023) / 1023 : float(v >> 30) / 3;
     }
