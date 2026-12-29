@@ -8,7 +8,7 @@ const flag = (label, def, help) => ({ label, flag: true, def, help });
 
 export const SECTIONS = {
   block: 'Block and crank', head: 'Heads and cams', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
-  ecu: 'Engine management', exhaust: 'Exhaust', air: 'Air and heat', sound: 'Sound',
+  ecu: 'Engine management', exhaust: 'Exhaust', air: 'Air and heat', cold: 'Cold start', sound: 'Sound',
 };
 
 const metals = Object.fromEntries(Object.entries(METALS).map(([k, m]) => [k, m.label]));
@@ -136,6 +136,14 @@ export const PARAMS = {
   'air.start': pick('Engine starts', { warm: 'Warmed up', cold: 'Cold' }, 'warm', 'A cold engine idles faster, rubs more, slaps its pistons and burns badly until it is warm.'),
   'air.warmup': n('Warm-up speed', '×', 1, 40, 1, 8, '1 is as slow as in real life: about ten minutes.'),
   'air.coolant': n('Coolant temperature', '°C', 50, 120, 1, 90, 'What the thermostat keeps. Hot engines rub less, cold ones stand more compression.'),
+
+  'cold.hard': n('Cranks longer when cold', '×', 0, 3, 0.05, 1, 'How much longer the starter has to turn it in cold weather. The colder it is, the longer. At 0 the cold makes no difference.'),
+  'cold.starter': n('Starter and battery', '%', 50, 160, 5, 100, 'A weak battery turns the engine slowly, and even slower in the cold.'),
+  'cold.choke': n('Extra fuel when cold', '%', 0, 60, 1, 15, 'The choke. Cold fuel hardly turns to vapour, so a cold engine needs more. Below 12 it starves and misses, above 30 it runs wet and takes long to catch.'),
+  'cold.idle': n('Fast idle', '%', 0, 150, 5, 50, 'How much higher a cold engine idles at 20 °C outside. In frost it is a quarter more. It comes down as the engine warms up and ends at 70 °C.'),
+  'cold.rough': n('Rough running', '×', 0, 3, 0.05, 1, 'Misses and stumbles while it is cold, most right after the start.'),
+  'cold.clear': n('Rough for', 's', 2, 120, 1, 15, 'How long after a cold start the worst of the stumbling lasts.'),
+  'cold.stall': n('Dies on the first try', '%', 0, 100, 5, 15, 'The chance at -20 °C that it fires, runs a moment and dies. Less in milder weather.'),
 };
 
 // Two banks that stay apart up to the crossover. One turbo for both banks joins them before it, so there is nothing left to cross.
@@ -159,7 +167,7 @@ PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in
 PARAMS['sound.punch'] = n('Punch in the game', '', 0, 1, 0.01, 0.6, 'BeamNG only. How far the sound falls when you lift, and how hard it hits when you step on it. 0 keeps it even.');
 PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
 PARAMS['sound.starterLevel'] = n('Starter level', 'dB', -20, 12, 0.5, 0);
-PARAMS['sound.crank'] = n('Cranking before it fires', 's', 0, 6, 0.1, 0, '0 picks a time that suits the engine: longer with a carburettor or a diesel.');
+PARAMS['sound.crank'] = n('Cranking when warm', 's', 0, 6, 0.1, 0, '0 picks a time that suits the engine: longer with a carburettor or a diesel. What the cold adds is under Cold start.');
 
 export const FUELS = { // US pumps show the mean of two ways to measure octane: 87 there is 91 here
   // energy J/kg, air needed per fuel, octane, how much it cools the charge in kelvin, speed of burning
@@ -220,6 +228,8 @@ export function clean(raw) {
     try { v = v === undefined ? p.def : check(path, v); } catch { v = p.def; }
     set(s, path, v);
   }
+  // Engines from before there were cold starts, and ready-made ones: a diesel hardly idles higher, a carburettor on its choke does, and coughs.
+  if (!raw?.cold) Object.assign(s.cold, s.fuel.type === 'diesel' ? { idle: 18, rough: 1.2, stall: 5 } : s.intake.type === 'carb' || ['mech', 'shower', 'tbi'].includes(s.fuel.injection) ? { idle: 85, rough: 1.4, clear: 25, stall: 35, choke: 20 } : {});
   const b = s.block;
   if (b.layout !== 'I' && b.cylinders % 2) b.cylinders = Math.min(16, b.cylinders + 1);
   if (b.layout === 'I') b.cylinders = Math.min(8, b.cylinders);
@@ -333,7 +343,7 @@ export const PRESETS = [
   P('Ford 5.2 Voodoo (GT350R)', 'The 2016 Mustang GT350R: flat-plane V8, 526 hp at 7500, no resonators, flaps open as in Sport. Ports, cam timing, runners and header sizes are estimates, set so that power and torque meet the factory figures and the sound comes as close as it gets to recordings of the car.', {
     'block.crank': 'alt', 'block.firstBank': 'right', 'block.bore': 94, 'block.stroke': 93, 'block.rod': 150.7, 'block.compression': 12, 'block.inertia': 0.12, 'block.clearance': 0.035, 'head.intakeValve': 38.3, 'head.exhaustValve': 32.5, 'head.flow': 0.84, 'head.intakeLift': 14, 'head.exhaustLift': 14, 'head.intakeDuration': 262, 'head.exhaustDuration': 270, 'head.lobeSeparation': 113.5, 'head.camAdvance': 0.5, 'head.vvt': 24, 'head.lash': 0.3,
     'intake.runnerLength': 268, 'intake.runnerDia': 50.5, 'intake.plenum': 8, 'intake.throttle': 87, 'intake.openness': 0.7, 'fuel.injectorSize': 363, 'ecu.idle': 900, 'ecu.chop': 0, 'ecu.redline': 8250, 'ecu.cutTime': 60, 'ecu.pops': 0.2,
-    'block.spread': 5, 'block.friction': 0.88, 'sound.rasp': 0.9, 'sound.air': 1.45, 'exhaust.header': 'pairs', 'exhaust.secondaryLength': 560, 'exhaust.bankOffset': 50, 'exhaust.headerMetal': 's304', 'exhaust.primaryLength': 480, 'exhaust.primaryDia': 48, 'exhaust.unequal': 45, 'exhaust.collectorLength': 150, 'exhaust.collectorDia': 60, 'exhaust.crossover': 'x', 'exhaust.crossoverAt': 15, 'exhaust.crossoverDia': 34, 'exhaust.pipeLength': 2550, 'exhaust.pipeDia': 70, 'exhaust.cat': 'sport', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 365, 'exhaust.mufflerVolume': 20, 'exhaust.packing': 0.21, 'exhaust.flap': 0.95, 'exhaust.tailLength': 750, 'exhaust.tipDia': 75 }),
+    'block.spread': 5, 'block.friction': 0.88, 'sound.rasp': 0.9, 'sound.air': 3, 'exhaust.header': 'pairs', 'exhaust.secondaryLength': 560, 'exhaust.bankOffset': 50, 'exhaust.headerMetal': 's304', 'exhaust.primaryLength': 480, 'exhaust.primaryDia': 48, 'exhaust.unequal': 45, 'exhaust.collectorLength': 150, 'exhaust.collectorDia': 60, 'exhaust.crossover': 'x', 'exhaust.crossoverAt': 15, 'exhaust.crossoverDia': 34, 'exhaust.pipeLength': 2550, 'exhaust.pipeDia': 70, 'exhaust.cat': 'sport', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 365, 'exhaust.mufflerVolume': 20, 'exhaust.packing': 0.21, 'exhaust.flap': 0.95, 'exhaust.tailLength': 750, 'exhaust.tipDia': 75 }),
   P('GM 3.1 V6 (LH0)', 'The 1990s front-wheel-drive V6: iron block, pushrods, 140 hp. One muffled pipe. Cam timing, ports and exhaust sizes are estimates, set so that power and torque meet the factory figures.', {
     'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 5, 'exhaust.metal': 'aluminised', 'exhaust.wall': 1.4, 'exhaust.bend': 'crush', 'exhaust.bends': 7,
     'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 2.15,

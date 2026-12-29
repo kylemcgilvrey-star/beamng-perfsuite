@@ -4,6 +4,8 @@ import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
 import { LOADS } from './render.js';
 import SCRIPT from '../game/script.js';
+import START from '../game/start.js';
+import { forGame, efficiency, header } from './cold.js';
 import { credit } from './starter.js';
 
 // ---------------------------------------------------------------- JBeam: JSON with comments where commas may be missing
@@ -107,6 +109,11 @@ export function turbo(s, curve, natural) {
 
 export const slug = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'engine';
 function hash(list) { let a = 0x811c9dc5, b = 0x1b873593; for (const x of list) for (let i = 0; i < x.length; i++) { const v = typeof x === 'string' ? x.charCodeAt(i) : x[i]; a = Math.imul(a ^ v, 0x01000193); b = Math.imul(b ^ v, 0x5bd1e995) ^ (b >>> 13); } return ((a >>> 0).toString(36) + (b >>> 0).toString(36)).slice(0, 10); }
+// The name of this version of the scripts, and of the key that marks its engines. Scripts from
+// before looked for engineLab, and so does the hub before it leaves an engine its own sound: that stays, but holds nothing an old script would play.
+export const KEY = 'engineLab_' + hash([SCRIPT, START]);
+// Tables as one line of text: a list of lists would be read as one of the game's own, with a head.
+const oneLine = (o) => Object.entries(o).map(([k, v]) => `${k}=${Array.isArray(v) ? v.map((r) => r.join(':')).join(',') : v}`).join(';');
 const variables = (...rows) => [['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'], ...rows], range = (name, unit, def, min, max, step, title, about) => [name, 'range', unit, 'Engine', def, min, max, title, about, { stepDis: step }];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -134,12 +141,12 @@ function enginePart(g, fit, s, made) {
   rows.forEach((r, i) => { const kind = kindOf(g, fit.folder, r, two), here = table.indexOf(r); if (i === at) table.splice(here, 1, row); else if (kind === 'ecu' || kind === 'block' || (kind && at >= 0)) table.splice(here, 1); });
   if (at < 0) table.push(row); // an engine in one piece: the intake with the turbo gets a slot of its own
   part.information = { authors: 'BeamNG, Engine Lab', name: `${s.name} (Engine Lab)`, value: made.value };
-  const red = s.ecu.redline, limit = `$labLimit${red}`, idle = s.ecu.idle, l = losses(s), m = part.mainEngine, peak = Math.max(...made.curve.torque), pops = s.ecu.pops;
+  const red = s.ecu.redline, limit = `$labLimit${red}`, idle = s.ecu.idle, l = losses(s), m = part.mainEngine, peak = Math.max(...made.curve.torque), pops = s.ecu.pops, burn = efficiency(s, made.curve, (rpm) => l.still + l.drag * rpm * Math.PI / 30);
   drop(m, (k) => k.includes('torqueMod') || k.startsWith('revLimiter') || k.startsWith('soundConfig') || ['hasRevLimiter', 'maxPhysicalRPM', 'redlineTorqueDropOffRange', 'starterTorque', 'maxIdleThrottle', 'idleRPMRoughnessRate', 'torqueCompressionBrake', 'pfsSound', 'pfsPops', 'burnEfficiency'].includes(k));
   const chop = clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
   Object.assign(m, { torque: [['rpm', 'torque'], ...torque(s, made.charge ? made.natural : made.curve)], idleRPM: idle, idleRPMRoughness: Math.round(clamp(20 + (chop - 14) * 3 - s.head.vvt, 10, 130)), maxRPM: Math.round(red * 1.04), inertia: s.block.inertia, friction: Math.round(l.still * 10) / 10, dynamicFriction: Math.round(l.drag * 1e4) / 1e4, engineBrakeTorque: Math.round(l.brake),
-    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, engineLabSounds: made.folder + made.key, engineLabLow: LOADS[1], engineLabHigh: LOADS[2], engineLabPunch: s.sound.punch, rpmSmootherInRate: 40, rpmSmootherOutRate: 40, loadSmootherInRate: 38, loadSmootherOutRate: 26, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
-  if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarter: made.starter.file, engineLabStarterRPM: made.starter.rpm }); }
+    maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, [KEY]: s.name, burnEfficiency: burn, engineLabStart: oneLine({ ...forGame(s), ...header(s, made.curve), waste: Math.round(made.curve.peakPower.kw * (1 / burn.at(-1)[1] - 1) / 2) }), engineLabPlaces: made.folder + made.key, engineLabLow: LOADS[1], engineLabHigh: LOADS[2], engineLabPunch: s.sound.punch, rpmSmootherInRate: 25, rpmSmootherOutRate: 25, loadSmootherInRate: 20, loadSmootherOutRate: 20, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
+  if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarterRPM: made.starter.rpm }); }
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range(limit, 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -24, 0, 0.5, 'Engine Volume', 'At 0 it is as loud as the game can play it')];
   const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 0.95, minLoadMix: 0, lowShelfGain: 0, lowShelfFreq: 90, highShelfGain: 0, highShelfFreq: 8000, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
   drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine'), intakeMuffling: Math.round((0.35 - 0.35 * s.intake.openness) * 100) / 100 }; part.soundConfigExhaust = tone('exhaust');
@@ -149,7 +156,7 @@ function enginePart(g, fit, s, made) {
 
 // Everything in the mod: path to text or bytes. mod: what the app rendered { spec, curve, natural, loops }. cars: folders, or empty for all.
 export function modFiles(g, mod, cars = []) {
-  const s = mod.spec, id = slug(s.name), key = `${id}_${hash([JSON.stringify({ ...s, about: '' }), ...mod.loops.map((l) => l.exhaust)])}`, folder = `art/sound/enginelab/${key}/`, out = { 'lua/vehicle/extensions/auto/engineLab.lua': SCRIPT }, done = [], skipped = [];
+  const s = mod.spec, id = slug(s.name), key = `${id}_${hash([JSON.stringify({ ...s, about: '' }), ...mod.loops.map((l) => l.exhaust)])}`, folder = `art/sound/enginelab/${key}/`, auto = 'lua/vehicle/extensions/auto/', out = { [`${auto}${KEY}.lua`]: SCRIPT.replace('engineLabKey', KEY), [`${auto}${KEY.replace('_', 'Start_')}.lua`]: START.replace('engineLabKey', KEY) }, done = [], skipped = [];
   const made = { id, key, folder, starter: mod.starter ? { file: `${folder}${key}_starter.wav`, rpm: mod.starter.rpm, after: mod.starter.after } : null, curve: mod.curve, natural: mod.natural, charge: hasTurbo(s) && mod.natural ? turbo(s, mod.curve, mod.natural) : null, value: Math.round((3000 + mod.curve.peakPower.kw * 28) / 100) * 100 };
   const all = fits(g).filter((f) => !cars.length || cars.includes(f.folder)); for (const c of cars) if (!all.some((f) => f.folder === c)) skipped.push({ id: c, why: 'no engine bay it fits' });
   for (const f of all) { const file = enginePart(g, f, s, made); out[`vehicles/${f.folder}/enginelab/lab_${id}_${f.slot}.jbeam`] = text(file) + '\n'; if (!done.some((d) => d.id === f.folder)) done.push({ id: f.folder, name: g.names[f.folder] || f.folder }); }

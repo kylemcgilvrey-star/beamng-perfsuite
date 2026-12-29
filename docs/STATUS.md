@@ -48,34 +48,21 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
-## Engine sounds, new in 1.10.0
+## Engine Lab in place of sounds and engine starts, new in 1.16.0, tested automatically only
 
-- The hub's Sounds page computes loops for idle to redline, on and off the pedal, for the engine and the exhaust (`installer/Sound.cs`), packs them as `mods/hub_engine_sound.zip` (`installer/SoundMod.cs`) and installs that like any other mod.
-- `installer/data/pfsSound.lua` runs in the car and swaps the sound through the functions the game's combustion engine has for that (`initEngineSound`, `initExhaustSound`, `setEngineSoundParameterList`). No car file is changed. If one of them is different in the installed BeamNG, the car keeps its own sound and the log has a line with `pfsSound`.
-- Checked against the Lua of BeamNG 0.41.0.0 on the user's PC: the names and arguments of those functions, the names of the gains, that nothing plays above 0 dB, and that a list of loops has those off the pedal first.
-- The first version played in the game on the user's PC, with an idle that never went away: a sound replaced under the same number seems to play on. Each sound now has a number of its own (`powertrain.getEngineSoundID`) and the replaced one is silenced. That, the smoother loops, the chop at idle and the lower bangs have only been measured and tested with a stand-in, not heard in the game.
-- Idle, up to about 2,000 rpm, is made apart (`SoundMaker.Idle`), in three styles: Deep, Big cam and Open pipe. Its loops are 24 engine cycles long and share the same cycles, so neighbours fade into each other in step.
-- The idle was fitted to measurements of real, openly licensed tailpipe recordings (1982 Z28, 1968 Galaxie, 1975 Firebird, two rally cars): nearly all energy at 50 to 250 Hz, 1 kHz 30 to 40 dB lower, neighbouring cycles 97 % alike in a smooth engine and their level within 3 to 6 %. The recordings are not in the mod or the repository.
-- A car keeps its own sound unless its model was switched on in the F3 menu (`sound.cars`), or all petrol cars were (`sound.every`). Before December 25 every petrol car got the sound. Without saved settings the script leaves all cars alone, so a sound mod that outlives the hub's page does nothing.
-- To check in the game: loudness next to the cars' own sounds (`engineGain` and `exhaustGain` in `sound.json`, in dB), muffling inside the car, and how the bangs sit in the mix.
+- The owner asked for it. Gone: the hub's Sounds page, `mods/hub_engine_sound.zip` with `pfsSound.lua`, *Sound* and *Engine start* in F3, `pfsCold.lua`. They are in the history up to 1.15.0.
+- The hub's *Engine Lab* page installs, updates and opens the app (`installer/MainWindow.Apps.cs`). What it offers is in the release `apps`, which the *Engine Lab* workflow updates from `main`. When GitHub can't be reached, an Engine Lab that is already installed still opens from there.
+- Every install and update moves the old sound mod and `settings/perfsuite/cars.json` to `PerfSuiteBackup`. A mod of that name without the hub's sounds in it stays. Sounds that a user saved as a mod of their own stay too, but do nothing without the F3 page.
+- Only engines from Engine Lab have a sound of their own now, and their mods bring cold starts from Engine Lab 1.5.0 on. All other cars have the game's own sound and starter. The map's temperature can no longer be changed in F3.
+- To check in the game: that a car without an Engine Lab engine starts and sounds as the game made it after the update.
 
 ## Engines, new in 1.10.0
 
 - The hub's Engines page makes `mods/hub_engines.zip` from the installed game's own cars (`installer/Engines.cs`; `installer/JBeam.cs` reads their loosely written files). For every engine bay it copies the car's own petrol engine that is most like the new one, so nodes, mounts, looks and gearbox fit, and puts in its own torque, weight, limits and upgrade slots. Nothing of the game is in this repository or in the installer. After a game update the engines should be made again; the page says so.
-- An engine names its sound (`mainEngine.pfsSound`) and how much it pops (`pfsPops`, from its ECU). `pfsSound.lua` plays that sound unless "Engines from the hub play their own" is off in F3.
+- Since 1.16.0 they sound like the car's own engine. Those made before name a sound (`mainEngine.pfsSound`) that nothing reads any more.
 - Checked with the Lua of BeamNG 0.41.0.0 outside the game: every engine, as it comes and with every intake on top of the race parts, was loaded in all 34 cars by the game's own part loader without a message the car doesn't give by itself, and the power was read from the game's own engine, turbo and supercharger code.
 - Looks are the car's: a V10 in a car that never had one looks like its V8. The car's own exhaust stays, and costs some power.
 - To check in the game: that it starts, idles, shifts and launches well with the automatic gearboxes, engine temperature under long full throttle, and how long a stock block holds with too much boost.
-
-## Engine starts, new in 1.10.0
-
-- `mod/lua/vehicle/extensions/auto/pfsCold.lua` runs in every combustion car a player sits in. It sets the starter's torque and speed, holds the engine off until a model of the start says it catches, and then raises the idle, thickens the oil and drops ignitions until it is warm. It works through fields and functions of the game's `combustionEngine`; no car file is changed. After an error in it, that engine gets the game's own start back, and the log has a line with `pfsCold`.
-- The fuel system, size and cylinders come from the names of the car's parts, its starter sound and its engine data. An unknown engine is estimated from its friction.
-- `mod/lua/ge/extensions/pfs/cold.lua` remembers how warm each car was left (`settings/perfsuite/cars.json`, 60 cars) and has the F3 tab's buttons.
-- A mod with `art/sound/pfscold/starter.json` can bring recorded starters: loops at several speeds, with the hub engine they are for (`engine`, the name of its sound), `cylinders`, `inline` and `litres`. A hub engine gets the one with its name. Other petrol engines get the one with as many cylinders in the same layout that is closest in size, and the game's own starter sound if there is none, pitched by the cranking speed. There is no recording in this repository.
-- Checked with the Lua of BeamNG 0.41.0.0 outside the game: 1,080 starts of five of the game's engines at 25, 0 and -25 degrees and 30, 60 and 144 frames a second. All started, and none stalled except the first tries that are meant to die. The times are chosen to be plausible, not measured on real cars.
-- Has run in the game on the user's PC: a warm 3.0L six caught after 0.8 s, a 1.2L four that had stood for 12 hours at -19 degrees after 2.8 s, without an error in the log.
-- To check in the game: the arcade gearbox's own starting, BeamMP, and whether races and missions really start with the engine on.
 
 ## Tires, new in 1.13.0, tested automatically only
 
@@ -209,6 +196,35 @@ Free roam on West Coast USA, 6x, Frame Warp on, latency reduction 50%, chase cam
 
 If the edges bother you, lower Latency reduction or raise Edge blur on the Frame Warp tab.
 
+## Engine Lab 1.5.1, December 28, 2026
+
+The owner drove 1.5.0 (the V10) in the game: cold engines should idle high until they are warm, the sound was still very processed, and there was static while
+driving. Their mod and the game's log were read: all scripts ran.
+
+- **Static:** with little throttle the intake makes next to no tone, only hiss, and the export turned it up like any other quiet part. Now the hiss is a quarter,
+  such an intake is not turned up that far, and hiss between the engine's own tones is taken out of every loop (`src/core/loops.js`).
+- **Processed sound:** the game plays two neighbouring speeds at once. In ours the tones between 250 and 800 Hz stood against each other, by up to 6 dB below
+  what two strangers would give and at another frequency for each speed, which sounds like a flanger. Every loop now starts where it runs in step with
+  its neighbour. The step that added distortion for more midrange is a plain equaliser now. The mix no longer follows every tremble of the game's load.
+- **Fast idle:** every cold engine idles high, also on a mild day (half more at 20 °C, more in frost), races for a moment after the start, loses half of it in the
+  first minutes and the rest until the coolant has 70 °C. A stumble no longer drops it. *Fast idle* on the page *Cold start* sets how much.
+
+Tested automatically and by measuring the loops. **Not heard, and not run in the real game.** Whether the game starts two loops of one sound at the same moment is
+not known; if it does not, running in step gains nothing.
+
+## Engine Lab 1.5.0, December 28, 2026
+
+Kyle: static on the gas on some engines, an exhaust of about 120 °F after minutes of driving, and a wish for cold starts that depend on the weather and can be tuned in the app.
+
+- **Static.** It was the hiss of the gas leaving the tip: white noise that grew with the square of the gas speed, far too loud for engines with narrow pipes. It is now soft wind that grows with the cube, lower the wider and slower the jet. The noise of the valves and of the intake is halved and duller as well. Noise above 1500 Hz at full throttle and 60 % of the redline, against the whole sound: GM 3.1 V6 from -5 to -12 dB, turbo diesel -5 to -19, big block -6 to -19, straight six -7 to -16, Coyote -10 to -27. A test holds every engine below -10. The Voodoo is a little further from the recordings it was fitted to than in 1.4.0, because part of their hiss is gone (about 4 dB off on average over the bands instead of 2.8).
+  Under the hiss was a faint click of the idle control in the intake, 187 times a second, up to 15 times as strong as the rest at that moment. It is gone too.
+- **Temperatures.** The mods never told the game what share of the fuel becomes work, so the game took all of it, and no heat was left. Each engine now has that table from its own dyno run. The game's exhaust is one lump of steel, which hardly passes 350 °C, so a script brings it to the header temperature that the app measured. In a stand-in with the game's own equations a V8 on a fast road goes from 20 °C before to about 490 °C (910 °F), 680 °C (1250 °F) flat out, and the coolant stays at its thermostat. As long as nothing leaks, the engine brings the cooling it needs, so that a small car's radiator doesn't boil. The game also counts more fuel now.
+- **Cold starts.** A new page, Cold start: how much longer it cranks, starter and battery, choke, fast idle, roughness and for how long, and the chance that it fires and dies once. "Start it cold" tries them at the air temperature that is set. The game uses the same numbers with its own weather and the warmth of the block, in `src/game/start.js`. It no longer needs the hub's engine starts, and takes its engines over from an older hub that still has them.
+- **Older engine mods blocked the new script.** All mods had a script under one name, and the game loads only one of them. So the mix with four places and four loads from 1.4.0 never ran on Kyle's PC. The scripts now carry their version in their name and only look after the engines that came with them.
+- Fixed on the way: the app cut the fuel of a cold engine at its own raised idle, so it hunted.
+
+Measured and tested automatically, the scripts with a stand-in for the game (`tests/enginelab_tests.lua`, `tests/enginelab_start_tests.lua`). **Nothing of 1.5.0 has been heard or driven in the real game yet.** Engines have to be installed again.
+
 ## Engine Lab 1.4.0, December 28, 2026
 
 The owner pointed to a sound mod of the GT350R as the sound the Voodoo should have, and asked for exhaust material and wall thickness, back pressure,
@@ -330,4 +346,3 @@ Only tested automatically, on Linux and on a Windows build machine. **Nobody has
   click on the line and type the real speed.
 - Turbo engines use the game's own turbo, set up so that boost and torque meet the app's curve. How fast it spools in the game is a guess.
 - Diesel engines burn the car's petrol in the game.
-- The hub's sound menu leaves engines from Engine Lab alone. That part goes out with the hub's next release.

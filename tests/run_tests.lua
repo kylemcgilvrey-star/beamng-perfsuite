@@ -62,7 +62,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'sound', 'cold', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -362,60 +362,6 @@ MPCoreNetwork = { isMPSession = function() return true end } run(0.05) MPCoreNet
 check(#activated == 0, 'a mod the user had switched off stays off')
 core_modmanager = oldManager tick(3)
 
--- engine sound
-do
-  local told = {}
-  be = { queueAllObjectLua = function(_, s) assert(loadstring(s)) told[#told + 1] = s end }
-  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'sound') draw() check(said('no engine sound yet'), 'without a sound the menu says where to make one')
-  pfs_core.set('sound', 'volume', 0.5) check(#told == 0, 'and nothing is sent')
-  files['/art/sound/pfs/sound.json'] = { sounds = { { name = 'Test V8' }, { name = 'Test Six' } } }
-  slides.sndpops = 40 draw() check(#told == 1 and told[1]:find('pops = 0.400', 1, true) and told[1]:find('volume = 0.500', 1, true), 'a change reaches the cars')
-  clicks['>'] = true draw() check(#told == 2 and told[2]:find('pick = 2', 1, true), 'another engine is picked')
-  pfs_core.set('warp', 'edgeBlur', 1) check(#told == 2, 'other settings don\'t')
-  check(told[2]:find('every = false, cars = ""', 1, true), 'cars keep their own sound at first')
-  be.getPlayerVehicle = function() return { getJBeamFilename = function() return 'etk800' end } end
-  pfs_sound.give('pickup', true) pfs_sound.give('etk800', true) pfs_sound.give('etk800', true)
-  check(pfs_core.get('sound', 'cars') == '|pickup|etk800|' and pfs_sound.has('etk800') and not pfs_sound.has('etk'), 'a car is switched on once')
-  check(pfs_sound.model() == 'etk800' and told[#told]:find('|pickup|etk800|', 1, true), 'and told') draw() check(said('Use it in this car') or said('Other cars'), 'the menu has it')
-  pfs_sound.give('pickup', false) pfs_sound.give('etk800', false) check(pfs_core.get('sound', 'cars') == '', 'and off again')
-  pfs_core.set('sound', 'cars', 'x" os.exit()') check(pfs_core.get('sound', 'cars') == '', 'nothing but names gets through')
-  be = nil
-end
-
--- engine starts
-do
-  local told, FILE = {}, '/settings/perfsuite/cars.json'
-  local vehicle = { queueLuaCommand = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end }
-  local warm = 15
-  local old = core_environment
-  core_environment = { getTemperatureK = function() return warm + 273.15 end, getState = function() return { temperatureProfile = { averageC = 10 } } end,
-    setTemperatureProfile = function(t) warm = 15 + t.averageC - 10 end, resetTemperatureProfile = function() warm = 15 end }
-  be = { queueAllObjectLua = function(_, s) assert(loadstring(s), s) told[#told + 1] = s end, getPlayerVehicle = function() return vehicle end, getObjectByID = function(_, i) return i == 7 and vehicle or nil end }
-  core_gamestate = { state = { state = 'freeroam' } }
-  pfs_menu.setOpen(true) pfs_core.set('menu', 'tab', 'cold') draw() check(said('Sit in a car') and told[#told]:find('c.tell()', 1, true), 'the menu asks the car')
-  pfs_cold.told(7, { litres = 3, cylinders = 6, inline = true, kind = 'injection', block = -10, oil = -10, outside = -10, charge = 0.98, running = false, rest = 10, need = 2.4, rpm = 140, recorded = 'BMW straight six' })
-  draw() check(said('3.0 L, 6 cylinders in line, petrol injection') and said('2.4 seconds at 140 rpm') and said('stood for 10 hours') and said('recorded from: BMW straight six'), 'and shows its next start')
-  clicks['Overnight'] = true draw() check(told[#told]:find('c.stand(10', 1, true) or told[#told - 1]:find('c.stand(10', 1, true), 'let it stand')
-  slides.coldair, im_mouse = -20, true draw() check(warm == 15, 'the air waits for the mouse') im_mouse = false draw() check(near(warm, -20), 'then it is as cold as asked')
-  clicks['The map\'s own temperature'] = true draw() check(near(warm, 15), 'and back')
-  told = {} slides.coldhard = 52 draw() local sent_ = false for _, s in ipairs(told) do sent_ = sent_ or s:find('hard = 0.500', 1, true) ~= nil end check(sent_, 'a change reaches the cars')
-  told = {} pfs_core.set('warp', 'edgeBlur', 1.2) check(#told == 0, 'other settings don\'t')
-
-  told = {} pfs_cold.arrive(7, 'etk', true) check(told[1]:find('c.arrive(nil, true)', 1, true), 'an unknown car arrives with its engine off')
-  core_gamestate.state.state = 'scenario' pfs_cold.arrive(7, 'etk', true) check(told[2]:find('c.arrive(nil, false)', 1, true), 'not in a scenario')
-  core_gamestate.state.state = 'freeroam' gameplay_missions_missionManager = { getForegroundMissionId = function() return 'race' end }
-  pfs_cold.arrive(7, 'etk', true) check(told[3]:find('false)', 1, true), 'nor in a mission') gameplay_missions_missionManager = nil
-  pfs_cold.keep(7, 'etk', { rest = 1, charge = 0.9, heat = { engineBlockTemperature = 80, ['os.exit()'] = 1 } }) run(31)
-  check(files[FILE] and files[FILE].etk.heat.engineBlockTemperature == 80, 'cars are remembered on disk')
-  files[FILE].etk.at = os.time() - 7200
-  pfs_cold.onExtensionLoaded = nil extensions.pfs_cold = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/cold.lua'))()
-  told = {} extensions.pfs_cold.arrive(7, 'etk', false) check(told[1]:find('hours = 2.0', 1, true) and told[1]:find('engineBlockTemperature = 80.0', 1, true) and not told[1]:find('os', 1, true), 'and come back as they were: ' .. told[1])
-  pfs_core.set('cold', 'keep', false) extensions.pfs_cold.arrive(7, 'etk', false) check(told[#told]:find('c.arrive(nil', 1, true), 'unless that is off') pfs_core.set('cold', 'keep', true)
-  for i = 1, 70 do extensions.pfs_cold.keep(7, 'car' .. i, { heat = {} }) end extensions.pfs_cold.save() local n = 0 for _ in pairs(files[FILE]) do n = n + 1 end check(n == 60, 'sixty at most: ' .. n)
-  extensions.pfs_cold.arrive(8, 'gone', true)
-  extensions.pfs_cold = pfs_cold be, core_gamestate, core_environment = nil, nil, old
-end
-
 -- force feedback
 do
   local REQ, told, steer = 0, {}, nil
@@ -491,7 +437,7 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 16, 'all sixteen parts are loaded')
+check(count == 14, 'all fourteen parts are loaded')
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'
@@ -514,7 +460,7 @@ do
   local tod = { time = 0.3, play = true }
   core_environment = { getTimeOfDay = function() return tod end, setTimeOfDay = function(t) tod = t end }
   spawn = { safeTeleport = function(_, p) moved = p end }
-  local r = ask('status')
+  local r = ask('status', nil, 0.6)   -- it looks twice a second until the tool is used
   check(r.ok and r.seq == 'q1' and r.result.map == 'gridmap_v2' and r.result.car.kmh == 36, 'control: status ' .. tostring(r.error))
   check(ask('status', {}, 0.2, os.time() - 100).seq == nil, 'control: an old request is left alone')
   files['/levels/italy/main.level.json'] = {}

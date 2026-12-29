@@ -12,8 +12,8 @@ Each car in the mod's `vehicles/` folder has a card of its own, with the name an
 ## Engine Lab
 
 The app lives under `enginelab/`. Raise `version` in its `package.json`, say what's new in `enginelab/hub.json`, and once that is on `main`
-the *Engine Lab* workflow builds, installs and tries it, then publishes it under the release `apps`. The hub's card says Install, Update or
-Open. Nobody's Engine Lab is updated without a click.
+the *Engine Lab* workflow builds, installs and tries it, then publishes it under the release `apps`. The hub's card and its *Engine Lab* page say
+Install, Update or Open. Nobody's Engine Lab is updated without a click.
 
 ## A new mod
 

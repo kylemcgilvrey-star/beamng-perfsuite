@@ -225,7 +225,7 @@
             </StackPanel>
           </Button>
           <Button x:Name="navFresh" Style="{StaticResource Nav}" Content="New mods" Click="Navigate"/>
-          <Button x:Name="navSound" Style="{StaticResource Nav}" Content="Sounds" Click="Navigate"/>
+          <Button x:Name="navLab" Style="{StaticResource Nav}" Content="Engine Lab" Click="Navigate"/>
           <Button x:Name="navEngines" Style="{StaticResource Nav}" Content="Engines" Click="Navigate"/>
           <Button x:Name="navOptions" Style="{StaticResource Nav}" Content="Settings" Click="Navigate"/>
           <Button x:Name="navMp" Style="{StaticResource Nav}" Content="Multiplayer" Click="Navigate"/>
@@ -319,16 +319,15 @@
         </DockPanel>
       </Grid>
 
-      <!-- engine sounds -->
-      <Grid x:Name="sound" Visibility="Collapsed">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <StackPanel><TextBlock Style="{StaticResource H1}" Text="Engine sound"/><TextBlock x:Name="soundText" Style="{StaticResource Sub}"/></StackPanel>
-        <WrapPanel x:Name="soundPresets" Grid.Row="1" Margin="0,14,0,0"/>
-        <ScrollViewer x:Name="soundScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,6,0,12" Focusable="False"><StackPanel x:Name="soundRows"/></ScrollViewer>
-        <DockPanel Grid.Row="3" LastChildFill="False">
-          <Button x:Name="soundGo" Style="{StaticResource Main}" Content="Put it in the game" Click="UseSound"/>
-          <Button x:Name="soundListen" Style="{StaticResource Plain}" Height="48" MinWidth="130" Margin="12,0,0,0" Content="Listen" Click="Listen"/>
-          <Button Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="48" Content="Save as a mod" Click="SaveSound"/>
+      <!-- the engine simulator, an app of its own -->
+      <Grid x:Name="lab" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel><TextBlock Style="{StaticResource H1}" Text="Engine Lab"/><TextBlock x:Name="labText" Style="{StaticResource Sub}"/></StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,12" Focusable="False"><StackPanel x:Name="labRows"/></ScrollViewer>
+        <DockPanel Grid.Row="2" LastChildFill="False">
+          <Button x:Name="labGo" Style="{StaticResource Main}" Click="UseLab"/>
+          <Button x:Name="labOpen" Style="{StaticResource Plain}" Height="48" Margin="12,0,0,0" Content="Open" Click="OpenLab"/>
+          <Button x:Name="labNotes" Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="48" Click="LabNotes"/>
         </DockPanel>
       </Grid>
 

@@ -1,7 +1,10 @@
-// What the game runs beside an engine from Engine Lab: lua/vehicle/extensions/auto/engineLab.lua in the mod.
+// What the game runs beside an engine from Engine Lab: lua/vehicle/extensions/auto/engineLab_<version>.lua in the mod.
+// All mods share that folder, and of two files with one name the game takes either. So each version of the script has a name of its own, and looks after the
+// engines that came with it, by the key in their part.
 export default String.raw`-- Comes with every engine from Engine Lab. The recordings of such an engine already have its own exhaust and silencer in them. The game would muffle
 -- them again with the silencer of the car, so here the exhaust plays as it was recorded. No other engine is touched.
 local M = {}
+local KEY = 'engineLabKey'
 local todo = true
 local mixes = {}
 
@@ -56,10 +59,10 @@ end
 
 local function build(engine, data)
   local c = engine.soundConfiguration
-  if not data.engineLabSounds or not c or not c.engine or not c.exhaust or not engine.updateSounds or not engine.engineSoundIDExhaust or not powertrain.getEngineSoundID then return end
+  if not data.engineLabPlaces or not c or not c.engine or not c.exhaust or not engine.updateSounds or not engine.engineSoundIDExhaust or not powertrain.getEngineSoundID then return end
   local ends = tips(engine)
   local intake, floor = places(engine, ends)
-  local mix = { engine = engine, path = data.engineLabSounds, file = c.exhaust.blendFile, low = data.engineLabLow or 0.4, high = data.engineLabHigh or 0.62, punch = data.engineLabPunch or 0.6, load = 0, rpm = 0, slow = 0, quiet = 0 }
+  local mix = { engine = engine, path = data.engineLabPlaces, file = c.exhaust.blendFile, low = data.engineLabLow or 0.4, high = data.engineLabHigh or 0.62, punch = data.engineLabPunch or 0.6, load = 0, rpm = 0, slow = 0, quiet = 0 }
   mix.tipLow, mix.tipHigh = voice(mix, '_exhaust_low', true, ends), voice(mix, '_exhaust_high', true, ends)
   mix.airLow, mix.airHigh = voice(mix, '_intake_low', false, { intake }), voice(mix, '_intake_high', false, { intake })
   mix.floor = voice(mix, '_pipe', false, { floor })
@@ -92,8 +95,9 @@ local function play(mix, dt)
   local most = (engine.torqueCurve and engine.torqueCurve[math.floor(rpm)] or 1) * (engine.intakeAirDensityCoef or 1)
   local base = 0.3 * math.min((engine.idleTorque or 0) / math.max(most, 1), 1)
   local load = clamp(((engine.instantEngineLoad or 0) - base) / (1 - base), 0, 1)
-  mix.rpm = mix.rpm + (rpm - mix.rpm) * (1 - math.exp(-40 * dt))
-  mix.load = mix.load + (load - mix.load) * (1 - math.exp(-(load > mix.load and 38 or 26) * dt))
+  -- The load the game works out trembles all the time, and so would the sound. Small changes come in slowly, a stab at the pedal at once.
+  mix.rpm = mix.rpm + (rpm - mix.rpm) * (1 - math.exp(-25 * dt))
+  mix.load = mix.load + (load - mix.load) * (1 - math.exp(-math.min(6 + 110 * math.abs(load - mix.load), load > mix.load and 38 or 26) * dt))
   mix.slow = mix.slow + (mix.load - mix.slow) * (1 - math.exp(-3.5 * dt))
   local x, r = mix.load, mix.rpm
   local loud = r > 0.1 and (engine.engineVolumeCoef or 1) or 0
@@ -141,10 +145,10 @@ end
 
 local function open(engine, data)
   local c, set = engine.soundConfiguration and engine.soundConfiguration.exhaust, engine.setEngineSoundParameterList
-  if engine.engineLabOpen or not set or not c or not c.params or not engine.engineSoundIDExhaust then return end
+  if engine[KEY] or not set or not c or not c.params or not engine.engineSoundIDExhaust then return end
   local config = v.data[data.soundConfigExhaust] or {}
   local gain = tonumber(config.mainGain) or 0
-  engine.engineLabOpen = true
+  engine[KEY] = true
   local ok, mix = pcall(build, engine, data)
   if not ok then log('W', 'engineLab', 'Only the plain sounds: ' .. tostring(mix)) mix = nil end
   local own = c.blendFile
@@ -176,24 +180,13 @@ local function open(engine, data)
   end
   engine:setEngineSoundParameterList(engine.engineSoundIDExhaust, c.params, 'exhaust')
   if mix then around(mix) end
-  log('I', 'engineLab', tostring(data.engineLab) .. (mix and ': four places, four loads' or ': exhaust plays as recorded'))
-end
-
--- The hub's realistic starts pick a recorded starter by the engine. This engine brings its own.
-local function starter(engine, data)
-  local hub = extensions and (extensions.pfsCold or extensions.auto_pfsCold)
-  local file = data.engineLabStarter
-  if not hub or type(hub.recording) ~= 'function' or not file or hub.engineLab then return end
-  local was, own = hub.recording, { name = data.engineLab, volume = 0.8, files = { { file = file, rpm = tonumber(data.engineLabStarterRPM) or 180 } } }
-  hub.engineLab = true
-  hub.recording = function(list, e) if e and e.kind == 'diesel' then return was(list, e) end return own end
+  log('I', 'engineLab', tostring(data[KEY]) .. (mix and ': four places, four loads' or ': exhaust plays as recorded'))
 end
 
 local function start()
   for _, engine in ipairs(powertrain.getDevicesByType('combustionEngine')) do
     local data = v.data[engine.name]
-    if data and data.engineLab then
-      starter(engine, data)
+    if data and data[KEY] then
       open(engine, data)
     end
   end
