@@ -127,14 +127,15 @@ float3 game_ambient(float3 n) {
 float traced_share(float dist) { return 1 - smoothstep(0.8, 1.6, dist / F.ranges.y); }
 
 // Foliage around this place of the picture, 0 to 1, from the tiles of the fray pass.
-float fray_at(float2 uv) {
-    SRV2(float, BRT_T_FRAY);
+// x: single pixels stand apart; y: a bush, broad leaves too.
+float2 leaves_at(float2 uv) {
+    SRV2(float2, BRT_T_FRAY);
     float2 q = saturate(uv) * F.size.xy / 8 - 0.5, f = frac(q);
     int2 a = int2(floor(q)), last = int2((F.size.xy + 7) / 8) - 1;
-    float4 v = float4(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)),
-                      t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)));
-    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
+    return lerp(lerp(t_BRT_T_FRAY.Load(int3(clamp(a, 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + int2(1, 0), 0, last), 0)), f.x),
+                lerp(t_BRT_T_FRAY.Load(int3(clamp(a + int2(0, 1), 0, last), 0)), t_BRT_T_FRAY.Load(int3(clamp(a + 1, 0, last), 0)), f.x), f.y);
 }
+float fray_at(float2 uv) { return leaves_at(uv).x; }
 float frayed(float2 uv) {   // not on cars
     SRV2(uint, BRT_T_MASK);
     uint m = t_BRT_T_MASK.Load(int3(min(uint2(saturate(uv) * F.size.xy), F.size.xy - 1), 0));
@@ -144,16 +145,17 @@ float frayed(float2 uv) {   // not on cars
 // covers metres of trees and rocks. The light of such places comes from soften.hlsl, and their texture stays the game's.
 // A wall or a trunk behind some grass is solid all the same: its depth goes on evenly. So is a road far away; trees on
 // a hill there differ from each other by less than leaves close by, so the test gets stricter with the distance.
-// Each of eight directions counts for itself: at the foot of a wall the road goes on evenly to one side only.
-#define SOLID(inverse, p) { float here = inverse(p); uint even = 0; for (uint i_ = 0; i_ < 9; ++i_) { int2 o_ = 2 * (int2(i_ % 3, i_ / 3) - 1); \
+// The steps are 6 cm close by, or a broad leaf would pass for a wall. Each of eight directions counts for itself: at the foot of a wall the road goes on evenly to one side only.
+#define SOLID(inverse, p) { float here = inverse(p); uint even = 0; int step_ = clamp(int(0.03 * F.size.y * here / F.cam_up.w), 2, 10); for (uint i_ = 0; i_ < 9; ++i_) { int2 o_ = step_ * (int2(i_ % 3, i_ / 3) - 1); \
     if (i_ != 4) even += abs(inverse(p + 2 * o_) + here - 2 * inverse(p + o_)) < max(0.012 * min(1, 40 * here), 0.002) * here ? 1 : 0; } solid = saturate((even - 2.0) / 2); }
 float inv_linear(int2 p) { SRV2(float, BRT_T_LINEAR); return 1 / t_BRT_T_LINEAR.Load(int3(clamp(p, 0, int2(F.size.xy) - 1), 0)); }
 float softness(uint2 p, float dist, uint mask) {
     if (mask >= 1 && mask <= BRT_VEHICLES) return 0;
-    float far_ = smoothstep(60, 140, dist), loose = fray_at((p + 0.5) / float2(F.size.xy)), solid = 0;
+    float far_ = smoothstep(60, 140, dist), solid = 0; float2 leaves = leaves_at((p + 0.5) / float2(F.size.xy));
+    float loose = max(leaves.x, leaves.y);
     if (max(far_, loose) <= 0) return 0;
     SOLID(inv_linear, int2(p))
-    return max(far_, loose) * (1 - solid);
+    return max(max(far_, loose) * (1 - solid), leaves.y * (1 - far_));
 }
 
 // ---- the persistent cache of surfaces seen before

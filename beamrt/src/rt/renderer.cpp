@@ -24,7 +24,7 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT reflections, then clean light"}, {DXGI_FORMAT_R8G8_UNORM, L"BeamRT shadows"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT noisy light"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L""}, {DXGI_FORMAT_R16_FLOAT, L"BeamRT hit distance"},
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
-    {kKept, L"BeamRT gathered light"}, {kKept, L"BeamRT gathered light"}, {DXGI_FORMAT_R8_UNORM, L"BeamRT foliage"},
+    {kKept, L"BeamRT gathered light"}, {kKept, L"BeamRT gathered light"}, {DXGI_FORMAT_R8G8_UNORM, L"BeamRT foliage"},
     {kKept, L"BeamRT light of the surroundings"}, {kKept, L"BeamRT light of the surroundings"},
 };
 constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};

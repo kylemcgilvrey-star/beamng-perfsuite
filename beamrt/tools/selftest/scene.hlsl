@@ -12,7 +12,8 @@ RWTexture2D<float> depth : register(u1);
 RWTexture2D<float2> motion : register(u2);
 
 // mode.w 4 to 6: seven times as bright around the sun as on the other side, as a clear sky is.
-float glow(float3 d) { return mode.w >= 4 && mode.w < 7 ? 1 + 6 * pow(saturate(dot(d, sun.xyz)), 6) : 1; }
+// mode.w 8: a road through a jungle under a closed roof of leaves. Only ahead, near the low sun, there is a hole with glaring sky.
+float glow(float3 d) { if (mode.w == 8) return 1 + 40 * pow(saturate(dot(d, sun.xyz)), 24); return mode.w >= 4 && mode.w < 7 ? 1 + 6 * pow(saturate(dot(d, sun.xyz)), 6) : 1; }
 float3 sky(float3 d) { return mode.z > 0 ? float3(0.004, 0.005, 0.01) : lerp(float3(0.55, 0.6, 0.65), float3(0.15, 0.3, 0.7), saturate(d.z)); }
 
 // A rough mountainside from 60 m away up to 1.1 km, bumpy at several sizes like real terrain.
@@ -46,6 +47,14 @@ bool leaf(float2 q, uint card) {
     return grass ? h % 3 == 0 && q.y < 0.15 + 0.35 * ((h >> 8) % 100) / 100 : h % 5 < 2;
 }
 
+// Leaves as wide as a hand is long up to half a metre: large even surfaces with gaps in between, swaying.
+bool big_leaf(float2 q, uint card) {
+    if (q.y < 0 || q.y > 6) return false;
+    q += float2(0.06 * sin(0.5 * jitter.z + card), 0.04 * sin(0.8 * jitter.z + 2 * card)) * min(q.y, 1.5);
+    float2 g = q / float2(0.5, 0.36); int2 c = int2(floor(g));
+    uint h = mix_(uint(c.x * 73856093) ^ uint(c.y * 19349663) ^ (card * 83492791));
+    return h % 3 == 0 && length((frac(g) - 0.5) * float2(1, 1.3)) < 0.5;
+}
 float forest_y(uint k) { return 9 * pow(1.207, k); }
 
 [numthreads(8, 8, 1)]
@@ -84,6 +93,13 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 q = pos.xyz + d * at_;
         if (at_ > 0.3 && at_ < t && abs(q.x) > 4 && leaf(q.xz, k)) { t = at_; n = normalize(float3(0, -0.6, 0.8)); alb = float3(0.08, 0.16, 0.05); moved = 0; gloss = 0; kind = 0.1; }
     }
+    if (mode.w == 8) {
+        if (d.z > 1e-4) { float up_ = (6 - pos.z) / d.z; if (up_ < t && pos.y + d.y * up_ < 45) { t = up_; n = float3(0, 0, -1); alb = float3(0.05, 0.1, 0.03); moved = 0; gloss = 0; } }
+        for (int side = -1; side <= 1; side += 2) for (uint k = 0; k < 5; ++k) {
+            float at_ = (side * (3.5 + 0.5 * k) - pos.x) / d.x; float3 q = pos.xyz + d * at_;
+            if (at_ > 0.3 && at_ < t && q.y < 45 && (k == 4 || big_leaf(q.yz, k + 7 * (side + 1)))) { t = at_; n = normalize(float3(-side * 0.8, 0, 0.6)); alb = float3(0.08, 0.16, 0.05); moved = 0; gloss = 0; kind = k == 4 ? 0.3 : 0.1; }
+        }
+    }
     if (mode.w == 1 || mode.w == 7) {
         float a = 2, b = 2;
         for (uint k = 0; k < 400 && b < 1500; ++k) { float3 q = pos.xyz + d * b; if (q.z < ground(q.xy)) break; a = b; b += max(0.15, 0.4 * (q.z - ground(q.xy))) + b * 0.001; }
@@ -107,6 +123,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
     float lit = 1;   // the mountain's own shadow, as the game would draw it
     if ((mode.w == 1 || mode.w == 7) && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
+    if (mode.w == 8 && at.y < 45) lit = 0;
     if ((mode.w == 3 || (mode.w == 5 || mode.w == 6)) && shaded(at, n)) lit = 0;
     if (mode.w == 6 && gloss == 0) {   // cloth and grained plastic: a pattern a few pixels wide
         float3 k = 420 * at;

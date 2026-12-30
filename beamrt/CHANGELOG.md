@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- No second shadow behind cars and bikes in the shade of trees. There nothing around is brighter, so the road was taken for a sunny one and got a traced sun shadow, up to 2 m long. Now a ray looks whether something large is in the sun's way first, and what a vehicle blocks only counts in the last 15 cm, where it touches the road. The rest of its shadow is in the game's shadow maps.
+- Motorbikes no longer get the plate that stands in for a car's underside, and are remembered in finer pieces.
+- Broad leaves are recognised as foliage, too, at any resolution, and share their light like fine ones. They were treated as solid and flickered as they swayed.
+- All scenery whose light is calm keeps the game's own pixels: its light no longer passes through Ray Reconstruction, which smeared leaves in the wind. What still does: cars, mirror images, edges of traced shadows, the space under cars and places that have just come into view.
+- No white dots where light comes through a small bright gap: the glare around the sun counts for three times the average sky at most, and one path for six times.
+- New self-test scene (part 20): a bike on a jungle road. Against 0.6.0, change from frame to frame went from 0.043 to 0.010 on leaves and from 0.021 to 0.006 on the road; the road behind the bike went from 0.40 to 0.98 of the brightness beside it. Rays and light took 10 to 20% less time in part 19 in the software renderer, which says nothing exact about an RTX card.
+- New debug view 16: what goes past Ray Reconstruction.
+- Tested automatically only.
+
 ## 0.6.0
 
 - No more static on trees, grass and far hills. There, every frame shows another leaf in the same pixel, so 0.5.0 never found the light a pixel had gathered and started again each time. In such places, light is now gathered for blocks of 8 x 8 pixels over up to 30 frames, apart for what is in front and what is behind it. In a new test scene with trees and hills (part 19), the noise of a single frame before Ray Reconstruction went from 0.17 to 0.005 on leaves and from 0.04 to 0.005 far away, with the brightness within 1% of the game's.

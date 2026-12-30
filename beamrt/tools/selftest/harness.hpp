@@ -155,7 +155,7 @@ struct Game {
     ScenePacket packet;
     float3 sun = SunSolver::direction(2.5f, 0.7f, 0);
     float sign = 1;
-    bool night = false, mountain = false, plants = false, forest = false, rough = false, glow = false, cabin = false, cloth = false, still = false;
+    bool night = false, mountain = false, plants = false, forest = false, jungle = false, rough = false, glow = false, cabin = false, cloth = false, still = false;
     int wheels = 0;
     float zoom = 1;   // above 1: as many pixels per degree as on a real screen
     Vehicle open;   // with a size: a car whose box isn't one of the drawn ones, open between its wheels
@@ -215,7 +215,7 @@ struct Game {
         c.size = {float(W), float(H), 0.1f, 4000}; c.jitter = {jx, jy, still ? 0.f : float(frame), 0};
         c.pos = v(cam.pos); c.right = v(cam.right, cam.tan_x); c.up = v(cam.up, cam.tan_y); c.fwd = v(cam.fwd);
         c.ppos = v(prev.pos); c.pright = v(prev.right, prev.tan_x); c.pup = v(prev.up, prev.tan_y); c.pfwd = v(prev.fwd);
-        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, forest ? 7.f : mountain ? 1.f : plants ? 2.f : rough ? 3.f : cabin ? (cloth ? 6.f : 5.f) : glow ? 4.f : 0.f};
+        c.sun = v(sun); c.mode = {float(boxes.size()), sign, night ? 1.f : 0.f, jungle ? 8.f : forest ? 7.f : mountain ? 1.f : plants ? 2.f : rough ? 3.f : cabin ? (cloth ? 6.f : 5.f) : glow ? 4.f : 0.f};
         std::copy(boxes.begin(), boxes.end(), c.box);
         std::memcpy(cb_map, &c, sizeof(c));
         list->SetDescriptorHeaps(1, &heap);

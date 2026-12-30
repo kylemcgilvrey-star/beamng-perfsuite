@@ -41,7 +41,7 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
     t = tmax; car = 0;
     for (uint i = 0; i < F.counts.x; ++i) {
         float3 h = F.veh_half[i].xyz;
-        if (F.veh_half[i].w == 0) continue;
+        if (F.veh_half[i].w == 0 || h.x < 0.55) continue;   // a motorbike has no floor
         float dz = veh_dir_in(i, d).z, oz = to_vehicle(i, o).z, plate = clamp(0.26 * h.z, 0.12, 0.5) - h.z;
         if (dz <= 1e-4 || oz >= plate) continue;
         float at = (plate - oz) / dz;
@@ -216,7 +216,16 @@ void shadows(uint2 p : SV_DispatchThreadID) {
             // the mesh shadows itself, differently every frame.
             float cell = 2 * s.dist * F.cam_up.w * F.trace.w / F.size.y / max(dot(s.normal, s.view), 0.02);
             v = lerp(v, 1, max(smoothstep(0.4, 1.5, cell / len), 1 - smoothstep(0.05, 0.2, dot(s.normal, F.sun.xyz))));
+            if (v < 1) {
+                // The whole shadow of a car or a bike is in the game's shadow maps. Only the last bit where it touches the road is too fine for them.
+                SRV2(uint, BRT_T_MASK);
+                uint what = t_BRT_T_MASK.Load(int3(min(uint2(saturate(to_screen(o + dir * t).xy) * F.size.xy), F.size.xy - 1), 0));
+                if (what >= 1 && what <= BRT_VEHICLES) { float touch = min(len, 0.15 * clamp(s.dist / 8, 1, 4)); v = max(v, smoothstep(0.35 * touch, touch, t)); }
+            }
             if (v < 1) v = lerp(1, v, sunlit(p, s));
+            // In the shade of a wood nothing around is brighter, so the picture alone took it for a sunny place, and the bike got a shadow
+            // of its own there. A look towards the sun past what is close by tells: something large in the way, and there is no sunlight to take.
+            if (v < 1 && !visible(o + dir * len, dir, 300, BRT_MASK_SCREEN | BRT_MASK_WORLD, 1)) v = 1;
         }
         else if (!visible(o, dir, reach, mask, chance)) { v = 0; open = false; }
     }
@@ -290,7 +299,10 @@ float3 gi_path(float3 o, float3 n, float2 start, inout uint seed, out float firs
         // The light from further bounces replaces the ambient light the game had put there.
         light -= min(carry * game_ambient(n), light * 0.8);
     }
-    return min(max(light, 0), 1000);
+    // By day no single path may shine: a glaring gap or a sunlit stone that one ray in hundreds hits is a white dot in the picture.
+    light = max(light, 0);
+    float most = flag(BRT_F_SUN) ? 6 * luminance(game_ambient(float3(0, 0, 1))) : 1000;
+    return light * min(1, most / max(luminance(light), 1e-5));
 }
 
 // More rays where light comes in through gaps: under and around cars, in shade, indoors, at night. The choice must not
