@@ -9,7 +9,7 @@ namespace PerfSuite.Setup
 {
     // Updates without the user opening setup. Setup leaves a copy of itself in BeamNG's user folder. The suite's add-on starts it
     // with the game: it asks GitHub for a newer release, downloads and checks it, waits until the game is closed, and lets the
-    // new setup install itself. Nothing about the PC or the user is sent. The F3 menu shows what happens and has the switch.
+    // new setup install itself. The hub does the same when it opens (MainWindow.UpdateAtStart). Nothing about the PC or the user is sent. The F3 menu shows what happens and has the switch.
     static class Updater
     {
         public const string Copy = @"perfsuite\Setup.exe";
@@ -28,6 +28,9 @@ namespace PerfSuite.Setup
 
         public static bool Wanted(Game g)
         {
+            // The switch itself, in the hub and in F3. The game only passes it on while it runs.
+            try { if (Json.Get(Json.Sub(Json.File_(g.InUser(@"settings\perfsuite\suite.json")), "menu"), "updates") is bool on) return on; }
+            catch (Exception) { }
             try { return FlatJson.Get(File.ReadAllText(g.InUser(@"settings\perfsuite\suite_request.json")), "updates") != "false"; }
             catch (Exception) { return true; }
         }
@@ -39,10 +42,26 @@ namespace PerfSuite.Setup
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetPriorityClass(IntPtr process, uint kind);
         static void Quiet(bool on) => SetPriorityClass(GetCurrentProcess(), on ? 0x00100000u : 0x00200000u);
 
+        const string One = "BeamNGPerformanceSuiteUpdate";
+
+        // True while the updater that starts with the game is at work.
+        public static bool Busy
+        {
+            get
+            {
+                using (var m = new Mutex(false, One))
+                {
+                    try { if (!m.WaitOne(0)) return true; } catch (AbandonedMutexException) { }
+                    m.ReleaseMutex();
+                    return false;
+                }
+            }
+        }
+
         // One at a time, for each user of the PC.
         static void Alone(TimeSpan wait, Action work)
         {
-            using (var m = new Mutex(false, "BeamNGPerformanceSuiteUpdate"))
+            using (var m = new Mutex(false, One))
             {
                 bool mine;
                 try { mine = m.WaitOne(wait); } catch (AbandonedMutexException) { mine = true; }

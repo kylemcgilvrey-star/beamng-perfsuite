@@ -23,9 +23,11 @@ namespace PerfSuite.Setup
             {
                 if (Feed != null) return Newer(File.ReadAllText(Path.Combine(Feed, "latest.json")), Util.AppVersion);
                 var t = Installer.Http.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest");
-                return t.Wait(8000) ? Newer(t.Result, Util.AppVersion) : null;
+                if (t.Wait(8000)) return Newer(t.Result, Util.AppVersion);
             }
-            catch (Exception) { return null; }
+            catch (Exception) { }
+            // GitHub answers only so many questions an hour, and the open hub asks many. Its page for the newest release has no such limit.
+            return Feed != null ? null : Newer("\"tag_name\":\"" + Releases.Latest(Releases.Own) + "\"", Util.AppVersion);
         }
 
         public static Version Newer(string json, Version than)
@@ -51,9 +53,10 @@ namespace PerfSuite.Setup
         }
 
         // Puts the new setup where this one is, and starts it. The caller closes this one.
-        public static void Run(Version v, string args)
+        public static void Run(Version v, string args) => Start(v, Download(v), args);
+
+        public static void Start(Version v, byte[] bytes, string args)
         {
-            var bytes = Download(v);
             var target = Me;
             try
             {

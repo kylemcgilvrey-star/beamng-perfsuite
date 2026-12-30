@@ -307,7 +307,7 @@ namespace PerfSuite.Setup
             Check("tires.water", "Float on wet roads", "true", "Aquaplaning at speed, by pressure, width and tread");
             Slide("tires.wear", "Wear", 0, 50, 1, " times as fast", "1 is real: a set lasts for hours. 0 is none", "1");
             In("Advanced", "Updates", "suite");
-            Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the game starts and installs it after you close the game");
+            Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the hub opens and installs it right away, and when the game starts to install it after you close the game");
             In("Advanced", "Ray tracing", "ray");
             Check("rayReconstruction", "DLSS Ray Reconstruction, the denoiser");
             Slide("meshStep", "Screen mesh, pixels between points", 2, 8, 1, "", "Lower follows shapes more closely and costs more");

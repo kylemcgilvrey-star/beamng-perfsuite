@@ -35,7 +35,7 @@ namespace PerfSuite.Setup
         bool walking, looking, sample;  // walking: going through the steps after Install
         Grid page;
 
-        // then: "/go" installs at once, after an update of the hub; "/removing" uninstalls, from outside the folder that goes
+        // then: "/go" installs at once, after an update of the hub; "/auto" too, when the hub updated itself; "/removing" uninstalls, from outside the folder that goes
         public MainWindow(string gameFolder, string user, string then = null)
         {
             InitializeComponent();
@@ -49,7 +49,7 @@ namespace PerfSuite.Setup
             watch.Tick += (o, e) => { if (!Behind) LookForZip(); };
             live.Tick += (o, e) => { if (!Behind) Live(); };
             SourceInitialized += (o, e) => { int round = 2, dark = 1; var h = new WindowInteropHelper(this).Handle; DwmSetWindowAttribute(h, 33, ref round, 4); DwmSetWindowAttribute(h, 20, ref dark, 4); };
-            if (Program.Testing) return;  // the pictures fill it in themselves
+            if (Program.Drawing) return;  // the pictures fill it in themselves
             SelfUpdate.Tidy();
             var bin = Game.Normalize(gameFolder) ?? Game.Find();
             game = bin != null ? new Game(bin, userFolder) : null;
@@ -59,8 +59,16 @@ namespace PerfSuite.Setup
                 await Recheck();
                 if (then == "/removing" && game != null) { Uninstall(); return; }
                 if (then == "/go" && go.IsEnabled) { Go(null, null); return; }
-                if (Installed && Of("suite")?.Need == Need.Ready && checks.All(c => c.State != State.Fail || c.Name == "Game open")) Show(start);
+                if (then == "/auto" && Installed && checks.All(Passed))
+                {
+                    updated = await Work("Updating to version " + Util.AppVersion, s => s.Install(true));
+                    if (closing) return;
+                    if (updated) { Go(home); await Recheck(); }
+                }
+                if (page != ask && Installed && Of("suite")?.Need == Need.Ready && checks.All(c => Passed(c) || c.Name == "Game open")) Show(start);
                 newer = await Task.Run(() => SelfUpdate.Check());
+                if (then == null && await UpdateAtStart()) return;
+                if (Program.Testing) return;
                 if (newer != null && page == home) ShowHome(); else if (page == start) ShowStart();
                 LookForNews();
                 Live(true); live.Start();
@@ -576,6 +584,41 @@ namespace PerfSuite.Setup
                 homeTitle.Text = "Uninstalled";
                 homeText.Text = "Your game is as it was. You can delete this program, or install again.";
             }
+
+        bool updated;
+        // The automatic tests run on a PC without a card.
+        static bool Passed(Check c) => c.State != State.Fail || (Program.Testing && c.Name == "Graphics card");
+
+        // A newer release goes in by itself when the hub opens, unless that is switched off, the game runs, or Windows would have to be asked.
+        // True when the new hub takes over. Otherwise the notice with the button is there.
+        async Task<bool> UpdateAtStart()
+        {
+            var v = newer; var g = game;
+            bool Free() => !played && !Game.Running && !Updater.Busy;
+            if (v == null || g == null || !Installed || running != null || quiet != null || (page != start && page != home) || !Free() || !Updater.Wanted(g) || !g.Writable() || !Flush()) return false;
+            running = new CancellationTokenSource();
+            var token = running.Token;
+            busyTitle.Text = "Updating to version " + v; busyText.Text = "The hub opens again by itself."; doneList.Children.Clear(); cancel.IsEnabled = true;
+            Go(busy);
+            Meter(0.3, "", "", Green);
+            var done = false;
+            try
+            {
+                var get = Task.Run(() => SelfUpdate.Download(v));
+                await Task.WhenAny(get, Task.Delay(Timeout.Infinite, token));   // Cancel doesn't wait for a slow connection
+                if (!token.IsCancellationRequested)
+                {
+                    var bytes = await get;
+                    cancel.IsEnabled = false;
+                    if (Free()) { await Task.Run(() => SelfUpdate.Start(v, bytes, "/game \"" + g.Bin64 + "\" /user \"" + g.User + "\" /auto" + (Program.Testing ? " /test" : ""))); done = true; }
+                }
+            }
+            catch (Exception e) { ((IUi)this).Log("Version " + v + " wasn't installed: " + (e.InnerException ?? e).Message); }
+            running = null;
+            if (done || closing) { Close(); return true; }
+            Show(last);
+            return false;
+        }
 
         async void UpdateSelf()
         {

@@ -48,6 +48,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Updates when the hub opens, new in 1.21.0, tested automatically only
+
+- The owner asked for it. The hub already looked for a newer release when it opened, but only showed a button. Now it downloads it, checks it, replaces itself, installs the parts like the updater does (`Install(true)`: no settings, no questions from Windows) and opens again. `MainWindow.UpdateAtStart`.
+- Not while the game runs or was just started, while the updater that starts with the game is at work, without write access to the game folder, or with *Automatic updates* off. Then the button is there as before. It tries once each time the hub opens.
+- When GitHub's API refuses because of its hourly limit, the newest release is read from the address of its page instead.
+- `tools/test_installer.ps1` opens the real window in a made-up game folder with a made-up release: switched off, with a wrong checksum, and the whole way.
+- Not seen on a player's PC yet. 1.18.0 and older still get 1.21.0 the old way: after the game, or with the button.
+
 ## Cars on From the maker, tested automatically only
 
 - `tools/publish_kart.py` takes mods whose zip is not named after the folder in `vehicles/`. Hubs that are already installed show and update them; no new version of the hub is needed.

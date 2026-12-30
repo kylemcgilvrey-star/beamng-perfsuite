@@ -1,4 +1,4 @@
-Split screen: ray tracing and Frame Warp switch themselves off, and frame generation has a second way to run. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Split screen looks after itself, calmer ray tracing, a hub that updates when you open it, and two-strokes in Engine Lab. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
@@ -6,14 +6,15 @@ Split screen: ray tracing and Frame Warp switch themselves off, and frame genera
 - **Split screen, automatic:** ray tracing and Frame Warp go off when a split screen starts and come back when it ends. Your settings stay as they are, and a message and the F3 menu say so
 - **Split screen, upscaling:** every player's view follows your upscaler, quality and sharpness
 - **Split screen, frame generation:** if one per player doesn't start, it switches to the whole window as one picture. It also copes with scaled windows and views that look alike. Tested automatically only: it didn't work in the real game in 1.8.0, so please copy the report from F3, DLSS if it still doesn't
-
-**New in 1.20.0**
-
-- **Shadows:** in the shade of trees, cars and bikes no longer get a second, dark shadow behind them, and bikes no longer have a car's flat floor
-- **Leaves:** broad leaves no longer flicker as they sway, and scenery keeps the game's own sharp picture instead of being redrawn by Ray Reconstruction
-- **White dots:** gone where light falls through a small bright gap
-- **Speed:** 10 to 20% less ray work in the forest test scene. How many more frames that gives depends on your card
-- Tested automatically, not confirmed in the real game yet
+- **Ray tracing, shadows:** in the shade of trees, cars and bikes no longer get a second, dark shadow behind them, and bikes no longer have a car's flat floor
+- **Ray tracing, leaves:** broad leaves no longer flicker as they sway, and scenery keeps the game's own sharp picture instead of being redrawn by Ray Reconstruction
+- **Ray tracing, white dots:** gone where light falls through a small bright gap
+- **Ray tracing, speed:** 10 to 20% less ray work in the forest test scene. How many more frames that gives depends on your card
+- The ray tracing changes are tested automatically, not confirmed in the real game yet
+- **Updates when the hub opens:** from this version on, the hub gets a newer release as soon as you open it, installs it and opens again. Until now it only showed a button. *Cancel* skips it until the next time
+- It waits while the game runs, and only shows the button when Windows needs permission for the game folder
+- *Automatic updates* in F3, Help, or *Update the suite by itself* in the hub's settings turns it off. The hub's switch now counts at once
+- **Engine Lab 1.10.1:** two-stroke engines with ports, power valve and expansion chamber, and turbos you can hear in the game. Press Update on the hub's Engine Lab page, then *Update all* on its BeamNG page to renew engines in your cars
 
 **New in 1.18.0**
 

@@ -85,7 +85,9 @@ it and checks it against its checksum. It installs after you close the game, and
 is sent. F3, Help shows a waiting update and has the switch, *Automatic updates*. If Windows needs permission for the game folder,
 it only tells you, and you open the installer yourself.
 
-The installer also looks for a newer version of itself each time you open it. It shows the version of
+The hub asks for a newer release each time you open it, too. From 1.21.0 on it installs it right away and opens again, which takes a
+few seconds; *Cancel* skips it until the next time. It only shows a button instead while the game runs, when Windows needs
+permission for the game folder, or with *Automatic updates* off. The hub shows the version of
 every part, updates ReShade, the menu and the add-ons, removes older versions (FrameWarp for BeamNG, Reflex2Warp) and keeps your
 settings. When Zip releases a new version, download it and open the installer: it sees it.
 To add a mod to everyone's hub, see [docs/PUBLISHING.md](docs/PUBLISHING.md).
