@@ -97,7 +97,7 @@ local function starterSound(car, rpm)
   local misc = car.engine.engineMiscSounds
   if not misc or not misc.starterSoundEngine then return end
   local usual = line(car.e.speed, 60)
-  local pitch, loud = clamp(rpm / math.max(car.recorded, 60), 0.5, 1.35), 0.85 + 0.15 * clamp(rpm / usual, 0, 1)
+  local pitch, loud = car.e.every and car.crank and car.crank.tempo or clamp(rpm / math.max(car.recorded, 60), 0.5, 1.35), 0.85 + 0.15 * clamp(rpm / usual, 0, 1)
   local c = car.engine.soundConfiguration and car.engine.soundConfiguration.engine
   obj:setVolumePitchCT(misc.starterSoundEngine, number(misc.starterVolume, 1) * loud, pitch, number(c and c.params and c.params.main_gain, 0), 0)
 end
@@ -109,6 +109,11 @@ local function begin(car)
   local need = line(e.need, T)
   local c = { time = 0, done = 0, fires = 0, angle = math.random() * 6.28, beat = 0, kick = 0, cold = coldness(T), T = T, speed = line(e.speed, oil(car)), need = math.max(need * (0.88 + 0.24 * math.random()), 0.3) }
   if car.credit then c.need = math.max(c.need * (1 - car.credit), 0.35) end   -- it has fired already: warm and wet inside
+  if e.every then   -- a kick starter: it fires at the start of a kick, never between two
+    c.tempo = math.max(0.5, (c.speed / math.max(car.recorded, 60)) ^ 0.8)
+    c.kicks = math.max(1, math.ceil((c.need - 0.2) / e.every))
+    c.need = (c.kicks - 1) * e.every + 0.2
+  end
   c.dies = not car.credit and math.random() < line(e.dies or { { 0, 0 } }, T)
   car.crank, car.run = c, nil
   M.last = c
@@ -137,15 +142,16 @@ local function cranking(car, dt)
     c.angle = c.angle + speed * dt
     -- Slower against every compression, faster after it. Fewer cylinders and a colder engine make it lumpier.
     local lump = clamp(0.6 / e.cylinders + 0.03, 0.06, 0.25) * (1 + 0.6 * c.cold) * (e.kind == 'diesel' and 1.25 or 1)
-    local wanted = aim * (1 - math.exp(-c.time / (0.07 + 0.1 * c.cold))) * (1 - lump * math.cos(c.angle * e.cylinders / 2)) + c.kick
-    starter(engine, clamp(drag + inertia * (wanted - speed) / 0.05, 0, strongest), clamp(0.75 - 0.35 * math.min(c.time / 0.25, 1) + 0.2 * c.cold, 0, 0.85))
-    c.done = c.done + clamp(speed / math.max(aim, 1), 0, 1.3) * dt
+    local wanted = aim * (1 - math.exp(-(e.every and c.time * c.tempo % e.every or c.time) / (0.07 + 0.1 * c.cold))) * (1 - lump * math.cos(c.angle * e.cylinders / 2)) + c.kick
+    local push = not e.every or c.time * c.tempo % e.every < number(e.stroke, 0.3)   -- between two kicks nothing turns it
+    starter(engine, push and clamp(drag + inertia * (wanted - speed) / 0.05, 0, strongest) or 0, e.every and 0 or clamp(0.75 - 0.35 * math.min(c.time / 0.25, 1) + 0.2 * c.cold, 0, 0.85))
+    c.done = e.every and c.time * c.tempo or c.done + clamp(speed / math.max(aim, 1), 0, 1.3) * dt
     -- Single cylinders fire before all of them do.
     local beat = math.floor(c.angle * e.cylinders / (4 * math.pi))
     if beat ~= c.beat then
       c.beat = beat
       local near = (c.done / c.need - 0.55) / 0.45
-      if near > 0 and c.need > 0.9 and math.random() < 0.05 + 0.4 * near * near then
+      if push and near > 0 and c.need > 0.9 and math.random() < 0.05 + 0.4 * near * near then
         c.kick = math.min(c.kick + aim * (0.25 + 0.4 * math.random()), aim)
         c.fires, car.loud = c.fires + 1, 0.95
       end

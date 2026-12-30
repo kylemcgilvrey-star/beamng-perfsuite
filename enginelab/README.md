@@ -5,7 +5,7 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
 - **Physics, not samples.** Every cylinder is worked out 48,000 times a second: piston and crank, valves, the flame, knock. Every pipe is cut into
   slices of a centimetre or so, and the gas in each has its own pressure, speed and heat: waves, shocks, friction and hot spots come out by themselves. What leaves the tailpipe is the sound. A longer header, a flat crank or late timing change it because they
   change the engine.
-- **Everything can be tuned:** layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, injection, timing, rev limit, pops,
+- **Everything can be tuned:** four strokes or two (ports, reeds, power valve, expansion chamber), layout, bore, stroke, firing order, heads, cams, intake, turbo and superchargers, fuel, injection, timing, rev limit, pops,
   headers, H-pipe, X-pipe or Y-pipe with its position and size, silencers, tips, and a mixer for exhaust, intake, mechanical noise and boost.
 - **Injection:** port, direct, both together, shower, throttle body and constant-flow mechanical; common rail, unit injectors and an inline pump on
   diesels. Each cools, mixes, ticks and runs out of fuel in its own way.

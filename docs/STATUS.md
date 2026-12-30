@@ -146,6 +146,62 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.10.1, tested automatically only
+
+The owner heard 1.10.0's two-stroke: "pretty good", but it should get a real startup sound, more detail, depth and roar, and sound less digital. Measured against free recordings of a Honda CRM 250,
+a Yamaha DTR 125 and another two-stroke dirt bike. Nobody has listened to the result yet, in the app or in the game.
+- **Kick start:** `src/starters/kick.wav` holds two real kicks of a Honda CRM 250 (CC BY 4.0, credited in every mod). The engine is now kicked, not cranked: it turns while the leg pushes and stands still
+  in between. It fires on the first kick when warm, on the second at 20 degrees, later in the frost. The game's script does the same; that was run against a small stand-in for the game only.
+- **Less digital:** held at one speed, every turn was the same as the one before by 96 to 99 percent, up to 4 kHz. Real ones repeat far less, above 500 Hz hardly at all. Scavenging, the port's flow and the
+  burn now differ from turn to turn (*Every turn differs*, under Two-stroke ports; 0 is as before), and the gas rushes louder in the port and at the tip.
+- **Depth and roar:** the octaves around 125 and 250 Hz were some 10 dB short in the exhaust. The ready-made engine has new tone settings for that, and a more open air box.
+- Power is 43 to 44 hp at 9000 rpm and 46 at 9500 (1.10.0: 47).
+- **Fixed:** unburnt mixture that went off in the pipe could heat it without limit. The simulation then broke and started over: a dropout when letting off the gas at high revs. Now no flame gets hotter than
+  2,800 K. This holds for every engine.
+
+## Engine Lab 1.10.0, tested automatically only
+
+Two-strokes, asked for by the owner for a dirt bike. Contains 1.9.0. Nobody has heard it yet, in the app or in the game.
+- *Works in* (Engine block) turns any engine into a two-stroke and back; the ready-made engine *Motocross two-stroke 250* has a YZ250's factory bore, stroke, compression and carburettor.
+- **Physics** (`src/core/two.js`, `twoStroke` in `src/core/sim.js`): ports opened by the piston, a crankcase that sucks and pumps, reeds that bend (or a piston port, or a disc), scavenging that mixes
+  new and old gas, fresh gas lost into the pipe and pushed back by it, and the expansion chamber as real cones in the gas solver. A power valve lowers the exhaust port at low speed.
+- **Measured:** 15 hp at 4000 rpm, 24 at 6000, 38 at 8000, 47 at 9000 and 9500, then a cliff. A magazine measured 46 hp at the rear wheel of the real one, at 8800 rpm. Without a chamber it makes far less.
+  Port timing is from a 2003 cylinder; port widths, reeds, pipe and inertia are estimates.
+- It idles unevenly, missing turns as real ones do, and ran 90 seconds without stalling at 0.006 kg m2. At 0.004 it stalls after about ten seconds. The idle is about 200 rpm above the number set.
+- **3D** (`src/ui/two3d.js`): ports, reeds, slide, power valve and pipe are built from the same numbers. Small engines stand on a small bench.
+- In the game the engine counts as one with twice the cylinders, as the game only knows four-strokes. **Not checked in the game:** that, starting, and how it sounds there.
+
+## Engine Lab 1.9.0, tested automatically only
+
+After the owner drove 1.8.0 in the game: better, but "weak and digital sounding" and "almost zero turbo noise". Measured on the two engines installed there, against recordings of a GT350R and
+against what the app itself plays:
+- **Turbo:** its sound from the app was never in the mod; the game played a whistle of its own, faintly. Now the turbo is a third sound of the kind the game has for engines
+  (`src/core/spool.js`, 16 speeds, off and on the throttle), driven by the real speed of the game's turbo from `src/game/script.js`. At full boost it is 7 dB closer to the engine than in the app in
+  front of the hood, as the game's camera is behind the car. Slider "Turbo Volume" in the tuning menu. If the script fails, the game's whistle plays as before. The blow-off is still the game's, louder.
+- **Digital:** above 1.2 kHz, 20 to 90 % of a recording is chance that differs from turn to turn; in our loops it was 1 to 4 %, as `calm` took it for hiss. It now leaves about as much as recordings have,
+  which is nearly all that the app plays, and loops are 2.5 s long instead of 1.7. **This could bring back the static the owner heard in 1.4 and 1.5**; the tests for that still pass.
+- **Weak:** below 3000 rpm our loops were about 20 dB short above 2 kHz, and 2000 rpm was as loud as the redline. Octaves from 500 Hz up come 60 % of the way to what recordings have (`bite` in
+  `src/core/loops.js`), full throttle gets 4 dB louder up to the redline, and the tips' high shelf is 8 dB instead of 6. These are corrections of the loops for the game, not physics.
+
+**Not known:** how the turbo's voice sits in the game's own mix. The game's script was only run against stand-ins.
+
+## Engine Lab 1.8.0, tried by the owner: "better", still weak and digital
+
+After the owner drove 1.7.0's Voodoo in the game: "very compressed", and the sound "has steps where it changes".
+- **Compressed:** true. In the installed mod every loop had about the same loudness: off the throttle 1 dB below full throttle (recordings of a GT350R: about 10), idle as loud as the
+  redline, peaks 5 to 9 dB above the average (recordings 8 to 12). The app's limiter ran over every loop, and its loudness evening did the rest. The limiter is out, the evening is weaker, the
+  loops keep their beats. Off the throttle is now 8 to 9 dB down for the Voodoo, idle about the same.
+- **Steps:** 36 speeds instead of 24 (7% apart instead of 10.5%; sound mods in use have 32 to 36, the game's own cars up to 31, more has not been seen to work), hiss is no longer
+  taken out all at once above idle, and each loop is moved part of the way to its neighbours, octave by octave (`even` in `src/core/loops.js`).
+- Above 1.3 kHz the exhaust gets up to 9 dB more at low speeds, where recordings of cars have it and the simulation does not. Full throttle never gets quieter as the revs rise and is always
+  louder than rolling. These are corrections of the loops for the game, not physics.
+- **Simulator:** an engine with a small open intake (V-twin) sang at 640 Hz by itself. The filter now swallows 4% of the sound in the duct.
+- **Window that stands still:** where an engine is too much for the computer even at the lowest detail, the sound took all the time there is and the window froze (2 of 5 starts on two slow
+  cores; none of 8 since). It now gets nine tenths at most and leaves out blocks instead, and lowers the detail sooner.
+
+**Not known:** by which law the game fades between two loops, and whether it starts them at the same moment. If it fades with equal power, there is still a swell of 2 to 3 dB half way between two
+loops. A recording from the game would tell. Not heard, and not driven in the game.
+
 ## New in 1.7.0, tested automatically only
 
 - The setup is a mods hub: play, my mods, new mods, settings, multiplayer, setup. It stays in the user folder and the Start menu.

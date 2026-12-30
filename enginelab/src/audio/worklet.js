@@ -1,6 +1,7 @@
 // Runs the engine on the sound card's own clock. Everything heard and shown comes from here.
 import { Engine } from '../core/sim.js';
 import { Strip, Loudness, Sides, soften } from '../core/dsp.js';
+import { tempo } from '../core/cold.js';
 import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
 
@@ -34,7 +35,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (['pedal', 'ignition', 'starter', 'launch', 'target'].includes(k)) e[k] = v;
     }
     if (d.detail !== undefined) { this.wish = d.detail; e.detail(d.detail || 1); }
-    if (d.starter !== undefined) { this.crankSound = d.starter; this.crankAt = -1; e.recorded = !!d.starter; e.cranked = d.starter ? Math.max(150, d.starter.rpm) : 0; }
+    if (d.starter !== undefined) { this.crankSound = d.starter; this.crankAt = -1; e.recorded = !!d.starter; e.cranked = d.starter ? Math.max(150, d.starter.rpm) : 0; e.kick = d.starter?.every ? { every: d.starter.every, stroke: d.starter.stroke } : null; }
     if (d.bank !== undefined) this.sampler = d.bank ? new Sampler(d.bank, sampleRate) : null;
   }
   // The gas in the pipes is cut into slices, and a computer that can't keep up gets thicker ones: better that than gaps in the sound.
@@ -42,6 +43,7 @@ class EngineNode extends AudioWorkletProcessor {
     const e = this.engine, now = e.gas.fine; if (this.wish) return; this.calm = load < 0.4 * this.ease ? (this.calm || 0) + 1 : 0;
     if (load > 0.78 && now > 0.35) { this.ease = now < 1 ? this.ease : 0.8; e.detail(Math.max(0.35, now * Math.max(0.6, 0.65 / load))); } else if (this.calm > 8 && now < 1) { this.calm = 0; this.ease *= 0.8; e.detail(Math.min(1, now * 1.25)); } // each try to go back up is made more reluctantly
   }
+  settle() { this.pace(this.left ? Math.max(1, this.busy / this.since / 1000) : this.busy / this.since / 1000); this.busy = 0; this.since = 0; this.left = 0; }
   tick(o) {
     const e = this.engine, r = e.step(), S = e.s.sound;
     for (let i = 0; i < REC; i++) o[i] = r[i];
@@ -56,12 +58,15 @@ class EngineNode extends AudioWorkletProcessor {
     for (let i = 0; i < n; i++) {
       if (!on) { this.crankLoud -= this.crankLoud * back; this.crankPace *= 1 - 0.00004; if (this.crankLoud < 0.002) { this.crankAt = -1; return; } }
       const k = Math.floor(this.crankAt), f = this.crankAt - k; out[i] = soften(out[i] + (S.x[k] + (S.x[k + 1] - S.x[k]) * f) * 0.42 * this.crankLoud);
-      this.crankAt += this.crankPace * Math.max(0.5, (e.pace || 1) ** 0.8) * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
+      this.crankAt += this.crankPace * tempo(e.pace || 1) * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
     }
   }
   process(_, outputs) {
     const e = this.engine; if (!e) return true;
     const t0 = Date.now(), n = outputs[0][0].length, blend = this.sampler ? e.s.sound.blend / 100 : 0, cosb = Math.cos(blend * Math.PI / 2), sinb = Math.sin(blend * Math.PI / 2), g0 = this.gain, g1 = this.goal || 0, dt = n / sampleRate;
+    // The sound has the right of way over everything else. An engine that is too much for this computer would never let go, and the window would stand
+    // still. So it gets nine tenths of the time at most: what it owes beyond a tenth of a second is made up for by leaving out blocks.
+    if (this.owed > 0.1) { this.owed -= dt * 0.9; this.since += dt; this.gain = 0; this.left = (this.left || 0) + 1; if (this.since > 0.4) this.settle(); return true; }
     let sum = 0, bare = 0, exE = 0, reE = 0;
     if (this.pull) { // a full-throttle run on the dyno
       const p = this.pull; e.mode = 'hold'; e.pedal = 1; p.rpm += p.rate * dt * this.speed; e.target = p.rpm; if (p.rpm >= e.s.ecu.redline) { this.pull = null; e.pedal = 0; e.mode = 'free'; this.port.postMessage({ pulled: true }); }
@@ -84,13 +89,13 @@ class EngineNode extends AudioWorkletProcessor {
     // An open exhaust fitted to a quiet engine would drown everything. Only the exhaust itself is held back for that, by half of what it is too loud.
     this.exRms += (exE / n - this.exRms) * Math.min(1, dt / 0.1); const over = Math.sqrt(this.exRms) * g1 / 0.26; this.tame += ((over > 1 ? over ** -0.5 : 1) - this.tame) * Math.min(1, dt / 0.05);
     this.heard += (sum / n - this.heard) * Math.min(1, dt / 0.12);
-    this.busy += Date.now() - t0; this.since += dt; this.sent += dt;
+    const took = Date.now() - t0; this.busy += took; this.owed = Math.max(0, (this.owed || 0) + took / 1000 - dt * 0.9); this.since += dt; this.sent += dt;
     if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate, 1, e.gas.fine); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
     if (this.sent > 1 / 40) {
       this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.heard) / 2e-5 + 1e-9);
       this.port.postMessage({ t: currentTime, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, block: e.coolant - 273, idle: e.idleAir,
         cyl: e.cyl.map((c) => [c.p, c.T, c.on ? c.xb : -1, c.ring > 1e4 ? 1 : 0]), trace: this.wantTrace !== false ? { p: e.trace.p.slice(), v: e.trace.v.slice(), ex: e.trace.ex.slice(), in: e.trace.in.slice() } : null, detail: e.gas.fine, load: this.since > 1 ? this.busy / this.since / 1000 : undefined, pull: this.pull ? this.pull.rpm : 0 });
-      if (this.since > 1) { this.pace(this.busy / this.since / 1000); this.busy = 0; this.since = 0; }
+      if (this.since > (this.left ? 0.4 : 1)) this.settle();
     }
     return true;
   }
