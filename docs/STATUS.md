@@ -111,6 +111,8 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - BeamRT passed one empty entry for every car that isn't there. It stayed unnoticed because new memory is nearly always zero. Part 15 makes 13 renderers one after another, and in both crashes caught in the trial the new scratch memory held old data.
 - Measured on GitHub's Windows runners, part 15: scratch filled with FF, 5 of 5 crash at that address; filled with zeros, 0 of 2; left alone, 2 of 40. Without the empty entries: 0 of 4 filled with FF, 0 of 30 left alone, with the same numbers in the checks.
 - So `Renderer::build` now lists only what is there. The tests check the same as before. The earlier lost device with shared scratch memory was the same bug: parts 13, 15 and 17 lose the device with the empty entries and pass without them.
+- The final code, merged with BeamRT 0.7.0: part 15 passed 24 of 24 times, and the whole self-test in both builds.
+- The debug layer names no broken rule in parts 13, 15, 17 and 18, only a warning about two barriers for one texture in one call, which is allowed. GPU validation reports four to six of BeamRT's textures in part 15 (message 1358, "layout COMMON"), and none in parts 13 and 18. BeamRT creates them for writing and writes to them first, and which ones are named differs between runs of the same code, so this looks like the validation's own bookkeeping. That isn't proven.
 - Tested automatically only. For an RTX card nothing should change; it was not seen in the game.
 
 ## New in 1.9.1 to 1.11.1, tested automatically only
