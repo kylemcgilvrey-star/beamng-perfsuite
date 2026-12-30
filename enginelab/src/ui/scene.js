@@ -23,7 +23,7 @@ export class Scene {
     this.s = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 1.6, 0.05, 400); this.cam.position.set(2.25, 1.75, 2.35);
     const c = this.ctl = new OrbitControls(this.cam, canvas); c.enableDamping = true; c.dampingFactor = 0.07; c.target.set(0, 1.0, -0.1); c.minDistance = 0.25; c.maxDistance = 14; c.maxPolarAngle = PI * 0.52; c.zoomToCursor = true;
     c.addEventListener('start', () => { this.fly = null; });
-    this.mats = makeMaterials(); this.engineRoot = new THREE.Group(); this.engineRoot.position.y = UP; this.s.add(this.engineRoot); this.mode = 'solid'; this.angle = 0; this.quality = 'high'; this.flames = []; this.explode = 0;
+    this.mats = makeMaterials(); this.engineRoot = new THREE.Group(); this.engineRoot.position.y = UP; this.s.add(this.engineRoot); this.mode = 'solid'; this.angle = 0; this.quality = 'high'; this.flames = []; this.explode = 0; this.detail = 1;
     this.key = new THREE.SpotLight(0xfff1dd, 70, 14, 0.62, 0.7, 1.7); this.key.position.set(3.0, 4.1, 2.2); this.rim = new THREE.SpotLight(0xbfd6ff, 60, 14, 0.7, 0.8, 1.7); this.rim.position.set(-3.4, 3.7, -2.6); this.fill = new THREE.SpotLight(0xffe2c4, 26, 14, 0.8, 1, 1.7); this.fill.position.set(-2.4, 3.6, 3.4);
     for (const l of [this.key, this.rim]) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.00025; l.shadow.normalBias = 0.012; l.shadow.radius = 5; l.shadow.camera.near = 0.5; l.shadow.camera.far = 13; }
     for (const l of [this.key, this.rim, this.fill]) { l.target.position.set(0, 0.8, -0.4); this.s.add(l, l.target); }
@@ -35,7 +35,7 @@ export class Scene {
 
   // ---------------------------------------------------------------- the engine
   setEngine(spec) {
-    this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit);
+    this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit, this.detail);
     if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
     const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(this.bare ? 'glass' : spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
     this.e = e; R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
