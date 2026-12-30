@@ -1,7 +1,12 @@
 #include "d3d_calls.h"
 #include "renderer.h"
 #include "shaders_generated.h"
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+
+const unsigned char* brt_trial_peek = nullptr;   // what the instance list's place in the scratch memory held before the build
+static bool trial(char c) { static const char* t = std::getenv("BRT_TRIAL"); return t && std::strchr(t, c); }
 
 namespace brt {
 
@@ -417,11 +422,39 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
         d.DestAccelerationStructureData = dest->GetGPUVirtualAddress();
         d.Inputs = in;
+        if (trial('s')) { D3D12_RESOURCE_BARRIER u{}; u.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV; l->ResourceBarrier(1, &u); scratch = 0; }
         d.ScratchAccelerationStructureData = scratch_->GetGPUVirtualAddress() + scratch;
         l->BuildRaytracingAccelerationStructure(&d, 0, nullptr);
     };
     to(tex_[BRT_B_VERTEX], kSrv); to(tex_[BRT_B_INDEX], kSrv); to(tex_[BRT_B_AABB], kSrv);
     flush(l);
+    const uint64_t tlas_at = scratch_mesh_ + scratch_world_ + scratch_veh_ * BRT_VEHICLES, all = tlas_at + scratch_veh_;
+    const auto turn = [&](D3D12_RESOURCE_STATES from) {
+        D3D12_RESOURCE_BARRIER t{};
+        t.Transition = {scratch_, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, from, D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
+        l->ResourceBarrier(1, &t);
+    };
+    if (trial('f') || trial('z')) {
+        static ID3D12Resource* fill = nullptr; static uint64_t size = 0;
+        if (size < all) {
+            fill = buffer(all, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, L"trial fill"); size = all;
+            void* m = nullptr; fill->Map(0, nullptr, &m); std::memset(m, trial('f') ? 0xff : 0, size_t(all));
+        }
+        l->CopyBufferRegion(scratch_, 0, fill, 0, all);
+        turn(D3D12_RESOURCE_STATE_COPY_DEST);
+    } else if (trial('p')) {
+        static ID3D12Resource* peek = nullptr;
+        if (!peek) { peek = buffer(4096, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"trial peek"); void* m = nullptr; peek->Map(0, nullptr, &m); std::memset(m, 0, 4096); brt_trial_peek = static_cast<const unsigned char*>(m); }
+        if (frame_ == 1) {   // of the first build, which has long run by now
+            bool any = false; uint32_t w[kInstances];
+            for (UINT i = 0; i < kInstances; ++i) { std::memcpy(&w[i], brt_trial_peek + 0x18 + 36 * i + 12, 4); any = any || w[i]; }
+            std::printf("PEEK new renderer, scratch %p, index words%s", static_cast<void*>(scratch_), any ? "" : " all zero");
+            if (any) for (uint32_t x : w) std::printf(" %08x", x);
+            std::printf("\n"); std::fflush(stdout);
+        }
+        l->CopyBufferRegion(peek, 0, scratch_, tlas_at, 512);
+        turn(D3D12_RESOURCE_STATE_COPY_SOURCE);
+    }
     const auto mesh = triangles(tex_[BRT_B_VERTEX].res->GetGPUVirtualAddress(), tex_[BRT_B_INDEX].res->GetGPUVirtualAddress(), w_ / step_, h_ / step_);
     as(blas_mesh_, bottom(&mesh), 0);
     const auto aabb = tex_[BRT_B_AABB].res->GetGPUVirtualAddress();
@@ -443,7 +476,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
     auto& scenery = add(blas_world_, BRT_MASK_WORLD);
     scenery.Transform[0][3] = -c.cam_pos.x; scenery.Transform[1][3] = -c.cam_pos.y; scenery.Transform[2][3] = -c.cam_pos.z;
     for (UINT i = 0; i < BRT_VEHICLES; ++i) {
-        if (c.veh_half[i].w == 0) continue;
+        if (c.veh_half[i].w == 0) { if (trial('n')) add(blas_mesh_, BRT_MASK_VEHICLE(i)).AccelerationStructure = 0; continue; }
         auto& d = add(blas_veh_[i], BRT_MASK_VEHICLE(i));
         d.InstanceID = BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS;
         if (vehicle_due(i, fresh)) {

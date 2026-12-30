@@ -1,0 +1,50 @@
+name: Trial (to be taken back)
+on: { push: { branches: ['claude/wizardly-clarke-pugudn'] } }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./beamrt/tools/build.ps1 -Warp -Only RelWithDebInfo -Tests nothing
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: trial, path: beamrt/out/RelWithDebInfo }
+  run:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:   # runs: part, BRT_TRIAL, BRT_DEBUG, how often. n: empty entries as before, f/z: scratch filled with FF/00, s: scratch shared, p: look at the scratch
+        include:
+          - { name: old-1, runs: '15,np,,10' }
+          - { name: old-2, runs: '15,np,,10' }
+          - { name: old-3, runs: '15,np,,10' }
+          - { name: old-4, runs: '15,np,,10' }
+          - { name: new-1, runs: '15,p,,10' }
+          - { name: new-2, runs: '15,p,,10' }
+          - { name: new-3, runs: '15,p,,10' }
+          - { name: fill, runs: '15,nf,,5 13,nf,,2 18,nf,,2 15,nz,,2 15,f,,4 13,f,,2 17,f,,2 18,f,,2' }
+          - { name: shared, runs: '13,ns,,2 15,ns,,2 17,ns,,2 18,ns,,2 13,s,,2 15,s,,2 17,s,,2 18,s,,2' }
+          - { name: debug, runs: '15,n,1,1 15,,1,2 18,,1,1 15,,2,1 18,,2,1' }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: t }
+      - shell: pwsh
+        run: |
+          Set-Location t
+          New-Item -ItemType Directory -Force pictures | Out-Null
+          if ('${{ matrix.name }}' -eq 'debug') { try { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 | Out-Null } catch { "no tools: $_" } }
+          $runs = foreach ($r in '${{ matrix.runs }}' -split ' ') { $p, $t, $d, $n = $r -split ','; 1..[int]$n | ForEach-Object { ,@($p, $t, $d) } }
+          $runs | ForEach-Object -ThrottleLimit 2 -Parallel {
+            $p, $t, $d = $_
+            $vars = @{}; if ($t) { $vars.BRT_TRIAL = $t }; if ($d) { $vars.BRT_DEBUG = $d }
+            $log = "x$([guid]::NewGuid()).txt"; $at = Get-Date
+            $q = Start-Process ./beamrt_selftest.exe -ArgumentList "pictures --warp --part $p" -PassThru -NoNewWindow -RedirectStandardOutput $log -Environment $vars
+            $null = $q.Handle
+            $limit = if ($d) { 2400000 } else { 900000 }
+            $code = if ($q.WaitForExit($limit)) { $q.ExitCode } else { $q.Kill(); 'timeout' }
+            "TRIAL part $p trial '$t' debug '$d': exit $code, $([int]((Get-Date) - $at).TotalSeconds) s`n" + ((Get-Content $log | Where-Object { $_ -match 'FAIL|D3D12|debug layer|PEEK|passed|sky light|sunlight' } | ForEach-Object { "   T $_" }) -join "`n")
+          }
