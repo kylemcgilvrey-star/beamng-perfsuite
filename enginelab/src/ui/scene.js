@@ -75,7 +75,7 @@ export class Scene {
     this.e.group.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
   }
   // Headers in front of the cut would hide it.
-  near(o) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(V()).add(o.position); return c.dot(this.e.cut.n) < 0.02 && c.z > -this.e.len / 2 - 1; }
+  near(o) { const c = this.engineRoot.worldToLocal(new THREE.Box3().setFromObject(o).getCenter(V())); return c.dot(this.e.cut.n) < 0.02 && c.z > -this.e.len / 2 - 1; }
 
   makeFlame(t) {
     const geo = new THREE.ConeGeometry(1, 1, 24, 10, true); geo.translate(0, -0.5, 0); geo.rotateX(PI);
