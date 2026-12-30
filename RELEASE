@@ -1,7 +1,13 @@
-Ray tracing without static on trees, grass and far hills. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+The hub looks for a new release every time it opens, and installs it by itself. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Updates when the hub opens:** from this version on, the hub gets a newer release as soon as you open it, installs it and opens again. Until now it only showed a button. *Cancel* skips it until the next time
+- It waits while the game runs, and only shows the button when Windows needs permission for the game folder
+- *Automatic updates* in F3, Help, or *Update the suite by itself* in the hub's settings turns it off. The hub's switch now counts at once
+
+**New in 1.18.0**
 
 - **Trees, grass and far scenery:** the static there is gone in the test scene, 1/30 of what it was on leaves and 1/8 far away. Leaves also keep the game's own sharp texture
 - **Speed:** fewer rays for foliage and far scenery. How many more frames that gives depends on your card and where you drive

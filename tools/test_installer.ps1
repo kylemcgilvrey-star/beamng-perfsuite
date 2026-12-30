@@ -479,6 +479,38 @@ Invoke-Setup uninstall $at
 $diff = Compare-Object $before (Get-Tree $g)
 Test-That (-not $diff) "uninstall removes the updater and what the hub made too: $(($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 
+# ---- the hub looks for a newer release when it opens: the real window, with a made-up release
+$g = New-Game hubopen; $b = "$g\Bin64"; $u = "$g\user\current"; $at = @('/game', "`"$g`"")
+Invoke-Setup install $at
+$copy = "$u\perfsuite\Setup.exe"; $first = (Get-FileHash $copy).Hash; $next = (Get-FileHash $new).Hash
+function Get-Hub { @(Get-Process | Where-Object { $_.Path -eq $copy -or $_.Path -eq "$copy.old" }) }
+function Open-Hub([int]$seconds, [scriptblock]$until) {
+    $script:hub = Start-Process $copy -ArgumentList ($at + '/test') -PassThru
+    for ($i = 0; $i -lt $seconds -and -not (& $until); $i++) { Start-Sleep 1 }
+}
+function Close-Hub { Get-Hub | Stop-Process -Force; Start-Sleep 2 }
+$env:PERFSUITE_TEST_FEED = $feed
+Set-File "$b\BNGPerfSuite.addon64" 'old'
+Set-File "$u\settings\perfsuite\suite.json" '{"menu":{"updates":false}}'
+Open-Hub 20 { $false }
+Test-That ((Get-FileHash $copy).Hash -eq $first -and -not $hub.HasExited) 'with updates switched off the hub opens and stays as it is'
+Close-Hub
+Set-File "$u\settings\perfsuite\suite.json" '{"menu":{"updates":true}}'
+Set-File "$feed\SHA256.txt" "$('0' * 64)  BeamNG-Performance-Suite-Setup.exe"
+Open-Hub 20 { $false }
+Test-That ((Get-FileHash $copy).Hash -eq $first -and -not $hub.HasExited) 'a damaged update leaves the hub open and as it is'
+Close-Hub
+Set-File "$feed\SHA256.txt" "$next  BeamNG-Performance-Suite-Setup.exe"
+Set-File "$u\settings\settings.json" $mine
+Open-Hub 90 { $hub.HasExited -and (Get-Item "$b\BNGPerfSuite.addon64").Length -gt 1000 }
+Start-Sleep 10
+Test-That ($hub.HasExited -and (Get-FileHash $copy).Hash -eq $next) 'the hub replaces itself with the newer release when it opens'
+Test-That ((Get-Item "$b\BNGPerfSuite.addon64").Length -gt 1000) 'and installs it'
+Test-That ((Get-Hub).Count -eq 1) 'and is open again, once'
+Test-That ((Get-Content "$u\settings\settings.json" -Raw) -eq $mine) "and leaves the game's settings alone"
+Close-Hub
+$env:PERFSUITE_TEST_FEED = $null
+
 # ---- the real thing: what is on GitHub now, downloaded and installed as on a player's PC
 $g = New-Game live; $u = "$g\user\current"
 $online = $null; try { $online = (Invoke-RestMethod https://api.github.com/repos/kylemcgilvrey-star/beamng-perfsuite/releases -Headers $(if ($env:GH_TOKEN) { @{ Authorization = "Bearer $env:GH_TOKEN" } } else { @{} })) } catch { "GitHub didn't answer: $_" }

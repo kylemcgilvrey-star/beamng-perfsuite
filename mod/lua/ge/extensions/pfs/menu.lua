@@ -502,7 +502,7 @@ local function tabHelp()
   if u and u.state == 'ready' then text('Version ' .. tostring(u.version) .. ' is ready. It installs when you close the game.', GOOD)
   elseif u and u.state == 'manual' then text('Version ' .. tostring(u.version) .. ' is out. Open the suite\'s setup to install it: Windows asks for permission there.', WARN)
   elseif u and u.state == 'failed' then text('The update to ' .. tostring(u.version) .. ' didn\'t work: ' .. tostring(u.text), WARN) end
-  local up = check('mupd', 'Automatic updates', c.get('menu', 'updates'), 'Asks GitHub for a newer version when the game starts, and installs it after you close the game. Nothing about you or your PC is sent')
+  local up = check('mupd', 'Automatic updates', c.get('menu', 'updates'), 'Asks GitHub for a newer version when the hub opens and when the game starts, and installs it while the game is closed. Nothing about you or your PC is sent')
   if up ~= nil then c.set('menu', 'updates', up) end
   heading('Diagnostics')
   if im.Button('Run diagnostics##diag') then
