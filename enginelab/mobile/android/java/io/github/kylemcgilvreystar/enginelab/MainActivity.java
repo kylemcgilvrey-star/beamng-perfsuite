@@ -150,8 +150,9 @@ public class MainActivity extends Activity {
   }
 
   @SuppressWarnings("deprecation") @Override public void onBackPressed() { web.evaluateJavascript("!!(window.phoneBack && phoneBack())", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
-  @Override protected void onPause() { super.onPause(); web.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  private void sleep(boolean on) { web.evaluateJavascript("window.phoneSleep && phoneSleep(" + on + ")", null); }
+  @Override protected void onStop() { super.onStop(); sleep(true); web.onPause(); }
+  @Override protected void onStart() { super.onStart(); web.onResume(); sleep(false); }
   @Override protected void onDestroy() { root.removeView(web); web.destroy(); super.onDestroy(); }
 
   /** What the window may ask for. An answer that begins with ! is an error. */

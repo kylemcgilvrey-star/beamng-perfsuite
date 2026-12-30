@@ -15,8 +15,8 @@ import { wav } from '../../src/core/dsp.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright'), step = (n) => console.log('ok', n), site = await serve(), t = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-phone-')), at = (...p) => path.join(t, ...p), shots = process.env.ENGINE_LAB_SHOTS;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-async function open(device = 'Pixel 7') {
-  const c = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+async function open(device = 'Pixel 7', deviceScaleFactor = 1) {
+  const c = await browser.newContext({ ...devices[device], deviceScaleFactor, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await p.goto(site.url + 'index.html?still'); await p.waitForFunction(() => window.engineLab?.lab.dynoNow, null, { timeout: 60000 }); // still: a picture only when asked for, there is no graphics card here
   const draw = () => p.evaluate(() => { const L = engineLab; L.scene.frame(1, L.lab.live); L.tick(0.016, performance.now() + 1e5); }), shot = async (n) => { await draw(); if (shots) await p.screenshot({ path: path.join(shots, n + '.png') }); };
   return { c, p, errors, draw, shot, page: (k) => p.tap(`[data-go=${k}]`), section: (n) => p.locator('#sections button', { hasText: n }).first().tap(), spec: (f) => p.evaluate(`(${f})(engineLab.lab.spec)`) };
@@ -27,7 +27,7 @@ const reach = (p) => p.evaluate(() => { const bad = []; for (const e of document
 const parts = {
   async run() {
     for (const [name, device] of [['up', 'Pixel 7'], ['small', 'Galaxy S5'], ['lying', 'Pixel 7 landscape']]) {
-      const { c, p, page, shot, errors } = await open(device); for (const k of ['tune', 'charts', 'sound', 'view', 'run']) { await page(k); assert.deepEqual(await reach(p), [], `${name}, ${k}`); await shot(`${name}-${k}`); }
+      const { c, p, page, shot, draw, errors } = await open(device, name === 'small' ? 2 : 1); await draw(); assert.equal(await p.evaluate(() => { const g = document.querySelector('#gauge'); return g.width / g.height; }), 1, 'the rev counter is round'); for (const k of ['tune', 'charts', 'sound', 'view', 'run']) { await page(k); assert.deepEqual(await reach(p), [], `${name}, ${k}`); await shot(`${name}-${k}`); }
       const h = () => p.evaluate(() => { const v = document.querySelector('#view'); return v.clientWidth * v.clientHeight; }), was = await h(); await page('run'); assert.ok(await h() > was * 1.25); await shot(name + '-wide'); assert.ok(await p.evaluate(() => phoneBack())); assert.equal(await h(), was); assert.equal(await p.evaluate(() => phoneBack()), false); assert.equal(await p.locator('#tabs', { hasText: 'BeamNG' }).count(), 0); assert.deepEqual(errors, []); await c.close(); step('every page fits: ' + name);
     }
     const { c, p, page, section, shot, draw, errors, spec } = await open(); await p.evaluate(() => engineLab.lab.command('open_engine', { name: 'V-twin 1.7' })); // a small one, this computer has no time for more

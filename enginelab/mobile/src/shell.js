@@ -86,7 +86,7 @@ export const phone = {
       if (on && lab.load_ > 0.88 && t.detail < 0.25) hard++; else hard = Math.max(0, hard - 1); if (hard > 40 && told !== lab.spec.name) { told = lab.spec.name; hard = 0; a.toast('This engine is nearly too much for this phone, so its sound may break up. One with fewer cylinders runs cleaner.'); }
     }, 100);
     // In the background it falls silent and uses nothing.
-    document.addEventListener('visibilitychange', () => { const c = sound.ctx; if (!c) return; if (document.hidden) { if (!$('stay').checked) sound.send({ control: { pedal: 0 } }); c.suspend(); } else c.resume(); });
+    const sleep = (on) => { const c = sound.ctx; if (!c) return; if (on) { if (!$('stay').checked) sound.send({ control: { pedal: 0 } }); c.suspend(); } else c.resume(); }; document.addEventListener('visibilitychange', () => sleep(document.hidden)); window.phoneSleep = sleep; // Android says it itself, too: its window isn't always told
     window.phoneBack = () => { const s = [...document.querySelectorAll('.sheet')].at(-1); if (s) { const b = s.querySelector('header button'); if (b) b.click(); else s.remove(); return true; } if (!page) { go(last || 'run'); return true; } return false; };
     window.phoneIncoming = () => a.guard(incoming); a.guard(incoming);
     const g = $('view'); g.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; }); g.addEventListener('webglcontextrestored', () => { if (lost) location.reload(); });
