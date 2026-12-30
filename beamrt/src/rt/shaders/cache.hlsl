@@ -24,6 +24,8 @@ void insert(uint2 block : SV_DispatchThreadID) {
     float cell; float3 at, nn; uint base, count, salt;
     if (mask == 0) {
         float level = clamp(floor(log2(max(dist / 18, 1))), 0, 4);
+        // Leaves have no surface to follow, and thousands of small pieces in the air cost every ray that passes. A few large ones do.
+        if (dist > 14 && softness(p, w, mask) > 0.5) level = min(level + 1, 4);
         cell = 0.25 * exp2(level); at = rel + F.cam_pos.xyz; nn = n; base = 0; count = BRT_WORLD_SLOTS; salt = uint(level);
     } else {
         bool close = mask == 1 && in_cabin(rel) && dist < 2.5;   // 12 cm pieces stick out over every edge of a dashboard

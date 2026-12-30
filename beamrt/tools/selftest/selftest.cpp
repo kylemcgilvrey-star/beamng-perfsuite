@@ -796,6 +796,59 @@ int main(int argc, char** argv) {
         n.release();
         g.sun = noon; g.day();
     }
+    // --- 19. A wood along the road and mountains behind it, leaves in the wind: how much noise ray tracing adds to a frame there, while
+    // driving and standing still. Measured on our picture divided by the game's own, so the leaves themselves don't count as noise.
+    if (part(19)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.boxes = {{{7, 30, 2.5f, 0}, {2, 6, 2.5f, 0}, {0.55f, 0.5f, 0.45f, 0}, {}}, {{-2.5f, 60, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.05f, 0.04f, 1}, {}}};
+        g.forest = true;
+        g.sun = {0.5f, -0.45f, 0.74f};
+        const Preset q = quality();
+        UINT64 ticks = 0;
+        queue->GetTimestampFrequency(&ticks);
+        const char* kind[] = {"near ground", "leaves", "far away"};
+        const auto kind_of = [](float w) { return w > 0.5f ? -1 : w > 0.15f ? 2 : w > 0.05f ? 1 : 0; };
+        for (const bool drive : {true, false}) {
+            double ms = 0, off[3] = {}, all[3] = {}, light[3] = {}; float at = drive ? -12.f : 0.f;
+            for (int k = 0; k < 36; ++k) {
+                g.look(0, {0, at, 1.7f}, 0.03f); if (k == 0) g.prev = g.cam;
+                if (drive) at += 0.3f;
+                g.draw();
+                std::string e;
+                if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+                if (k < 30) { submit(); g.next(); if (k >= 12) ms += n.times(ticks).rt / 18; continue; }
+                const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
+                g.next();
+                const auto ratio = [&](int u, int v) { return double(x.at(u, v)[1]) / std::max(double(plain.at(u, v)[1]), 1e-4); };
+                for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
+                    const int c = kind_of(plain.at(u, v)[3]);
+                    if (c < 0) continue;
+                    const double here = ratio(u, v);
+                    double near_ = 0; int found = 0;
+                    for (const auto& d : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) if (kind_of(plain.at(u + d.first, v + d.second)[3]) == c) { near_ += ratio(u + d.first, v + d.second); ++found; }
+                    if (found >= 2) { off[c] += std::fabs(here - near_ / found); all[c] += 1; light[c] += here; }
+                }
+                if (k == 35) {
+                    const std::string name = out + (drive ? "/P_forest_drive_" : "/P_forest_still_");
+                    save(x, name + "result.bmp"); save(plain, name + "game.bmp");
+                    Image y = x;
+                    for (int v = 0; v < x.h; ++v) for (int u = 0; u < x.w; ++u) for (int c = 0; c < 3; ++c) y.px[size_t((v * x.w + u) * 4 + c)] = kind_of(plain.at(u, v)[3]) < 0 ? 0.f : float(ratio(u, v)) * 0.5f;
+                    save(y, name + "light.bmp");
+                }
+            }
+            std::printf("      %s: rays and light %.1f ms in software\n", drive ? "driving" : "standing", ms);
+            for (int c = 0; c < 3; ++c) {
+                const std::string where = std::string(drive ? "driving, " : "standing, ") + kind[c];
+                std::printf("      %s: noise %.4f, light %.3f of the game's\n", where.c_str(), off[c] / all[c], light[c] / all[c]);
+                check(off[c] / all[c] < 0.012, ("no static before Ray Reconstruction, " + where).c_str(), off[c] / all[c], 0.012);   // 0.5.0: leaves 0.17, far away 0.04
+                check(std::fabs(light[c] / all[c] - 1) < 0.05, ("and the light under an open sky is the game's, " + where).c_str(), light[c] / all[c], 1);
+            }
+        }
+        n.release();
+        g.forest = false; g.sun = noon; g.day();
+    }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);
     const auto t = r.times(hz);

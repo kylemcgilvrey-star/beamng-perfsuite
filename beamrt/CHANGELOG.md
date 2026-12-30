@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- No more static on trees, grass and far hills. There, every frame shows another leaf in the same pixel, so 0.5.0 never found the light a pixel had gathered and started again each time. In such places, light is now gathered for blocks of 8 x 8 pixels over up to 30 frames, apart for what is in front and what is behind it. In a new test scene with trees and hills (part 19), the noise of a single frame before Ray Reconstruction went from 0.17 to 0.005 on leaves and from 0.04 to 0.005 far away, with the brightness within 1% of the game's.
+- Leaves and far scenery keep the game's own texture: their light no longer passes through Ray Reconstruction, which blurred them because the game gives no motion for leaves in the wind. Traced contact shadows are left out there; the game's own shadows stay. Walls, trunks and roads keep all of it, also far away (part 15).
+- Fewer rays: one in four for light among leaves and far away, none for shadows there. Open ground with enough light gathered gets a ray every other time. In the software renderer the ray work in the new scene, standing still, takes 12 to 15% less time. That says nothing exact about an RTX card.
+- Video memory for ray tracing stays the same: 302 MB at 1707x960 in the software renderer, 301 MB before.
+- Tested automatically only.
+
 ## 0.5.0
 
 - Far less grain. Version 0.4.8 traced light for every second pixel like a chessboard and gave the others a copy of one noisy neighbour, which NVIDIA's guide for Ray Reconstruction advises against. Now every pixel keeps the light of its last 16 samples, found again by its motion, and uses what eight places near it on the same surface have gathered. How far away those lie follows from what is around, so contact shadows stay sharp. Ray Reconstruction is still the only denoiser. Grain of a single frame before it, in the self-test: 0.050 to 0.020 while driving (new part 18), 0.037 to 0.024 in the cabin. Under a car a pixel's change from frame to frame went from 0.607 to 0.067.

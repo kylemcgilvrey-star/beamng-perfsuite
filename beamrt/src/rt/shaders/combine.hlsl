@@ -30,7 +30,7 @@ int2 choose(uint2 p, uint scale, uint salt, float dist, float3 n, float rough, i
 // The light around a pixel: its own and what eight places near it on the same surface have gathered, picked anew at random every frame.
 // NVIDIA's guide asks for as little noise as possible in what Ray Reconstruction gets, and names reuse like this for it. How far away
 // they may lie follows from what is around: next to a wall or a tyre millimetres to centimetres, so contact shadows stay sharp, in the open further.
-float3 gathered(uint2 p, float dist, float3 n, uint mask, inout uint seed) {
+float3 gathered(uint2 p, float dist, float3 n, uint mask, float3 around, float trust, inout uint seed) {
     SRV2(uint4, BRT_T_LIGHT_NEW); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(uint, BRT_T_MASK);
     Kept own = unpack_kept(t_BRT_T_LIGHT_NEW.Load(int3(p, 0)));
     float3 rel = view_ray(pixel_uv(p)) * dist, t, b; basis(n, t, b);
@@ -52,7 +52,29 @@ float3 gathered(uint2 p, float dist, float3 n, uint mask, inout uint seed) {
         float w = (k.count + 0.05) * bent * exp(-r * r) * saturate(2 - abs(dot(there, n)) / (0.1 * reach + pixel + 0.002));
         sum += k.light * w; weight += w;
     }
-    return sum / weight;
+    // Who finds nobody of its kind nearby, a wire or the rim of something, leans on the light of the whole surroundings.
+    return (sum + around * trust) / (weight + trust);
+}
+
+// The light of the surroundings from soften.hlsl, between the tiles as smooth as a spline.
+float3 surroundings(uint2 p, float dist, float3 n, out float known) {
+    SRV2(uint4, BRT_T_SOFT_NEW);
+    int2 tiles = int2((F.size.xy + 7) / 8), mid = int2(p / 8);
+    float2 f = (float2(p) + 0.5) / 8 - mid - 0.5;   // -0.5 to 0.5
+    float3 sum = 0; float weight = 0; known = 0;
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+        int2 t = mid + int2(x, y);
+        if (any(t < 0) || any(t >= tiles)) continue;
+        float2 d = abs(float2(x, y) - f), s = select(d < 0.5, 0.75 - d * d, 0.5 * (1.5 - d) * (1.5 - d));
+        for (uint l = 0; l < 2; ++l) {
+            Kept k = unpack_kept(t_BRT_T_SOFT_NEW.Load(int3(t + int2(l * tiles.x, 0), 0)));
+            if (k.dist <= 0) continue;
+            float away = log2(k.dist / dist) * 3, w = s.x * s.y * (exp(-away * away) + 1e-3) * (k.count + 0.1);
+            sum += k.light * w; weight += w;
+        }
+    }
+    known = weight > 0 ? 1 : 0;
+    return weight > 0 ? game_ambient(n) * sum / weight : 0;
 }
 
 [numthreads(8, 8, 1)]
@@ -70,8 +92,14 @@ void main(uint2 p : SV_DispatchThreadID) {
 
     float3 added = 0, removed = 0, budget = scene(p);
     float3 ambient = diff * game_ambient(n), gi = game_ambient(n); float hit = SKY_DISTANCE;
+    float soft = softness(p, w, mask);
     if (flag(BRT_F_GI)) {
-        gi = lerp(game_ambient(n), gathered(p, w, n, mask, seed), traced_share(w));
+        float known = 0; float3 around = 0;
+        if (mask == 0 || mask == 254) around = surroundings(p, w, n, known);
+        if (known == 0) soft = 0;
+        float calm = saturate(room(view_ray(pixel_uv(p)) * w, mask) / 8);   // next to a moving car every place has its own light
+        float3 near_ = soft < 1 ? gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed) : around;
+        gi = lerp(game_ambient(n), lerp(near_, around, soft), traced_share(w));
         // The game's cabin is already darker than the open, and of the surfaces behind the camera hardly anything is known: they
         // count as nearly black. With the traced light alone it all sank into the dark, and its surfaces with it.
         if (in_cabin(view_ray(pixel_uv(p)) * w)) gi = lerp(gi, game_ambient(n), 0.4);
@@ -86,6 +114,7 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 d = reflect(-v, n), flat_ = game_ambient(n);
         // Without a ray: what the sky and the ground would show there, as much of it as the light around lets through.
         float3 through = gi / max(flat_, 1e-5);
+        if (r.w >= 0) soft = 0;   // a mirror image has to be cleaned up
         if (r.w < 0) r = float4(lerp(sky(d), flat_, saturate(nr.w * 1.5)) * through, SKY_DISTANCE);
         else {
             hit = r.w;
@@ -100,6 +129,7 @@ void main(uint2 p : SV_DispatchThreadID) {
         added += spec * r.rgb * F.strength.x;
     }
     float2 shadow = t_BRT_T_SHADOW.Load(int3(p, 0));
+    shadow.x = lerp(shadow.x, 1, soft);
     if (shadow.y > 0) {
         // What is left over the ambient light came from lamps and the sun. Where the game already has a shadow nothing
         // is left, so a shadow is never drawn twice.
@@ -107,5 +137,5 @@ void main(uint2 p : SV_DispatchThreadID) {
         removed += direct; added += direct * shadow.x;
     }
     if (F.counts.w == 7) added = gi;   // the overlay's view of the indirect light
-    u_BRT_T_NOISY[p] = float4(min(added, 60000), 1); u_BRT_T_REMOVED[p] = float4(removed, 1); u_BRT_T_HITDIST[p] = hit;
+    u_BRT_T_NOISY[p] = float4(min(added, 60000), 1); u_BRT_T_REMOVED[p] = float4(removed, soft); u_BRT_T_HITDIST[p] = hit;
 }
