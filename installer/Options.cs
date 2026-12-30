@@ -195,7 +195,7 @@ namespace PerfSuite.Setup
             const string Size = "1=Full|2=Half|4=Quarter";
 
             In("Ray tracing", "Ray tracing", "ray");
-            Check("enabled", "Ray tracing");
+            Check("enabled", "Ray tracing", null, "Switches itself off in split screen and back on afterwards");
             In("Ray tracing", "Reflections", "ray");
             Check("reflections", "Ray traced reflections", null, "Keep the game's own screen-space reflections off");
             Pick("reflectionScale", "Resolution", Size);
@@ -251,7 +251,7 @@ namespace PerfSuite.Setup
             Check("BeamNGNativeFGWheelStability", "Steadier wheels");
 
             In("Frame Warp", "Frame Warp", "suite");
-            Check("warp.enabled", "Frame Warp", "true", "The camera answers sooner. F4 switches it in the game");
+            Check("warp.enabled", "Frame Warp", "true", "The camera answers sooner. F4 switches it in the game. It switches itself off in split screen and back on afterwards");
             Slide("warp.reduction", "Latency reduction", 0, 1, 0.05, "%", "Higher takes back more delay and stretches the screen's edges more", "0.5", 100);
             Slide("warp.edgeBlur", "Edge blur", 0, 2, 0.1, "", "", "1.5");
             Pick("warp.clean", "Clean warp", "0=Off|1=Auto|2=Small turns", "2");

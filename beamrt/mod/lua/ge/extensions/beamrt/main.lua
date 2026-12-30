@@ -62,8 +62,14 @@ end
 -- Split screen draws one view per player from cameras this packet doesn't have: rays for the wrong camera would be worse than none.
 function M.split()
   local s = rawget(_G, 'render_splitScreen')
-  local ok, v = pcall(function() return s.isEnabled() and #s.getViews() > 0 end)
-  return ok and v == true
+  local ok, v = pcall(function()
+    if not s.isEnabled() then return false end
+    if s.getViews then return #s.getViews() > 0 end
+    return not (s.isSharedView and s.isSharedView())   -- one picture for all players has one camera
+  end)
+  if ok and v then return true end
+  local suite = rawget(_G, 'pfs_split')   -- it also finds the views of other versions of the game
+  return type(suite) == 'table' and suite.resting == true
 end
 
 -- Two still seconds while frame generation, HDR or the upscaler is switched: the picture chain is rebuilt then.

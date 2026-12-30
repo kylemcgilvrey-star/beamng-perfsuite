@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Ray tracing also rests in the split screen of other versions of the game, and goes on when all players share one picture.
+
 ## 0.7.0
 
 - No second shadow behind cars and bikes in the shade of trees. There nothing around is brighter, so the road was taken for a sunny one and got a traced sun shadow, up to 2 m long. Now a ray looks whether something large is in the sun's way first, and what a vehicle blocks only counts in the last 15 cm, where it touches the road. The rest of its shadow is in the game's shadow maps.

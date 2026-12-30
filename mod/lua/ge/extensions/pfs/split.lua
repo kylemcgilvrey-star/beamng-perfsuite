@@ -61,6 +61,39 @@ function M.list()
 end
 function M.active() return #M.list() > 0 end
 
+-- ---------------------------------------------------------------- what can't work here
+
+-- Ray tracing and Frame Warp follow one camera, so they are off while every player has a view of their own. No setting is
+-- touched for that: they come back by themselves, also when the game is closed in the middle of it.
+M.resting = false
+local backIn = 0
+local function split()
+  if M.active() then return true end
+  local s = game()   -- this version of the game hides its views, but says that they are there
+  return s ~= nil and type(s.isEnabled) == 'function' and M.expected()
+end
+local function names()
+  local s, out = extensions.pfs_status, {}
+  if s.multiplayer then return out end
+  if s.rt and extensions.pfs_remote.get('rt', 'enabled') ~= false then out[#out + 1] = 'ray tracing' end
+  if s.warp and C().get('warp', 'enabled') then out[#out + 1] = 'Frame Warp' end
+  return out
+end
+local function tell(text) guihooks.trigger('toastrMsg', { type = 'info', title = 'Performance Suite', msg = text }) end
+local function rest(dt)
+  local now = split()
+  if now then backIn = 1 else backIn = backIn - dt end   -- the views are gone for a moment when their layout changes
+  now = now or (M.resting and backIn > 0)
+  if now == M.resting then return end
+  M.resting = now
+  extensions.pfs_status.requestWrite()
+  local list = names()
+  if #list == 0 then return end
+  local text = table.concat(list, ' and ')
+  if now then tell(string.format('Split screen: %s %s off meanwhile. Upscaling and frame generation go on.', text, #list > 1 and 'are' or 'is'))
+  else tell(string.format('%s %s on again.', text:sub(1, 1):upper() .. text:sub(2), #list > 1 and 'are' or 'is')) end
+end
+
 -- ---------------------------------------------------------------- upscaling
 
 local FIELDS = { 'upscaleMode', 'upscaleRenderScale', 'upscaleSharpness' }
@@ -222,6 +255,7 @@ local searchIn = 0
 function M.tick(dt)
   searchIn = searchIn - dt
   if searchIn <= 0 then searchIn = 1; search() end
+  rest(dt)
   keep(dt)
   checkIn, clipIn = checkIn - dt, clipIn - dt
   if checkIn <= 0 then checkIn = 0.25; M.follow() end

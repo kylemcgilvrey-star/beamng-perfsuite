@@ -62,11 +62,13 @@ every player's view is upscaled and gets generated frames, and why not when some
 
 - Upscaling follows your settings in every view, on DirectX 12 and Vulkan, with any upscaler the game offers.
 - Frame generation needs DirectX 12, Zip's DLSS mod, and DLSS or DLAA as the upscaler. Up to 8 players, or fewer if NVIDIA's part says so.
-- Frame Warp and ray tracing rest in split screen, because both follow a single camera.
+- Ray tracing and Frame Warp follow a single camera, so they switch themselves off in split screen and back on afterwards. Your settings
+  stay as they are, and F3 says that they are off meanwhile.
+- Each player gets frame generation of their own. If NVIDIA's part doesn't take that, the whole window is handed over as one picture.
 - Vulkan has no frame generation: Zip's mod and the suite's add-ons only work on DirectX 12.
 
-Frame generation in split screen doesn't work in the real game yet; upscaling is separate from it. F3, DLSS has a button that copies a
-report saying where it stopped.
+Frame generation in split screen is only tested automatically: in 1.8.0 it didn't work in the real game, and nobody has reported on the
+versions since. F3, DLSS has a button that copies a report saying where it stopped.
 
 ## Which cards
 

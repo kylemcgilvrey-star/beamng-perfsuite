@@ -215,8 +215,19 @@ local function upscalerModel()
   modelState()
 end
 
+-- Ray tracing and Frame Warp in split screen: see split.lua. True while they rest.
+local function resting(what)
+  if not extensions.pfs_split.resting then return false end
+  text('Split screen: ' .. what .. ' is off, because it follows a single camera. It comes back by itself afterwards. Changes made here count from then on.', WARN)
+  return true
+end
+
 local function tabDlss()
   local c = C()
+  if extensions.pfs_split.resting then
+    heading('Split screen')
+    text('Upscaling and frame generation follow your settings below. Ray tracing and Frame Warp are off until the split screen ends.', MUTED)
+  end
   dlssMode()
   heading('Upscaling')
   if not c.dlssPicked() then
@@ -350,7 +361,7 @@ local function tabRt()
   heading('Ray tracing')
   if not s then text('BeamRT isn\'t running. Run the suite\'s setup again to add it.', WARN) return end
   if not r.ready('rt') then text('This BeamRT (' .. tostring(s.version) .. ') can\'t be set from here. Run the suite\'s setup again to update it.', WARN) return end
-  text(tostring(s.state) .. (s.error and s.error ~= '' and '. ' .. s.error or ''), s.drawing and GOOD or WARN)
+  if not resting('ray tracing') then text(tostring(s.state) .. (s.error and s.error ~= '' and '. ' .. s.error or ''), s.drawing and GOOD or WARN) end
   muted(string.format('Rays %.1f ms   Ray Reconstruction %.1f ms   %.0f fps rendered   %.1f of %.1f GB', tonumber(s.rtMs) or 0, tonumber(s.rrMs) or 0, tonumber(s.fps) or 0,
     (tonumber(s.vramUsed) or 0) / 1024, (tonumber(s.vramBudget) or 0) / 1024))
   if (tonumber(s.giStep) or 0) > 0 then text('GI is reduced: video memory is over the budget.', WARN) end
@@ -429,7 +440,7 @@ local function tabWarp()
   local on = check('fw', 'Frame Warp (F4)', w.enabled)
   if on ~= nil then c.set('warp', 'enabled', on) end
   if not w.enabled then return end
-  text(tostring(s.warp.state or ''), s.warp.warping and GOOD or MUTED)
+  if not resting('Frame Warp') then text(tostring(s.warp.state or ''), s.warp.warping and GOOD or MUTED) end
   local v = slider('fwr', 'Latency reduction', w.reduction * 100, 0, 100, '%.0f%%', 'Higher takes back more delay and stretches the screen edges more. 0 only smooths.')
   if v then c.set('warp', 'reduction', step(v, 5) / 100) end
   if w.reduction == 0 then text('At 0 Frame Warp only smooths. It doesn\'t lower the delay.', WARN) end

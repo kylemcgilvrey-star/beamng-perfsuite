@@ -90,6 +90,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
+## New in 1.21.0, tested automatically only
+
+- Ray tracing and Frame Warp go off in split screen by themselves and come back a second after it ends. No setting is changed for it, so a crash can't leave them off. Frame Warp gets it twice: from the F3 mod's request and from the add-on seeing the views.
+- Frame generation in split screen has a second way (`Whole` in `split.cpp`): the depth and motion of all views are put together like the window, for one viewport. It is used when Streamline takes fewer views than there are, refuses them, calls their camera values invalid, or shows no generated picture for 5 s. The way that worked is kept until the game closes. No camera fits the whole window, so the motion vectors alone say what moves; edges between the views may look less clean than with one viewport each.
+- Views are also recognized when Windows scales the window, and taken in the order they are drawn when their pictures can't be compared for 8 s.
+- Not known: whether any of this runs in the real game, and what DLSS 5 does in split screen. The report now counts NVIDIA's other passes a second and names the way in use.
+
 ## New in 1.9.1 to 1.11.1, tested automatically only
 
 - 1.14.0, BeamRT 0.4.7: the user found ray tracing very noisy and fuzzy inside the cockpit. Reproduced in the self-test (part 17): the grain of a

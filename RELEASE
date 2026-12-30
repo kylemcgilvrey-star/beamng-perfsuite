@@ -1,7 +1,13 @@
-Ray tracing with calmer leaves and no false shadows behind cars and bikes. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Split screen: ray tracing and Frame Warp switch themselves off, and frame generation has a second way to run. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Split screen, automatic:** ray tracing and Frame Warp go off when a split screen starts and come back when it ends. Your settings stay as they are, and a message and the F3 menu say so
+- **Split screen, upscaling:** every player's view follows your upscaler, quality and sharpness
+- **Split screen, frame generation:** if one per player doesn't start, it switches to the whole window as one picture. It also copes with scaled windows and views that look alike. Tested automatically only: it didn't work in the real game in 1.8.0, so please copy the report from F3, DLSS if it still doesn't
+
+**New in 1.20.0**
 
 - **Shadows:** in the shade of trees, cars and bikes no longer get a second, dark shadow behind them, and bikes no longer have a car's flat floor
 - **Leaves:** broad leaves no longer flicker as they sway, and scenery keeps the game's own sharp picture instead of being redrawn by Ray Reconstruction

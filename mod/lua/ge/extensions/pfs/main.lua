@@ -29,7 +29,7 @@ local function message(text) guihooks.message(text, 3, 'perfsuite') end
 function M.toggleWarp()
   local on = not C().get('warp', 'enabled')
   C().set('warp', 'enabled', on)
-  message('Frame Warp ' .. (on and 'on' or 'off'))
+  message('Frame Warp ' .. (not on and 'off' or extensions.pfs_split.resting and 'on, but it rests until the split screen ends' or 'on'))
 end
 
 function M.toggleOverlay() C().set('overlay', 'enabled', not C().get('overlay', 'enabled')) end

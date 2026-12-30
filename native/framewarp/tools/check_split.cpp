@@ -108,7 +108,8 @@ static std::map<uint32_t, Viewport> seen;
 static uint32_t token_number = 0;
 static int refuse = 0;
 static uint32_t trouble = 0;
-static int shown_now = 2;
+static int shown_now = 2, shown_whole = 2, refuse_each = 0;
+constexpr uint32_t kWhole = 0x5F18;
 static int fake_token(sl::FrameToken*& t, const uint32_t* index) { token_number = index ? *index : token_number + 1; t = reinterpret_cast<sl::FrameToken*>(&token_number); return 0; }
 static int fake_tag(const sl::FrameToken&, const sl::ViewportHandle& v, const sl::ResourceTag* tags, uint32_t n, void*) {
     Viewport& o = seen[v];
@@ -121,8 +122,8 @@ static int fake_tag(const sl::FrameToken&, const sl::ViewportHandle& v, const sl
     return 0;
 }
 static int fake_constants(const sl::Constants& c, const sl::FrameToken&, const sl::ViewportHandle& v) { seen[v].constants = c; seen[v].set = token_number; return 0; }
-static int fake_options(const sl::ViewportHandle& v, const sl::DLSSGOptions& o) { if (refuse && uint32_t(v) >= 0x5F10 && o.mode != sl::DLSSGMode::eOff) return refuse; seen[v].options = o; ++seen[v].calls; return 0; }
-static int fake_state(const sl::ViewportHandle&, sl::DLSSGState& s, const sl::DLSSGOptions*) { s.status = sl::DLSSGStatus(trouble); s.numFramesActuallyPresented = uint32_t(shown_now); return 0; }
+static int fake_options(const sl::ViewportHandle& v, const sl::DLSSGOptions& o) { if (o.mode != sl::DLSSGMode::eOff && uint32_t(v) >= 0x5F10) if (const int r = uint32_t(v) == kWhole ? refuse : std::max(refuse, refuse_each)) return r; seen[v].options = o; ++seen[v].calls; return 0; }
+static int fake_state(const sl::ViewportHandle& v, sl::DLSSGState& s, const sl::DLSSGOptions*) { s.status = sl::DLSSGStatus(trouble); s.numFramesActuallyPresented = uint32_t(uint32_t(v) == kWhole ? shown_whole : shown_now); return 0; }
 static std::vector<std::pair<uint32_t, uint32_t>> marks;   // marker, frame
 static int sleeps = 0, reflex_on = 0;
 static int fake_marker(uint32_t m, const sl::FrameToken&) { marks.push_back({m, token_number}); return 0; }
@@ -176,6 +177,7 @@ int main(int argc, char** argv) {
     ID3D12Resource* back = image(W, H, DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_STATE_PRESENT,
                                  [](UINT x, UINT y) { return tone(half_of(x >= W / 2, (x % (W / 2)) / 2, y / 2)); });
 
+    split::patience = 0.2;   // the waits are the same, only shorter
     static int handles[4];
     int n = 0;
     bool announce = true;   // the mod's own markers
@@ -310,10 +312,10 @@ int main(int argc, char** argv) {
         const uint32_t f = token_number;
         play(3, 3, true, false, 0);
         check(token_number == f, "a frame with a missing view isn't announced");
-        shown_now = 1;
-        for (int i = 0; i < 560; ++i) play(1, 3);
+        shown_now = shown_whole = 1;
+        for (int i = 0; i < 160; ++i) play(1, 3);
         check(split::status().state.find("no generated pictures") != std::string::npos && split::status().feeding && !split::status().works, "no generated pictures is told");
-        shown_now = 2;
+        shown_now = shown_whole = 2;
         play(100, 3);
         check(split::status().works, "and forgotten when they come");
         announce = true;
@@ -337,9 +339,63 @@ int main(int argc, char** argv) {
     refuse = 0;
     api.max_viewports = 1;
     split::set_api(api);
-    Sleep(5100);
-    play(3, 1);
-    check(split::status().state.find("takes 1 views") != std::string::npos && !split::status().feeding, "too many views for this version are told");
+    Sleep(1100);
+    const auto until = [&](uint32_t v) { for (int i = 0; i < 400 && !runs(v); ++i) play(1, 3); play(3, 3); return runs(v); };
+    check(until(kWhole) && !runs(A) && !runs(B) && seen[theirs].options.mode == sl::DLSSGMode::eOff, "a DLSS that takes one view gets the whole window as one picture");
+    {
+        const Viewport& v = seen[kWhole];
+        const sl::Extent all{0, 0, W / 2, H / 2};
+        check(v.drawn == all && v.tagged == uint32_t(1000 + n) && v.set == v.tagged && v.where.width == 0, "at the views' resolution, for the frame that is presented");
+        bool good = true;
+        for (int i = 0; i < 2; ++i) {
+            const UINT x = UINT(i) * W / 4 + 50;
+            float d;
+            const uint32_t raw = read(v.depth, W / 2, H / 2, x, 90, DXGI_FORMAT_R32_FLOAT), m = read(v.motion, W / 2, H / 2, x, 90, DXGI_FORMAT_R16G16_FLOAT);
+            std::memcpy(&d, &raw, 4);
+            std::printf("      view %d: depth %g, motion %08x\n", i + 1, double(d), m);
+            good = good && std::fabs(d - (0.15f + 0.2f * float(i))) < 2e-3f;
+            // One pixel of a view: 1/320 of the window across, 1/180 down, as half floats.
+            const uint32_t half = i ? m >> 16 : m & 0xFFFF, other = i ? m & 0xFFFF : m >> 16;
+            const float value = std::ldexp(1.f + float(half & 0x3FF) / 1024, int(half >> 10) - 15);
+            good = good && !other && std::fabs(value * (i ? H / 2.f : W / 2.f) - 1) < 2e-3f;
+        }
+        check(good, "with every player's depth and motion in their place");
+        check(v.constants.mvecScale.x == 1 && v.constants.reset == sl::eFalse && v.constants.clipToPrevClip.row[0].x == 1 && std::fabs(v.constants.cameraAspectRatio - float(W) / H) < 1e-5f, "and no camera of one of them for all");
+    }
+    for (int i = 0; i < 90; ++i) play(1, 3);
+    check(split::status().works && split::facts().find("way whole window (works)") != std::string::npos, "it counts as working, and the report names the way");
+    const auto over = [&] { pfs::SplitPacket p; p.n = unsigned(++n); split::on_packet(p); split::on_present_start(uint32_t(1000 + n)); split::on_present(queue, back); };
+    over();
+    check(!runs(kWhole) && seen[theirs].options.mode == sl::DLSSGMode::eOn, "and ends with the split screen");
+
+    api.max_viewports = 0;
+    split::set_api(api);
+    refuse_each = 5;
+    check(until(kWhole) && g_log.find("(5); trying it with the whole window") != std::string::npos, "refused views lead to the whole window too");
+    over();
+    refuse_each = 0;
+    split::set_api(api);
+    shown_now = 1;
+    check(until(A), "a new start begins with one viewport per player");
+    check(until(kWhole) && !runs(A), "no generated pictures lead to the whole window too");
+    for (int i = 0; i < 90; ++i) play(1, 3);
+    over();
+    check(until(kWhole) && !runs(A), "and the way that worked is remembered");
+    over();
+    shown_now = 2;
+    split::set_api(api);
+
+    // The window is scaled by Windows: the game counts 1.5 times fewer pixels than the views have. And no picture can be compared.
+    for (auto& c : color) c = nullptr;
+    for (int i = 0; i < 500 && !runs(A); ++i) {
+        ++n;
+        pfs::SplitPacket p = packet(n, 1);
+        p.width = W * 2 / 3; p.height = H * 2 / 3;
+        for (int k = 0; k < 2; ++k) { p.view[k].x = k * p.width / 2; p.view[k].w = p.width / 2; p.view[k].h = p.height; }
+        frame(p, false);
+        Sleep(12);
+    }
+    check(runs(A) && runs(B) && seen[B].where.left == W / 2 && seen[B].where.width == W / 2, "a scaled window works, and views that can't be compared are taken in order");
     split::reset();
     HR(dev->GetDeviceRemovedReason());
     std::printf("%d passed, %d failed\n", passed, failed);

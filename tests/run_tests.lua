@@ -15,7 +15,8 @@ FS = { fileExists = function(_, p) return files[p] ~= nil end, directoryExists =
 function jsonReadFile(p) return copy(files[p]) end
 function jsonWriteFile(p, t) files[p] = json.decode(json.encode(t)) end
 jsonEncode = json.encode
-guihooks = { trigger = function() end, message = function(m) messages[#messages + 1] = m end }
+local toasts = {}
+guihooks = { trigger = function(n, t) if n == 'toastrMsg' then toasts[#toasts + 1] = t.msg end end, message = function(m) messages[#messages + 1] = m end }
 VariableRegistry = { get = function(n) return vars[n] and tostring(vars[n]) end, set = function(n, v) vars[n] = tonumber(v) end }
 settings = { getValue = function(k) return game[k] end, setState = function(t) for k, v in pairs(t) do game[k] = v end end }
 local objects = {
@@ -283,6 +284,32 @@ do
   tick(6)
   local n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.views == 0 and pfs_split.report() == nil, 'nothing without split screen')
   n = #sent pfs_camera.onPreRender() check(#sent == n + 1, 'then the main camera is sent')
+  local REQ, RTS = '/settings/perfsuite/framewarp_request.json', '/settings/beamrt/status.json'
+  local rtWas, warpWas = files[RTS], pfs_core.get('warp', 'enabled')
+  files[RTS] = { tick = 1, version = '0.7.0', state = 'Drawing', settings = { enabled = true }, options = {}, menuSeq = '' }
+  local function live2(s) for _ = 1, s * 2 do if files[RTS] then files[RTS].tick = files[RTS].tick + 1 end tick(1) end end
+  pfs_core.set('warp', 'enabled', true) live2(3)
+  check(files[REQ].enabled == true and not pfs_split.resting, 'Frame Warp is on before the split screen')
+  local said0 = #toasts
+  on = true live2(1)
+  check(pfs_split.resting and files[REQ].enabled == false and pfs_core.get('warp', 'enabled') == true, 'Frame Warp goes off in split screen, its setting stays')
+  check(#toasts == said0 + 1 and toasts[#toasts]:find('ray tracing and Frame Warp are off') ~= nil, 'that is said once: ' .. tostring(toasts[#toasts]))
+  pfs_menu.setOpen(true)
+  for tab, line in pairs({ dlss = 'Ray tracing and Frame Warp are off until', rt = 'Split screen: ray tracing is off', warp = 'Split screen: Frame Warp is off' }) do
+    pfs_core.set('menu', 'tab', tab) draw() check(said(line), 'the ' .. tab .. ' page says so')
+  end
+  pfs_menu.setOpen(false)
+  views, live = {}, views run(0.5) check(pfs_split.resting, 'a new layout doesn\'t switch anything back for a moment')
+  views = live live2(1)
+  on = false live2(3)
+  check(not pfs_split.resting and files[REQ].enabled == true and #toasts == said0 + 2 and toasts[#toasts] == 'Ray tracing and Frame Warp are on again.', 'everything comes back: ' .. tostring(toasts[#toasts]))
+  pfs_core.set('warp', 'enabled', false) files[RTS].settings.enabled = false live2(3)
+  on = true live2(1) on = false live2(3)
+  check(#toasts == said0 + 2 and files[REQ].enabled == false, 'what was off stays off, without a word')
+  local getViews = render_splitScreen.getViews
+  render_splitScreen.getViews, on = nil, true live2(1) check(pfs_split.resting, 'also when the game hides its views')
+  render_splitScreen.getViews, on = getViews, false
+  files[RTS] = rtWas pfs_core.set('warp', 'enabled', warpWas) tick(8)
   on = true run(0.3)
   check(pfs_split.views == 2 and pfs_split.upscaled == 2 and views[1].rv.upscaleMode == 2 and views[2].rv.upscaleRenderScale == 0.5 and views[2].rv.upscaleSharpness == 0.25, 'every view gets the main view\'s upscaler')
   main.upscaleRenderScale = 0.667 pfs_split.onSettingsChanged() run(0.05)

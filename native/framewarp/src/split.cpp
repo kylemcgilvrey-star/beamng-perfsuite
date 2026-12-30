@@ -18,6 +18,7 @@ namespace {
 using brt::desc_of;
 constexpr int kViews = pfs::SplitPacket::kViews;
 constexpr uint32_t kFirstViewport = 0x5F10;   // far from any number a game would pick
+constexpr uint32_t kWholeViewport = kFirstViewport + uint32_t(kViews);   // see Whole
 constexpr UINT kCells = 16, kPictureBytes = kCells * kCells * 4;
 constexpr UINT kHeapSize = 2048, kSetSize = 8;
 constexpr D3D12_RESOURCE_STATES kRead = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -34,6 +35,13 @@ RWByteAddressBuffer Picture : register(u2);
     if (any(p.xy >= size)) return;
     OutDepth[p.xy] = Depth[depthAt + p.xy];
     OutMotion[p.xy] = Motion[motionAt + min(uint2((p.xy + 0.5) * motionSize / size), motionSize - 1)];
+}
+// One view's depth and motion into its place in the whole window's. The motion becomes a share of the window.
+[numthreads(8, 8, 1)] void whole(uint3 p : SV_DispatchThreadID) {
+    if (any(p.xy >= size)) return;
+    const uint2 from = min(uint2((p.xy + 0.5) * motionSize / size), motionSize - 1);
+    OutDepth[depthAt + p.xy] = Depth[from];
+    OutMotion[depthAt + p.xy] = Motion[from] * asfloat(colorAt);
 }
 [numthreads(8, 8, 1)] void picture(uint3 p : SV_DispatchThreadID) {
     float sum = 0;
@@ -70,7 +78,7 @@ struct Own { const bool was = t_own; Own() { t_own = true; } ~Own() { t_own = wa
 
 ID3D12Device* g_device = nullptr;
 ID3D12RootSignature* g_root = nullptr;
-ID3D12PipelineState *g_copy = nullptr, *g_picture = nullptr;
+ID3D12PipelineState *g_copy = nullptr, *g_picture = nullptr, *g_join = nullptr;
 ID3D12DescriptorHeap* g_heap = nullptr;
 ID3D12Resource *g_readback = nullptr, *g_screen = nullptr, *g_screen_pictures = nullptr;
 ID3D12CommandAllocator* g_allocator = nullptr;
@@ -97,10 +105,22 @@ int g_rounds = 0;
 const void* g_known_handle[kViews] = {};
 int g_known_nth[kViews] = {};
 bool g_known = false;
+int64_t g_unknown_since = 0;           // waiting for the views to be told apart
 std::string g_layout_key;
+
+// The second way, for when one viewport per player doesn't work: the depth and motion of all views put together like the window,
+// and frame generation for the window as one picture. That is what it does without a split screen.
+struct Whole {
+    ID3D12Resource *depth = nullptr, *motion = nullptr;
+    UINT w = 0, h = 0;
+    uint64_t frame[kViews] = {};       // when each view was last put in
+} g_whole;
+bool g_joined = false;                 // the way in use
+bool g_tried_both = false, g_proven = false;   // proven: this way has shown generated pictures
 
 struct Fed { pfs::SplitView camera; bool valid = false; } g_last[kViews];
 bool g_feeding = false;
+uint32_t g_fed_first = kFirstViewport;
 int g_fed_views = 0, g_told = -1, g_fail = 0;
 int64_t g_quiet_until = 0, g_fed_at = 0, g_state_at = 0;
 Status g_status;
@@ -193,8 +213,9 @@ void release_all() {
     for (Slot& s : g_slots) { drop(s.depth); drop(s.motion); drop(s.picture); s = {}; }
     for (Grave& g : g_graves) g.what->Release();
     g_graves.clear();
+    drop(g_whole.depth); drop(g_whole.motion); g_whole = {};
     drop(g_list); drop(g_allocator); drop(g_readback); drop(g_screen); drop(g_screen_pictures);
-    drop(g_copy); drop(g_picture); drop(g_heap); drop(g_root); drop(g_device);
+    drop(g_copy); drop(g_picture); drop(g_join); drop(g_heap); drop(g_root); drop(g_device);
     g_round = {};
     g_known = false;
     g_broken = false;
@@ -225,7 +246,7 @@ bool prepare(ID3D12Device* dev) {
     const bool ok = SUCCEEDED(dev->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&g_root)));
     blob->Release();
     const D3D12_DESCRIPTOR_HEAP_DESC h{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kHeapSize, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
-    if (!ok || !compile(dev, "copy", &g_copy) || !compile(dev, "picture", &g_picture) || FAILED(dev->CreateDescriptorHeap(&h, IID_PPV_ARGS(&g_heap)))) return false;
+    if (!ok || !compile(dev, "copy", &g_copy) || !compile(dev, "picture", &g_picture) || !compile(dev, "whole", &g_join) || FAILED(dev->CreateDescriptorHeap(&h, IID_PPV_ARGS(&g_heap)))) return false;
     g_step = dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     g_readback = buffer(UINT64(kPictureBytes) * kViews * 2, D3D12_HEAP_TYPE_READBACK);
     g_screen_pictures = buffer(UINT64(kPictureBytes) * kViews, D3D12_HEAP_TYPE_DEFAULT);
@@ -308,8 +329,19 @@ D3D12_RESOURCE_BARRIER change(ID3D12Resource* r, D3D12_RESOURCE_STATES from, D3D
     return b;
 }
 
-bool fits(const pfs::SplitView& v, const Slot& s) { return std::abs(v.w - int(s.out_width)) <= 2 && std::abs(v.h - int(s.out_height)) <= 2; }
 bool shown(const pfs::SplitView& v) { return v.w >= 64 && v.h >= 64 && v.x >= 0 && v.y >= 0; }
+bool same_size(const pfs::SplitView& v, unsigned w, unsigned h) { return std::abs(v.w - int(w)) <= 2 && std::abs(v.h - int(h)) <= 2; }
+// Windows can scale the window, and the game counts in the other pixels then: a view of the same shape will do when no size fits.
+bool same_shape(const pfs::SplitView& v, unsigned w, unsigned h) {
+    const double x = double(w) / v.w, y = double(h) / v.h;
+    return x > 0.3 && x < 4 && std::abs(x / y - 1) < 0.02;
+}
+bool fits(const pfs::SplitPacket& p, int view, unsigned w, unsigned h) {
+    if (!shown(p.view[view])) return false;
+    if (same_size(p.view[view], w, h)) return true;
+    for (int i = 0; i < p.count; ++i) if (shown(p.view[i]) && same_size(p.view[i], w, h)) return false;
+    return same_shape(p.view[view], w, h);
+}
 std::string layout_of(const pfs::SplitPacket& p) {
     std::string s = std::to_string(p.width) + "x" + std::to_string(p.height);
     for (int i = 0; i < p.count; ++i) s += " " + std::to_string(p.view[i].x) + "," + std::to_string(p.view[i].y) + "," + std::to_string(p.view[i].w) + "," + std::to_string(p.view[i].h);
@@ -331,6 +363,8 @@ Slot* slot_of(int view, Slot* const* slots, int n) {
 
 void forget() {
     g_known = false;
+    g_unknown_since = 0;
+    bury(g_whole.depth); bury(g_whole.motion); g_whole = {};
     g_rounds = 0;
     std::memset(g_score, 0, sizeof(g_score));
     g_round.open = false;
@@ -357,7 +391,7 @@ void judge() {
     ++g_rounds;
     for (int v = 0; v < count; ++v)
         for (int s = 0; s < n; ++s) {
-            ok[v][s] = fits(p.view[views[v]], *slots[s]) && slots[s]->round == g_round.number;
+            ok[v][s] = fits(p, views[v], slots[s]->out_width, slots[s]->out_height) && slots[s]->round == g_round.number;
             float& sum = g_score[views[v]][slots[s] - g_slots];
             if (ok[v][s]) sum += pfs::likeness(pictures[slots[s] - g_slots], pictures[kViews + views[v]], kCells * kCells);
             score[v][s] = sum / float(g_rounds);
@@ -384,13 +418,29 @@ void judge() {
     note(Log::info, "split screen:%s; %s", text.c_str(), ways == 1 ? "only one way fits the sizes" : margin < 0.15f ? "the views look alike, this is the best guess" : "found by comparing the pictures");
 }
 
+// The pictures can't be compared (a format that can't be read, say): the game draws its views in their order.
+bool by_order(const pfs::SplitPacket& p, const int* views, int count, Slot* const* slots, int n) {
+    bool used[kViews] = {};
+    int pick[kViews];
+    for (int v = 0; v < count; ++v) {
+        pick[v] = -1;
+        for (int s = 0; s < n && pick[v] < 0; ++s) if (!used[s] && fits(p, views[v], slots[s]->out_width, slots[s]->out_height)) pick[v] = s;
+        if (pick[v] < 0) return false;
+        used[pick[v]] = true;
+    }
+    for (int v = 0; v < count; ++v) { g_known_handle[views[v]] = slots[pick[v]]->handle; g_known_nth[views[v]] = slots[pick[v]]->nth; }
+    for (Fed& f : g_last) f.valid = false;
+    note(Log::warning, "split screen: the pictures of the views can't be told apart; taking them in the order they are drawn");
+    return g_known = true;
+}
+
 sl::DLSSGOptions wanted(int pictures) {
     sl::DLSSGOptions o{};
     o.mode = sl::DLSSGMode::eOn;
     o.numFramesToGenerate = uint32_t(std::max(1, pictures));
     // What the mod asked for its own viewport, where it is known: the same for every view.
     if (g_theirs.known && g_theirs.options.mode != sl::DLSSGMode::eOff) {
-        o.mode = g_theirs.options.mode;
+        if (!g_joined) o.mode = g_theirs.options.mode;   // the second way is the plain one: a fixed number of pictures
         o.numFramesToGenerate = std::max(1u, g_theirs.options.numFramesToGenerate);
         o.queueParallelismMode = g_theirs.options.queueParallelismMode;
         o.dynamicTargetFrameRate = g_theirs.options.dynamicTargetFrameRate;
@@ -404,14 +454,14 @@ void stop() {
     const Own own;
     for (int i = 0; i < g_fed_views; ++i) {
         sl::DLSSGOptions off{};
-        g_api.options(sl::ViewportHandle(kFirstViewport + uint32_t(i)), off);
+        g_api.options(sl::ViewportHandle(g_fed_first + uint32_t(i)), off);
     }
     if (g_theirs.seen) {
         sl::DLSSGOptions back = g_theirs.options;
         if (!g_theirs.known) { back.mode = g_packet.pictures ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff; back.numFramesToGenerate = uint32_t(std::max(1, g_packet.pictures)); }
         g_api.options(sl::ViewportHandle(g_theirs.viewport), back);
     }
-    note(Log::info, "split screen: frame generation for %d views ended", g_fed_views);
+    if (g_fed_views) note(Log::info, "split screen: frame generation for %s ended", g_fed_first == kWholeViewport ? "the whole window" : (std::to_string(g_fed_views) + " views").c_str());
     g_feeding = false;
     g_fed_views = 0;
     g_told = -1;
@@ -421,20 +471,38 @@ void stop() {
     for (Fed& f : g_last) f = {};
 }
 
+int64_t seconds(double s) { return int64_t(s * patience * double(qpc_freq())); }
+
+// This way didn't work: the other one, once. False when both were tried.
+bool other_way(const char* why) {
+    if (g_tried_both || g_proven) return false;
+    stop();
+    g_tried_both = true;
+    g_joined = !g_joined;
+    g_quiet_until = qpc_now() + seconds(1);
+    note(Log::warning, "split screen: %s; trying it %s", why, g_joined ? "with the whole window as one picture" : "with one viewport for each player");
+    say("trying another way");
+    return true;
+}
+void both_ways_again() {
+    g_tried_both = false;
+    if (!g_proven) g_joined = false;
+}
+
 void set(sl::float4x4& to, const pfs::Mat& m) {
     for (int i = 0; i < 4; ++i) to.row[i] = {float(m.m[i][0]), float(m.m[i][1]), float(m.m[i][2]), float(m.m[i][3])};
 }
 
-int feed_view(int number, sl::FrameToken& token, const pfs::SplitPacket& now, int view, const Slot& s) {
-    const pfs::SplitView &place = now.view[view], &cam = s.cameras.view[view];
-    Fed& last = g_last[view];
-    bool reset = s.reset || !last.valid;
-    if (!reset) {   // a jump to another place, not a drive
-        double d = 0;
-        for (int k = 0; k < 3; ++k) { const double x = double(cam.pos[k]) - last.camera.pos[k]; d += x * x; }
-        reset = d > 400;
-    }
-    const pfs::SplitView& before = reset ? cam : last.camera;
+bool is_cut(int view, const Slot& s) {
+    const pfs::SplitView& cam = s.cameras.view[view];
+    const Fed& last = g_last[view];
+    if (s.reset || !last.valid) return true;
+    double d = 0;
+    for (int k = 0; k < 3; ++k) { const double x = double(cam.pos[k]) - last.camera.pos[k]; d += x * x; }
+    return d > 400;   // a jump to another place, not a drive
+}
+
+sl::Constants constants_of(const pfs::SplitView& cam, const pfs::SplitView& before, const Slot& s, bool reset) {
     const pfs::Lens l = pfs::lens_of(cam, s.cameras.near_plane, s.inverted), lb = pfs::lens_of(before, s.cameras.near_plane, s.inverted);
     sl::Constants c{};
     set(c.cameraViewToClip, pfs::view_to_clip(l));
@@ -461,6 +529,42 @@ int feed_view(int number, sl::FrameToken& token, const pfs::SplitPacket& now, in
     c.motionVectors3D = sl::eFalse;
     c.reset = reset ? sl::eTrue : sl::eFalse;
     c.motionVectorsJittered = s.jittered ? sl::eTrue : sl::eFalse;
+    return c;
+}
+
+int hand_over(sl::FrameToken& token, uint32_t number, const sl::ResourceTag* tags, uint32_t count, const sl::Constants& c) {
+    const sl::ViewportHandle viewport(number);
+    int r = g_api.tag_for_frame ? g_api.tag_for_frame(token, viewport, tags, count, nullptr) : -1;
+    if (r && g_api.tag) r = g_api.tag(viewport, tags, count, nullptr);   // Streamline was started without tags per frame
+    if (r) return 1000 + r;
+    r = g_api.constants(c, token, viewport);
+    return r ? 2000 + r : 0;
+}
+
+// The window as one picture. No single camera fits it, so the motion alone tells what moves, that of the cameras included.
+int feed_whole(sl::FrameToken& token, const pfs::SplitPacket& now, const int* views, const Slot* const* pick, int count) {
+    bool reset = false;
+    for (int i = 0; i < count; ++i) reset = is_cut(views[i], *pick[i]) || reset;
+    pfs::SplitView cam = pick[0]->cameras.view[views[0]];
+    cam.w = now.width; cam.h = now.height;
+    sl::Constants c = constants_of(cam, cam, *pick[0], reset);
+    c.mvecScale = {1, 1};
+    const sl::Extent all{0, 0, g_whole.w, g_whole.h};
+    sl::Resource depth(sl::ResourceType::eTex2d, g_whole.depth, uint32_t(kRead)), motion(sl::ResourceType::eTex2d, g_whole.motion, uint32_t(kRead));
+    const sl::ResourceTag tags[] = {
+        {&depth, sl::kBufferTypeDepth, sl::ResourceLifecycle::eValidUntilPresent, &all},
+        {&motion, sl::kBufferTypeMotionVectors, sl::ResourceLifecycle::eValidUntilPresent, &all},
+    };
+    if (const int r = hand_over(token, kWholeViewport, tags, 2, c)) return r;
+    for (int i = 0; i < count; ++i) g_last[views[i]] = {pick[i]->cameras.view[views[i]], true};
+    return 0;
+}
+
+int feed_view(int number, sl::FrameToken& token, const pfs::SplitPacket& now, int view, const Slot& s) {
+    const pfs::SplitView &place = now.view[view], &cam = s.cameras.view[view];
+    Fed& last = g_last[view];
+    const bool reset = is_cut(view, s);
+    const sl::Constants c = constants_of(cam, reset ? cam : last.camera, s, reset);
 
     const double fx = double(g_screen_width) / now.width, fy = double(g_screen_height) / now.height;   // 1, unless Windows scales the window
     sl::Extent where{};
@@ -474,12 +578,7 @@ int feed_view(int number, sl::FrameToken& token, const pfs::SplitPacket& now, in
         {&motion, sl::kBufferTypeMotionVectors, sl::ResourceLifecycle::eValidUntilPresent, &drawn},
         {nullptr, sl::kBufferTypeBackbuffer, sl::ResourceLifecycle::eValidUntilPresent, &where},
     };
-    const sl::ViewportHandle viewport(kFirstViewport + uint32_t(number));
-    int r = g_api.tag_for_frame ? g_api.tag_for_frame(token, viewport, tags, 3, nullptr) : -1;
-    if (r && g_api.tag) r = g_api.tag(viewport, tags, 3, nullptr);   // Streamline was started without tags per frame
-    if (r) return 1000 + r;
-    r = g_api.constants(c, token, viewport);
-    if (r) return 2000 + r;
+    if (const int r = hand_over(token, kFirstViewport + uint32_t(number), tags, 3, c)) return r;
     last = {cam, true};
     return 0;
 }
@@ -506,6 +605,7 @@ void feed(sl::FrameToken* token, uint32_t index) {   // token: null when only th
         if (key != g_layout_key) { note(Log::info, "split screen: %d views in %s", p.count, key.c_str()); forget(); }
         g_layout_key = key;
         g_quiet_until = qpc_now() + qpc_freq();
+        both_ways_again();
         stop();
     }
     if (qpc_now() < g_quiet_until) { say("waiting for the views to settle"); return; }
@@ -514,10 +614,10 @@ void feed(sl::FrameToken* token, uint32_t index) {   // token: null when only th
     int views[kViews], count = 0;
     for (int i = 0; i < p.count; ++i) if (shown(p.view[i])) views[count++] = i;
     if (!count) { stop(); say("no view is large enough"); return; }
-    if (g_api.max_viewports && unsigned(count) > g_api.max_viewports) {
+    if (!g_joined && g_api.max_viewports && unsigned(count) > g_api.max_viewports) {
         stop();
-        say("this version of DLSS frame generation takes " + std::to_string(g_api.max_viewports) + " views, the split screen has " + std::to_string(count));
-        return;
+        g_joined = g_tried_both = true;
+        note(Log::info, "split screen: this DLSS takes %u views, the split screen has %d: the whole window is handed over as one picture", g_api.max_viewports, count);
     }
     Slot* slots[kViews];
     const int n = live(slots);
@@ -528,40 +628,50 @@ void feed(sl::FrameToken* token, uint32_t index) {   // token: null when only th
             g_refused.size ? "DLSS runs at " + size + ", which is no view's size" : "no view runs DLSS; pick DLSS or DLAA as the upscaler");
         return;
     }
-    if (!g_known) { say("finding out which picture belongs to which player"); return; }
+    if (!g_known) {
+        if (!g_unknown_since) g_unknown_since = qpc_now();
+        if (qpc_now() - g_unknown_since < seconds(8) || !by_order(p, views, count, slots, n)) { say("finding out which picture belongs to which player"); return; }
+    }
+    g_unknown_since = 0;
     const Slot* pick[kViews];
     for (int i = 0; i < count; ++i) {
         pick[i] = slot_of(views[i], slots, n);
         if (!pick[i] || !pick[i]->depth || views[i] >= pick[i]->cameras.count) { forget(); stop(); say("finding out which picture belongs to which player"); return; }
         // This frame drew nothing new (the game skipped the view): Streamline then shows the real picture only.
         if (pick[i]->frame + 1 < g_frame) { for (Fed& f : g_last) f.valid = false; return; }
+        if (g_joined && (!g_whole.depth || g_whole.frame[views[i]] + 1 < g_frame)) return;   // put together from the next frame on
     }
     if (const uint32_t id = g_their_viewport; !g_theirs.seen && id != ~0u) { g_theirs.seen = true; g_theirs.viewport = id; }
     const Own own;
     if (int r = token ? 0 : g_api.new_token(token, &index); r || !token) { say("Streamline gives no frame number (" + std::to_string(r) + ")"); return; }
     const sl::DLSSGOptions o = wanted(p.pictures);
-    if (!g_feeding || g_fed_views != count || g_told != int(o.mode) * 100 + int(o.numFramesToGenerate)) {
-        if (g_feeding && g_fed_views != count) stop();
+    const int ports = g_joined ? 1 : count;
+    if (!g_feeding || g_fed_views != ports || g_told != int(o.mode) * 100 + int(o.numFramesToGenerate)) {
+        if (g_feeding && g_fed_views != ports) stop();
+        g_fed_first = g_joined ? kWholeViewport : kFirstViewport;
         if (g_theirs.seen) { sl::DLSSGOptions off{}; g_api.options(sl::ViewportHandle(g_theirs.viewport), off); }
-        for (int i = 0; i < count; ++i)
-            if (const int r = g_api.options(sl::ViewportHandle(kFirstViewport + uint32_t(i)), o)) {
-                note(Log::warning, "split screen: Streamline refused frame generation for view %d (%d)", views[i] + 1, r);
+        for (int i = 0; i < ports; ++i)
+            if (const int r = g_api.options(sl::ViewportHandle(g_fed_first + uint32_t(i)), o)) {
+                const std::string text = "Streamline refused frame generation for " + (g_joined ? "the window" : "view " + std::to_string(views[i] + 1)) + " (" + std::to_string(r) + ")";
                 g_feeding = true; g_fed_views = i;
+                if (other_way(text.c_str())) return;
                 stop();
-                g_quiet_until = qpc_now() + 5 * qpc_freq();
-                say("Streamline refused frame generation for view " + std::to_string(views[i] + 1) + " (" + std::to_string(r) + ")");
+                g_quiet_until = qpc_now() + seconds(5);
+                g_proven = false;
+                both_ways_again();
+                say(text);
                 return;
             }
         g_feeding = true;
-        g_fed_views = count;
+        g_fed_views = ports;
         g_told = int(o.mode) * 100 + int(o.numFramesToGenerate);
-        note(Log::info, "split screen: frame generation for %d views, mode %d, %u pictures between two", count, int(o.mode), o.numFramesToGenerate);
+        note(Log::info, "split screen: frame generation for %d views%s, mode %d, %u pictures between two", count, g_joined ? " as one picture" : "", int(o.mode), o.numFramesToGenerate);
     }
-    int bad = 0;
-    for (int i = 0; i < count && !bad; ++i) bad = feed_view(i, *token, p, views[i], *pick[i]);
+    int bad = g_joined ? feed_whole(*token, p, views, pick, count) : 0;
+    for (int i = 0; !g_joined && i < count && !bad; ++i) bad = feed_view(i, *token, p, views[i], *pick[i]);
     if (bad) {
         if (++g_fail == 1 || g_fail == 100) note(Log::warning, "split screen: Streamline refused %s of a view (%d), %d times", bad < 2000 ? "the buffers" : "the camera", bad % 1000, g_fail);
-        if (g_fail > 100) { stop(); g_quiet_until = qpc_now() + 10 * qpc_freq(); g_fail = 0; }
+        if (g_fail > 100) { if (!other_way("the views were refused")) { stop(); g_quiet_until = qpc_now() + seconds(10); } g_fail = 0; }
         return;
     }
     g_fail = 0;
@@ -571,17 +681,47 @@ void feed(sl::FrameToken* token, uint32_t index) {   // token: null when only th
     g_state_at = qpc_now();
     uint32_t wrong = 0;
     int most = 0;
-    for (int i = 0; g_api.state && i < count; ++i) {
+    for (int i = 0; g_api.state && i < ports; ++i) {
         sl::DLSSGState st{};
-        if (g_api.state(sl::ViewportHandle(kFirstViewport + uint32_t(i)), st, nullptr)) continue;
+        if (g_api.state(sl::ViewportHandle(g_fed_first + uint32_t(i)), st, nullptr)) continue;
         wrong |= uint32_t(st.status);
         most = std::max(most, int(st.numFramesActuallyPresented));
     }
     g_status.shown = most;
     if (most > 1 || wrong || !g_api.state) g_poor_since = 0; else if (!g_poor_since) g_poor_since = qpc_now();
-    const bool poor = g_poor_since && ms_since(g_poor_since) > 5000;   // the first pictures take a moment
+    const bool poor = g_poor_since && qpc_now() - g_poor_since > seconds(5);   // the first pictures take a moment
     g_status.works = !wrong && !poor;
+    if (most > 1 && !wrong) g_proven = true;
+    // Reflex and the picture's format are the same either way.
+    if (poor && !(wrong & 6) && other_way(wrong ? trouble(wrong) : "DLSS shows no generated pictures")) return;
     say(wrong ? trouble(wrong) : poor ? "DLSS gets every view, but shows no generated pictures" : "frame generation runs in every view");
+}
+
+// Puts one view's depth and motion into the window's.
+void join(ID3D12GraphicsCommandList* list, int view, const Slot& s) {
+    const pfs::SplitView& v = g_packet.view[view];
+    if (g_packet.width < v.w || g_packet.height < v.h) return;
+    if (!g_whole.depth) {
+        const double scale = std::min(1.0, double(s.width) / v.w);   // the window at the views' resolution
+        g_whole.w = std::max(1u, UINT(std::lround(g_packet.width * scale)));
+        g_whole.h = std::max(1u, UINT(std::lround(g_packet.height * scale)));
+        g_whole.depth = texture(g_whole.w, g_whole.h, DXGI_FORMAT_R32_FLOAT, kRead, true);
+        g_whole.motion = texture(g_whole.w, g_whole.h, DXGI_FORMAT_R16G16_FLOAT, kRead, true);
+        if (!g_whole.depth || !g_whole.motion) { bury(g_whole.depth); bury(g_whole.motion); g_whole = {}; return; }
+    }
+    const double fx = double(g_whole.w) / g_packet.width, fy = double(g_whole.h) / g_packet.height;
+    const UINT x = UINT(std::lround(v.x * fx)), y = UINT(std::lround(v.y * fy));
+    const UINT right = std::min(UINT(std::lround((v.x + v.w) * fx)), g_whole.w), bottom = std::min(UINT(std::lround((v.y + v.h) * fy)), g_whole.h);
+    if (x >= right || y >= bottom) return;
+    const float share[2] = {s.scale_x * float(v.w) / float(g_packet.width), s.scale_y * float(v.h) / float(g_packet.height)};
+    Constants c{right - x, bottom - y, x, y, 0, 0, s.width, s.height, 0, 0, 0, 0};
+    std::memcpy(&c.cx, share, sizeof(share));
+    D3D12_RESOURCE_BARRIER b[2] = {change(g_whole.depth, kRead, D3D12_RESOURCE_STATE_UNORDERED_ACCESS), change(g_whole.motion, kRead, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)};
+    list->ResourceBarrier(2, b);
+    run(list, g_join, write_set(s.depth, s.motion, nullptr, g_whole.depth, g_whole.motion, nullptr, 0), c, (c.w + 7) / 8, (c.h + 7) / 8);
+    for (auto& t : b) std::swap(t.Transition.StateBefore, t.Transition.StateAfter);
+    list->ResourceBarrier(2, b);
+    g_whole.frame[view] = g_frame;
 }
 
 // The mod announces its frames to Streamline from the main view, which isn't drawn in split screen. Without announced frames
@@ -619,10 +759,14 @@ void own_frame() {
 
 }  // namespace
 
+double patience = 1;
+
 void set_api(const Api& api) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_api = api;
     g_own_token = nullptr;
+    g_proven = false;
+    both_ways_again();
     g_have_api = api.new_token && (api.tag_for_frame || api.tag) && api.constants && api.options;
     if (g_have_api) note(Log::info, "split screen: Streamline's frame generation found, up to %u views (0: it doesn't say)", api.max_viewports);
 }
@@ -637,7 +781,7 @@ void on_packet(const pfs::SplitPacket& packet) {
     g_packet = packet;
     g_packet_at = qpc_now();
     const bool on = packet.on && packet.count > 0;
-    if (on && !g_on) { for (auto& c : g_counts) c = 0; g_since = qpc_now(); g_refused = {}; g_own_frames = 0; }
+    if (on && !g_on) { both_ways_again(); for (auto& c : g_counts) c = 0; g_since = qpc_now(); g_refused = {}; g_own_frames = 0; }
     if (!on && g_own_token) { own_end(); stop(); say(""); }   // nobody else would
     g_on = on;
 }
@@ -650,7 +794,7 @@ void on_upscaled(ID3D12GraphicsCommandList* list, const Upscaled& u) {
     const auto type = list->GetType();
     if (type != D3D12_COMMAND_LIST_TYPE_DIRECT && type != D3D12_COMMAND_LIST_TYPE_COMPUTE) return;
     bool any = false;
-    for (int i = 0; i < g_packet.count; ++i) any = any || (std::abs(g_packet.view[i].w - int(u.out_width)) <= 2 && std::abs(g_packet.view[i].h - int(u.out_height)) <= 2 && shown(g_packet.view[i]));
+    for (int i = 0; i < g_packet.count; ++i) any = any || fits(g_packet, i, u.out_width, u.out_height);
     if (!any) { ++g_refused.size; g_refused.width = u.out_width; g_refused.height = u.out_height; return; }
     if (!usable(u.depth, u.depth_x, u.depth_y, u.width, u.height) || !usable(u.motion, u.motion_x, u.motion_y, u.motion_width, u.motion_height)) {
         if (!g_refused.buffers++) {
@@ -712,6 +856,9 @@ void on_upscaled(ID3D12GraphicsCommandList* list, const Upscaled& u) {
         p = change(s->picture, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
         list->ResourceBarrier(1, &p);
     }
+    if (g_joined && g_known)
+        for (int i = 0; i < g_packet.count; ++i)
+            if (shown(g_packet.view[i]) && g_known_handle[i] == s->handle && g_known_nth[i] == s->nth) { join(list, i, *s); break; }
     if (alone()) own_frame();
 }
 
@@ -765,6 +912,7 @@ void on_present(ID3D12CommandQueue* queue, ID3D12Resource* back) {
     g_screen_width = UINT(d.Width); g_screen_height = d.Height;
     if (!fresh(g_packet)) {
         // The memory goes back to the game some time after the split screen ended.
+        if (ms_since(g_packet_at.load()) > 3000 || !g_packet.on) { bury(g_whole.depth); bury(g_whole.motion); g_whole = {}; }
         if (ms_since(g_packet_at.load()) > 3000 || !g_packet.on) for (Slot& s : g_slots) if (s.handle) bury(s);
         g_round.open = false;
         return;
@@ -845,6 +993,7 @@ void reset() {
     g_own_token = nullptr;
     g_feeding = false;
     g_fed_views = 0;
+    g_proven = g_joined = g_tried_both = false;
     g_screen_width = g_screen_height = 0;
 }
 
@@ -860,10 +1009,10 @@ std::string facts() {
         std::lock_guard<std::mutex> lock(g_mutex);
         const double s = g_since ? std::max(ms_since(g_since.load()) / 1000.0, 1.0) : 1;
         const auto per = [&](Seen k) { return double(g_counts[int(k)].load()) / s; };
-        char b[640];
+        char b[768];
         std::snprintf(b, sizeof(b), "%.0f s; a second: DLSS %.1f, presents %.1f, markers %.1f, present markers %.1f, tags %.1f, cameras %.1f, options %.1f; refused: size %u (%ux%u), buffers %u; "
-                      "own frames %llu, functions %s, views allowed %u, mod's viewport %s, mode %d, pictures %u; screen %ux%u; layout %s", s, per(Seen::upscaled), per(Seen::present), per(Seen::marker), per(Seen::present_marker), per(Seen::tag),
-                      per(Seen::constants), per(Seen::options), g_refused.size, g_refused.width, g_refused.height, g_refused.buffers, static_cast<unsigned long long>(g_own_frames), g_have_api ? (g_api.marker ? "found" : "found, no markers") : "missing", g_api.max_viewports, g_theirs.known ? "known" : g_theirs.seen ? "seen" : "unknown",
+                      "way %s%s, other NVIDIA passes %.1f, own frames %llu, functions %s, views allowed %u, mod's viewport %s, mode %d, pictures %u; screen %ux%u; layout %s", s, per(Seen::upscaled), per(Seen::present), per(Seen::marker), per(Seen::present_marker), per(Seen::tag),
+                      per(Seen::constants), per(Seen::options), g_refused.size, g_refused.width, g_refused.height, g_refused.buffers, g_joined ? "whole window" : "each view", g_proven ? " (works)" : "", per(Seen::other), static_cast<unsigned long long>(g_own_frames), g_have_api ? (g_api.marker ? "found" : "found, no markers") : "missing", g_api.max_viewports, g_theirs.known ? "known" : g_theirs.seen ? "seen" : "unknown",
                       g_theirs.known ? int(g_theirs.options.mode) : -1, g_theirs.known ? g_theirs.options.numFramesToGenerate : 0, g_screen_width, g_screen_height, layout_of(g_packet).c_str());
         text = b;
     }
