@@ -10,7 +10,7 @@ export function buildTop(E) {
   const bm = s.block.material === 'iron' && s.head.train === 'push' ? shell.iron : shell.alu, diesel = s.fuel.type === 'diesel', y0 = deck + 0.0032, cy = y0 + headH, wall = 0.0085, face = D.face, prD = s.exhaust.primaryDia * mm / 2, inR = s.intake.runnerDia * mm / 2;
   const banks = E.tiltGroups.map(({ k, mine, zc, lb }, b) => {
     const side = E.side(b), zOf = (c) => E.zOf(c.row, b), t = E.tilts[b], l = lb, bk = { k, mine, side, zc, lb, hw, y0, cy, t, plugs: [], portZ: (c, inn) => zOf(c) + (push && h.intakeValves === 1 ? (inn ? -zsep : zsep) : 0), portY: y0 + headH * 0.42 };
-    const log = s.exhaust.header === 'log', pts = push ? { x: side * h2, y: y0 + headH * 0.42 - (log ? 0.02 : 0.005), z: (c) => zOf(c) + zsep - pitch / 2 + (zOf(c) + zsep - pitch / 2 < zc - l / 2 + 0.012 ? 0.012 : 0) } : { x: 0, y: 0, z: (c) => zOf(c) + (h.intakeValves === 1 ? bore * 0.32 : 0) };
+    const log = s.exhaust.header === 'log', pts = push ? { x: side * h2, y: y0 + headH * 0.42 - (log ? 0.02 : 0.005), z: (c) => { const z = zOf(c) + zsep + (log ? pitch / 2 : -pitch / 2); return Math.min(zc + l / 2 - 0.012, z + (z < zc - l / 2 + 0.012 ? 0.012 : 0)); } } : { x: 0, y: 0, z: (c) => zOf(c) + (h.intakeValves === 1 ? bore * 0.32 : 0) };
     const seatY = y0 + bore * 0.11, floor = y0 + bore * 0.11 + 0.025;
     K.as('gasket', () => { const sh = poly([[-D.plate, -l / 2], [D.plate, -l / 2], [D.plate, l / 2], [-D.plate, l / 2]]); for (const c of mine) { const o = new THREE.Path(); o.absarc(0, zOf(c) - zc, bore / 2 + 0.0008, 0, PI * 2, true); sh.holes.push(o); } add('head', extrude(sh, 0.0026, 0).rotateX(PI / 2), shell.gasket, k, V(0, deck + 0.0016, zc)); });
     K.as('head', () => {

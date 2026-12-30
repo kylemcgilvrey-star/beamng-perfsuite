@@ -20,7 +20,7 @@ export function buildBottom(E) {
   const outer = (i) => (flat ? [1, -1, -1][i] : [1, -1][i]);
   K.as('block', () => {
     walls.forEach((p, i) => { add('block', cast(poly(band(p, wall, outer(i))), len, 0.003), bm); // the wall, its ribs, and a rail along it
-      for (let k = 0; k <= rows; k++) add('block', cast(poly(band(p, wall + 0.009, outer(i))), k && k < rows ? 0.011 : 0.016, 0.003), bm, g, V(0, 0, (rows / 2 - k) * pitch * 0.985)); });
+      for (let k = 0; k <= rows; k++) if (!(flat && i === 2 && k === rows)) add('block', cast(poly(band(p, wall + 0.009, outer(i))), k && k < rows ? 0.011 : 0.016, 0.003), bm, g, V(0, 0, (rows / 2 - k) * pitch * 0.985)); });
     if (!flat) for (const q of [-1, 1]) add('block', box(0.02, 0.014, len, 0.003), bm, g, V(q * (cw + 0.004), ys + 0.007, 0)); else for (const q of [-1, 1]) add('block', box(0.024, 0.014, len, 0.003), bm, g, V(q * (D.rail + 0.008), ys + 0.007, 0));
     // Bulkheads with their bearings, and the caps that hold the crank from below.
     const outline = flat ? [[-cw * 0.66, ys + 0.004], [cw * 0.66, ys + 0.004], [low, -w], [low, w], [ci * 0.62, ci * 0.88], [ci * 0.3, ci], [-ci * 0.3, ci], [-ci * 0.62, ci * 0.88], [-low, w], [-low, -w]] : (() => { const o = walls[0].map(([x, y]) => [x, y]), top = inline ? [[w, low + 0.012]] : [[corner(half, -1)[0], corner(half, -1)[1] + 0.004]], right = o.concat(top); return right.concat(right.map(([x, y]) => [-x, y]).reverse()); })();

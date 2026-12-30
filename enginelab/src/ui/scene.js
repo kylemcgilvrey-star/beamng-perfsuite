@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { makeMaterials, dress } from './materials.js';
 import { buildEngine } from './engine3d.js';
+import { buildStand } from './stand3d.js';
 import { MADE } from './rooms.js';
 import { Fit, room as roomIn } from './fit3d.js';
 import { buildCar } from './car3d.js';
@@ -35,13 +36,13 @@ export class Scene {
 
   // ---------------------------------------------------------------- the engine
   setEngine(spec) {
-    this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit, this.detail);
+    const t0 = performance.now(); this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit, this.detail);
     if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
     const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(this.bare ? 'glass' : spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
     this.e = e; R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
     for (const f of this.flames) { R.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }
     this.flames = e.tips.slice(0, 16).map((t) => this.makeFlame(t)); this.space = fit ? roomIn(this.car.data, e.group, fit.m) : null;
-    this.lifting(0); R.updateMatrixWorld(true); return this.spotsOf();
+    this.lifting(0); R.updateMatrixWorld(true); this.took = performance.now() - t0; return this.spotsOf();
   }
   // A lift, so that one can look at the exhaust from below. how: 1 up, 0 on the floor.
   makeLift() {
@@ -86,25 +87,11 @@ export class Scene {
 
   // ---------------------------------------------------------------- stand and dyno brake
   makeStand() {
-    const g = this.stand = new THREE.Group(), M = this.mats.M, paint = new THREE.MeshPhysicalMaterial({ color: 0x20262e, metalness: 0.4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 }); this.standPaint = paint; this.s.add(g);
-    this.mesh = (geo, mat, p, rot) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; if (p) m.position.copy(p); if (rot) m.rotation.set(...rot); g.add(m); return m; }; void M;
+    const g = this.stand = new THREE.Group(), M = this.mats.M, paint = new THREE.MeshPhysicalMaterial({ color: 0x20262e, metalness: 0.4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 }); this.standPaint = paint; this.s.add(g); void M;
   }
   fitStand() {
-    const g = this.stand, M = this.mats.M, P = this.standPaint, m = this.mesh; g.traverse((o) => o.geometry?.dispose()); g.clear();
-    const l = this.e.len, box = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, r); if (this.e.small) { this.fitBench(this.e.small, l, box); return; }
-    const front = l / 2 + 0.02, back = -l / 2 - 0.13, half = 0.34, low = 0.12;
-    for (const x of [-1, 1]) { m(box(0.07, 0.07, 1.15 + l), P, V(x * (half + 0.12), low, -0.1)); for (const z of [front, back]) { m(box(0.055, UP - low - 0.05, 0.055), P, V(x * (half + 0.12), (UP + low) / 2 - 0.03, z)); m(box(0.18, 0.03, 0.05), M.machined, V(x * (half + 0.03), UP - 0.06, z)); m(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 24), M.rubber, V(x * (half - 0.05), UP - 0.03, z)); } for (const z of [0.42 + l / 2, -0.62 - l / 2]) { m(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 28), M.rubber, V(x * (half + 0.12), 0.05, z), [0, 0, PI / 2]); m(box(0.05, 0.05, 0.06), M.machined, V(x * (half + 0.12), 0.075, z)); } }
-    for (const z of [front + 0.3, back - 0.35]) m(box(2 * half + 0.24, 0.06, 0.06), P, V(0, low, z));
-    // The dyno brake at the back, on the crank.
-    const z = -l / 2 - 0.42; m(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 28), M.steel, V(0, UP, z + 0.16), [PI / 2, 0, 0]); m(new THREE.CylinderGeometry(0.21, 0.21, 0.16, 64), P, V(0, UP, z), [PI / 2, 0, 0]); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; m(new THREE.BoxGeometry(0.012, 0.045, 0.13), M.dark, V(Math.cos(a) * 0.222, UP + Math.sin(a) * 0.222, z), [0, 0, a - PI / 2]); } m(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 48), M.machined, V(0, UP, z), [PI / 2, 0, 0]); m(box(0.09, UP - 0.32, 0.11), P, V(0.17, (UP - 0.2) / 2, z)); m(box(0.09, UP - 0.32, 0.11), P, V(-0.17, (UP - 0.2) / 2, z)); m(box(0.5, 0.05, 0.24), P, V(0, 0.03, z));
-  }
-
-  // A small engine stands on a bench of its own size, with a small brake.
-  fitBench(low, l, box) {
-    const M = this.mats.M, P = this.standPaint, m = this.mesh, y = UP - low, x = Math.min(0.1, low), z = l / 2 + 0.03, zb = -l / 2 - 0.3, R = 0.115, long = z - zb + 0.24, mid = (z + zb) / 2 - 0.02;
-    m(box(x * 2 + 0.05, 0.014, l + 0.09, 0.004), M.machined, V(-0.02, y - 0.022, 0)); for (const q of [-1, 1]) for (const e of [-1, 1]) { m(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 20), M.rubber, V(q * x * 0.62, y - 0.007, e * l * 0.34)); m(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 6), M.steel, V(q * (x + 0.012) - 0.02, y - 0.01, e * (l / 2 + 0.03))); }
-    m(box(0.09, y - 0.15, 0.09), P, V(-0.02, (y - 0.03 + 0.12) / 2, 0)); m(box(0.075, UP - R - 0.09, 0.075), P, V(0, (UP - R - 0.03 + 0.06) / 2, zb)); m(box(0.075, 0.06, long), P, V(-0.01, 0.12, mid)); for (const e of [z + 0.06, zb - 0.1]) { m(box(0.56, 0.05, 0.06), P, V(-0.01, 0.105, e)); for (const q of [-1, 1]) { m(new THREE.CylinderGeometry(0.036, 0.036, 0.026, 28), M.rubber, V(q * 0.25 - 0.01, 0.037, e), [0, 0, PI / 2]); m(box(0.036, 0.045, 0.045), M.machined, V(q * 0.25 - 0.01, 0.068, e)); } }
-    m(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 24), M.steel, V(0, UP, zb + 0.14), [PI / 2, 0, 0]); m(new THREE.CylinderGeometry(R, R, 0.09, 56), P, V(0, UP, zb), [PI / 2, 0, 0]); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; m(new THREE.BoxGeometry(0.007, 0.024, 0.072), M.dark, V(Math.cos(a) * (R + 0.006), UP + Math.sin(a) * (R + 0.006), zb), [0, 0, a - PI / 2]); } m(new THREE.CylinderGeometry(0.052, 0.052, 0.102, 40), M.machined, V(0, UP, zb), [PI / 2, 0, 0]);
+    const g = this.stand; g.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); g.clear(); if (this.fit) return;
+    const s = buildStand(this.e, this.mats, this.standPaint, UP, this.detail); s.position.y = UP; g.add(s);
   }
 
   // ---------------------------------------------------------------- rooms

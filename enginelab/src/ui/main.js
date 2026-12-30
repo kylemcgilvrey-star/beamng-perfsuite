@@ -287,8 +287,8 @@ let bodyT = 0, dynoT = 0;
 function push() { desk?.live({ spec: lab.spec, facts: lab.facts(), dyno: lab.short(lab.dynoNow), recording: lab.bank?.name || null }); }
 lab.listen('spec', (list, by, more) => {
   if (!more.undo && !more.follow && (list.some((c) => ['car.style', 'exhaust.exit'].includes(c.path)) && !more.opened || more.kept)) due = lab.spec.car.style !== 'own'; if (more.undo) { due = false; reasons = []; }
-  page.bring(); const heard_ = list.some((c) => !/^(sound|car)\.|exhaust\.exit$/.test(c.path) || ['sound.rasp', 'sound.air'].includes(c.path)), seen = !more.follow && list.some((c) => /^(car|block|head|intake|boost|exhaust|fuel)\./.test(c.path)) || more.opened;
-  sound.send({ spec: lab.spec, physics: heard_, fresh: !!more.opened }); if (seen && !bodyT) bodyT = setTimeout(() => { bodyT = 0; redraw(); }, 70);
+  page.bring(); const heard_ = list.some((c) => !/^(sound|car)\.|exhaust\.exit$/.test(c.path) || ['sound.rasp', 'sound.air'].includes(c.path)), seen = !more.follow && list.some((c) => /^(car|block|head|intake|boost|exhaust|fuel|two|chamber)\./.test(c.path)) || more.opened;
+  sound.send({ spec: lab.spec, physics: heard_, fresh: !!more.opened }); if (seen && (!bodyT || scene.took > 60)) { clearTimeout(bodyT); bodyT = setTimeout(() => { bodyT = 0; redraw(); }, scene.took > 60 ? 160 : 70); } // a big engine takes a moment to build: only once the hand rests
   if (heard_ || more.opened) { clearTimeout(dynoT); dynoT = setTimeout(() => guard(() => lab.dyno()), 450); } if (more.opened) { for (const k in silent) delete silent[k]; built = ''; side(); extra(); }
   if (by === 'claude' && !more.undo) { const p = list.find((c) => !c.path.startsWith('sound.')) || list[0]; if (p && !more.opened) { section = p.path.split('.')[0]; built = ''; toast(more.why || `Claude changed ${list.map((c) => labelOf(c.path)).join(', ')}`, { by, action: ['Undo', () => lab.undo()] }); } }
   tune(); facts(); if (tab === 'mix' || tab === 'rec') for (const c of list) fields[c.path]?.read(get(lab.spec, c.path)); if (!more.drag && tab === 'mix' && (more.undo || by === 'claude' || list.some((c) => c.path === 'boost.type'))) side(); stale = true; push();
