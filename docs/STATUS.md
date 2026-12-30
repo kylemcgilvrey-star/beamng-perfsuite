@@ -154,6 +154,15 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.11.0, tested automatically only
+
+- The owner asked for better graphics, "alot more detailed and accurate" engine models, "and make sure that parts of the engine don't go through other parts".
+- The 3D engine is written anew, from the same numbers that make the sound: hollow crankcase with bulkheads, bearings and caps, cylinder liners, heads with ports, hollow covers, valves with springs and buckets or rockers and pushrods, timing chains, belt drive, starter, clutch, throttle, airbox, fuel rails, turbos with volutes, headers with one lane per pipe. Files `bottom3d.js`, `top3d.js`, `drive3d.js`, `air3d.js`, `pipes3d.js`, tools in `kit3d.js`. The two-stroke (`two3d.js`) has gearbox, clutch, reeds, slide carburettor and a welded pipe.
+- Pipes, wires and turbos look for free room (`Room` in `kit3d.js`); so does the stand with its brake (`stand3d.js`).
+- `test/parts.test.mjs` builds every ready-made engine and 18 variations and looks for parts that are inside each other, at two crank angles, also against the stand. What it lets pass: spots under 6 cm2, and parts that are joined on purpose (list in `test/lib/clash.mjs`). It does not know the car's own parts: with a car, the engine can still touch something in the bay.
+- Brighter reflections with light strips to mirror, relief on the foam walls, calmer floor. The picture was looked at in the cloud without a graphics card: speed on a real one is not measured. A V8 has about 770,000 triangles in 460 draws.
+- Building an engine takes 0.2 to 2 s in the cloud, so the picture follows a slider when it rests. Changes to two-stroke ports and the expansion chamber now show in the picture at once.
+
 ## Engine Lab 1.10.2, tested automatically only
 
 1.10.1 was merged but never published: on a slow build machine the engine did not start, and the check stopped the release. The check also gave the picture 30 s to go on after another engine is opened. A build machine without a graphics card takes about 9 s and once took longer, so it now gets 120 s. A window that really freezes still fails.

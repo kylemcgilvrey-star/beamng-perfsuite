@@ -29,14 +29,14 @@ export function makeMaterials() {
   const rough = (lo, hi) => { const t = new THREE.CanvasTexture(canvas(256, 256, (g) => { const d = g.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const v = (lo + (hi - lo) * (0.55 * n4(i & 255, i >> 8) + 0.3 * n3(i & 255, i >> 8) + 0.15 * n2(i & 255, i >> 8))) * 255; d.data[i * 4] = 255; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const smudge = rough(0.75, 1.15), S = THREE.MeshStandardMaterial, P = THREE.MeshPhysicalMaterial, v2 = (a) => new THREE.Vector2(a, a);
   const M = {
-    alu: new S({ color: 0xa9acb0, metalness: 0.92, roughness: 0.5, normalMap: cast, normalScale: v2(0.55), roughnessMap: smudge }),
+    alu: new S({ color: 0xb4b7bb, metalness: 0.95, roughness: 0.44, normalMap: cast, normalScale: v2(0.55), roughnessMap: smudge }),
     iron: new S({ color: 0x57595c, metalness: 0.75, roughness: 0.62, normalMap: cast, normalScale: v2(0.8), roughnessMap: smudge }),
     machined: new S({ color: 0xd4d6d9, metalness: 1, roughness: 0.26, normalMap: brushed, normalScale: v2(0.25) }),
     steel: new S({ color: 0xb6b9bd, metalness: 1, roughness: 0.2, roughnessMap: smudge }),
     dark: new S({ color: 0x23262a, metalness: 0.65, roughness: 0.42, roughnessMap: smudge }),
     chrome: new S({ color: 0xf2f3f5, metalness: 1, roughness: 0.055 }),
-    paint: new P({ color: 0xb3261c, metalness: 0.1, roughness: 0.52, normalMap: wrinkle, normalScale: v2(0.7), clearcoat: 0.35, clearcoatRoughness: 0.35 }),
-    plastic: new S({ color: 0x15171a, metalness: 0, roughness: 0.55, normalMap: cast, normalScale: v2(0.25) }),
+    paint: new P({ color: 0x9c1a12, metalness: 0.15, roughness: 0.46, normalMap: wrinkle, normalScale: v2(0.55), clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+    plastic: new S({ color: 0x121316, metalness: 0, roughness: 0.48, normalMap: cast, normalScale: v2(0.25) }),
     rubber: new S({ color: 0x0e0f10, metalness: 0, roughness: 0.82 }),
     brass: new S({ color: 0xc79a4a, metalness: 1, roughness: 0.3 }), copper: new S({ color: 0xc4744a, metalness: 1, roughness: 0.32 }),
     header: new S({ color: 0xffffff, metalness: 1, roughness: 0.24, roughnessMap: smudge, vertexColors: true, emissive: 0xff4a12, emissiveIntensity: 0 }),
