@@ -411,8 +411,8 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
 bool Renderer::vehicle_due(uint32_t i, uint32_t fresh) const { return constants_.veh_half[i].w > 0 && (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0); }
 
 void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
-    // Every structure has scratch memory of its own. Sharing it, with barriers in between, is allowed and would save a little, but
-    // Microsoft's WARP lost the device over it (self-test parts 13 and 17), and nothing says that no driver would.
+    // Every structure has scratch memory of its own. Sharing it, with barriers in between, is allowed and would save a little.
+    // WARP once lost the device over it, but the cause was the empty entries in the instance list, see below.
     const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
         d.DestAccelerationStructureData = dest->GetGPUVirtualAddress();
