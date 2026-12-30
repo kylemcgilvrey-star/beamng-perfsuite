@@ -35,6 +35,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: enginelab
           script: node mobile/test/android.e2e.mjs
+      - name: A small picture of it in the log
+        if: always()
+        run: |
+          for f in mobile/out/*.png; do [ -f "$f" ] && node -e "
+            const { chromium } = require('playwright'), fs = require('fs'); (async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 800 } });
+            await p.setContent('<body style=margin:0><img style=width:100% src=data:image/png;base64,' + fs.readFileSync('$f').toString('base64') + '>'); console.log('PICTURE $f ' + (await p.screenshot({ type: 'jpeg', quality: 60 })).toString('base64')); await b.close(); })();"; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: EngineLab-Phone-test, path: 'enginelab/mobile/out/*.png', if-no-files-found: ignore }
