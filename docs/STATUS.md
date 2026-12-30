@@ -154,6 +154,12 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.10.2, tested automatically only
+
+1.10.1 was merged but never published: on a slow build machine the engine did not start, and the check stopped the release.
+- **Fixed:** a computer that can't keep up leaves pieces of the simulation out, but the starter was timed by the sound card's clock, so it let go before the engine could fire. It now goes by the
+  time the engine has lived through. Seen by making the simulation several times heavier: before, no start; now it starts, only later. Claude's *start* now answers once the engine runs.
+
 ## Engine Lab 1.10.1, tested automatically only
 
 The owner heard 1.10.0's two-stroke: "pretty good", but it should get a real startup sound, more detail, depth and roar, and sound less digital. Measured against free recordings of a Honda CRM 250,

@@ -67,7 +67,7 @@ class EngineNode extends AudioWorkletProcessor {
     // The sound has the right of way over everything else. An engine that is too much for this computer would never let go, and the window would stand
     // still. So it gets nine tenths of the time at most: what it owes beyond a tenth of a second is made up for by leaving out blocks.
     if (this.owed > 0.1) { this.owed -= dt * 0.9; this.since += dt; this.gain = 0; this.left = (this.left || 0) + 1; if (this.since > 0.4) this.settle(); return true; }
-    let sum = 0, bare = 0, exE = 0, reE = 0;
+    this.lived = (this.lived || 0) + dt; let sum = 0, bare = 0, exE = 0, reE = 0;
     if (this.pull) { // a full-throttle run on the dyno
       const p = this.pull; e.mode = 'hold'; e.pedal = 1; p.rpm += p.rate * dt * this.speed; e.target = p.rpm; if (p.rpm >= e.s.ecu.redline) { this.pull = null; e.pedal = 0; e.mode = 'free'; this.port.postMessage({ pulled: true }); }
     }
@@ -93,7 +93,7 @@ class EngineNode extends AudioWorkletProcessor {
     if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate, 1, e.gas.fine); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
     if (this.sent > 1 / 40) {
       this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.heard) / 2e-5 + 1e-9);
-      this.port.postMessage({ t: currentTime, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, block: e.coolant - 273, idle: e.idleAir,
+      this.port.postMessage({ t: currentTime, lived: this.lived, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, block: e.coolant - 273, idle: e.idleAir,
         cyl: e.cyl.map((c) => [c.p, c.T, c.on ? c.xb : -1, c.ring > 1e4 ? 1 : 0]), trace: this.wantTrace !== false ? { p: e.trace.p.slice(), v: e.trace.v.slice(), ex: e.trace.ex.slice(), in: e.trace.in.slice() } : null, detail: e.gas.fine, load: this.since > 1 ? this.busy / this.since / 1000 : undefined, pull: this.pull ? this.pull.rpm : 0 });
       if (this.since > (this.left ? 0.4 : 1)) this.settle();
     }
