@@ -209,12 +209,13 @@ const tapes = {}; const rest = () => (lab.spec.air.start === 'cold' ? lab.spec.a
 const tape = (id) => (tapes[id] ||= fetch(`starters/${id}.wav`).then((r) => { if (!r.ok) throw new Error('The recording of the starter is missing'); return r.arrayBuffer(); }).then((b) => readWav(new Uint8Array(b))).catch((e) => { delete tapes[id]; throw e; }));
 async function starterSound(spec = lab.spec, seconds = 4) { const { x, fs } = await tape(starterOf(spec)); return { ...cranking(spec, x, fs, seconds), fs }; }
 async function fitStarter() { const s = lab.spec, key = [starterOf(s), s.block.cylinders, s.sound.starterLevel].join(); if (key === fitted || !sound.ctx) return; fitted = key; try { sound.send({ starter: await starterSound(s, 6) }); } catch (e) { fitted = ''; console.warn(e.message); } }
+const lived = () => (lab.live?.lived || 0) * 1000;
 async function ignition(on) {
   await wake(); on ??= !running(); clearTimeout(ignition.t); if (!on) { control({ ignition: false, starter: false, pedal: 0, pull: 0 }); return; }
   await fitStarter(); if (lab.live?.rpm > 200) { control({ ignition: true }); return; }
   // First it only turns. Fuel and spark come once it has turned for a while, as they do in a real one: longer the colder it is, and slower on thick oil.
-  // Timed by the sound card's clock: on a busy PC the engine runs slower than the clock on the wall, and the starter would let go too early.
-  const T = rest(), s = lab.spec, now = () => sound.ctx.currentTime * 1000; let t0 = now(), dry = need(s, T) * 1000, lit = false, ran = 0, dead = Math.random() < dies(s, T) ? 500 + 700 * Math.random() : 0;
+  // Timed by what the engine itself has lived through: a busy PC leaves pieces of it out, and the starter would let go too early.
+  const T = rest(), s = lab.spec, now = lived; let t0 = now(), dry = need(s, T) * 1000, lit = false, ran = 0, dead = Math.random() < dies(s, T) ? 500 + 700 * Math.random() : 0;
   control({ ...(s.air.start === 'cold' ? { chill: true } : {}), ignition: false, starter: true });
   const watch = () => {
     const t = now() - t0; if (!lit && t >= dry) { lit = true; control({ ignition: true }); }
@@ -230,8 +231,6 @@ async function ignition(on) {
 function pedal(v) { const p = $('pedal'); if (Number(p.value) !== v) p.value = v; paint(p); control({ pedal: v }); }
 let blipT = 0;
 const soon = () => need(lab.spec, rest()) * 1000 * 1.4 + 1500; // the longest a start takes, but for one that dies first
-// A computer that can't keep up leaves out parts of the sound (see worklet.js), and the engine catches later there.
-async function started() { await played(soon()); for (let i = 0; i < 60 && !running(); i++) await played(200); }
 async function run({ action, value }) {
   const c = action; if (c === 'cold_start') { if (running()) { await ignition(false); await new Promise((r) => setTimeout(r, 1500)); } if (lab.spec.air.start !== 'cold') lab.change({ 'air.start': 'cold' }, { why: 'A cold start' }); await wake(); control({ kill: true }); await new Promise((r) => setTimeout(r, 150)); await ignition(true); return { cranks_for_seconds: Math.round(need(lab.spec, lab.spec.air.temp) * 10) / 10, at_celsius: lab.spec.air.temp }; }
   if (c === 'start') { await ignition(true); await started(); return { ...lab.now() }; } if (c === 'stop') { await ignition(false); return { stopped: true }; }
@@ -244,8 +243,8 @@ async function run({ action, value }) {
   if (c === 'shift_up' || c === 'shift_down') { control({ gear: c === 'shift_up' ? 1 : -1 }); return wait(500, () => lab.now()); }
   if (c === 'pull') { control({ pull: lab.spec.ecu.redline / 8 }); extra('hold'); return { started: true, takes_seconds: 7 }; }
 }
-// Waits until that much sound has been played, which takes longer than the clock on the wall says on a busy PC.
-const played = async (ms) => { const t0 = sound.ctx.currentTime, end = performance.now() + ms * 6; while ((sound.ctx.currentTime - t0) * 1000 < ms && performance.now() < end) await new Promise((r) => setTimeout(r, 60)); };
+// Waits until the engine has had the time for a start and runs, however long that takes on a busy PC. One that won't start is given up on.
+const started = async () => { const t0 = lived(), ms = soon(), end = performance.now() + Math.max(30000, ms * 6); while ((lived() - t0 < ms || (lab.live.rpm < lab.spec.ecu.idle * 0.6 && lived() - t0 < ms * 2 + 3000)) && performance.now() < end) await new Promise((r) => setTimeout(r, 60)); };
 const wait = (ms, f) => new Promise((r) => setTimeout(() => r(f()), ms));
 let hold = 3000, mode = 'free';
 function extra(m = mode) { mode = m; for (const b of document.querySelectorAll('[data-run]')) b.classList.toggle('on', b.dataset.run === m); const box = $('extra'), sl = h('button', { cls: 'btn small' + (slow < 1 ? ' on' : ''), title: 'See and hear single firings', onclick: () => run({ action: 'slow', value: slow === 1 ? 0.1 : slow > 0.05 ? 0.02 : 1 }) }, slow === 1 ? 'Slow motion' : `Time × ${slow}`); if (m === 'drive') box.replaceChildren(h('button', { cls: 'btn small', onclick: () => run({ action: 'shift_down' }) }, 'Down'), h('button', { cls: 'btn small', onclick: () => run({ action: 'shift_up' }) }, 'Up'), h('button', { cls: 'btn small', onpointerdown: () => control({ brake: 1 }), onpointerup: () => control({ brake: 0 }), onpointerleave: () => control({ brake: 0 }) }, 'Brake'), sl); else if (m === 'hold') box.replaceChildren(h('div', { style: 'flex:2' }, range(hold, 400, lab.spec.ecu.redline, 50, (v) => { hold = v; control({ target: v }); $('hold-n').textContent = v; }, 'Speed to hold')), h('span', { id: 'hold-n', style: 'flex:.7' }, String(hold)), sl); else box.replaceChildren(sl); }
