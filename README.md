@@ -62,11 +62,13 @@ every player's view is upscaled and gets generated frames, and why not when some
 
 - Upscaling follows your settings in every view, on DirectX 12 and Vulkan, with any upscaler the game offers.
 - Frame generation needs DirectX 12, Zip's DLSS mod, and DLSS or DLAA as the upscaler. Up to 8 players, or fewer if NVIDIA's part says so.
-- Frame Warp and ray tracing rest in split screen, because both follow a single camera.
+- Ray tracing and Frame Warp follow a single camera, so they switch themselves off in split screen and back on afterwards. Your settings
+  stay as they are, and F3 says that they are off meanwhile.
+- Each player gets frame generation of their own. If NVIDIA's part doesn't take that, the whole window is handed over as one picture.
 - Vulkan has no frame generation: Zip's mod and the suite's add-ons only work on DirectX 12.
 
-Frame generation in split screen doesn't work in the real game yet; upscaling is separate from it. F3, DLSS has a button that copies a
-report saying where it stopped.
+Frame generation in split screen is only tested automatically: in 1.8.0 it didn't work in the real game, and nobody has reported on the
+versions since. F3, DLSS has a button that copies a report saying where it stopped.
 
 ## Which cards
 
@@ -83,7 +85,9 @@ it and checks it against its checksum. It installs after you close the game, and
 is sent. F3, Help shows a waiting update and has the switch, *Automatic updates*. If Windows needs permission for the game folder,
 it only tells you, and you open the installer yourself.
 
-The installer also looks for a newer version of itself each time you open it. It shows the version of
+The hub asks for a newer release each time you open it, too. From 1.21.0 on it installs it right away and opens again, which takes a
+few seconds; *Cancel* skips it until the next time. It only shows a button instead while the game runs, when Windows needs
+permission for the game folder, or with *Automatic updates* off. The hub shows the version of
 every part, updates ReShade, the menu and the add-ons, removes older versions (FrameWarp for BeamNG, Reflex2Warp) and keeps your
 settings. When Zip releases a new version, download it and open the installer: it sees it.
 To add a mod to everyone's hub, see [docs/PUBLISHING.md](docs/PUBLISHING.md).

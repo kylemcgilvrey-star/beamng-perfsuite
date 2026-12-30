@@ -195,7 +195,7 @@ namespace PerfSuite.Setup
             const string Size = "1=Full|2=Half|4=Quarter";
 
             In("Ray tracing", "Ray tracing", "ray");
-            Check("enabled", "Ray tracing");
+            Check("enabled", "Ray tracing", null, "Switches itself off in split screen and back on afterwards");
             In("Ray tracing", "Reflections", "ray");
             Check("reflections", "Ray traced reflections", null, "Keep the game's own screen-space reflections off");
             Pick("reflectionScale", "Resolution", Size);
@@ -251,7 +251,7 @@ namespace PerfSuite.Setup
             Check("BeamNGNativeFGWheelStability", "Steadier wheels");
 
             In("Frame Warp", "Frame Warp", "suite");
-            Check("warp.enabled", "Frame Warp", "true", "The camera answers sooner. F4 switches it in the game");
+            Check("warp.enabled", "Frame Warp", "true", "The camera answers sooner. F4 switches it in the game. It switches itself off in split screen and back on afterwards");
             Slide("warp.reduction", "Latency reduction", 0, 1, 0.05, "%", "Higher takes back more delay and stretches the screen's edges more", "0.5", 100);
             Slide("warp.edgeBlur", "Edge blur", 0, 2, 0.1, "", "", "1.5");
             Pick("warp.clean", "Clean warp", "0=Off|1=Auto|2=Small turns", "2");
@@ -307,7 +307,7 @@ namespace PerfSuite.Setup
             Check("tires.water", "Float on wet roads", "true", "Aquaplaning at speed, by pressure, width and tread");
             Slide("tires.wear", "Wear", 0, 50, 1, " times as fast", "1 is real: a set lasts for hours. 0 is none", "1");
             In("Advanced", "Updates", "suite");
-            Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the game starts and installs it after you close the game");
+            Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the hub opens and installs it right away, and when the game starts to install it after you close the game");
             In("Advanced", "Ray tracing", "ray");
             Check("rayReconstruction", "DLSS Ray Reconstruction, the denoiser");
             Slide("meshStep", "Screen mesh, pixels between points", 2, 8, 1, "", "Lower follows shapes more closely and costs more");

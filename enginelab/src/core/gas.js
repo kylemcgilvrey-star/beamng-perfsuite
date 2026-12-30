@@ -67,7 +67,7 @@ export class Gas {
   push(J, c, r, f, g, h) { const A = J + this.dP + REF, B = r * c * f * h * g / (g + 1), sonic = f * Math.sqrt(2 * g * h / (g + 2)) / (g + 1); return Math.max(0.5 * (A + Math.sqrt(A * A + 4 * B)), sonic, REF + LOW) - REF; }
   step() { const dt = 1 / this.fs; for (const x of this.pairs) this.X.holes(x[0].at, x[1].at, x[0].n, x[2], x[0].S, x[1].S, dt); this.X.step(dt); this.read(); }
   // Fire in a pipe: heat, in joules, spread over its first slices.
-  burn(p, Q, share = 0.5) { const n = Math.max(2, Math.round(p.n * share)), each = Q / (n * p.L / p.n * p.S); for (let j = p.at; j < p.at + n; j++) { this.e[j] += each / this.a[j]; this.p[j] += p.g * each / this.a[j]; } }
+  burn(p, Q, share = 0.5) { const n = Math.max(2, Math.round(p.n * share)), each = Q / (n * p.L / p.n * p.S); for (let j = p.at; j < p.at + n; j++) { const T = (REF + this.p[j]) / (R * this.r[j]), y = each * Math.max(0, Math.min(1, (2800 - T) / 500)) /* no flame gets hotter than that */; this.e[j] += y / this.a[j]; this.p[j] += p.g * y / this.a[j]; } }
 
   look() { for (const p of this.pipes) { let T = 0, mid = 0; for (let j = p.at; j < p.at + p.n; j++) { T += (REF + this.p[j]) / (R * this.r[j]); mid += Math.sqrt((p.g + 1) * (REF + this.p[j]) / this.r[j]); } p.T = T / p.n; p.c = mid / p.n; p.rho = P0 / (R * p.T); } }
   // A few times a second: the walls take up the heat the gas left there and pass it on to the air under the car.

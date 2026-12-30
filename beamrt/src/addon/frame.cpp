@@ -149,7 +149,7 @@ void Frame::menu_request(const std::string& json) {
     const Settings old = settings();
     if (s.overlay_key != old.overlay_key || s.safe_key != old.safe_key || s.safe_shift != old.safe_shift || s.show_noisy != old.show_noisy || s.dlss_model != old.dlss_model) set_settings(s);
     if (const bool on = set["safe"].as_bool(safe_); on != safe_) safe_mode(on);
-    debug_view = int(std::clamp(set["debugView"].as_number(debug_view), 0.0, 15.0));
+    debug_view = int(std::clamp(set["debugView"].as_number(debug_view), 0.0, 16.0));
 
     const buffers::Roles was = buffers::roles();
     buffers::Roles r = was;

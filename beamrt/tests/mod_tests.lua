@@ -103,7 +103,15 @@ render_splitScreen = { isEnabled = function() return true end, getViews = functi
 files['/settings/beamrt/status.json'] = { tick = 5, port = 4001 }
 run(0.4)
 check(sent[#sent]:match(' 4000 [%d%.]+ [%d%.]+ 1 8 ') ~= nil, 'split screen is reported')
-render_splitScreen = nil
+local function told(n) files['/settings/beamrt/status.json'] = { tick = n, port = 4001 } run(0.4) return sent[#sent]:match(' 4000 [%d%.]+ [%d%.]+ 1 (%d+) ') end
+render_splitScreen = { isEnabled = function() return true end, getViews = function() return {} end }
+check(told(6) == '0', 'one picture shared by all players keeps ray tracing')
+render_splitScreen = { isEnabled = function() return true end }
+check(told(7) == '8', 'split screen of another version of the game is reported')
+render_splitScreen, pfs_split = nil, { resting = true }
+check(told(8) == '8', 'and one that only the suite recognizes')
+pfs_split = nil
+check(told(9) == '0', 'ray tracing goes on afterwards')
 
 local many = {}
 for i = 1, 12 do many[i] = car(100 + i, i * 3, 5) end

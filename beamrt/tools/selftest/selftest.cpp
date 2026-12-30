@@ -849,6 +849,63 @@ int main(int argc, char** argv) {
         n.release();
         g.forest = false; g.sun = noon; g.day();
     }
+    // --- 20. A motorbike on a jungle road: broad leaves swaying on both sides, a roof of leaves above, and light only from a glaring hole ahead,
+    // seen by the user as noise, smeared leaves and a wide dark strip under and behind the bike.
+    if (part(20)) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.jungle = true; g.sun = {0.05f, 0.94f, 0.34f};
+        g.boxes = {{{0, 0.7f, 0.32f, 0}, {0.06f, 0.32f, 0.32f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}}, {{0, -0.7f, 0.32f, 0}, {0.09f, 0.32f, 0.32f, 0}, {0.03f, 0.03f, 0.03f, 0}, {}},
+                   {{0, 0, 0.7f, 0}, {0.16f, 0.75f, 0.22f, 0}, {0.6f, 0.05f, 0.04f, 0}, {}}, {{0, -0.1f, 1.15f, 0}, {0.25f, 0.3f, 0.3f, 0}, {0.6f, 0.05f, 0.04f, 0}, {}}, {{0, 0.45f, 0.95f, 0}, {0.38f, 0.05f, 0.05f, 0}, {0.1f, 0.1f, 0.1f, 0}, {}}};
+        g.open = {}; g.open.id = 40; g.open.centre = {0, 0, 0.72f}; g.open.half = {0.4f, 1.05f, 0.73f};
+        g.look(0, {0, -4.6f, 2.1f}, -0.3f); g.prev = g.cam;
+        const Preset q = quality();
+        double off[2] = {}, all[2] = {}, change[2] = {}, both[2] = {}, past[2] = {}, many[2] = {}, bright[2] = {};
+        Image before, before_kind, sum, shown;
+        int shots = 0;
+        for (int k = 0; k < 70; ++k) {
+            g.draw();
+            std::string e;
+            if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+            if (k < 58) { submit(); g.next(); continue; }
+            const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
+            g.next();
+            const auto kind_of = [](const Image& i, int u, int v) { const float w = i.at(u, v)[3]; return w > 0.05f && w < 0.15f ? 1 : w < 0.05f && v > i.h / 2 ? 0 : -1; };
+            const auto ratio = [](const Image& a, const Image& b, int u, int v) { return double(a.at(u, v)[1]) / std::max(double(b.at(u, v)[1]), 1e-4); };
+            for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
+                const int c = kind_of(plain, u, v);
+                if (c < 0 || (c == 0 && std::abs(u - x.w / 2) < x.w / 5)) continue;   // the bike and its surroundings are looked at below
+                const double here = ratio(x, plain, u, v);
+                double near_ = 0; int found = 0;
+                for (const auto& d : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) if (kind_of(plain, u + d.first, v + d.second) == c) { near_ += ratio(x, plain, u + d.first, v + d.second); ++found; }
+                if (found >= 2) { off[c] += std::fabs(here - near_ / found); all[c] += 1; bright[c] += here; }
+                if (shots && kind_of(before_kind, u, v) == c) { change[c] += std::fabs(here - ratio(before, before_kind, u, v)); both[c] += 1; }
+            }
+            before = x; before_kind = plain;
+            if (!shots) { sum = x; shown = plain; } else for (size_t i = 0; i < sum.px.size(); ++i) sum.px[i] += x.px[i];
+            ++shots;
+        }
+        for (float& v : sum.px) v /= float(shots);
+        const Image share = average(g, n, q, BRT_T_OUTPUT, 1, 16), last = read(g.colour);
+        for (int v = 0; v < share.h; ++v) for (int u = 0; u < share.w; ++u) { const float w = last.at(u, v)[3]; const int c = w > 0.05f && w < 0.15f ? 1 : w < 0.05f && v > share.h / 2 ? 0 : -1; if (c >= 0) { past[c] += share.at(u, v)[0]; many[c] += 1; } }
+        save(share, out + "/Q_jungle_past.bmp"); save(before, out + "/Q_jungle_result.bmp", 4); save(before_kind, out + "/Q_jungle_game.bmp", 4);
+        const char* kind[] = {"road", "leaves"};
+        for (int c = 0; c < 2; ++c) std::printf("      %s: noise %.4f, change from frame to frame %.4f, light %.3f of the game's, share past Ray Reconstruction %.2f\n", kind[c], off[c] / all[c], change[c] / both[c], bright[c] / all[c], past[c] / many[c]);
+        for (int c = 0; c < 2; ++c) {
+            const std::string what = kind[c];
+            check(off[c] / all[c] < 0.012, ("no static in the jungle: " + what).c_str(), off[c] / all[c], 0.012);
+            check(change[c] / both[c] < 0.013, ("and no flicker: " + what).c_str(), change[c] / both[c], 0.013);
+            check(std::fabs(bright[c] / all[c] - 1) < 0.08, ("as bright as the game's: " + what).c_str(), bright[c] / all[c], 1);
+            check(past[c] / many[c] > 0.8, ("sharp as the game drew them, not redrawn by Ray Reconstruction: " + what).c_str(), past[c] / many[c], 0.8);
+        }
+        const auto shade = [&](float px, float py) { const float3 a{px, py, 0}, b{px < 0 ? -2.2f : 2.2f, py, 0};
+            return (near_point(sum, g.cam, a, 0.008f).y / near_point(shown, g.cam, a, 0.008f).y) / (near_point(sum, g.cam, b, 0.008f).y / near_point(shown, g.cam, b, 0.008f).y); };
+        std::printf("      road against the road 2 m aside: beside the wheel %.2f %.2f, 0.7 m aside %.2f %.2f, behind the wheel at 0.3 m %.2f, 0.7 m %.2f, 1.1 m %.2f\n", shade(0.3f, -0.8f), shade(-0.3f, -0.8f), shade(0.7f, -0.8f), shade(-0.7f, -0.8f), shade(0, -1.4f), shade(0, -1.8f), shade(0, -2.2f));
+        for (const float y : {-1.4f, -1.8f, -2.2f}) check(shade(0, y) > 0.9, "no second shadow behind a bike that stands in the shade: brightness", shade(0, y), 0.9);
+        n.release();
+        g.jungle = false; g.open = {}; g.sun = noon; g.day();
+    }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);
     const auto t = r.times(hz);

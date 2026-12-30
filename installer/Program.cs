@@ -10,6 +10,7 @@ namespace PerfSuite.Setup
     {
         // Set by /test: the fake game folders in the automated tests may be used while the real game runs, and Steam is never asked.
         public static bool Testing;
+        public static bool Drawing;   // /pictures: the window shows made-up content
 
         // Without a window: Setup.exe /install | /uninstall | /dlss5 <zip> | /raytracing | /remove-raytracing | /rayfile <nvngx_dlssd.dll, a zip with it, or auto> | /rayfiles | /beammp-server <its folder> | /beammp-files <folder to copy the mods to> | /switch-on | /update | /finish-update | /check
         //   | /mods | /add-mod <zip> | /remove-mod <name> | /mod-on <name> | /mod-off <name> | /get <owner/name on GitHub, kart:name or app:name> | /maker | /split-report | /update-mods | /set <setting>=<value> | /look <preset> | /export <file> | /import <file> | /engines
@@ -22,7 +23,8 @@ namespace PerfSuite.Setup
             bool Flag(string name) => args.Any(a => a.Is(name));
             Testing = Flag("/test") || Flag("/selftest") || Flag("/pictures");
             var action = args.FirstOrDefault(a => new[] { "/install", "/uninstall", "/dlss5", "/raytracing", "/remove-raytracing", "/rayfile", "/rayfiles", "/beammp-server", "/beammp-files", "/switch-on", "/update", "/finish-update", "/mods", "/add-mod", "/remove-mod", "/mod-on", "/mod-off", "/get", "/maker", "/split-report", "/update-mods", "/set", "/look", "/export", "/import", "/engines", "/check", "/selftest", "/pictures" }.Any(a.Is))?.ToLowerInvariant();
-            if (action == null || action == "/pictures")
+            Drawing = action == "/pictures";
+            if (action == null || Drawing)
             {
                 var app = new Application();
                 if (action == null) app.DispatcherUnhandledException += (o, e) => { e.Handled = true; MessageBox.Show(e.Exception.Message + "\n\nIf this keeps happening, download setup again.", "BeamNG Performance Suite Setup", MessageBoxButton.OK, MessageBoxImage.Error); };
@@ -30,7 +32,7 @@ namespace PerfSuite.Setup
                 var one = new System.Threading.Mutex(false, "BeamNGModsHub");
                 if (action == null)
                     try { if (!one.WaitOne(4000)) { MainWindow.ToFront(); return 0; } } catch (System.Threading.AbandonedMutexException) { }
-                var w = new MainWindow(Value("/game"), Value("/user"), Flag("/go") ? "/go" : Flag("/removing") ? "/removing" : null);
+                var w = new MainWindow(Value("/game"), Value("/user"), Flag("/go") ? "/go" : Flag("/auto") ? "/auto" : Flag("/removing") ? "/removing" : null);
                 if (action == null) { app.Run(w); GC.KeepAlive(one); return 0; }
                 w.Pictures(Value("/pictures"));
                 return 0;

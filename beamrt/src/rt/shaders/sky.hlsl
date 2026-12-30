@@ -12,7 +12,10 @@ void collect(uint2 t : SV_DispatchThreadID) {
         uint2 p = uint2(q.xy * F.size.xy);
         if (is_sky(p)) {
             float3 c = scene(p);
-            c *= min(1, 20 / max(luminance(c), 1e-3));
+            // Nor may the glare around it count in full. Through a hole in a jungle's roof that is all of the sky there is to see: it made every place
+            // look far too brightly lit, gave the bike a second shadow and hardly any ray found it, which is noise.
+            float mean = luminance(u_BRT_T_SKY[uint2(0, BRT_SKY)].rgb);
+            c *= min(1, min(20, mean > 0 ? 3 * mean : 20) / max(luminance(c), 1e-3));
             float a = flag(BRT_F_RESET) ? 1 : min(old.a + 0.05, 1);
             old = float4((old.a > 0 ? lerp(old.rgb / old.a, c, 0.1) : c) * a, a);
         }

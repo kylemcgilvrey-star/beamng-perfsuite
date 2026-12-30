@@ -70,9 +70,10 @@ struct Status {
     std::string state;
 };
 Status status();
+extern double patience;  // stretches the waits before something else is tried; only the test changes it
 
 // For the report: what came by since the split screen began, and the last lines of the log.
-enum class Seen { upscaled, present, marker, present_marker, tag, constants, options, count };
+enum class Seen { upscaled, present, marker, present_marker, tag, constants, options, other, count };
 void seen(Seen what);
 std::string facts();
 

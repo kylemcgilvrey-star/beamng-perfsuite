@@ -42,8 +42,8 @@ void main(uint2 t : SV_DispatchThreadID) {
         float3 same;
         light = relight(p, t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, same) ? same : max(g_BRT_D_DENOISED.SampleLevel(Linear, pixel_uv(p), 0).rgb, 0);
     }
-    // Among leaves and far away the new light has no noise to clean up. Taken as it is, every leaf and rock stays as sharp and as still as
-    // the game drew it. Ray Reconstruction can't follow leaves in the wind: the game's motion vectors don't have it.
+    // Scenery that has gathered enough light has no noise to clean up. Taken as it is, every leaf and stone stays as sharp and as still as
+    // the game drew it. What is left for Ray Reconstruction: cars, mirror images, edges of traced shadows and places just come into view. Ray Reconstruction can't follow leaves in the wind: the game's motion vectors don't have it.
     light = lerp(light, t_BRT_T_NOISY.Load(int3(p, 0)).rgb, t_BRT_T_REMOVED.Load(int3(p, 0)).a);
     float3 o = lin.a > 0.5 ? lin.rgb : max(lin.rgb - t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, 0) + light;
     uint view = F.counts.w;
@@ -65,6 +65,7 @@ void main(uint2 t : SV_DispatchThreadID) {
         if (view == 12) { uint m = t_BRT_T_MASK.Load(q); o = m == 255 ? float3(0.2, 0.3, 0.6) : m == 254 ? float3(1, 0, 1) : m ? float3(0.2, 1, 0.2) : 0.2; }
         if (view == 13) o = t_BRT_T_NOISY.Load(q).rgb;
         if (view == 14) o = t_BRT_T_REMOVED.Load(q).rgb;
+        if (view == 16) o = t_BRT_T_REMOVED.Load(q).a;   // white: past Ray Reconstruction
         if (view == 15 && F.material.w > 0) { GAME(float4, BRT_D_GNORMAL); o = g_BRT_D_GNORMAL.Load(int3(p + F.bases.zw, 0)).rgb; }
     }
     // Pixels that weren't changed keep their exact value instead of a rounded one.

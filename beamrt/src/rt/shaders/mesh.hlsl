@@ -44,7 +44,7 @@ void indices(uint2 g : SV_DispatchThreadID) {
 [numthreads(8, 8, 1)]
 void fray(uint2 tile : SV_DispatchThreadID) {
     if (any(tile * 8 >= F.size.xy)) return;
-    SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK); UAV2(float, BRT_T_FRAY);
+    SRV2(float, BRT_T_LINEAR); SRV2(uint, BRT_T_MASK); UAV2(float2, BRT_T_FRAY);
     int2 last = int2(F.size.xy) - 1;
     uint broken = 0;
     for (uint i = 0; i < 32; ++i) {   // every other pixel, like a chessboard
@@ -56,5 +56,22 @@ void fray(uint2 tile : SV_DispatchThreadID) {
                           1 / t_BRT_T_LINEAR.Load(int3(p - int2(0, 1), 0)) + 1 / t_BRT_T_LINEAR.Load(int3(p + int2(0, 1), 0)));
         broken += any(abs(d - 2 * c) > 0.012 * c) ? 1 : 0;
     }
-    u_BRT_T_FRAY[tile] = smoothstep(0.25, 0.5, broken / 32.0);
+    // Broad leaves are even surfaces many pixels wide, and still sway and cover each other. So a metre around the tile counts as well,
+    // in steps of 3 cm, whatever the resolution: a wall, a kerb or a post has an edge or two there, a bush has them everywhere.
+    int2 mid = clamp(int2(tile * 8 + 4), 0, last);
+    float metre = F.size.y / (2 * F.cam_up.w * t_BRT_T_LINEAR.Load(int3(mid, 0))), wide = clamp(metre, 24, F.size.y / 4.0);
+    int gap = int(clamp(0.03 * metre, 1, 24));
+    uint all_ = 0, rags = 0;
+    for (uint j = 0; j < 64; ++j) {
+        int2 p = mid + int2((float2(j % 8, j / 8) / 7 - 0.5) * wide);
+        if (any(p < gap) || any(p > last - gap)) continue;
+        uint m = t_BRT_T_MASK.Load(int3(p, 0));
+        if (m >= 1 && m <= BRT_VEHICLES) continue;
+        float c = 1 / t_BRT_T_LINEAR.Load(int3(p, 0));
+        float2 d = float2(1 / t_BRT_T_LINEAR.Load(int3(p - int2(gap, 0), 0)) + 1 / t_BRT_T_LINEAR.Load(int3(p + int2(gap, 0), 0)),
+                          1 / t_BRT_T_LINEAR.Load(int3(p - int2(0, gap), 0)) + 1 / t_BRT_T_LINEAR.Load(int3(p + int2(0, gap), 0)));
+        ++all_; rags += any(abs(d - 2 * c) > 0.012 * c) ? 1 : 0;
+    }
+    float leafy = all_ > 24 ? smoothstep(0.18, 0.35, float(rags) / all_) : 0;
+    u_BRT_T_FRAY[tile] = float2(smoothstep(0.25, 0.5, broken / 32.0), leafy);
 }

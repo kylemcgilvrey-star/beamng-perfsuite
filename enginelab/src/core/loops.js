@@ -20,7 +20,9 @@ export function anyFft(xr, xi) {
 
 // How much stronger (dB) than the tones the noise between them may be, by frequency, and the most that is taken from it. fill: how far (dB) what is left
 // is turned up again, so that the sound stays as bright as it was. Where there is nothing but hiss, that would only bring the hiss back, so there it isn't.
-export const CALM = { exhaust: { rule: [[400, 6], [900, -2], [1800, -7], [6000, -9]], most: 14, fill: 9 }, other: { rule: [[150, 0], [500, -8], [1500, -12]], most: 40, fill: 4 } };
+// How much there is follows recordings of a GT350R: above 1200 Hz up to half of its exhaust is chance, above 5 kHz nearly all. Turned down further than that,
+// every turn of the engine is the same as the last, and that is what sounds like a computer.
+export const CALM = { exhaust: { rule: [[400, 6], [900, 0], [1800, -1], [3500, 1], [6000, 5]], most: 14, fill: 6 }, other: { rule: [[150, 0], [500, -6], [1500, -9]], most: 40, fill: 4 } };
 const at = (rule, hz) => { if (hz <= rule[0][0]) return rule[0][1]; for (let i = 1; i < rule.length; i++) if (hz <= rule[i][0]) { const [a, b] = rule[i - 1], [c, d] = rule[i]; return b + (d - b) * Math.log(hz / a) / Math.log(c / a); } return rule.at(-1)[1]; };
 
 // A hiss that comes round every two seconds, higher and lower with the revs, is what static sounds like. What the engine does in every cycle falls on
@@ -42,7 +44,33 @@ export function calm(x, count, fs, { rule, most, fill = 0 }) {
   const [yr] = anyFft(re, im.map((v) => -v)), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = yr[i] / n; return y;
 }
 
+const OCTAVES = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000];
+// The energy (dB) in each octave of a loop, and the loop with its octaves turned up or down (dB). In between it goes smoothly.
+function octaves(x, fs) { const n = x.length, [re, im] = anyFft(x, new Float64Array(n)), hz = fs / n; return { n, re, im, hz, db: OCTAVES.map((f) => { let e = 0; for (let i = Math.max(1, Math.round(f / Math.SQRT2 / hz)); i < Math.min(n >> 1, f * Math.SQRT2 / hz); i++) e += re[i] * re[i] + im[i] * im[i]; return 10 * Math.log10(e / n / n + 1e-12); }) }; }
+function toned({ n, re, im, hz }, by) {
+  const half = n >> 1; for (let i = 1; i <= half; i++) { const o = Math.max(0, Math.min(OCTAVES.length - 1.001, Math.log2(i * hz / OCTAVES[0]))), a = Math.floor(o), g = 10 ** ((by[a] + (by[a + 1] - by[a]) * (o - a)) / 20); re[i] *= g; im[i] *= g; if (i < n - i) { re[n - i] *= g; im[n - i] *= g; } }
+  const [yr] = anyFft(re, im.map((v) => -v)), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = yr[i] / n; return y;
+}
+const total = (db) => 10 * Math.log10(db.reduce((a, v) => a + 10 ** (v / 10), 0));
+
+// Pipes that are only calculated lose the bite of a real exhaust, most of all at low speeds: 20 dB of it at 2000 rpm. least: how far (dB) below the whole sound
+// each octave from 500 Hz up is in recordings of cars. What is lower comes part of the way (much) up to that, so a quiet silencer still is one.
+export function bite(x, fs, least, much, most) {
+  const s = octaves(x, fs), all = total(s.db); return toned(s, OCTAVES.map((f, i) => (f < 400 ? 0 : Math.max(0, Math.min(most, much * (all + least[i - 4] - s.db[i]))))));
+}
+
 // ---------------------------------------------------------------- loops that fade into each other
+
+// A pipe or a plenum answers to one speed and not to the next, and where the game goes from loop to loop that is a jump. Each loop is moved part of the way
+// (much: 0 to 1, at most this many dB) to what its neighbours are like, octave by octave. rows: loops of one load, their sound under the name k.
+export function even(rows, k, fs, much, most) {
+  rows = rows.slice().sort((a, b) => a.rpm - b.rpm); if (rows.length < 5) return;
+  const seen = rows.map((r) => octaves(r[k], fs)), loud = seen.map((s) => total(s.db)), near = (r, of, wide) => { let sum = 0, w = 0; rows.forEach((o, j) => { const d = Math.log(o.rpm / r.rpm) / wide, g = Math.exp(-d * d / 2); if (g > 0.02) { sum += g * 10 ** (of(j) / 20); w += g; } }); return 20 * Math.log10(sum / w); };
+  rows.forEach((r, at) => {
+    const s = seen[at], tone = OCTAVES.map((_, b) => Math.max(-most, Math.min(most, much * (near(r, (j) => seen[j].db[b], 0.12) - s.db[b])))), is = total(s.db.map((v, b) => v + tone[b])), all = Math.max(-most, Math.min(most, much * (near(r, (j) => loud[j], 0.35) - is)));
+    r[k] = toned(s, tone.map((v) => v + all));
+  });
+}
 
 const M = 2048;
 // One engine cycle, the mean of all in the loop, as a spectrum: entry k is the k-th multiple of the cycle.

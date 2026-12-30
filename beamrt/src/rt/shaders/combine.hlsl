@@ -30,7 +30,7 @@ int2 choose(uint2 p, uint scale, uint salt, float dist, float3 n, float rough, i
 // The light around a pixel: its own and what eight places near it on the same surface have gathered, picked anew at random every frame.
 // NVIDIA's guide asks for as little noise as possible in what Ray Reconstruction gets, and names reuse like this for it. How far away
 // they may lie follows from what is around: next to a wall or a tyre millimetres to centimetres, so contact shadows stay sharp, in the open further.
-float3 gathered(uint2 p, float dist, float3 n, uint mask, float3 around, float trust, inout uint seed) {
+float3 gathered(uint2 p, float dist, float3 n, uint mask, float3 around, float trust, inout uint seed, out float samples) {
     SRV2(uint4, BRT_T_LIGHT_NEW); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(uint, BRT_T_MASK);
     Kept own = unpack_kept(t_BRT_T_LIGHT_NEW.Load(int3(p, 0)));
     float3 rel = view_ray(pixel_uv(p)) * dist, t, b; basis(n, t, b);
@@ -53,7 +53,9 @@ float3 gathered(uint2 p, float dist, float3 n, uint mask, float3 around, float t
         sum += k.light * w; weight += w;
     }
     // Who finds nobody of its kind nearby, a wire or the rim of something, leans on the light of the whole surroundings.
-    return (sum + around * trust) / (weight + trust);
+    weight += trust;
+    samples = weight * smoothstep(0.1, 0.4, own.open);   // under a car few rays find any light: that stays noisy for longer
+    return (sum + around * trust) / weight;
 }
 
 // The light of the surroundings from soften.hlsl, between the tiles as smooth as a spline.
@@ -92,13 +94,15 @@ void main(uint2 p : SV_DispatchThreadID) {
 
     float3 added = 0, removed = 0, budget = scene(p);
     float3 ambient = diff * game_ambient(n), gi = game_ambient(n); float hit = SKY_DISTANCE;
-    float soft = softness(p, w, mask);
+    float soft = softness(p, w, mask), steady = 0;   // steady: this light needs no cleaning up
     if (flag(BRT_F_GI)) {
         float known = 0; float3 around = 0;
         if (mask == 0 || mask == 254) around = surroundings(p, w, n, known);
         if (known == 0) soft = 0;
         float calm = saturate(room(view_ray(pixel_uv(p)) * w, mask) / 8);   // next to a moving car every place has its own light
-        float3 near_ = soft < 1 ? gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed) : around;
+        float samples = 0;
+        float3 near_ = soft < 1 ? gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed, samples) : around;
+        if (mask == 0) steady = calm * smoothstep(10, 40, samples);
         gi = lerp(game_ambient(n), lerp(near_, around, soft), traced_share(w));
         // The game's cabin is already darker than the open, and of the surfaces behind the camera hardly anything is known: they
         // count as nearly black. With the traced light alone it all sank into the dark, and its surfaces with it.
@@ -114,7 +118,7 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 d = reflect(-v, n), flat_ = game_ambient(n);
         // Without a ray: what the sky and the ground would show there, as much of it as the light around lets through.
         float3 through = gi / max(flat_, 1e-5);
-        if (r.w >= 0) soft = 0;   // a mirror image has to be cleaned up
+        if (r.w >= 0) soft = steady = 0;   // a mirror image has to be cleaned up
         if (r.w < 0) r = float4(lerp(sky(d), flat_, saturate(nr.w * 1.5)) * through, SKY_DISTANCE);
         else {
             hit = r.w;
@@ -136,6 +140,13 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 direct = max(budget - (flag(BRT_F_GI) ? 0 : ambient), 0);
         removed += direct; added += direct * shadow.x;
     }
+    // The edge of a traced shadow is one ray per pixel. That is noise, too.
+    float2 span = shadow.x;
+    for (int i = 0; i < 8 && steady > soft; ++i) {
+        float v_ = t_BRT_T_SHADOW.Load(int3(clamp(int2(p) + (int2(i & 1, i >> 1 & 1) * 2 - 1) * (i < 4 ? 1 : 3), 0, int2(F.size.xy) - 1), 0)).x;
+        span = float2(min(span.x, v_), max(span.y, v_));
+    }
+    steady = max(soft, steady * saturate(1 - 4 * (span.y - span.x)));
     if (F.counts.w == 7) added = gi;   // the overlay's view of the indirect light
-    u_BRT_T_NOISY[p] = float4(min(added, 60000), 1); u_BRT_T_REMOVED[p] = float4(removed, soft); u_BRT_T_HITDIST[p] = hit;
+    u_BRT_T_NOISY[p] = float4(min(added, 60000), 1); u_BRT_T_REMOVED[p] = float4(removed, steady); u_BRT_T_HITDIST[p] = hit;
 }

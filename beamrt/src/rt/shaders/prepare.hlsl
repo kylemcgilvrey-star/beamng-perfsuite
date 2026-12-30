@@ -99,9 +99,10 @@ void main(uint2 p : SV_DispatchThreadID) {
     // Leaves have no surface a depth buffer could show: their normals come out as noise, and with them the light and what Ray Reconstruction
     // is told about the place. Together they are lit like something round that faces the sky and the camera.
     if ((mask == 0 || mask == 254) && F.rays.z) {
-        float loose = max(fray_at(to_prev_screen(rel).xy), smoothstep(80, 200, 1 / inv)), solid = 0;
+        float2 leaves = leaves_at(to_prev_screen(rel).xy);
+        float far_ = smoothstep(80, 200, 1 / inv), loose = max(max(leaves.x, leaves.y), far_), solid = 0;
         if (loose > 0) SOLID(inv_distance, int2(p))
-        loose *= 1 - solid;
+        loose = max(loose * (1 - solid), leaves.y * (1 - far_));
         if (loose > 0) n = normalize(lerp(n, normalize(float3(0, 0, 1) + 0.6 * v), loose));
     }
 

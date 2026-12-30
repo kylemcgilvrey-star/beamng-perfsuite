@@ -23,7 +23,7 @@ jobs:
           luajit tests/enginelab_start_tests.lua enginelab/src/game/start.js
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 55   # 25 on a quick machine, over 30 on a slow one
     defaults: { run: { working-directory: enginelab } }
     env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
     steps:

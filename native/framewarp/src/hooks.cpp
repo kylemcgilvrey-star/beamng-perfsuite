@@ -675,6 +675,7 @@ NVSDK_NGX_Result NVSDK_CONV hk_evaluate(ID3D12GraphicsCommandList* list, const N
         if (is_dlss(feature)) ue4::suspend();
         return r;
     }
+    if (split::active() && !is_dlss(feature) && feature != NVSDK_NGX_Feature_FrameGeneration) split::seen(split::Seen::other);
     int inverted = entry.flags >= 0 ? int((entry.flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0) : g_info.sl_depth_inverted.load();
     if (inverted < 0) inverted = 1;  // most engines that ship DLSS use reversed Z
     int64_t camera_qpc = ngx_camera ? on_ngx_camera(ngx_w2v, ngx_v2c, inverted) : 0;

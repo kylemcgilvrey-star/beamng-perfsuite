@@ -151,6 +151,7 @@ namespace PerfSuite.Setup
             startText.Text = open ? "Press F3 in the game to change settings there." : (card != null ? card.Text + ". " : "") + "F3 opens the menu in the game.";
             startMpText.Text = MpLauncher != null ? "Through BeamMP, with the mods its server allows" : "Needs BeamMP, which is free";
             startMp.Content = MpLauncher != null ? "Start BeamMP" : "Set up BeamMP";
+            if (updated) startRows.Children.Add(Notice(Green, "The hub updated itself to version " + Util.AppVersion + ".", "What's new", () => Open("https://github.com/" + Releases.Own + "/releases/tag/v" + Util.AppVersion)));
             if (newer != null) startRows.Children.Add(Notice(Green, "Version " + newer + " of the hub is out.", "Get it", () => UpdateSelf()));
             var todo = parts.Count(p => p.Need == Need.Update);
             if (todo > 0) startRows.Children.Add(Notice(Amber, todo == 1 ? "One part has an update." : todo + " parts have updates.", "Look", () => Show(home)));
@@ -213,7 +214,8 @@ namespace PerfSuite.Setup
         }
 
         // After the game started. The hub stays: its window is where one comes back to.
-        void Started() => WindowState = WindowState.Minimized;
+        void Started() { played = true; WindowState = WindowState.Minimized; }
+        bool played;
 
         // ---------------------------------------------------------------- settings
 

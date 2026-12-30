@@ -92,7 +92,7 @@ function M.write()
   local advanced, seq = extensions.pfs_remote.advanced()
   C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode'), updates = C().get('menu', 'updates') })
   C().writeJson(WARP_REQ, {
-    enabled = w.enabled and not mp, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
+    enabled = w.enabled and not mp and not extensions.pfs_split.resting, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
     withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate, trace = trace,
     advanced = advanced, advancedSeq = seq,
   })

@@ -48,6 +48,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
   reproduced on purpose, cause not proven. Windows' log has the same driver resets from before this version (December 15, 17
   and 19). As a precaution Frame Warp now pauses for two seconds around every switch.
 
+## Updates when the hub opens, new in 1.21.0, tested automatically only
+
+- The owner asked for it. The hub already looked for a newer release when it opened, but only showed a button. Now it downloads it, checks it, replaces itself, installs the parts like the updater does (`Install(true)`: no settings, no questions from Windows) and opens again. `MainWindow.UpdateAtStart`.
+- Not while the game runs or was just started, while the updater that starts with the game is at work, without write access to the game folder, or with *Automatic updates* off. Then the button is there as before. It tries once each time the hub opens.
+- When GitHub's API refuses because of its hourly limit, the newest release is read from the address of its page instead.
+- `tools/test_installer.ps1` opens the real window in a made-up game folder with a made-up release: switched off, with a wrong checksum, and the whole way.
+- Not seen on a player's PC yet. 1.18.0 and older still get 1.21.0 the old way: after the game, or with the button.
+
 ## Cars on From the maker, tested automatically only
 
 - `tools/publish_kart.py` takes mods whose zip is not named after the folder in `vehicles/`. Hubs that are already installed show and update them; no new version of the hub is needed.
@@ -90,11 +98,19 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
+## New in 1.21.0, tested automatically only
+
+- Ray tracing and Frame Warp go off in split screen by themselves and come back a second after it ends. No setting is changed for it, so a crash can't leave them off. Frame Warp gets it twice: from the F3 mod's request and from the add-on seeing the views.
+- Frame generation in split screen has a second way (`Whole` in `split.cpp`): the depth and motion of all views are put together like the window, for one viewport. It is used when Streamline takes fewer views than there are, refuses them, calls their camera values invalid, or shows no generated picture for 5 s. The way that worked is kept until the game closes. No camera fits the whole window, so the motion vectors alone say what moves; edges between the views may look less clean than with one viewport each.
+- Views are also recognized when Windows scales the window, and taken in the order they are drawn when their pictures can't be compared for 8 s.
+- Not known: whether any of this runs in the real game, and what DLSS 5 does in split screen. The report now counts NVIDIA's other passes a second and names the way in use.
+
 ## New in 1.9.1 to 1.11.1, tested automatically only
 
 - 1.14.0, BeamRT 0.4.7: the user found ray tracing very noisy and fuzzy inside the cockpit. Reproduced in the self-test (part 17): the grain of a
   single frame on the dashboard went from 0.243 to 0.057. All 17 parts pass. Not seen in the game, and the cost on the RTX card isn't measured.
 - 1.14.0, hub: cards for Engine Lab and the Baja Kart, and a link to Soundstage 3D. Reading the lists is tested automatically; the workflow installs
+- 1.20.0, BeamRT 0.7.0: the user saw 1.18.0 in the game (a bike on a jungle road, 44 fps rendered, 10.0 of 11.9 GB video memory) and still found noise, instability and odd shadows under vehicles. The screenshot showed smeared leaves and a wide dark strip behind the bike; a new self-test scene (part 20) reproduced a false sun shadow, flickering leaves and white dots, and they are gone there. **Tested automatically only.** To check in the game: leaves in the wind, shadows under cars and bikes in shade and in full sun, and whether road and leaves look alike where Ray Reconstruction takes over.
 - 1.18.0, BeamRT 0.6.0: the user saw 1.17.0 in the game and found ray tracing very noisy, above all far away and on foliage. Reproduced in a new self-test scene with trees and hills (part 19); noise there went from 0.17 to 0.005 on leaves and from 0.04 to 0.005 far away. **Tested automatically only.** To check in the game: trees and grass in the wind, far hills while driving, the edge between leaves and the wall or road behind them, contact shadows in grass (left out now), and the speed against 1.17.0.
 - 1.17.0, BeamRT 0.5.0: the user confirmed in the game that 1.15.0 runs better, but still saw fuzz and static, and wanted less video memory and more speed. Light is gathered over time and from neighbours instead of traced on a checkerboard; memory for ray tracing went from 747 to 460 MB at 2560x1440 in the software renderer. A first version left the road dark behind a moving car, found and fixed with self-test part 18. **Tested automatically only.** To check in the game: grain and speed against 1.15.0 (the log has a line per minute), light lagging behind when driving into a tunnel or switching on lamps, and the video memory line in the log.
 - 1.15.0, BeamRT 0.4.8: the user and a second player found interiors still bad and the newer version slower. Interiors keep the game's surface detail (self-test part 17: 96% of a cloth pattern, and the check fails without the change). Fewer rays, work spread over frames, and lighter Lua in both mods. **Tested automatically only; the speed on an RTX card isn't measured.** BeamRT's log now has a line per minute with frame rate, stutters and ray cost, to be read after the next drive.
@@ -137,6 +153,62 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - To change a kart: `tools/publish_kart.py add <zip> <version> --notes <text>` and a pull request. Merging it publishes it (`karts.yml`), and every hub with that kart updates it.
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
+
+## Engine Lab 1.10.1, tested automatically only
+
+The owner heard 1.10.0's two-stroke: "pretty good", but it should get a real startup sound, more detail, depth and roar, and sound less digital. Measured against free recordings of a Honda CRM 250,
+a Yamaha DTR 125 and another two-stroke dirt bike. Nobody has listened to the result yet, in the app or in the game.
+- **Kick start:** `src/starters/kick.wav` holds two real kicks of a Honda CRM 250 (CC BY 4.0, credited in every mod). The engine is now kicked, not cranked: it turns while the leg pushes and stands still
+  in between. It fires on the first kick when warm, on the second at 20 degrees, later in the frost. The game's script does the same; that was run against a small stand-in for the game only.
+- **Less digital:** held at one speed, every turn was the same as the one before by 96 to 99 percent, up to 4 kHz. Real ones repeat far less, above 500 Hz hardly at all. Scavenging, the port's flow and the
+  burn now differ from turn to turn (*Every turn differs*, under Two-stroke ports; 0 is as before), and the gas rushes louder in the port and at the tip.
+- **Depth and roar:** the octaves around 125 and 250 Hz were some 10 dB short in the exhaust. The ready-made engine has new tone settings for that, and a more open air box.
+- Power is 43 to 44 hp at 9000 rpm and 46 at 9500 (1.10.0: 47).
+- **Fixed:** unburnt mixture that went off in the pipe could heat it without limit. The simulation then broke and started over: a dropout when letting off the gas at high revs. Now no flame gets hotter than
+  2,800 K. This holds for every engine.
+
+## Engine Lab 1.10.0, tested automatically only
+
+Two-strokes, asked for by the owner for a dirt bike. Contains 1.9.0. Nobody has heard it yet, in the app or in the game.
+- *Works in* (Engine block) turns any engine into a two-stroke and back; the ready-made engine *Motocross two-stroke 250* has a YZ250's factory bore, stroke, compression and carburettor.
+- **Physics** (`src/core/two.js`, `twoStroke` in `src/core/sim.js`): ports opened by the piston, a crankcase that sucks and pumps, reeds that bend (or a piston port, or a disc), scavenging that mixes
+  new and old gas, fresh gas lost into the pipe and pushed back by it, and the expansion chamber as real cones in the gas solver. A power valve lowers the exhaust port at low speed.
+- **Measured:** 15 hp at 4000 rpm, 24 at 6000, 38 at 8000, 47 at 9000 and 9500, then a cliff. A magazine measured 46 hp at the rear wheel of the real one, at 8800 rpm. Without a chamber it makes far less.
+  Port timing is from a 2003 cylinder; port widths, reeds, pipe and inertia are estimates.
+- It idles unevenly, missing turns as real ones do, and ran 90 seconds without stalling at 0.006 kg m2. At 0.004 it stalls after about ten seconds. The idle is about 200 rpm above the number set.
+- **3D** (`src/ui/two3d.js`): ports, reeds, slide, power valve and pipe are built from the same numbers. Small engines stand on a small bench.
+- In the game the engine counts as one with twice the cylinders, as the game only knows four-strokes. **Not checked in the game:** that, starting, and how it sounds there.
+
+## Engine Lab 1.9.0, tested automatically only
+
+After the owner drove 1.8.0 in the game: better, but "weak and digital sounding" and "almost zero turbo noise". Measured on the two engines installed there, against recordings of a GT350R and
+against what the app itself plays:
+- **Turbo:** its sound from the app was never in the mod; the game played a whistle of its own, faintly. Now the turbo is a third sound of the kind the game has for engines
+  (`src/core/spool.js`, 16 speeds, off and on the throttle), driven by the real speed of the game's turbo from `src/game/script.js`. At full boost it is 7 dB closer to the engine than in the app in
+  front of the hood, as the game's camera is behind the car. Slider "Turbo Volume" in the tuning menu. If the script fails, the game's whistle plays as before. The blow-off is still the game's, louder.
+- **Digital:** above 1.2 kHz, 20 to 90 % of a recording is chance that differs from turn to turn; in our loops it was 1 to 4 %, as `calm` took it for hiss. It now leaves about as much as recordings have,
+  which is nearly all that the app plays, and loops are 2.5 s long instead of 1.7. **This could bring back the static the owner heard in 1.4 and 1.5**; the tests for that still pass.
+- **Weak:** below 3000 rpm our loops were about 20 dB short above 2 kHz, and 2000 rpm was as loud as the redline. Octaves from 500 Hz up come 60 % of the way to what recordings have (`bite` in
+  `src/core/loops.js`), full throttle gets 4 dB louder up to the redline, and the tips' high shelf is 8 dB instead of 6. These are corrections of the loops for the game, not physics.
+
+**Not known:** how the turbo's voice sits in the game's own mix. The game's script was only run against stand-ins.
+
+## Engine Lab 1.8.0, tried by the owner: "better", still weak and digital
+
+After the owner drove 1.7.0's Voodoo in the game: "very compressed", and the sound "has steps where it changes".
+- **Compressed:** true. In the installed mod every loop had about the same loudness: off the throttle 1 dB below full throttle (recordings of a GT350R: about 10), idle as loud as the
+  redline, peaks 5 to 9 dB above the average (recordings 8 to 12). The app's limiter ran over every loop, and its loudness evening did the rest. The limiter is out, the evening is weaker, the
+  loops keep their beats. Off the throttle is now 8 to 9 dB down for the Voodoo, idle about the same.
+- **Steps:** 36 speeds instead of 24 (7% apart instead of 10.5%; sound mods in use have 32 to 36, the game's own cars up to 31, more has not been seen to work), hiss is no longer
+  taken out all at once above idle, and each loop is moved part of the way to its neighbours, octave by octave (`even` in `src/core/loops.js`).
+- Above 1.3 kHz the exhaust gets up to 9 dB more at low speeds, where recordings of cars have it and the simulation does not. Full throttle never gets quieter as the revs rise and is always
+  louder than rolling. These are corrections of the loops for the game, not physics.
+- **Simulator:** an engine with a small open intake (V-twin) sang at 640 Hz by itself. The filter now swallows 4% of the sound in the duct.
+- **Window that stands still:** where an engine is too much for the computer even at the lowest detail, the sound took all the time there is and the window froze (2 of 5 starts on two slow
+  cores; none of 8 since). It now gets nine tenths at most and leaves out blocks instead, and lowers the detail sooner.
+
+**Not known:** by which law the game fades between two loops, and whether it starts them at the same moment. If it fades with equal power, there is still a swell of 2 to 3 dB half way between two
+loops. A recording from the game would tell. Not heard, and not driven in the game.
 
 ## New in 1.7.0, tested automatically only
 
