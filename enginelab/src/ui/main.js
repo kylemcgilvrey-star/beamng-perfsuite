@@ -230,11 +230,13 @@ async function ignition(on) {
 function pedal(v) { const p = $('pedal'); if (Number(p.value) !== v) p.value = v; paint(p); control({ pedal: v }); }
 let blipT = 0;
 const soon = () => need(lab.spec, rest()) * 1000 * 1.4 + 1500; // the longest a start takes, but for one that dies first
+// A computer that can't keep up leaves out parts of the sound (see worklet.js), and the engine catches later there.
+async function started() { await played(soon()); for (let i = 0; i < 60 && !running(); i++) await played(200); }
 async function run({ action, value }) {
   const c = action; if (c === 'cold_start') { if (running()) { await ignition(false); await new Promise((r) => setTimeout(r, 1500)); } if (lab.spec.air.start !== 'cold') lab.change({ 'air.start': 'cold' }, { why: 'A cold start' }); await wake(); control({ kill: true }); await new Promise((r) => setTimeout(r, 150)); await ignition(true); return { cranks_for_seconds: Math.round(need(lab.spec, lab.spec.air.temp) * 10) / 10, at_celsius: lab.spec.air.temp }; }
-  if (c === 'start') { await ignition(true); await played(soon()); return { ...lab.now() }; } if (c === 'stop') { await ignition(false); return { stopped: true }; }
+  if (c === 'start') { await ignition(true); await started(); return { ...lab.now() }; } if (c === 'stop') { await ignition(false); return { stopped: true }; }
   if (c === 'slow') { slow = Math.max(0.01, Math.min(1, value ?? 1)); control({ speed: slow }); extra(); return { speed: slow }; }
-  await wake(); if (!running() && c !== 'free') { await ignition(true); await played(soon()); }
+  await wake(); if (!running() && c !== 'free') { await ignition(true); await started(); }
   if (c === 'rev') { pedal(1); clearTimeout(blipT); blipT = setTimeout(() => pedal(0), 550); return wait(900, () => lab.now()); }
   if (c === 'throttle') { $('stay').checked = value > 0; pedal(Math.max(0, Math.min(1, value ?? 1))); return wait(900, () => lab.now()); }
   if (c === 'hold') { const t = Math.max(300, Math.min(lab.spec.ecu.redline * 1.02, value || 3000)); control({ mode: 'hold', target: t }); hold = Math.round(t); extra('hold'); return wait(900, () => lab.now()); }
