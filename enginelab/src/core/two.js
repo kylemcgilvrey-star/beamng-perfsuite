@@ -42,7 +42,7 @@ export class Ports {
     this.s = s; const T = s.two, mm = 1e-3, B = s.block.bore * mm; this.B = B; this.Vd = PI / 4 * B * B * s.block.stroke * mm; this.bdc = down(s, 180);
     this.Vlow = this.Vd / (T.case - 1); // crankcase and transfer ducts with the piston at the bottom
     this.xt = down(s, 180 - T.transferDuration / 2); this.Wt = B * T.transferWidth / 100; this.topens = 180 - T.transferDuration / 2;
-    this.Wx = B * T.exhaustWidth / 100; this.Lt = 1.5 * Math.cbrt(this.Vd); this.k = 1 + 4 * T.scavenging; // how the leaving gas thins out: 1 is stirred up, more is pushed out in front of the charge
+    this.Wx = B * T.exhaustWidth / 100; this.Lt = 1.5 * Math.cbrt(this.Vd); this.k = this.k0 = 1 + 4 * T.scavenging; // how the leaving gas thins out: 1 is stirred up, more is pushed out in front of the charge
     // A reed: a strip of carbon or glass fibre, 38 mm from its screws to its tip on a 250.
     const l = this.l = 0.0376 * Math.cbrt(this.Vd / 2.5e-4), t = T.reedThick * mm; this.w0 = 3.52 / (l * l) * Math.sqrt(E_REED * t * t / (12 * RHO_REED)); this.push = 1.5 * l ** 4 / (E_REED * t ** 3); // tip lift for each pascal
     this.stop = T.reedLift * mm; this.S = T.reedArea * 1e-4; this.wide = this.S / (0.7 * l);

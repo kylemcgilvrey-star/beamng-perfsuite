@@ -10,7 +10,7 @@ import { Biquad } from './dsp.js';
 import { Charger, hasTurbo } from './boost.js';
 import { P0, T0, breathe, outside, METALS, WRAP, wall } from './air.js';
 import { Gas, Pipe, through, losses } from './gas.js';
-import { missing, pace, raised, settled } from './cold.js';
+import { missing, pace, raised, settled, tempo } from './cold.js';
 import { isTwo, chambered, chamberVolume, powerValve, Ports } from './two.js';
 import { layout, displacement, FUELS, DIESEL, INJECTION, injectionOf, twinPipes } from './spec.js';
 
@@ -391,7 +391,7 @@ export class Engine {
       const K = c.ports;
       if (two) {
         if (passed(old, phi, 0)) K.latch(this.valveAt);
-        if (passed(old, phi, K.opens)) { K.top = -1; K.nw = K.nb = K.nf = 0; }
+        if (passed(old, phi, K.opens)) { const wild = s.two.scatter, lot = () => this.dice() + this.dice() + this.dice() - 1.5; c.gust = 1 + 0.5 * wild * lot(); K.k = K.k0 * (1 + 0.6 * wild * lot()); K.top = -1; K.nw = K.nb = K.nf = 0; }
         if (passed(old, phi, K.topens)) { c.inject = this.decideFuel(c); K.nw = K.nb = K.nf = 0; }
         if (passed(old, phi, K.shuts)) { if (this.inj.inCyl && c.inject) { const f = Math.max(0, c.m - c.burnt - c.fuel) * this.dry / (this.fuel.afr * c.lambda); c.fuel += f; c.m += f; c.T -= inside * 0.8; this.sum.gave = (this.sum.gave || 0) + f; } this.closeIntake(c); }
       } else if (passed(old, phi, inOpen)) { c.inject = this.decideFuel(c); c.newAir = 0; c.newFuel = 0; }
@@ -517,7 +517,7 @@ export class Engine {
     for (let i = 0; i < this.tips.length; i++) {
       const t = this.tips[i], a = t.a, w = this.open1(t, dt), u = Math.abs(t.m) / (a.rhoF * a.SF);
       // The gas rushes where it leaves the tip: with the cube of its speed, and in low, soft tones, the lower the wider and slower the jet is. It is wind, not static.
-      const kj = Math.min(0.5, 2 * PI * (200 + 0.25 * u / t.r) * dt), j = u * u * u / a.c * a.rhoF * 0.006 * air / Math.sqrt(kj) * this.both(); t.n1 += kj * (j - t.n1); t.n2 += 2 * PI * 120 * dt * (t.n1 - t.n2);
+      const kj = Math.min(0.5, 2 * PI * (200 + 0.25 * u / t.r) * (this.two ? 2.5 : 1) * dt), j = u * u * u / a.c * a.rhoF * 0.006 * (this.two ? 10 : 1) * air / Math.sqrt(kj) * this.both(); t.n1 += kj * (j - t.n1); t.n2 += 2 * PI * 120 * dt * (t.n1 - t.n2);
       const raw = w;
       // Off to the side of a pipe the highest tones are weaker: they leave straight ahead.
       t.side += (1 - Math.exp(-2 * PI * 200 / t.r * dt)) * (raw - t.side); const sound = t.side + t.r / 2 * (t.n1 - t.n2); // the hiss is made in the open air, so it goes everywhere
@@ -571,7 +571,7 @@ export class Engine {
 
   // Gas in and out of a two-stroke cylinder, for one step. Gives the flow out of the exhaust port, the pressure behind it and the pressure at the reeds.
   twoStroke(c, K, V, phi, p, pp, rp, kc0, cooled, air) {
-    const dt = this.dt, gas = this.gas, x = (V - this.Vc) / this.A, ex = K.exhaust(x) * c.own, back = 2 * pp.outB, cv = R / 0.33; let m = 0; c.p = p;
+    const dt = this.dt, gas = this.gas, x = (V - this.Vc) / this.A, ex = K.exhaust(x) * c.own * (c.gust || 1), back = 2 * pp.outB, cv = R / 0.33; let m = 0; c.p = p;
     if (ex > 1e-9) {
       m = this.valveFlow(p, c.T, P0 + back, pp.TB, pp.ZB, ex, kc0 * c.T / V, 0.5 / (pp.rhoB * pp.S * pp.S));
       if (m > 0) {
@@ -634,7 +634,7 @@ export class Engine {
     if (area < 1e-9) return 0;
     const u = Math.min(1, Math.abs(m) / (area * 180 + 1e-9)); // near 1 the gap is choked
     this.noise.b += 0.15 * (this.both() - this.noise.b);
-    return m * u * 0.045 * amount * this.noise.b;
+    return m * u * (this.two ? 0.6 : 0.045) * amount * this.noise.b;
   }
 
   fresh(c, dm) {
@@ -718,7 +718,7 @@ export class Engine {
     let dur = 62 * Math.pow(Math.max(this.rpm, 300) / 3000, 0.27) * mix * dirt * Math.pow(this.bore / 0.088, 0.4) * Math.pow(10.5 / s.block.compression, 0.25) * Math.pow(P0 / clamp(c.pr, 2e4, 4e5), 0.1) / F.burn;
     // A coarse spray hasn't mixed yet when the engine turns fast.
     const coarse = this.inj.inCyl * clamp(1 - s.fuel.railPressure / 180, 0, 1) * clamp(this.rpm / 5000, 0.2, 1.6);
-    const shaky = clamp(0.034 + 0.1 * coarse + 0.75 * Math.max(0, res - 0.1) ** 1.3 + 0.25 * Math.max(0, lambda - 1.12), 0, 0.4); let luck = (this.dice() * 2 - 1) + (this.dice() * 2 - 1);
+    const shaky = clamp((this.two ? 0.034 + 0.166 * s.two.scatter : 0.034) + 0.1 * coarse + 0.75 * Math.max(0, res - 0.1) ** 1.3 + 0.25 * Math.max(0, lambda - 1.12), 0, 0.4); let luck = (this.dice() * 2 - 1) + (this.dice() * 2 - 1);
     // The engine control times the spark so that half of the charge has burnt 8 degrees after the top. It learns from every cycle how long that takes.
     if (c.half > 5 && c.guess > 5 && !c.knocked) this.learnt += 0.06 * (clamp(c.half / c.guess, 0.4, 2.5) - this.learnt);
     c.guess = 0.517 * dur - 1; c.half = 0; const best = c.guess * this.learnt - 8;
@@ -732,7 +732,7 @@ export class Engine {
     // A two-stroke lives with more burnt gas: hot as it is and stirred by the squish, it still lights. Beyond that a turn is missed, and the next one has twice the
     // fresh charge: the four-stroking of an idling two-stroke.
     const burnable = Math.min(c.fuel, airIn / F.afr), dirty = this.two ? 0.58 : 0.48;
-    if (this.two && this.rpm < s.ecu.idle * 0.7) luck = Math.max(0, luck); let good = (0.95 - 0.09 * coarse) * (1 - shaky * 0.7 * Math.max(0, luck * -1));
+    if (this.two && this.rpm < s.ecu.idle * 0.7) luck = Math.max(0, luck); let good = (0.95 - 0.09 * coarse) * (1 - shaky * 0.7 * (Math.max(0, luck * -1) - (this.two ? 0.33 : 0)));
     if (lambda > 1.75 || lambda < 0.42 || res > (this.two ? (this.rpm < s.ecu.idle * 0.75 ? 0.95 : c.dead > 1 ? 0.88 : 0.82) : 0.7) || (res > dirty && !(this.two && (c.dead > 1 || this.rpm < s.ecu.idle * 0.75)) && this.dice() < (res - dirty) * (this.two ? 1.5 : 1.8))) { c.ready = false; good = 0; c.dead = (c.dead || 0) + 1; } else c.dead = 0; // it didn't light
     // Cars don't start on the first turn.
     c.burnFuel = burnable * good; c.heat = c.burnFuel * F.lhv * c.force;
@@ -783,8 +783,10 @@ export class Engine {
     this.sum.turn = (this.sum.turn || 0) + this.rpm;
     if (this.mode === 'hold') { this.rpm += clamp(this.target - this.rpm, -30000 * dt, 30000 * dt); return; }
     let J = this.s.block.inertia, t = net;
-    if (this.starter && this.two && this.rpm < this.s.ecu.idle * 0.8) J += 0.05 * Math.min(1, this.total / 2e-4); // a light crank turns with the leg, or the armature, that swings it: without it the compression would throw it about
-    if (this.starter && this.rpm < 420) t += (170 + this.total * 52000) * (1 - this.rpm / 420) * (this.cranked ? clamp((this.cranked * (this.pace ?? 1) * 1.3 - this.rpm) / (this.cranked * (this.pace ?? 1) * 0.5), 0, 1) : 1); // cranked: the speed its recorded starter turns at
+    // A kick starter only pushes for a moment. Then the engine is on its own until the next kick.
+    const K = this.kick, tempoNow = K ? tempo(this.pace ?? 1) : 1; this.kicked = this.starter ? (this.kicked || 0) + dt * tempoNow : 0; const turned = this.starter && !(K && this.kicked % K.every > K.stroke);
+    if (turned && this.two && this.rpm < this.s.ecu.idle * 0.8) J += 0.05 * Math.min(1, this.total / 2e-4); // a light crank turns with the leg, or the armature, that swings it: without it the compression would throw it about
+    const top = K ? 900 : 420; if (turned && this.rpm < top) t += (170 + this.total * 52000) * (1 - this.rpm / top) * (this.cranked ? clamp((this.cranked * (this.pace ?? 1) * 1.3 - this.rpm) / (this.cranked * (this.pace ?? 1) * 0.5), 0, 1) : 1); // cranked: the speed its recorded starter turns at
     const car = this.car;
     if (this.mode === 'drive') {
       if (car.shift > 0) { car.shift -= dt; if (car.shift <= 0) { car.shift = 0; car.gear = car.next; } }

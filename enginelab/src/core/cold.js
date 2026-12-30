@@ -18,7 +18,11 @@ const MORE = {
   diesel: [[-40, 11], [-30, 7.5], [-20, 4], [-10, 2.1], [0, 1], [20, 0]],
 };
 const SPIRIT = { e85: 1.7, methanol: 2.2 };
-export function need(s, T) {
+// A kick starter turns the engine only while the leg pushes, so it counts in kicks: it fires on the last of them.
+export const kicks = (s, T) => { const S = STARTERS[starterOf(s)]; return S.every ? Math.max(1, Math.ceil((turning(s, T) - 0.2) / S.every)) : 0; };
+export const tempo = (pace) => Math.max(0.5, pace ** 0.8); // how fast one kick follows the other, and the pitch of a recorded starter
+export const need = (s, T) => { const n = kicks(s, T); return n ? (n - 1) * STARTERS[starterOf(s)].every / tempo(pace(s, T)) + 0.05 : turning(s, T); };
+function turning(s, T) {
   const warm = crankTime(s), more = line(MORE[kindOf(s)], T) * (SPIRIT[s.fuel.type] || 1) * (kindOf(s) === 'diesel' ? clamp(17 / s.block.compression, 0.75, 1.25) : 1);
   // Too little extra fuel and it takes longer, too much and it is wet inside.
   const best = 15, off = (s.cold.choke - best) / best, mix = off < 0 ? 1 + 0.8 * off * off : 1 + 0.25 * off * off;
@@ -47,7 +51,7 @@ const TEMPS = [-40, -30, -20, -10, 0, 10, 20, 30, 40, 55, 70, 90], round = (x, k
 // The same for the game's script: what it needs to know, in tables.
 export function forGame(s) {
   const row = (f) => TEMPS.map((T) => [T, round(f(T))]), id = starterOf(s);
-  return { kind: kindOf(s), cylinders: s.block.cylinders * (isTwo(s) ? 2 : 1), /* the script counts beats in two turns */ need: row((T) => need(s, T)), speed: row((T) => STARTERS[id].rpm * pace(s, T)), idle: row((T) => raised(s, T)), dies: row((T) => dies(s, T)), missFirst: row((T) => missing(s, T, 0)), missLater: row((T) => missing(s, T, 1e9)), clear: s.cold.clear, oil: OIL[s.block.oil] };
+  return { kind: kindOf(s), ...(STARTERS[id].every ? { every: STARTERS[id].every, stroke: STARTERS[id].stroke } : {}), cylinders: s.block.cylinders * (isTwo(s) ? 2 : 1), /* the script counts beats in two turns */ need: row((T) => turning(s, T)), speed: row((T) => STARTERS[id].rpm * pace(s, T)), idle: row((T) => raised(s, T)), dies: row((T) => dies(s, T)), missFirst: row((T) => missing(s, T, 0)), missLater: row((T) => missing(s, T, 1e9)), clear: s.cold.clear, oil: OIL[s.block.oil] };
 }
 
 // ---------------------------------------------------------------- heat

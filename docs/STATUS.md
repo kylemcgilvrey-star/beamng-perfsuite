@@ -138,6 +138,19 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.10.1, tested automatically only
+
+The owner heard 1.10.0's two-stroke: "pretty good", but it should get a real startup sound, more detail, depth and roar, and sound less digital. Measured against free recordings of a Honda CRM 250,
+a Yamaha DTR 125 and another two-stroke dirt bike. Nobody has listened to the result yet, in the app or in the game.
+- **Kick start:** `src/starters/kick.wav` holds two real kicks of a Honda CRM 250 (CC BY 4.0, credited in every mod). The engine is now kicked, not cranked: it turns while the leg pushes and stands still
+  in between. It fires on the first kick when warm, on the second at 20 degrees, later in the frost. The game's script does the same; that was run against a small stand-in for the game only.
+- **Less digital:** held at one speed, every turn was the same as the one before by 96 to 99 percent, up to 4 kHz. Real ones repeat far less, above 500 Hz hardly at all. Scavenging, the port's flow and the
+  burn now differ from turn to turn (*Every turn differs*, under Two-stroke ports; 0 is as before), and the gas rushes louder in the port and at the tip.
+- **Depth and roar:** the octaves around 125 and 250 Hz were some 10 dB short in the exhaust. The ready-made engine has new tone settings for that, and a more open air box.
+- Power is 43 to 44 hp at 9000 rpm and 46 at 9500 (1.10.0: 47).
+- **Fixed:** unburnt mixture that went off in the pipe could heat it without limit. The simulation then broke and started over: a dropout when letting off the gas at high revs. Now no flame gets hotter than
+  2,800 K. This holds for every engine.
+
 ## Engine Lab 1.10.0, tested automatically only
 
 Two-strokes, asked for by the owner for a dirt bike. Contains 1.9.0. Nobody has heard it yet, in the app or in the game.
@@ -148,7 +161,6 @@ Two-strokes, asked for by the owner for a dirt bike. Contains 1.9.0. Nobody has 
   Port timing is from a 2003 cylinder; port widths, reeds, pipe and inertia are estimates.
 - It idles unevenly, missing turns as real ones do, and ran 90 seconds without stalling at 0.006 kg m2. At 0.004 it stalls after about ten seconds. The idle is about 200 rpm above the number set.
 - **3D** (`src/ui/two3d.js`): ports, reeds, slide, power valve and pipe are built from the same numbers. Small engines stand on a small bench.
-- The kick starter's sound (`src/starters/kick.wav`) is made with the simulator, not recorded.
 - In the game the engine counts as one with twice the cylinders, as the game only knows four-strokes. **Not checked in the game:** that, starting, and how it sounds there.
 
 ## Engine Lab 1.9.0, tested automatically only

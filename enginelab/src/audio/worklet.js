@@ -1,6 +1,7 @@
 // Runs the engine on the sound card's own clock. Everything heard and shown comes from here.
 import { Engine } from '../core/sim.js';
 import { Strip, Loudness, Sides, soften } from '../core/dsp.js';
+import { tempo } from '../core/cold.js';
 import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
 
@@ -34,7 +35,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (['pedal', 'ignition', 'starter', 'launch', 'target'].includes(k)) e[k] = v;
     }
     if (d.detail !== undefined) { this.wish = d.detail; e.detail(d.detail || 1); }
-    if (d.starter !== undefined) { this.crankSound = d.starter; this.crankAt = -1; e.recorded = !!d.starter; e.cranked = d.starter ? Math.max(150, d.starter.rpm) : 0; }
+    if (d.starter !== undefined) { this.crankSound = d.starter; this.crankAt = -1; e.recorded = !!d.starter; e.cranked = d.starter ? Math.max(150, d.starter.rpm) : 0; e.kick = d.starter?.every ? { every: d.starter.every, stroke: d.starter.stroke } : null; }
     if (d.bank !== undefined) this.sampler = d.bank ? new Sampler(d.bank, sampleRate) : null;
   }
   // The gas in the pipes is cut into slices, and a computer that can't keep up gets thicker ones: better that than gaps in the sound.
@@ -57,7 +58,7 @@ class EngineNode extends AudioWorkletProcessor {
     for (let i = 0; i < n; i++) {
       if (!on) { this.crankLoud -= this.crankLoud * back; this.crankPace *= 1 - 0.00004; if (this.crankLoud < 0.002) { this.crankAt = -1; return; } }
       const k = Math.floor(this.crankAt), f = this.crankAt - k; out[i] = soften(out[i] + (S.x[k] + (S.x[k + 1] - S.x[k]) * f) * 0.42 * this.crankLoud);
-      this.crankAt += this.crankPace * Math.max(0.5, (e.pace || 1) ** 0.8) * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
+      this.crankAt += this.crankPace * tempo(e.pace || 1) * S.fs / sampleRate * slow; if (this.crankAt >= wrap) this.crankAt = S.from;
     }
   }
   process(_, outputs) {

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { PRESETS, clone, clean, layout } from '../src/core/spec.js';
 import { Engine } from '../src/core/sim.js';
 import { isTwo, pipeFor, powerValve, turnInto, down } from '../src/core/two.js';
+import { STARTERS } from '../src/core/starter.js';
+import { need, kicks } from '../src/core/cold.js';
 import { rawLoop, finishLoops, LOADS, PLACES } from '../src/core/render.js';
 import { preset, change, alone } from './shared.mjs';
 
@@ -35,4 +37,15 @@ test('any engine can become a two-stroke and go back', () => {
 });
 test('its loops for the game are whole turns and loud', () => {
   const raw = [2000, 8000].flatMap((rpm) => LOADS.map((load) => rawLoop(bike, rpm, load, 30))); for (const l of finishLoops(bike, raw)) for (const k of PLACES) { const x = l[k], turns = x.length / 44100 * l.rpm / 60; assert.ok(Math.abs(turns - Math.round(turns)) < 0.02, `${l.rpm} ${k}: ${turns} turns`); let e = 0, top = 0; for (const v of x) { e += v * v; top = Math.max(top, Math.abs(v)); } assert.ok(Number.isFinite(e) && top <= 1 && Math.sqrt(e / x.length) > 0.004, `${l.rpm} ${l.load} ${k}`); }
+});
+
+test('is kicked, not cranked: it stands still between two kicks and fires on the last one', () => {
+  const S = STARTERS.kick, s = change(bike, { 'air.start': 'cold', 'air.temp': 20 }), e = new Engine(s, 48000), n = kicks(s, 20); assert.equal(n, 2); assert.equal(kicks(s, 85), 1); assert.ok(kicks(s, -20) >= 4, 'more in the frost');
+  e.recorded = true; e.cranked = S.rpm; e.kick = S; e.ignition = false; e.starter = true; e.step(); let top = 0, still = false, t = 0; const until = need(s, 20);
+  for (; t < until; t += 1 / 48000) { e.step(); if (t < S.stroke) top = Math.max(top, e.rpm); if (e.rpm < 1 && t > S.stroke) still = true; } assert.ok(top > 400 && still, `${top} rpm`);
+  e.ignition = true; for (let i = 0; i < 48000 * 0.6 && e.rpm < s.ecu.idle; i++) e.step(); e.starter = false; for (let i = 0; i < 48000 * 1.5; i++) e.step(); assert.ok(e.rpm > s.ecu.idle * 0.6, `runs at ${e.rpm}`);
+});
+test('makes no two turns alike, unless told to', () => {
+  const spread = (scatter) => { const e = new Engine(change(bike, { 'two.scatter': scatter }), 48000), T = []; e.mode = 'hold'; e.rpm = e.target = 7000; e.pedal = e.throttle = 1; for (let i = 0; i < 20000; i++) e.step(); e.onCycle = (c) => T.push(c.torque); while (T.length < 40) e.step(); const m = T.reduce((a, b) => a + b) / T.length; return Math.sqrt(T.reduce((a, b) => a + (b - m) ** 2, 0) / T.length) / m; };
+  const calm = spread(0), wild = spread(1); assert.ok(wild > 0.04 && wild < 0.35 && calm < wild * 0.7, `${calm} and ${wild}`);
 });

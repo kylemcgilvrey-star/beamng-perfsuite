@@ -3,7 +3,7 @@ import { hasTurbo, hasBlower } from '../core/boost.js';
 import { PARAMS, SECTIONS, PRESETS, CHANNELS, get, clean, layout, displacement, twinPipes } from '../core/spec.js';
 import { Lab, show, labelOf } from '../app/lab.js';
 import { STARTERS, starterOf, crankTime, cranking } from '../core/starter.js';
-import { need, pace, dies, raised } from '../core/cold.js';
+import { need, pace, dies, raised, kicks } from '../core/cold.js';
 import { readWav, wav } from '../core/dsp.js';
 import { Vector3 } from 'three';
 import { design, joins } from '../core/design.js';
@@ -69,7 +69,7 @@ const also = {
 };
 // What a person should know about a section, said only when it applies.
 const NOTES = {
-  cold: (s) => { const T = s.air.temp, d = dies(s, T); return `At ${Math.round(conv.temp(T + 273))}${tName()} the starter turns it at ${Math.round(STARTERS[starterOf(s)].rpm * pace(s, T))} rpm for about ${need(s, T).toFixed(1)} s, then it idles at ${Math.round(s.ecu.idle * (1 + raised(s, T)) / 10) * 10} rpm${d >= 0.01 ? `. In ${Math.round(d * 100)} of 100 starts it dies once` : ''}. In the game the weather there decides, and how warm the engine still is.`; },
+  cold: (s) => { const T = s.air.temp, d = dies(s, T); return `At ${Math.round(conv.temp(T + 273))}${tName()} ${kicks(s, T) ? `it takes about ${kicks(s, T)} ${kicks(s, T) > 1 ? 'kicks' : 'kick'}` : `the starter turns it at ${Math.round(STARTERS[starterOf(s)].rpm * pace(s, T))} rpm for about ${need(s, T).toFixed(1)} s`}, then it idles at ${Math.round(s.ecu.idle * (1 + raised(s, T)) / 10) * 10} rpm${d >= 0.01 ? `. In ${Math.round(d * 100)} of 100 starts it dies once` : ''}. In the game the weather there decides, and how warm the engine still is.`; },
   boost: (s) => {
     const b = lab.dynoNow?.boost, top = b?.length ? Math.max(...b) : 0; if (s.boost.type === 'none' || top < 0.5 || top >= s.boost.psi * 0.92 && b.at(-1) >= s.boost.psi * 0.75) return '';
     const is = `It reaches ${Math.round(top)} of the ${s.boost.psi} psi you set, and that is what the game gets. `; if (!hasTurbo(s)) return is + 'The blower turns too slowly. Raise the drive ratio, or set it to 0 to let it fit itself.';
@@ -218,12 +218,12 @@ async function ignition(on) {
   control({ ...(s.air.start === 'cold' ? { chill: true } : {}), ignition: false, starter: true });
   const watch = () => {
     const t = now() - t0; if (!lit && t >= dry) { lit = true; control({ ignition: true }); }
-    if (!lit || (!ran && lab.live?.rpm <= s.ecu.idle * 0.75 && t <= dry + 4000)) { ignition.t = setTimeout(watch, 30); return; }
+    if (!lit || (!ran && lab.live?.rpm <= s.ecu.idle * (kicks(s, T) ? 1 : 0.75) /* a light single would stop again at the next compression */ && t <= dry + 4000)) { ignition.t = setTimeout(watch, 30); return; }
     if (!ran) { ran = now(); control({ starter: false }); if (!dead) return; }
     // It fired and dies again. The next try takes less: it is warm and wet inside.
     if (now() - ran < dead) { ignition.t = setTimeout(watch, 30); return; }
     control({ ignition: false }); if (lab.live?.rpm > 60 && now() - ran < dead + 3000) { ignition.t = setTimeout(watch, 30); return; }
-    dead = 0; ran = 0; lit = false; dry *= 0.4; t0 = now() + 500; ignition.t = setTimeout(() => { control({ starter: true }); watch(); }, 500);
+    dead = 0; ran = 0; lit = false; dry *= kicks(s, T) ? 0 : 0.4; t0 = now() + 500; ignition.t = setTimeout(() => { control({ starter: true }); watch(); }, 500);
   };
   ignition.t = setTimeout(watch, 30);
 }
