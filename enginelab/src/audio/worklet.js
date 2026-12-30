@@ -12,10 +12,11 @@ class EngineNode extends AudioWorkletProcessor {
   constructor() {
     super();
     this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.exRms = 0; this.tame = 1; this.gain = 0; this.speed = 1; this.frac = 0; this.wish = 0; this.ease = 1; this.a = new Float64Array(REC + 1); this.b = new Float64Array(REC + 1);
-    this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
+    this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.least = 0.35; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
     this.port.onmessage = ({ data }) => this.take(data);
   }
   take(d) {
+    if (d.least) this.least = d.least;
     if (d.spec) {
       if (!this.engine) { this.engine = new Engine(d.spec, sampleRate); this.strips = NAMES.map(() => new Strip(sampleRate)).concat(new Strip(sampleRate)); }
       else if (d.physics) this.engine.build(d.spec);
@@ -41,7 +42,7 @@ class EngineNode extends AudioWorkletProcessor {
   // The gas in the pipes is cut into slices, and a computer that can't keep up gets thicker ones: better that than gaps in the sound.
   pace(load) {
     const e = this.engine, now = e.gas.fine; if (this.wish) return; this.calm = load < 0.4 * this.ease ? (this.calm || 0) + 1 : 0;
-    if (load > 0.78 && now > 0.35) { this.ease = now < 1 ? this.ease : 0.8; e.detail(Math.max(0.35, now * Math.max(0.6, 0.65 / load))); } else if (this.calm > 8 && now < 1) { this.calm = 0; this.ease *= 0.8; e.detail(Math.min(1, now * 1.25)); } // each try to go back up is made more reluctantly
+    if (load > 0.78 && now > this.least) { this.ease = now < 1 ? this.ease : 0.8; e.detail(Math.max(this.least, now * Math.max(0.6, 0.65 / load))); } else if (this.calm > 8 && now < 1) { this.calm = 0; this.ease *= 0.8; e.detail(Math.min(1, now * 1.25)); } // each try to go back up is made more reluctantly
   }
   settle() { this.pace(this.left ? Math.max(1, this.busy / this.since / 1000) : this.busy / this.since / 1000); this.busy = 0; this.since = 0; this.left = 0; }
   tick(o) {

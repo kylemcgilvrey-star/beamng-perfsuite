@@ -10,9 +10,12 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && electron .",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\" \"mobile/test/*.test.mjs\"",
     "dist": "npm run build && electron-builder --win --publish never",
-    "test:app": "node test/app.e2e.mjs"
+    "test:app": "node test/app.e2e.mjs",
+    "phone": "node mobile/build.mjs",
+    "phone:apk": "node mobile/build.mjs --apk",
+    "test:phone": "npm run phone && node mobile/test/phone.e2e.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

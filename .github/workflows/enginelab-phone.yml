@@ -1,0 +1,40 @@
+name: Engine Lab on a phone
+# Builds the phone's version and tries it in a browser and in a real Android. It publishes nothing.
+on:
+  pull_request:
+    paths: ['enginelab/**', '.github/workflows/enginelab-phone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: 'enginelab-phone-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: enginelab } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: enginelab/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0 && npx playwright install --with-deps chromium-headless-shell
+      - run: node --test mobile/test/*.test.mjs
+      - run: node mobile/build.mjs --apk --debug
+      - run: node mobile/test/phone.e2e.mjs
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: enginelab
+          script: node mobile/test/android.e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: EngineLab-Phone-test, path: 'enginelab/mobile/out/*.png', if-no-files-found: ignore }
