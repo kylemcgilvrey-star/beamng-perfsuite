@@ -137,6 +137,19 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.10.0, tested automatically only
+
+Two-strokes, asked for by the owner for a dirt bike. Contains 1.9.0. Nobody has heard it yet, in the app or in the game.
+- *Works in* (Engine block) turns any engine into a two-stroke and back; the ready-made engine *Motocross two-stroke 250* has a YZ250's factory bore, stroke, compression and carburettor.
+- **Physics** (`src/core/two.js`, `twoStroke` in `src/core/sim.js`): ports opened by the piston, a crankcase that sucks and pumps, reeds that bend (or a piston port, or a disc), scavenging that mixes
+  new and old gas, fresh gas lost into the pipe and pushed back by it, and the expansion chamber as real cones in the gas solver. A power valve lowers the exhaust port at low speed.
+- **Measured:** 15 hp at 4000 rpm, 24 at 6000, 38 at 8000, 47 at 9000 and 9500, then a cliff. A magazine measured 46 hp at the rear wheel of the real one, at 8800 rpm. Without a chamber it makes far less.
+  Port timing is from a 2003 cylinder; port widths, reeds, pipe and inertia are estimates.
+- It idles unevenly, missing turns as real ones do, and ran 90 seconds without stalling at 0.006 kg m2. At 0.004 it stalls after about ten seconds. The idle is about 200 rpm above the number set.
+- **3D** (`src/ui/two3d.js`): ports, reeds, slide, power valve and pipe are built from the same numbers. Small engines stand on a small bench.
+- The kick starter's sound (`src/starters/kick.wav`) is made with the simulator, not recorded.
+- In the game the engine counts as one with twice the cylinders, as the game only knows four-strokes. **Not checked in the game:** that, starting, and how it sounds there.
+
 ## Engine Lab 1.9.0, tested automatically only
 
 After the owner drove 1.8.0 in the game: better, but "weak and digital sounding" and "almost zero turbo noise". Measured on the two engines installed there, against recordings of a GT350R and

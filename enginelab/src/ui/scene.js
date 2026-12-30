@@ -91,11 +91,20 @@ export class Scene {
   }
   fitStand() {
     const g = this.stand, M = this.mats.M, P = this.standPaint, m = this.mesh; g.traverse((o) => o.geometry?.dispose()); g.clear();
-    const l = this.e.len, box = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, r), front = l / 2 + 0.02, back = -l / 2 - 0.13, half = 0.34, low = 0.12;
+    const l = this.e.len, box = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, r); if (this.e.small) { this.fitBench(this.e.small, l, box); return; }
+    const front = l / 2 + 0.02, back = -l / 2 - 0.13, half = 0.34, low = 0.12;
     for (const x of [-1, 1]) { m(box(0.07, 0.07, 1.15 + l), P, V(x * (half + 0.12), low, -0.1)); for (const z of [front, back]) { m(box(0.055, UP - low - 0.05, 0.055), P, V(x * (half + 0.12), (UP + low) / 2 - 0.03, z)); m(box(0.18, 0.03, 0.05), M.machined, V(x * (half + 0.03), UP - 0.06, z)); m(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 24), M.rubber, V(x * (half - 0.05), UP - 0.03, z)); } for (const z of [0.42 + l / 2, -0.62 - l / 2]) { m(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 28), M.rubber, V(x * (half + 0.12), 0.05, z), [0, 0, PI / 2]); m(box(0.05, 0.05, 0.06), M.machined, V(x * (half + 0.12), 0.075, z)); } }
     for (const z of [front + 0.3, back - 0.35]) m(box(2 * half + 0.24, 0.06, 0.06), P, V(0, low, z));
     // The dyno brake at the back, on the crank.
     const z = -l / 2 - 0.42; m(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 28), M.steel, V(0, UP, z + 0.16), [PI / 2, 0, 0]); m(new THREE.CylinderGeometry(0.21, 0.21, 0.16, 64), P, V(0, UP, z), [PI / 2, 0, 0]); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; m(new THREE.BoxGeometry(0.012, 0.045, 0.13), M.dark, V(Math.cos(a) * 0.222, UP + Math.sin(a) * 0.222, z), [0, 0, a - PI / 2]); } m(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 48), M.machined, V(0, UP, z), [PI / 2, 0, 0]); m(box(0.09, UP - 0.32, 0.11), P, V(0.17, (UP - 0.2) / 2, z)); m(box(0.09, UP - 0.32, 0.11), P, V(-0.17, (UP - 0.2) / 2, z)); m(box(0.5, 0.05, 0.24), P, V(0, 0.03, z));
+  }
+
+  // A small engine stands on a bench of its own size, with a small brake.
+  fitBench(low, l, box) {
+    const M = this.mats.M, P = this.standPaint, m = this.mesh, y = UP - low, x = Math.min(0.1, low), z = l / 2 + 0.03, zb = -l / 2 - 0.3, R = 0.115, long = z - zb + 0.24, mid = (z + zb) / 2 - 0.02;
+    m(box(x * 2 + 0.05, 0.014, l + 0.09, 0.004), M.machined, V(-0.02, y - 0.022, 0)); for (const q of [-1, 1]) for (const e of [-1, 1]) { m(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 20), M.rubber, V(q * x * 0.62, y - 0.007, e * l * 0.34)); m(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 6), M.steel, V(q * (x + 0.012) - 0.02, y - 0.01, e * (l / 2 + 0.03))); }
+    m(box(0.09, y - 0.15, 0.09), P, V(-0.02, (y - 0.03 + 0.12) / 2, 0)); m(box(0.075, UP - R - 0.09, 0.075), P, V(0, (UP - R - 0.03 + 0.06) / 2, zb)); m(box(0.075, 0.06, long), P, V(-0.01, 0.12, mid)); for (const e of [z + 0.06, zb - 0.1]) { m(box(0.56, 0.05, 0.06), P, V(-0.01, 0.105, e)); for (const q of [-1, 1]) { m(new THREE.CylinderGeometry(0.036, 0.036, 0.026, 28), M.rubber, V(q * 0.25 - 0.01, 0.037, e), [0, 0, PI / 2]); m(box(0.036, 0.045, 0.045), M.machined, V(q * 0.25 - 0.01, 0.068, e)); } }
+    m(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 24), M.steel, V(0, UP, zb + 0.14), [PI / 2, 0, 0]); m(new THREE.CylinderGeometry(R, R, 0.09, 56), P, V(0, UP, zb), [PI / 2, 0, 0]); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; m(new THREE.BoxGeometry(0.007, 0.024, 0.072), M.dark, V(Math.cos(a) * (R + 0.006), UP + Math.sin(a) * (R + 0.006), zb), [0, 0, a - PI / 2]); } m(new THREE.CylinderGeometry(0.052, 0.052, 0.102, 40), M.machined, V(0, UP, zb), [PI / 2, 0, 0]);
   }
 
   // ---------------------------------------------------------------- rooms
@@ -210,7 +219,7 @@ export class Scene {
   // ---------------------------------------------------------------- camera and mouse
   look(view) {
     if (this.fit) return this.lookIn(view); if (['bay', 'under', 'car'].includes(view)) view = { bay: 'top', under: 'exhaust', car: 'whole' }[view];
-    const e = this.e, l = e.len, to = (p, t) => this.goto(V(...p), V(...t)); const tip = e.tips.reduce((a, t) => a.add(t.p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, e.tips.length)), far = Math.max(1, l / 0.55);
+    const e = this.e, l = e.len, near = !e.small ? 1 : ['front', 'top', 'intake'].includes(view) ? 0.46 : view === 'cut' ? 0.42 : view === 'headers' ? 0.8 : view === 'whole' ? 0.62 : 1, to = (p, t) => this.goto(V(...t).lerp(V(...p), near), V(...t)); const tip = e.tips.reduce((a, t) => a.add(t.p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, e.tips.length)), far = Math.max(1, l / 0.55);
     if (view === 'front') to([1.75 * far, 1.62, 1.75 * far], [0, UP + 0.12, 0]); else if (view === 'cut') { const n = e.cut.n; to([-n.x * 2.1 * far, UP + 0.42 - n.y * 1.2, 0.5 * far], [0, UP + 0.1, 0]); } else if (view === 'headers') to([1.8 * far, UP + 0.12, -0.6], [0.1, UP - 0.02, -0.15]); else if (view === 'top') to([0.15, 2.75 + l * 0.7, 0.7], [0, UP + 0.2, 0]); else if (view === 'intake') to([-0.85 * far, UP + 0.95, 1.05 * far], [0, UP + 0.32, 0]); else if (view === 'exhaust') to([3.3, 2.1, tip.z * 0.25], [0, UP - 0.45, tip.z * 0.55]); else if (view === 'tail') to([0.75, 0.75, Math.max(tip.z - 1.0, -(this.bounds?.[2] ?? 9) + 0.1)], [tip.x, UP + tip.y, tip.z + 0.3]); else if (view === 'place') to([this.room === 'parking' || this.room === 'showroom' ? 4.0 : 4.3, 1.1, 3.8], [-0.6, UP + 0.55, -1.2]); else if (view === 'whole') to([3.1, 2.3, 2.6], [0, UP - 0.2, tip.z * 0.35]); else throw new Error('There is no view called ' + view);
   }
   // The same views with a car around the engine.

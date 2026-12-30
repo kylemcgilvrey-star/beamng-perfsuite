@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildFuel } from './fuel3d.js';
 import { layout, displacement } from '../core/spec.js';
+import { isTwo } from '../core/two.js';
+import { buildTwo } from './two3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, RAD = PI / 180, mm = 1e-3;
 
@@ -18,6 +20,7 @@ function boxUV(geo) {
 
 // fit: a car around it (fit3d.js), or nothing: then the exhaust runs straight back.
 export function buildEngine(s, mats, fit = null) {
+  if (isTwo(s)) return buildTwo(s, mats, fit);
   const { M, shell } = mats, g = new THREE.Group(), L = layout(s), B = s.block, N = B.cylinders, inline = B.layout === 'I', flat = B.layout === 'F';
   const bore = B.bore * mm, r = B.stroke * mm / 2, rod = B.rod * mm, pitch = bore * 1.2 + 0.006, rows = inline ? N : N / 2, off = inline ? 0 : Math.min(0.024, bore * 0.24);
   const blockMat = B.material === 'iron' ? shell.iron : shell.alu, deck = r + rod + bore * 0.42, len = rows * pitch + 0.05 + off, headH = bore * 0.95 + s.head.intakeLift * mm * 1.4, wide = bore * 1.34;

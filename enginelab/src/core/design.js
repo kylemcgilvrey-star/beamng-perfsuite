@@ -2,6 +2,7 @@
 // All in metres here; what comes out are values of the engine, in millimetres and litres.
 import { displacement, twinPipes } from './spec.js';
 import { hasTurbo } from './boost.js';
+import { chambered } from './two.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CELL = 0.04, CLEAR = 0.1; // nothing hangs lower than this above the road
 // How it is meant to be. gas: metres a second through the pipe at full power. share: litres of silencer for each litre of engine.
@@ -63,6 +64,7 @@ export const joins = (car, s, style) => s.block.layout !== 'I' && ['both', 'side
 // s: the engine. ways: where its pipes run in the car. banks: [{ side, x, y, front, back }] in the engine's directions, where its exhaust ports are.
 // Gives { values, why: [sentences] }.
 export function design(car, s, style, { ways, banks, toEngine, joined }) {
+  if (chambered(s)) return { values: { 'chamber.auto': true }, why: ['An expansion chamber is made for the engine, not for the car: its cones follow from the ports and the speed it is tuned to.'] };
   const D = STYLES[style], out = {}, why = [], mm = (v) => Math.round(v * 1000), N = s.block.cylinders, V1 = displacement(s) / N * 1e6, turbo = hasTurbo(s), red = s.ecu.redline, X = s.exhaust, two = twinPipes(s) && banks.length === 2;
   const boost = s.boost.type === 'none' ? 1 : 1 + s.boost.psi / 14.7 * 0.8, air = displacement(s) * red / 120 * 0.95 * 1.2 * boost * 1.07; // kg of exhaust a second at the top
   // ---- header

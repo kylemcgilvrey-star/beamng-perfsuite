@@ -7,7 +7,7 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { parse, text, turbo } from '../src/core/beamng.js';
 import { dyno, rawLoop, finishLoops, finishTurbo, LOADS, PLACES } from '../src/core/render.js';
 import { wav, readWav } from '../src/core/dsp.js';
-import { PRESETS, clone } from '../src/core/spec.js';
+import { PRESETS, clone, clean } from '../src/core/spec.js';
 import * as game from '../electron/game.js';
 import { CAR, BROKEN } from './fixture.mjs';
 
@@ -22,6 +22,11 @@ const starter = { wav: wav(new Float32Array(900), 44100), rpm: 180, after: 0.8 }
 
 test('reads the game\'s loose JSON and writes strict JSON', () => { const p = parse(CAR); assert.equal(p.tcar_engine_v8.slots.length, 6); assert.equal(p.tcar_engine_v8.nodes[6][4].nodeWeight, 20); assert.deepEqual(JSON.parse(text(p)), JSON.parse(JSON.stringify(p))); assert.throws(() => parse('{"a" 1}')); });
 test('finds the user folder that startup.ini names', () => assert.equal(game.userFolder(bin), user));
+test('puts a two-stroke into the car, with its kick starter', async () => {
+  const g = await game.garage(bin), m = mod(clean(PRESETS.find((p) => p.name.startsWith('Motocross')))), z = unzipSync(game.build(g, m, ['tcar']).zip), parts = JSON.parse(strFromU8(z[Object.keys(z).find((f) => f.endsWith('.jbeam'))])), q = Object.values(parts)[0].mainEngine;
+  for (const [i, rpm] of m.curve.rpm.entries()) if (rpm > 2500) { const got = at(q.torque.slice(1), rpm) - q.friction - q.dynamicFriction * rpm * Math.PI / 30; assert.ok(Math.abs(got - m.curve.torque[i]) < m.curve.peakTorque.nm * 0.06, `${rpm}: ${got} for ${m.curve.torque[i]}`); }
+  assert.ok(q.inertia > 0.002 && q.inertia < 0.05, 'inertia ' + q.inertia); assert.ok(q.idleRPM >= 1600 && q.maxRPM > 9000, `${q.idleRPM} ${q.maxRPM}`); assert.ok(q.burnEfficiency.every(([, v]) => v > 0.03 && v < 0.5), JSON.stringify(q.burnEfficiency));
+});
 test('puts a V8 into the car', async () => {
   const g = await game.garage(bin); assert.deepEqual(g.unread, ['bad.zip']); assert.deepEqual(game.carList(g), [{ id: 'tcar', name: 'Civetta Tester', fits: ['tcar_engine'] }]);
   const m = mod(PRESETS[0]), r = game.build(g, m, ['tcar', 'nothere']); assert.equal(r.skipped[0].id, 'nothere'); const file = game.install(game.userFolder(bin), r.file, r.zip), z = unzipSync(fs.readFileSync(file)), j = Object.keys(z).filter((f) => f.endsWith('.jbeam')); assert.equal(j.length, 1);

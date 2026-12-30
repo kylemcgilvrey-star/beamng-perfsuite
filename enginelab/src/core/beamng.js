@@ -2,6 +2,7 @@
 // how it sounds comes from the app. The hub makes its engines the same way (installer/Engines.cs).
 import { hasTurbo } from './boost.js';
 import { displacement } from './spec.js';
+import { isTwo } from './two.js';
 import { LIFT } from './render.js';
 import SCRIPT from '../game/script.js';
 import START from '../game/start.js';
@@ -85,12 +86,12 @@ function weigh(nodes, kilos) { const total = weight(nodes); if (total <= 0) retu
 // ---------------------------------------------------------------- the engine in the game's numbers
 
 const lerp = (x, y, v) => { if (v <= x[0]) return y[0]; for (let i = 1; i < x.length; i++) if (v <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]); return y[y.length - 1]; };
-export function mass(s) { const N = s.block.cylinders, L = displacement(s) * 1000; return Math.round((80 + 11 * N + 5.5 * L) * (s.block.material === 'iron' ? 1.28 : 1) + (s.boost.type === 'none' ? 0 : 15)); }
+export function mass(s) { const N = s.block.cylinders, L = displacement(s) * 1000; if (isTwo(s)) return Math.round((8 + 10 * N + 36 * L) * (s.block.material === 'iron' ? 1.28 : 1)); return Math.round((80 + 11 * N + 5.5 * L) * (s.block.material === 'iron' ? 1.28 : 1) + (s.boost.type === 'none' ? 0 : 15)); }
 // What friction takes. The game takes it off itself, so it is added to the measured torque.
-export const losses = (s) => { const L = displacement(s) * 1000, f = s.block.friction; return { still: 4 * L * f, drag: 0.006 * L * f, brake: 9.6 * L * f }; };
+export const losses = (s) => { const L = displacement(s) * 1000, f = s.block.friction; if (isTwo(s)) return { still: 2.4 * L * f, drag: 0.009 * L * f, brake: 6 * L * f }; return { still: 4 * L * f, drag: 0.006 * L * f, brake: 9.6 * L * f }; };
 // curve: the dyno run of the whole engine. natural: without its turbo, whose boost the game works out itself.
 export function torque(s, curve) {
-  const l = losses(s), red = s.ecu.redline, rows = [[0, 0]], top = curve.torque[curve.torque.length - 1], first = curve.rpm[0], step = red > 9000 ? 500 : 250;
+  const l = losses(s), red = s.ecu.redline, rows = [[0, 0]], top = curve.torque[curve.torque.length - 1], first = curve.rpm[0], step = red > 9000 && !isTwo(s) ? 500 : 250;
   for (let r = step; r <= red * 1.25; r += step) { const t = r < first ? curve.torque[0] * (0.45 + 0.55 * r / first) : r <= curve.rpm.at(-1) ? lerp(curve.rpm, curve.torque, r) : top * Math.max(0, 1 - 2.2 * (r / curve.rpm.at(-1) - 1)); rows.push([r, Math.round(Math.max(0, t + l.still + l.drag * r * Math.PI / 30) * 10) / 10]); }
   return rows;
 }
@@ -151,12 +152,12 @@ function enginePart(g, fit, s, made) {
   part.information = { authors: 'BeamNG, Engine Lab', name: `${s.name} (Engine Lab)`, value: made.value };
   const red = s.ecu.redline, limit = `$labLimit${red}`, idle = s.ecu.idle, l = losses(s), m = part.mainEngine, peak = Math.max(...made.curve.torque), pops = s.ecu.pops, burn = efficiency(s, made.curve, (rpm) => l.still + l.drag * rpm * Math.PI / 30);
   drop(m, (k) => k.includes('torqueMod') || k.startsWith('revLimiter') || k.startsWith('soundConfig') || ['hasRevLimiter', 'maxPhysicalRPM', 'redlineTorqueDropOffRange', 'starterTorque', 'maxIdleThrottle', 'idleRPMRoughnessRate', 'torqueCompressionBrake', 'pfsSound', 'pfsPops', 'burnEfficiency'].includes(k));
-  const chop = clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
+  const chop = isTwo(s) ? 40 : clamp((s.head.intakeDuration + s.head.exhaustDuration) / 4 - s.head.lobeSeparation, -10, 60);
   Object.assign(m, { torque: [['rpm', 'torque'], ...torque(s, made.charge ? made.natural : made.curve)], idleRPM: idle, idleRPMRoughness: Math.round(clamp(20 + (chop - 14) * 3 - s.head.vvt, 10, 130)), maxRPM: Math.round(red * 1.04), inertia: s.block.inertia, friction: Math.round(l.still * 10) / 10, dynamicFriction: Math.round(l.drag * 1e4) / 1e4, engineBrakeTorque: Math.round(l.brake),
     maxTorqueRating: Math.round(peak * 1.7), maxOverTorqueDamage: Math.round(peak * 1.1), instantAfterFireCoef: Math.round(pops * 250) / 100, sustainedAfterFireCoef: Math.round(pops * 200) / 100, cylinderWallTemperatureDamageThreshold: 260, headGasketDamageThreshold: 4500000, pistonRingDamageThreshold: 4500000, connectingRodDamageThreshold: 4500000, revLimiterRPM: limit, revLimiterType: s.ecu.limiter === 'soft' ? 'soft' : 'timeBased', ...(s.ecu.limiter === 'soft' ? {} : { revLimiterCutTime: s.ecu.cutTime / 1000 }), engineLab: s.name, [KEY]: s.name, burnEfficiency: burn, engineLabStart: oneLine({ ...forGame(s), ...header(s, made.curve), waste: Math.round(made.curve.peakPower.kw * (1 / burn.at(-1)[1] - 1) / 2) }), rpmSmootherInRate: 25, rpmSmootherOutRate: 25, loadSmootherInRate: 20, loadSmootherOutRate: 20, soundConfig: 'soundConfig', soundConfigExhaust: 'soundConfigExhaust' });
   if (made.starter) { drop(m, (k) => k === 'starterSampleExhaust' || k === 'starterVolumeExhaust'); Object.assign(m, { starterSample: made.starter.file, starterVolume: 0.85, starterThrottleKillTime: Math.round(made.starter.after * 100) / 100, engineLabStarterRPM: made.starter.rpm }); }
   part.variables = [...(Array.isArray(part.variables) ? part.variables : variables()), range(limit, 'rpm', red, Math.round(red * 0.6 / 50) * 50, Math.round(red * 1.1 / 50) * 50, 50, 'Rev Limit', 'Set in Engine Lab. Above it the engine loses power and wears'), range('$labVolume', 'dB', 0, -24, 0, 0.5, 'Engine Volume', 'At 0 it is as loud as the game can play it')];
-  const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 1, minLoadMix: 0, lowShelfGain: LIFT.db, lowShelfFreq: LIFT.low, highShelfGain: which === 'exhaust' ? LIFT.tips : LIFT.db, highShelfFreq: LIFT.high, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders, eqFundamentalGain: 0 });
+  const tone = (which) => ({ sampleName: `${made.key}_${which}`, sampleFolder: made.folder, mainGain: '$labVolume', onLoadGain: 1, offLoadGain: 1, maxLoadMix: 1, minLoadMix: 0, lowShelfGain: LIFT.db, lowShelfFreq: LIFT.low, highShelfGain: which === 'exhaust' ? LIFT.tips : LIFT.db, highShelfFreq: LIFT.high, eqLowGain: 0, eqLowFreq: 250, eqLowWidth: 0.1, eqHighGain: 0, eqHighFreq: 1500, eqHighWidth: 0.1, fundamentalFrequencyCylinderCount: s.block.cylinders * (isTwo(s) ? 2 : 1), eqFundamentalGain: 0 });
   drop(part, (k) => k.startsWith('soundConfig')); part.soundConfig = { ...tone('engine'), intakeMuffling: 0 }; part.soundConfigExhaust = tone('exhaust');
   const v = part.vehicleController || {}; drop(v, (k) => k.includes('RPM') || k === 'revMatchThrottle'); const to = (x) => Math.round(x * red / 50) * 50; Object.assign(v, { clutchLaunchStartRPM: idle + 500, clutchLaunchTargetRPM: Math.max(idle + 700, to(0.33)), highShiftDownRPM: [0, 0, 0, 0.47, 0.53, 0.56, 0.6, 0.6].map(to), highShiftUpRPM: `$=${limit}-200` }); part.vehicleController = v;
   weigh(part.nodes, mass(s)); return { [name]: part, [own]: intakePart(s, list.length ? list : [{ body: {} }], standard, own, made.charge, made) };

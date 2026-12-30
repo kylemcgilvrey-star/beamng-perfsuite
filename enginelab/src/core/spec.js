@@ -2,14 +2,15 @@
 // The interface, Claude's tools and the file format are all made from PARAMS, so a new value only has to be added here.
 import { METALS } from './air.js';
 import { EXITS } from './route.js';
+import { isTwo, chambered, pipeFor } from './two.js';
 
 const n = (label, unit, min, max, step, def, help) => ({ label, unit, min, max, step, def, help });
 const pick = (label, options, def, help) => ({ label, options, def, help });
 const flag = (label, def, help) => ({ label, flag: true, def, help });
 
 export const SECTIONS = {
-  car: 'Car', block: 'Block and crank', head: 'Heads and cams', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
-  ecu: 'Engine management', exhaust: 'Exhaust', air: 'Air and heat', cold: 'Cold start', sound: 'Sound',
+  car: 'Car', block: 'Block and crank', head: 'Heads and cams', two: 'Two-stroke ports', intake: 'Intake', boost: 'Boost', fuel: 'Fuel', ignition: 'Ignition',
+  ecu: 'Engine management', exhaust: 'Exhaust', chamber: 'Expansion chamber', air: 'Air and heat', cold: 'Cold start', sound: 'Sound',
 };
 
 const metals = Object.fromEntries(Object.entries(METALS).map(([k, m]) => [k, m.label]));
@@ -24,6 +25,7 @@ export const PARAMS = {
   'car.lean': n('Leant over', '°', -60, 60, 1, 0, 'Leans the engine to the side, which makes a tall one fit under a low hood.'),
   'car.style': pick('Exhaust for this car', { own: 'As I set it', factory: 'Like a factory one', sport: 'Sport', race: 'Race' }, 'sport', 'Works out the header, the pipes and the silencer for this engine in this car, from the room there is beside the engine and under the floor. Every value can be changed afterwards.'),
   'car.follow': flag('Pipe length follows the car', true, 'The exhaust is as long as its way through this car, and so is its sound. Off: the length you set, stretched to fit only in the picture.'),
+  'block.strokes': pick('Works in', { four: 'Four strokes', two: 'Two strokes' }, 'four', 'A two-stroke fires on every turn and has ports instead of valves. The page Two-stroke ports then takes the place of Heads and cams, and the exhaust becomes an expansion chamber.'),
   'block.layout': pick('Layout', { I: 'Inline', V: 'V', F: 'Flat (boxer)' }, 'V', 'How the cylinders are arranged. Changes the firing spacing, and with it the note.'),
   'block.cylinders': n('Cylinders', '', 1, 16, 1, 8, 'More cylinders fire more often: a higher, smoother note.'),
   'block.bankAngle': n('Bank angle', '°', 15, 180, 1, 90, 'Angle between the banks of a V. With shared crank pins the wrong angle fires unevenly, and you hear it.'),
@@ -34,8 +36,8 @@ export const PARAMS = {
   'block.bore': n('Bore', 'mm', 40, 160, 0.01, 92.2, 'Cylinder diameter. Bore and stroke together are the displacement.'),
   'block.stroke': n('Stroke', 'mm', 30, 170, 0.01, 92.7, 'How far the piston travels. Long strokes pull low down, short ones rev.'),
   'block.rod': n('Rod length', 'mm', 60, 300, 0.5, 150, 'Longer rods keep the piston at the top for longer.'),
-  'block.compression': n('Compression ratio', ':1', 6, 22, 0.1, 11, 'More makes more power until the fuel knocks.'),
-  'block.inertia': n('Flywheel inertia', 'kg·m²', 0.01, 1.5, 0.005, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
+  'block.compression': n('Compression ratio', ':1', 6, 22, 0.1, 11, 'More makes more power until the fuel knocks. In a two-stroke it counts from where the exhaust port shuts.'),
+  'block.inertia': n('Flywheel inertia', 'kg·m²', 0.001, 1.5, 0.001, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
   'block.friction': n('Friction', '×', 0.4, 2, 0.01, 1, 'Mechanical losses compared to a usual engine of this size.'),
   'block.clearance': n('Piston clearance', 'mm', 0.01, 0.3, 0.001, 0.04, 'Room between piston and bore. Worn or loose pistons slap against the wall.'),
   'block.spread': n('Cylinder differences', '%', 0, 15, 0.5, 3, 'No two cylinders of a real engine breathe and burn quite alike. Those differences are the tones between the firing notes: 0 sounds like a machine, 10 like a tired or race-worn engine.'),
@@ -60,7 +62,22 @@ export const PARAMS = {
   'head.switchLift': n('Switched lift', '+mm', 0, 6, 0.1, 2.5),
   'head.lash': n('Valve train noise', '', 0, 1, 0.01, 0.35, 'Solid lifters and wide clearances tick louder.'),
 
-  'intake.type': pick('Manifold', { plenum: 'Plenum', itb: 'Individual throttles', carb: 'Carburettor' }, 'plenum', 'Individual throttles are open to the air: a hard bark from the intake.'),
+  'two.exhaustDuration': n('Exhaust port open', '°', 120, 210, 0.5, 192, 'Crank degrees. High ports: long, strong at the top and weak below. Trials bikes have about 150, motocross 190, road racers 200.'),
+  'two.exhaustWidth': n('Exhaust port width', '% of bore', 35, 125, 1, 74, 'All exhaust ports together. Beyond about 70% a bridge or side ports are needed.'),
+  'two.valve': flag('Power valve', true, 'A flap that lowers the exhaust port at low speed and lifts it as the engine revs up: torque below and power above.'),
+  'two.valveDuration': n('With the valve shut', '°', 110, 205, 1, 170, 'How long the exhaust port is open while the power valve is down.'),
+  'two.valveOpens': n('Valve starts to open', 'rpm', 1000, 15000, 50, 5800), 'two.valveFull': n('Valve is fully open', 'rpm', 1500, 16000, 50, 7800),
+  'two.transferDuration': n('Transfer ports open', '°', 90, 155, 0.5, 128, 'The ports through which the crankcase fills the cylinder. They open after the exhaust: the time between the two is the blow-down.'),
+  'two.transferWidth': n('Transfer port width', '% of bore', 40, 300, 5, 200, 'All of them together: five or six ports in a modern cylinder.'),
+  'two.scavenging': n('Aim of the transfers', '', 0, 1, 0.01, 0.7, 'How well the fresh charge pushes the burnt gas out in front of it. 0 only stirs it up and loses a lot of it into the exhaust; old deflector pistons are near 0.3, modern cylinders near 0.7.'),
+  'two.case': n('Crankcase compression', ':1', 1.15, 1.8, 0.01, 1.38, 'How hard the piston squeezes the charge below it. More fills harder low down, less lets the pipe do the work at high speed.'),
+  'two.induction': pick('Comes in through', { reed: 'Reed valve', port: 'A port under the piston', disc: 'Rotary disc' }, 'reed', 'Reeds open whenever the crankcase sucks. A piston port is simple and spits back low down. A disc on the crank opens and shuts exactly when you say.'),
+  'two.reedArea': n('Inlet opening', 'cm²', 1, 90, 0.5, 24, 'The windows of the reed block, or the port or cut of the disc.'),
+  'two.reedThick': n('Reed thickness', 'mm', 0.15, 0.9, 0.01, 0.42, 'Thin ones open at the lightest pull and flutter at high speed, stiff ones are for the top.'),
+  'two.reedLift': n('Reed stop', 'mm', 3, 18, 0.5, 10, 'How far the tips can open.'),
+  'two.portDuration': n('Inlet port open', '°', 100, 210, 1, 150, 'Piston port only.'), 'two.discOpens': n('Disc opens', '° before top', 90, 180, 1, 138), 'two.discCloses': n('Disc shuts', '° after top', 35, 100, 1, 72),
+
+  'intake.type': pick('Manifold', { plenum: 'Plenum', itb: 'Individual throttles', carb: 'Carburettor', slide: 'A carburettor for each cylinder' }, 'plenum', 'Individual throttles are open to the air: a hard bark from the intake.'),
   'intake.runnerLength': n('Runner length', 'mm', 40, 800, 5, 360, 'Long runners ram air in at low speed, short ones at high speed.'),
   'intake.runnerDia': n('Runner diameter', 'mm', 18, 90, 0.5, 47),
   'intake.plenum': n('Plenum volume', 'L', 0.3, 20, 0.1, 6),
@@ -109,7 +126,7 @@ export const PARAMS = {
   'ecu.launch': n('Launch control', 'rpm', 1500, 9000, 50, 4000, 'Speed held while the launch button is down.'),
   'ecu.antilag': flag('Anti-lag', false, 'Keeps the turbo spinning off the pedal by burning fuel in the manifold.'),
 
-  'exhaust.header': pick('Header', { merge: 'All into one', pairs: 'Pairs, then one (4-2-1)', log: 'Log manifold', open: 'Open stacks' }, 'merge', 'Open stacks give every cylinder its own pipe straight to the air.'),
+  'exhaust.header': pick('Header', { merge: 'All into one', pairs: 'Pairs, then one (4-2-1)', log: 'Log manifold', open: 'Open stacks', chamber: 'Expansion chamber' }, 'merge', 'Expansion chambers are for two-strokes. Open stacks give every cylinder its own pipe straight to the air.'),
   'exhaust.primaryLength': n('Primary length', 'mm', 60, 1400, 5, 760, 'The pipe from each port. Its echo helps empty the cylinder at one engine speed: long low down, short high up.'),
   'exhaust.secondaryLength': n('Secondary length', 'mm', 0, 1200, 5, 0, 'Pairs only: the pipes between the two joints of a 4-2-1 header. 0 is 60% of the primaries.'),
   'exhaust.primaryDia': n('Primary diameter', 'mm', 18, 80, 0.5, 44.5),
@@ -143,6 +160,14 @@ export const PARAMS = {
   'exhaust.exit': pick('Comes out', EXITS, 'car', 'Where the exhaust leaves the car. The pipes go around what is in the way, and their length follows.'),
   'exhaust.tailLength': n('Tail pipe length', 'mm', 50, 3000, 10, 600),
   'exhaust.tipDia': n('Tip diameter', 'mm', 25, 180, 1, 76),
+
+  'chamber.auto': flag('Sized for this engine', true, 'Works the pipe out from the ports, the bore and the speed it is tuned to. Changing one of its sizes turns this off.'),
+  'chamber.tuned': n('Tuned to', 'rpm', 2500, 17000, 50, 8400, 'The speed at which the wave from the baffle comes back just before the exhaust port shuts. A longer pipe is tuned lower.'),
+  'chamber.headerLength': n('Head pipe', 'mm', 50, 800, 5, 260, 'From the piston to the start of the diffuser.'), 'chamber.headerEnd': n('Head pipe ends at', 'mm', 14, 100, 0.5, 45, 'It starts with the diameter given under Exhaust.'),
+  'chamber.diffuserLength': n('Diffuser', 'mm', 50, 1000, 5, 400, 'The cone that widens. It sends a pull back that empties the cylinder. Long and gentle: a broad band. Short and steep: strong and peaky.'),
+  'chamber.bellyDia': n('Belly diameter', 'mm', 30, 250, 1, 114), 'chamber.bellyLength': n('Belly length', 'mm', 10, 600, 5, 90, 'Sets how long after the pull the push follows.'),
+  'chamber.baffleLength': n('Baffle cone', 'mm', 30, 600, 5, 200, 'The cone that narrows. It throws the pressure back that pushes the charge into the cylinder again.'),
+  'chamber.stingerDia': n('Stinger diameter', 'mm', 8, 60, 0.5, 26, 'The narrow way out. It holds pressure in the pipe: too narrow overheats the engine, too wide loses power.'), 'chamber.stingerLength': n('Stinger length', 'mm', 30, 700, 5, 260),
 
   'air.temp': n('Air temperature', '°C', -30, 50, 1, 20, 'Cold air is dense: more power, and slower waves in the intake.'),
   'air.altitude': n('Altitude', 'm', 0, 4500, 50, 0, 'Thin air makes less power and a quieter engine. A turbo makes up for some of it.'),
@@ -179,7 +204,7 @@ PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud 
 PARAMS['sound.rasp'] = n('Shock waves', '×', 0.1, 3, 0.01, 1.4, 'Loud pulses steepen into shock waves on their way down the pipe. This is how much of that sharp edge is left once the stream has torn it up: the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
 PARAMS['sound.punch'] = n('Punch in the game', '', 0, 1, 0.01, 0.6, 'BeamNG only. How far the sound falls when you lift, and how hard it hits when you step on it. 0 keeps it even.');
-PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
+PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel', kick: 'Kick starter' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
 PARAMS['sound.starterLevel'] = n('Starter level', 'dB', -20, 12, 0.5, 0);
 PARAMS['sound.crank'] = n('Cranking when warm', 's', 0, 6, 0.1, 0, '0 picks a time that suits the engine: longer with a carburettor or a diesel. What the cold adds is under Cold start.');
 
@@ -207,7 +232,7 @@ export const INJECTION = {
   mech: { cool: 1.25, inside: 0, inCyl: 0, film: 0.18, spread: 0.03, time: 1, tick: 0 },
   carb: { cool: 1.15, inside: 0, inCyl: 0, film: 0.26, spread: 0.04, time: 1, tick: 0 },
 };
-export const injectionOf = (s) => INJECTION[s.intake.type === 'carb' && s.fuel.injection !== 'mech' ? 'carb' : s.fuel.injection === 'port' && s.fuel.fire === 'batch' ? 'batch' : s.fuel.injection];
+export const injectionOf = (s) => INJECTION[['carb', 'slide'].includes(s.intake.type) && s.fuel.injection !== 'mech' ? 'carb' : s.fuel.injection === 'port' && s.fuel.fire === 'batch' ? 'batch' : s.fuel.injection];
 // premix: how much burns at once, which is the clatter. slow: how long the rest takes.
 export const DIESEL = { rail: { premix: 1, slow: 0.92, tick: 0.5, gears: 0.15 }, unit: { premix: 1.35, slow: 0.95, tick: 1.1, gears: 0.4 }, pump: { premix: 1.75, slow: 1.15, tick: 0.7, gears: 1 } };
 
@@ -243,8 +268,16 @@ export function clean(raw) {
     set(s, path, v);
   }
   // Engines from before there were cold starts, and ready-made ones: a diesel hardly idles higher, a carburettor on its choke does, and coughs.
-  if (!raw?.cold) Object.assign(s.cold, s.fuel.type === 'diesel' ? { idle: 18, rough: 1.2, stall: 5 } : s.intake.type === 'carb' || ['mech', 'shower', 'tbi'].includes(s.fuel.injection) ? { idle: 85, rough: 1.4, clear: 25, stall: 35, choke: 20 } : {});
-  const b = s.block;
+  if (!raw?.cold) Object.assign(s.cold, s.fuel.type === 'diesel' ? { idle: 18, rough: 1.2, stall: 5 } : ['carb', 'slide'].includes(s.intake.type) || ['mech', 'shower', 'tbi'].includes(s.fuel.injection) ? { idle: 85, rough: 1.4, clear: 25, stall: 35, choke: 20 } : {});
+  const b = s.block, two = isTwo(s);
+  if (two) {
+    if (s.fuel.type === 'diesel') s.fuel.type = 'p98'; b.cylinders = Math.min(8, b.cylinders);
+    const T = s.two; T.valveDuration = Math.min(T.valveDuration, T.exhaustDuration); T.transferDuration = Math.min(T.transferDuration, (T.valve ? T.valveDuration : T.exhaustDuration) - 10); T.valveFull = Math.max(T.valveFull, T.valveOpens + 100);
+    if (['carb', 'plenum'].includes(s.intake.type)) s.intake.type = s.fuel.injection === 'port' ? 'slide' : 'itb'; s.head.vvt = 0; s.head.switchRpm = 0; s.ecu.chop = 0;
+    if (hasTurbine(s) && s.exhaust.header === 'chamber') s.exhaust.header = 'merge';
+    if (chambered(s) && s.chamber.auto) for (const [k, v] of Object.entries(pipeFor(s))) set(s, k, check(k, v));
+    const C = s.chamber; C.headerEnd = Math.max(C.headerEnd, s.exhaust.primaryDia); C.bellyDia = Math.max(C.bellyDia, C.headerEnd + 2); C.stingerDia = Math.min(C.stingerDia, C.bellyDia - 2);
+  } else if (s.exhaust.header === 'chamber') s.exhaust.header = 'merge';
   if (b.layout !== 'I' && b.cylinders % 2) b.cylinders = Math.min(16, b.cylinders + 1);
   if (b.layout === 'I') b.cylinders = Math.min(8, b.cylinders);
   if (s.fuel.type === 'diesel') b.compression = Math.max(14, b.compression);
@@ -259,6 +292,7 @@ export function clean(raw) {
   return s;
 }
 
+const hasTurbine = (s) => s.boost.type === 'turbo' || s.boost.type === 'twin';
 export const displacement = (s) => Math.PI / 4 * (s.block.bore / 1000) ** 2 * (s.block.stroke / 1000) * s.block.cylinders; // m³
 
 // ---------------------------------------------------------------- crank and firing order
@@ -272,9 +306,17 @@ const USUAL = {
 
 // Where every cylinder sits and when it fires, in crank degrees from 0 to 720.
 export function layout(s) {
+  if (isTwo(s)) return everyTurn(s);
   const at = s.block.firstBank, first = arrange(s, at === 'right');
   if (at !== 'auto' || s.block.layout !== 'V' || !first.refused) return first;
   const other = arrange(s, true); return other.refused ? first : other;
+}
+
+// A two-stroke fires each time a piston gets to the top, so its crank alone sets the order.
+function everyTurn(s) {
+  const a = arrange({ ...s, block: { ...s.block, firing: '' } }, s.block.firstBank === 'right'), cyl = a.cyl; for (const c of cyl) c.fire = Math.round(c.tdc * 1e6) / 1e6 % 360;
+  const first = cyl[0].fire, order = cyl.map((c, i) => [mod(Math.round((c.fire - first) * 1e4) / 1e4, 360), i + 1]).sort((x, y) => x[0] - y[0] || x[1] - y[1]), N = cyl.length, gaps = order.map((x, i) => (i < N - 1 ? order[i + 1][0] - x[0] : 360 - x[0])).map((g) => Math.round(g * 10) / 10), beats = gaps.filter((g) => g > 0.5);
+  return { ...a, order: order.map((x) => x[1]), gaps, even: Math.max(...beats) - Math.min(...beats) < 1, note: '', refused: false };
 }
 
 function arrange(s, right) {
@@ -283,7 +325,7 @@ function arrange(s, right) {
   const cyl = Array.from({ length: N }, (_, i) => ({ bank: L === 'I' ? 0 : i % 2, row: L === 'I' ? i : i >> 1 }));
   // Crank pins along the crank.
   const throwsOf = () => {
-    if (L === 'I') return { 1: [0], 2: [0, crank !== 'cross' ? 180 : 0], 3: [0, 240, 120], 4: crank === 'alt' ? [0, 180, 0, 180] : crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180], 5: [0, 144, 216, 288, 72], 6: [0, 240, 120, 120, 240, 0], 7: Array.from({ length: 7 }, (_, i) => i * 360 / 7), 8: [0, 270, 90, 180, 180, 90, 270, 0] }[N];
+    if (L === 'I') return { 1: [0], 2: [0, crank !== 'cross' || isTwo(s) ? 180 : 0], 3: [0, 240, 120], 4: crank === 'alt' ? [0, 180, 0, 180] : crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180], 5: [0, 144, 216, 288, 72], 6: isTwo(s) && crank === 'cross' ? [0, 240, 120, 180, 60, 300] : [0, 240, 120, 120, 240, 0], 7: Array.from({ length: 7 }, (_, i) => i * 360 / 7), 8: [0, 270, 90, 180, 180, 90, 270, 0] }[N];
     if (rows === 4) return crank === 'alt' ? [0, 180, 0, 180] : crank === 'flat' ? [0, 180, 180, 0] : [0, 90, 270, 180];
     if (rows === 6) return [0, 240, 120, 120, 240, 0];
     if (rows === 5) return [0, 72, 288, 144, 216];
@@ -391,6 +433,11 @@ export const PRESETS = [
     'exhaust.headerMetal': 'mild', 'exhaust.headerWall': 1.8, 'exhaust.metal': 'mild',
     'block.cylinders': 2, 'block.bankAngle': 45, 'block.splitPins': false, 'block.bore': 98.4, 'block.stroke': 111.1, 'block.rod': 190, 'block.compression': 9.5, 'block.inertia': 0.12, 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 48, 'head.exhaustValve': 40, 'head.flow': 0.7, 'head.intakeLift': 12, 'head.exhaustLift': 12, 'head.intakeDuration': 262, 'head.exhaustDuration': 268, 'head.lobeSeparation': 107, 'head.vvt': 0, 'head.lash': 0.7, 'head.train': 'push',
     'intake.type': 'carb', 'intake.runnerLength': 120, 'intake.runnerDia': 44, 'intake.plenum': 0.4, 'intake.throttle': 46, 'intake.openness': 0.9, 'ecu.chop': 0.18, 'ecu.idle': 850, 'ecu.redline': 5600, 'exhaust.header': 'open', 'exhaust.primaryLength': 1100, 'exhaust.primaryDia': 44 }),
+  P('Motocross two-stroke 250', 'Liquid-cooled single with reeds, a power valve and an expansion chamber, like a YZ250. Bore, stroke, compression and carburettor are the factory ones; port timing, reeds and pipe are estimates, set so that the compression with the valve open and shut and the power meet published figures.', {
+    'block.strokes': 'two', 'block.layout': 'I', 'block.cylinders': 1, 'block.bore': 66.4, 'block.stroke': 72, 'block.rod': 130, 'block.compression': 8.9, 'block.inertia': 0.006, 'block.friction': 0.9, 'block.clearance': 0.055, 'block.spread': 3, 'block.oil': 'thick',
+    'two.exhaustDuration': 193.5, 'two.exhaustWidth': 84, 'two.valveDuration': 166, 'two.valveOpens': 5500, 'two.valveFull': 7800, 'two.transferDuration': 126.5, 'two.transferWidth': 220, 'two.scavenging': 0.55, 'two.case': 1.35, 'ignition.mode': 'map', 'ignition.idle': 12, 'ignition.low': 18, 'ignition.mid': 24, 'ignition.high': 18, 'ignition.top': 12, 'two.reedArea': 24,
+    'intake.type': 'slide', 'intake.runnerLength': 90, 'intake.runnerDia': 40, 'intake.throttle': 38, 'intake.openness': 0.45, 'fuel.type': 'p98', 'fuel.lambdaCruise': 0.85, 'ecu.idle': 1700, 'ecu.redline': 9800, 'ecu.limiter': 'spark', 'ecu.chop': 0, 'ecu.pops': 0, 'ecu.cutTime': 30, 'sound.starter': 'auto',
+    'exhaust.header': 'chamber', 'exhaust.headerMetal': 'mild', 'exhaust.headerWall': 1, 'exhaust.metal': 's304', 'exhaust.wall': 1.2, 'exhaust.cat': 'none', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 330, 'exhaust.mufflerVolume': 2, 'exhaust.mufflerShape': 'oval', 'exhaust.packing': 0.5, 'exhaust.tailLength': 50, 'exhaust.tipDia': 30, 'chamber.tuned': 8700 }),
   P('Turbo diesel six 3.0', 'Clatter, whistle and torque.', {
     'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 6, 'exhaust.metal': 'aluminised',
     'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 84, 'block.stroke': 90, 'block.rod': 138, 'block.compression': 16.5, 'block.inertia': 0.25, 'block.material': 'iron', 'head.intakeValve': 28, 'head.exhaustValve': 26, 'head.intakeLift': 8.5, 'head.exhaustLift': 8.5, 'head.intakeDuration': 226, 'head.exhaustDuration': 238, 'head.vvt': 0, 'head.lobeSeparation': 110, 'intake.runnerLength': 200, 'intake.runnerDia': 38, 'intake.plenum': 4, 'intake.throttle': 80,

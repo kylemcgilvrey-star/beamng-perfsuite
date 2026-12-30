@@ -1,5 +1,6 @@
 // How an engine starts, by how warm it is: the app and the game both go by these numbers. T is in degrees Celsius.
 import { FUELS } from './spec.js';
+import { isTwo } from './two.js';
 import { STARTERS, starterOf, crankTime, old } from './starter.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -46,7 +47,7 @@ const TEMPS = [-40, -30, -20, -10, 0, 10, 20, 30, 40, 55, 70, 90], round = (x, k
 // The same for the game's script: what it needs to know, in tables.
 export function forGame(s) {
   const row = (f) => TEMPS.map((T) => [T, round(f(T))]), id = starterOf(s);
-  return { kind: kindOf(s), cylinders: s.block.cylinders, need: row((T) => need(s, T)), speed: row((T) => STARTERS[id].rpm * pace(s, T)), idle: row((T) => raised(s, T)), dies: row((T) => dies(s, T)), missFirst: row((T) => missing(s, T, 0)), missLater: row((T) => missing(s, T, 1e9)), clear: s.cold.clear, oil: OIL[s.block.oil] };
+  return { kind: kindOf(s), cylinders: s.block.cylinders * (isTwo(s) ? 2 : 1), /* the script counts beats in two turns */ need: row((T) => need(s, T)), speed: row((T) => STARTERS[id].rpm * pace(s, T)), idle: row((T) => raised(s, T)), dies: row((T) => dies(s, T)), missFirst: row((T) => missing(s, T, 0)), missLater: row((T) => missing(s, T, 1e9)), clear: s.cold.clear, oil: OIL[s.block.oil] };
 }
 
 // ---------------------------------------------------------------- heat
@@ -54,7 +55,7 @@ export function forGame(s) {
 // What share of the fuel's energy becomes work, by load. The game turns the rest into heat, and without this table it knows of none.
 // It works with the torque inside the engine, before friction, so that is counted in here too.
 export function efficiency(s, curve, lost) {
-  let sum = 0, n = 0; curve.torque.forEach((t, i) => { const fuel = curve.fuel[i]; if (fuel > 0 && t > 0) { sum += (t + lost(curve.rpm[i])) * 4 * Math.PI / (fuel * FUELS[s.fuel.type].lhv); n++; } });
+  let sum = 0, n = 0; curve.torque.forEach((t, i) => { const fuel = curve.fuel[i]; if (fuel > 0 && t > 0) { sum += (t + lost(curve.rpm[i])) * (isTwo(s) ? 2 : 4) * Math.PI / (fuel * FUELS[s.fuel.type].lhv); n++; } });
   const full = clamp(n ? sum / n : 0.3, 0.16, 0.44); return [[0, 0.4], [0.1, 0.65], [0.4, 1], [0.7, 1.06], [1, 1]].map(([x, k]) => [x, round(full * k)]);
 }
 // The header at full throttle, in degrees Celsius over the engine speed, and how long its wall takes to get there.

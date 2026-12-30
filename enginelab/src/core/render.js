@@ -3,6 +3,7 @@ import { Engine, OUT } from './sim.js';
 import { hasTurbo, hasBlower } from './boost.js';
 import { Biquad, Strip, Loudness, Sides, resample, soften } from './dsp.js';
 import { hear } from './hear.js';
+import { isTwo } from './two.js';
 import { calm, even, bite, inStep, CALM } from './loops.js';
 import { turboLoops } from './spool.js';
 
@@ -15,7 +16,7 @@ export function dyno(spec, { points = 16, from, to, gas = 1, step } = {}) {
   const t = hasTurbo(spec);
   for (let i = 0; i < points; i++) {
     const rpm = Math.round(lo + (hi - lo) * i / (points - 1)); e.target = e.rpm = rpm;
-    const settle = Math.max(t ? (i ? 0.45 : 0.9) : (i ? 0.16 : 0.4), 600 / rpm) * e.fs, least = Math.max(4, Math.ceil(0.12 * rpm / 120));
+    const settle = Math.max(t ? (i ? 0.45 : 0.9) : (i ? 0.16 : 0.4), 600 / rpm) * e.fs, least = Math.max(4, Math.ceil(0.12 * rpm / 120)) * (isTwo(spec) ? 4 : 1);
     e.onCycle = null; for (let k = 0; k < settle; k++) e.step();
     let n = 0, knock = 0; const sum = {}; for (const k of AVG) sum[k] = 0;
     e.onCycle = (s) => { n++; for (const k of AVG) sum[k] += s[k] || 0; knock = Math.max(knock, s.knock); };
@@ -92,7 +93,7 @@ export function speeds(spec) {
 function idling(spec, rpm, fs) {
   const calm = Math.max(0, Math.min(1, (1.75 - rpm / spec.ecu.idle) / 0.55)), e = new Engine({ ...spec, ecu: { ...spec.ecu, idle: rpm, chop: spec.ecu.chop * calm } }, fs), cycle = 120 / rpm * fs;
   e.rpm = rpm; e.ignition = true; e.egt = 700; e.metal = 700; e.luck = 77003; e.starter = true; for (let i = 0; i < fs * 7; i++) { if (i > fs * 0.8) e.starter = false; e.step(); }
-  const turnOver = () => { let last = e.cyl[0].phi; for (let k = 0; k < cycle * 3; k++) { keep(e.step()); const p = e.cyl[0].phi; if (p < last) return; last = p; } }, ch = OUT.map(() => []); let bare = 0, on = false;
+  const wraps = isTwo(spec) ? 2 : 1, turnOver = () => { for (let w = 0; w < wraps; w++) once(); }, once = () => { let last = e.cyl[0].phi; for (let k = 0; k < cycle * 3; k++) { keep(e.step()); const p = e.cyl[0].phi; if (p < last) return; last = p; } }, ch = OUT.map(() => []); let bare = 0, on = false;
   const keep = (o) => { if (!on) return; for (let c = 0; c < OUT.length; c++) ch[c].push(o[c]); bare += e.bare * e.bare; };
   turnOver(); e.luck = 77003; e.beat.at = 0; e.beat.long = 2; on = true; const count = 24; for (let c = 0; c < count; c++) turnOver(); const n = ch[0].length; turnOver();
   const real = count * 120 * fs / n;  if (!(Math.abs(real / rpm - 1) < 0.35)) return null;

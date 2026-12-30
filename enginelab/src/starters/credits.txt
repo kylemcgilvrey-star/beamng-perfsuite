@@ -9,5 +9,6 @@ v8_truck.wav  "2004 Chevy Yukon Start up" by XfiXy8, recorded by Peter Brucker, 
 v8_big.wav    "1940 'Fodge' First Start" by lonemonk, https://freesound.org/s/169041/ , CC BY 4.0. A hot rod with a Ford 460.
 v8_old.wav    "1951 Mercury-Cold Crank" by lonemonk, https://freesound.org/s/62563/ , CC BY 4.0. A 255 flathead V8.
 diesel.wav    "Cold start of old diesel car" by Mullumbimby, https://freesound.org/s/622829/ , CC0 1.0. An old Ford Transit.
+kick.wav      Made with Engine Lab itself.
 
 Licences: https://creativecommons.org/publicdomain/zero/1.0/ and https://creativecommons.org/licenses/by/4.0/

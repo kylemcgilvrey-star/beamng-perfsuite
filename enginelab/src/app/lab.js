@@ -1,8 +1,11 @@
 // The open engine and everything one can do with it. The window and Claude both work through here, so each sees what the other does.
 import { PARAMS, SECTIONS, PRESETS, get, set, clone, check, clean, layout, displacement } from '../core/spec.js';
+import { turnInto } from '../core/two.js';
 import { TOOLS, checkArgs } from './tools.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// What the pipe of a two-stroke works out by itself, until somebody sets one of them.
+const SIZES = ['exhaust.primaryDia', ...['headerLength', 'headerEnd', 'diffuserLength', 'bellyDia', 'bellyLength', 'baffleLength', 'stingerDia', 'stingerLength'].map((k) => 'chamber.' + k)];
 export const labelOf = (path) => PARAMS[path]?.label || path;
 export const show = (path, v) => { const p = PARAMS[path]; if (!p) return String(v); if (p.options) return p.options[v]; if (p.flag) return v ? 'on' : 'off'; if (p.text) return v || 'usual'; return `${v}${p.unit ? (p.unit.startsWith('°') || p.unit === '%' ? '' : ' ') + p.unit : ''}`; };
 
@@ -15,6 +18,8 @@ export class Lab {
   // ---------------------------------------------------------------- changes
   // changes: { path: value }. drag: a slider on its way, so that one pull is one step back.
   change(changes, { by = 'you', why = '', drag } = {}) {
+    const kind = changes['block.strokes']; if (kind && kind !== this.spec.block.strokes) changes = { ...turnInto(this.spec, kind), ...changes };
+    if (Object.keys(changes).some((p) => SIZES.includes(p) && !same(changes[p], get(this.spec, p))) && changes['chamber.auto'] === undefined && this.spec.exhaust.header === 'chamber') changes = { ...changes, 'chamber.auto': false };
     const next = clone(this.spec); for (const [p, v] of Object.entries(changes)) set(next, p, check(p, v));
     const done = clean(next); if (Object.hasOwn(changes, 'sound')) throw new Error('Set single values of sound');
     const list = Object.keys(PARAMS).filter((p) => !same(get(done, p), get(this.spec, p))).map((p) => ({ path: p, from: get(this.spec, p), to: get(done, p) })); if (!list.length) return { changed: [], note: 'Nothing changed: these were the values already.' };
