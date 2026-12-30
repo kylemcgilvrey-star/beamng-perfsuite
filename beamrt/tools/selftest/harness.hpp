@@ -281,7 +281,6 @@ static constexpr int kGame = -1;   // in place of a slot: the game's own picture
 static void where(const Camera& c, float3 p, float& u, float& v) { float w; if (!project(c, p, u, v, w)) u = v = -1; }
 [[maybe_unused]] static f4 near_point(const Image& i, const Camera& c, float3 p, float r = 0.02f) { float u, v; where(c, p, u, v); return mean(i, u - r, v - r, u + r, v + r); }
 
-extern const unsigned char* brt_trial_peek;
 // Says where a crash happened: a software renderer runs shaders on this process's own threads.
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
     HMODULE m = nullptr;
@@ -289,8 +288,6 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {
     const auto* at = static_cast<const char*>(e->ExceptionRecord->ExceptionAddress);
     if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, at, &m)) GetModuleFileNameA(m, name, MAX_PATH);
     std::printf("FAIL crash 0x%08lx in %s + 0x%llx\n", static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode), name, static_cast<unsigned long long>(m ? at - reinterpret_cast<const char*>(m) : 0));
-    if (e->ExceptionRecord->NumberParameters > 1) std::printf("PEEK crash: %s %p\n", e->ExceptionRecord->ExceptionInformation[0] ? "writing" : "reading", reinterpret_cast<void*>(e->ExceptionRecord->ExceptionInformation[1]));
-    if (brt_trial_peek) { std::printf("PEEK crash, index words"); for (int i = 0; i < 10; ++i) { unsigned w; std::memcpy(&w, brt_trial_peek + 0x18 + 36 * i + 12, 4); std::printf(" %08x", w); } std::printf("\n"); }
     std::fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
 }
