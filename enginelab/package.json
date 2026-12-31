@@ -1,7 +1,7 @@
 {
   "name": "engine-lab",
   "productName": "Engine Lab",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Build, tune and hear engines in 3D, and take them to BeamNG.drive",
   "author": "Engine Lab",
   "private": true,
@@ -10,9 +10,12 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && electron .",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\" \"mobile/test/*.test.mjs\"",
     "dist": "npm run build && electron-builder --win --publish never",
-    "test:app": "node test/app.e2e.mjs"
+    "test:app": "node test/app.e2e.mjs",
+    "phone": "node mobile/build.mjs",
+    "phone:apk": "node mobile/build.mjs --apk",
+    "test:phone": "npm run phone && node mobile/test/phone.e2e.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

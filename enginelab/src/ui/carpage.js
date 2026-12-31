@@ -1,9 +1,10 @@
 // The page "Car": which car the engine is built for, where it sits in it, and how much room is left.
 import { get } from '../core/spec.js';
+import { packCar } from '../app/carfile.js';
 
 // parts: what the window lends it { h, field, lab, scene, desk, guard, look, cars(), findCars(), chosen(id), placed(), refresh() }.
 export function carPage(parts) {
-  const { h, field, lab, scene, desk, guard, look } = parts; let filter = '', busy = null, asked = '', wrong = '';
+  const { h, field, lab, scene, desk, phone, guard, look } = parts; let filter = '', busy = null, asked = '', wrong = '';
   const nameOf = (id) => { const c = parts.cars(); return (c?.list || []).find((x) => x.id === id)?.name || id; };
   const say = () => { const e = document.getElementById('car-busy'); if (e && busy) e.textContent = busy; };
   desk?.onStep?.((t) => { if (busy) { busy = t; say(); } });
@@ -33,15 +34,17 @@ export function carPage(parts) {
     const id = get(lab.spec, 'car.id'), cars = parts.cars();
     if (busy) return [h('p', {}, nameOf(id)), h('p', { cls: 'note', id: 'car-busy' }, busy), h('progress')];
     if (id && scene.fit) return [h('div', { cls: 'row', style: 'display:flex;gap:6px;align-items:center' }, h('b', { style: 'flex:1', id: 'car-name' }, nameOf(id)), h('button', { cls: 'btn small', id: 'car-other', onclick: () => choose('') }, 'Another car')),
+      !phone && h('button', { cls: 'btn small', id: 'car-phone', style: 'margin-top:8px', title: 'Makes a file of this car that Engine Lab on your phone can open. Keep it to yourself: the car belongs to the game.', onclick: () => guard(async () => { await parts.give(nameOf(id) + '.enginecar', await packCar(scene.car.data, nameOf(id), scene.r)); }) }, 'Save this car for the phone'),
       h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:8px 0' }, ...[['bay', 'Engine bay'], ['exhaust', 'Exhaust'], ['under', 'From below'], ['tail', 'Tips'], ['car', 'Whole car']].map(([k, t]) => h('button', { cls: 'btn small', 'data-look': k, onclick: () => look({ camera: k }) }, t))),
       field('car.body'), doors(), h('p', { cls: 'note', id: 'car-room' }, room()), h('h3', {}, 'Where the engine sits'), ...['z', 'y', 'x', 'turn', 'tilt', 'lean'].map((k) => field('car.' + k)), h('button', { cls: 'btn small', onclick: () => guard(() => lab.change({ 'car.x': 0, 'car.y': 0, 'car.z': 0, 'car.turn': 0, 'car.tilt': 0, 'car.lean': 0 })) }, 'Back to where the car\'s own engine sits'),
       ...(lab.spec.exhaust.header === 'open' ? [h('p', { cls: 'note' }, 'Open stacks blow straight out of the engine bay. Pick another header to lead the exhaust under the car.')] : [h('h3', {}, 'Exhaust'), field('car.style'), field('exhaust.exit'), ...parts.reasons().map((t) => h('p', { cls: 'note', 'data-why': '1' }, t)), lab.spec.car.style !== 'own' && h('button', { cls: 'btn small', id: 'exhaust-again', onclick: () => guard(() => parts.again()) }, 'Work it out again for this engine'), field('car.follow'), h('p', { cls: 'note' }, 'Every length and size it chose is under Exhaust, and you can change them there.')]),
-      h('p', { cls: 'note' }, 'In the game the engine makes this power and sound, but under the hood there you still see the car\'s own.')];
+      !phone && h('p', { cls: 'note' }, 'In the game the engine makes this power and sound, but under the hood there you still see the car\'s own.')];
     if (!desk) return [h('p', { cls: 'note' }, 'The Windows app shows the cars from your BeamNG here, with the engine in their bay.')];
     if (!cars || cars === 'busy') { if (!cars) setTimeout(parts.findCars); return [h('p', {}, 'Looking through the cars in your game'), h('progress')]; }
     if (cars.error) return [h('p', { cls: 'note bad' }, cars.error), h('button', { cls: 'btn', onclick: () => parts.findCars(true) }, 'Look again')];
     const list = h('div', { cls: 'cars tall', id: 'car-list' }), fill = () => list.replaceChildren(...cars.list.filter((c) => (c.name + c.id).toLowerCase().includes(filter)).map((c) => h('button', { cls: 'pick', 'data-car': c.id, onclick: () => (c.id === id ? bring(true) : choose(c.id)) }, c.name, h('small', {}, c.off ? 'mod is off' : c.mod ? 'mod' : '')))); fill();
+    if (phone) return [...phone.carHelp(h, cars.list.length), wrong && h('p', { cls: 'note bad', id: 'car-wrong' }, wrong), list];
     return [h('p', { cls: 'note' }, 'Which car is this engine for? It is taken from your game and put around the engine, so you can fit both the engine and the exhaust to it.'), wrong && h('p', { cls: 'note bad', id: 'car-wrong' }, wrong), h('input', { type: 'text', cls: 'field', style: 'width:100%', placeholder: 'Find a car', 'aria-label': 'Find a car', value: filter, oninput: (e) => { filter = e.target.value.toLowerCase(); fill(); } }), list];
   }
-  return { bring, choose, view, room, get state() { return [busy ? 'busy' : '', scene.fit ? scene.car.data.id : '', wrong, parts.cars() === 'busy' ? 'b' : parts.cars()?.error || parts.cars()?.list?.length || 0, lab.spec.car.id, lab.spec.exhaust.header === 'open', lab.spec.car.style, parts.reasons().length, [...(scene.car?.hinges?.values() || [])].map((x) => x.to)].join('|'); }, get wrong() { return wrong; } };
+  return { bring, choose, view, room, get state() { return [busy ? 'busy' : '', scene.fit ? scene.car.data.id : '', wrong, parts.cars() === 'busy' ? 'b' : parts.cars()?.error || (parts.cars()?.list?.length ?? 'none'), lab.spec.car.id, lab.spec.exhaust.header === 'open', lab.spec.car.style, parts.reasons().length, [...(scene.car?.hinges?.values() || [])].map((x) => x.to)].join('|'); }, get wrong() { return wrong; } };
 }

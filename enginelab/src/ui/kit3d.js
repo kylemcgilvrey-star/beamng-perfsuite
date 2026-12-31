@@ -127,15 +127,25 @@ export class Room {
   id(i, j, k) { return i + this.n[0] * (j + this.n[1] * k); }
   // Fills in everything that is in the group, by its surface.
   add(root, skip = () => false) {
-    const M = new THREE.Matrix4(), I = new THREE.Matrix4(), c = this.c, st = c * 0.7, s2 = st * st, [A, B, C] = this.n, { x: X, y: Y, z: Z } = this.lo, full = this.full; root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); let P = new Float32Array(3e4);
-    const put = (x, y, z) => { const i = Math.floor((x - X) / c), j = Math.floor((y - Y) / c), k = Math.floor((z - Z) / c); if (i >= 0 && j >= 0 && k >= 0 && i < A && j < B && k < C) full[i + A * (j + B * k)] = 1; };
-    root.traverse((o) => { if (!o.isMesh || skip(o) || o.userData.bolts || (o.material.transparent && o.material.blending === THREE.AdditiveBlending)) return; const p = o.geometry.attributes.position.array, ix = o.geometry.index?.array, nv = o.geometry.attributes.position.count, n = ix ? ix.length : nv; M.multiplyMatrices(inv, o.matrixWorld); void I; if (P.length < nv * 3) P = new Float32Array(nv * 3); const e = M.elements;
-      for (let i = 0; i < nv * 3; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], a = P[i] = e[0] * x + e[4] * y + e[8] * z + e[12], b = P[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13], d = P[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; put(a, b, d); }
+    const M = new THREE.Matrix4(), c = this.c, st = 0.7, s2 = st * st, [A, B, C] = this.n, AB = A * B, { x: X, y: Y, z: Z } = this.lo, full = this.full; root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); let P = new Float64Array(3e4);
+    // Everything here is counted in cells.
+    root.traverse((o) => {
+      if (!o.isMesh || skip(o) || o.userData.bolts || (o.material.transparent && o.material.blending === THREE.AdditiveBlending)) return; const p = o.geometry.attributes.position.array, ix = o.geometry.index?.array, nv = o.geometry.attributes.position.count, n = ix ? ix.length : nv; M.multiplyMatrices(inv, o.matrixWorld); if (P.length < nv * 3) P = new Float64Array(nv * 3);
+      const [e0, e1, e2, , e4, e5, e6, , e8, e9, e10, , e12, e13, e14] = M.elements; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < nv * 3; i += 3) {
+        const x = p[i], y = p[i + 1], z = p[i + 2], a = P[i] = (e0 * x + e4 * y + e8 * z + e12 - X) / c, b = P[i + 1] = (e1 * x + e5 * y + e9 * z + e13 - Y) / c, d = P[i + 2] = (e2 * x + e6 * y + e10 * z + e14 - Z) / c;
+        if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; if (d < z0) z0 = d; if (d > z1) z1 = d; if (a >= 0 && b >= 0 && d >= 0 && a < A && b < B && d < C) full[(a | 0) + A * (b | 0) + AB * (d | 0)] = 1;
+      }
+      if (x1 < 0 || y1 < 0 || z1 < 0 || x0 >= A || y0 >= B || z0 >= C) return;
       for (let i = 0; i < n; i += 3) { // corners are in already: only faces larger than a cell need more
-        let a = (ix ? ix[i] : i) * 3, b = (ix ? ix[i + 1] : i + 1) * 3, d = (ix ? ix[i + 2] : i + 2) * 3; const far = (p, q) => (P[p] - P[q]) ** 2 + (P[p + 1] - P[q + 1]) ** 2 + (P[p + 2] - P[q + 2]) ** 2; let ab = far(a, b), bd = far(b, d), da = far(d, a); if (ab <= s2 && bd <= s2 && da <= s2) continue;
-        while (ab < bd || ab < da) { [a, b, d] = [b, d, a]; [ab, bd, da] = [bd, da, ab]; } if (bd < da) { [a, b] = [b, a]; [bd, da] = [da, bd]; } // along the longest edge, and across it as far as the face reaches
-        const m = Math.ceil(Math.sqrt(ab) / st), w = Math.sqrt(da) / st, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2]; for (let u = 0; u <= m; u++) { const f = u / m, n2 = Math.ceil(w * (1 - f)); for (let v = 0; v <= n2; v++) { const h = n2 ? v / n2 * (1 - f) : 0; put(P[a] + ux * f + vx * h, P[a + 1] + uy * f + vy * h, P[a + 2] + uz * f + vz * h); } }
-      } });
+        let a = (ix ? ix[i] : i) * 3, b = (ix ? ix[i + 1] : i + 1) * 3, d = (ix ? ix[i + 2] : i + 2) * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], dx = P[d], dy = P[d + 1], dz = P[d + 2];
+        let ab = (ax - bx) * (ax - bx) + (ay - by) * (ay - by) + (az - bz) * (az - bz), bd = (bx - dx) * (bx - dx) + (by - dy) * (by - dy) + (bz - dz) * (bz - dz), da = (dx - ax) * (dx - ax) + (dy - ay) * (dy - ay) + (dz - az) * (dz - az); if (ab <= s2 && bd <= s2 && da <= s2) continue;
+        let q; while (ab < bd || ab < da) { q = ax; ax = bx; bx = dx; dx = q; q = ay; ay = by; by = dy; dy = q; q = az; az = bz; bz = dz; dz = q; q = ab; ab = bd; bd = da; da = q; }
+        if (bd < da) { q = ax; ax = bx; bx = q; q = ay; ay = by; by = q; q = az; az = bz; bz = q; da = bd; } // along the longest edge, and across it as far as the face reaches
+        const m = Math.ceil(Math.sqrt(ab) / st), w = Math.sqrt(da) / st, ux = bx - ax, uy = by - ay, uz = bz - az, vx = dx - ax, vy = dy - ay, vz = dz - az;
+        for (let u = 0; u <= m; u++) { const f = u / m, n2 = Math.ceil(w * (1 - f)), sx = ax + ux * f, sy = ay + uy * f, sz = az + uz * f, k = n2 ? (1 - f) / n2 : 0; for (let v = 0; v <= n2; v++) { const h = v * k, x = sx + vx * h, y = sy + vy * h, z = sz + vz * h; if (x >= 0 && y >= 0 && z >= 0 && x < A && y < B && z < C) full[(x | 0) + A * (y | 0) + AB * (z | 0)] = 1; } }
+      }
+    });
     this.d = null; return this;
   }
   // A pipe that is not built yet.
@@ -145,9 +155,15 @@ export class Room {
   fill(p) { const [i, j, k] = this.cellOf(p); if (i >= 0 && j >= 0 && k >= 0 && i < this.n[0] && j < this.n[1] && k < this.n[2]) this.full[this.id(i, j, k)] = 1; }
   // Distance to the next full cell, by three passes of parabolas.
   measure() {
-    const [A, B, C] = this.n, N = this.full.length, f = new Float32Array(N); for (let i = 0; i < N; i++) f[i] = this.full[i] ? 0 : 1e6; const m = Math.max(A, B, C), v = new Int32Array(m), z = new Float32Array(m + 1), t = new Float32Array(m);
-    const run = (start, step, n) => { let k = 0; for (let i = 0; i < n; i++) t[i] = f[start + i * step]; v[0] = 0; z[0] = -1e9; z[1] = 1e9; for (let q = 1; q < n; q++) { let s; do { const p = v[k]; s = (t[q] + q * q - t[p] - p * p) / (2 * q - 2 * p); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = 1e9; } k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; f[start + q * step] = (q - v[k]) ** 2 + t[v[k]]; } };
-    for (let k = 0; k < C; k++) for (let j = 0; j < B; j++) run(this.id(0, j, k), 1, A); for (let k = 0; k < C; k++) for (let i = 0; i < A; i++) run(this.id(i, 0, k), A, B); for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) run(this.id(i, j, 0), A * B, C);
+    const [A, B, C] = this.n, N = this.full.length, full = this.full, far = 1e6, f = new Float32Array(N), m = Math.max(A, B, C), v = new Int32Array(m), z = new Float64Array(m + 1), t = new Float64Array(m);
+    // Along the first direction it is enough to count from the last full cell, there and back.
+    for (let o = 0; o < N; o += A) { let d = far; for (let i = 0; i < A; i++) { d = full[o + i] ? 0 : d + 1; f[o + i] = d >= far ? far : d * d; } d = far; for (let i = A - 1; i >= 0; i--) { d = full[o + i] ? 0 : d + 1; if (d < far && d * d < f[o + i]) f[o + i] = d * d; } }
+    // Then parabolas. A cell with nothing in reach has none.
+    const run = (start, step, n) => {
+      let k = -1; for (let q = 0, o = start; q < n; q++, o += step) { const h = f[o]; if (h >= far) continue; t[q] = h; const g = h + q * q; if (k < 0) { k = 0; v[0] = q; z[0] = -1e9; continue; } let s; for (;;) { const p = v[k]; s = (g - t[p] - p * p) / (2 * (q - p)); if (s > z[k] || --k < 0) break; } if (k < 0) { k = 0; v[0] = q; z[0] = -1e9; } else { k++; v[k] = q; z[k] = s; } }
+      if (k < 0) return; z[k + 1] = 1e9; k = 0; let p = v[0], h = t[p]; for (let q = 0, o = start; q < n; q++, o += step) { while (z[k + 1] < q) { p = v[++k]; h = t[p]; } f[o] = (q - p) * (q - p) + h; }
+    };
+    const AB = A * B; for (let k = 0; k < C; k++) for (let i = 0; i < A; i++) run(i + k * AB, A, B); for (let i = 0; i < AB; i++) run(i, AB, C);
     for (let i = 0; i < N; i++) f[i] = Math.sqrt(f[i]) * this.c; this.d = f; return this;
   }
   // Metres from here to the next part.

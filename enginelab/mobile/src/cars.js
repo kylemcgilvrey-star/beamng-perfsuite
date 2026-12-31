@@ -1,0 +1,7 @@
+// Cars that came over from the computer. They stay in the app's own storage on this phone.
+const db = () => new Promise((ok, no) => { const q = indexedDB.open('engine-lab', 1); q.onupgradeneeded = () => { q.result.createObjectStore('cars'); q.result.createObjectStore('names'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const all = async (stores, mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction(stores, mode); let r; fn(t, (v) => { r = v; }); t.oncomplete = () => ok(r); t.onerror = t.onabort = () => no(t.error || new Error('The phone could not store this.')); }); } finally { d.close(); } };
+export const keep = (id, name, bytes) => all(['cars', 'names'], 'readwrite', (t) => { t.objectStore('cars').put(bytes, id); t.objectStore('names').put(name, id); });
+export const drop = (id) => all(['cars', 'names'], 'readwrite', (t) => { t.objectStore('cars').delete(id); t.objectStore('names').delete(id); });
+export const list = () => all(['names'], 'readonly', (t, out) => { const s = t.objectStore('names'), k = s.getAllKeys(), v = s.getAll(); v.onsuccess = () => out(k.result.map((id, i) => ({ id, name: v.result[i], fits: [] })).sort((a, b) => a.name.localeCompare(b.name))); });
+export const read = (id) => all(['cars'], 'readonly', (t, out) => { const q = t.objectStore('cars').get(id); q.onsuccess = () => out(q.result); });

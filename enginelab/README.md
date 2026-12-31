@@ -49,6 +49,16 @@ changes are marked in teal and can be undone. In the app: Claude, then Connect C
 
 Only programs on the same computer that can read the key in the user's own folder get in. Claude can make a mod ready, but only the person installs it.
 
+## On a phone
+
+`mobile/` is Engine Lab for Android 10 and newer: the same physics, sound, 3D and pages, laid out for a finger. It leaves out only what needs the
+game: installing engines, and reading cars from it. *Car, Save this car for the phone* on the computer makes a file that the phone opens. Claude gets the engine as text
+through the share menu, and its answer is pasted back. The app asks for no permissions and never goes online.
+
+Speed: `src/ui/pack3d.js` joins what is drawn, `src/ui/ship3d.js` builds engines in a worker, `pace` in `mobile/src/shell.js` lowers the sharpness.
+`mobile/src/shell.js` is what the window borrows from the phone (`window.phone`), `mobile/android` the Android side. `npm run phone:apk` needs only
+an Android SDK and Java. Its version is in `mobile/version.json`; `code` has to rise with every build that people get. The key that signs it is not in this repository.
+
 ## Working on it
 
 ```
@@ -57,6 +67,8 @@ npm start            # build and open
 npm test             # physics, recordings, export, control
 npm run test:app     # the whole app; needs playwright, and xvfb-run on Linux
 npm run dist         # Windows installer, on Windows
+npm run test:phone   # the phone's window in a browser; needs playwright
+npm run phone:apk    # the Android app, in mobile/out
 ```
 
 `src/core` has no browser parts: `spec.js` (all values), `sim.js` (the engine), `gas.js` (the gas in the pipes; its sums are in `src/gas/gas.c`, and

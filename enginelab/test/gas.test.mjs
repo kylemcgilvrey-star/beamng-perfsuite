@@ -36,3 +36,8 @@ test('a room answers as its size and its walls say', () => {
 test('a closed hood takes the edge off the engine, not off the exhaust', () => {
   const places = { exhaustL: [0.4, 0.3, -4], intake: [0, 1, 0], mech: [0, 0.9, 0] }, ear = [1, 1.6, 1.5], open = hear(places, ear), shut = hear(places, ear, 1); assert.ok(shut.intake.gain < open.intake.gain * 0.5 && shut.mech.cut < 3000); assert.deepEqual(shut.exhaustL, open.exhaustL);
 });
+test('the biggest engines have room in the solver', async () => { // sixteen cylinders with every valve and pipe the settings allow: 186 pipes and 6362 slices, more than it once could hold
+  const { Engine } = await import('../src/core/sim.js'), { PARAMS, clean } = await import('../src/core/spec.js'); let seed = 1, pipes = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 700; n++) { const raw = {}; for (const [p, d] of Object.entries(PARAMS)) { const [a, b, c] = p.split('.'); if (c) continue; (raw[a] ||= {})[b] = d.options ? Object.keys(d.options)[Math.floor(rnd() * Object.keys(d.options).length)] : d.flag ? rnd() < 0.5 : d.text ? '' : d.min + rnd() * (d.max - d.min); } const e = new Engine(clean(raw), 48000), last = e.gas.pipes.at(-1); pipes = Math.max(pipes, e.gas.pipes.length); assert.ok(last.at + last.n < 8192 - 8, `${last.at + last.n} slices`); }
+  assert.ok(pipes > 160, `${pipes}`);
+});

@@ -5,7 +5,7 @@ import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js';
 const LOOK = { body: [0x8a8d91, 0.35, 0.5], inside: [0x26272a, 0, 0.9], wheel: [0x3a3b3d, 0.2, 0.7], gearbox: [0x8f9194, 0.8, 0.5], lid: [0x8a8d91, 0.35, 0.5] };
 const RUBBER = /tire|tyre|rubber/;
 
-async function picture(bytes, r, color) {
+export async function picture(bytes, r, color) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let t = null;
   if (v.getUint32(0, true) === 0x20534444) {
     const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), d = new DDSLoader().parse(buf, true); if (!d.format || !d.mipmaps.length) return null;

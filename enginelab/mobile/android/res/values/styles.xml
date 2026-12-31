@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="back">#0c0d0f</color>
+  <color name="icon">#17191c</color>
+  <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/back</item>
+    <item name="android:colorAccent">#ffae1f</item>
+    <item name="android:statusBarColor">@color/back</item>
+    <item name="android:navigationBarColor">@color/back</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>

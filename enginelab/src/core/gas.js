@@ -5,8 +5,9 @@
 import code from './gas.wasm.js';
 import { P0, T0, SIGMA } from './air.js';
 
-const REF = 101325, R = 287, PI = Math.PI, MAX = 6144, LOW = -96000; // hardly anything left
+const REF = 101325, R = 287, PI = Math.PI, MAX = 8192, LOW = -96000; // hardly anything left
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const MOST = 256, ROW = 516, NONE = new Float32Array(ROW * 7); // as in gas.c
 let made = null;
 const module = () => (made ||= new WebAssembly.Module(typeof Buffer !== 'undefined' ? Buffer.from(code, 'base64') : (() => { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', back = new Uint8Array(128); for (let i = 0; i < 64; i++) back[A.charCodeAt(i)] = i; const n = code.replace(/=+$/, '').length, out = new Uint8Array(n * 3 >> 2); let bits = 0, held = 0, at = 0; for (let i = 0; i < n; i++) { held = (held << 6 | back[code.charCodeAt(i)]) & 0xffffff; bits += 6; if (bits >= 8) { bits -= 8; out[at++] = held >> bits & 255; } } return out; })()));
 
@@ -15,16 +16,29 @@ export class Pipe {
   constructor(length, dia, { to = dia, fast = 850, g = 0.33, rough = 0.02, bends = 0, drag = 0, still = 0 } = {}) {
     this.L = length; this.d = dia; this.dF = to; this.S = PI / 4 * dia * dia; this.SF = PI / 4 * to * to; this.fast = fast; this.g = g; this.rough = rough; this.bends = bends; this.drag = drag; this.still = still;
     // What is seen at both ends: B is where it begins, F where it leads to. All fields from the start, or it gets slow.
-    this.outF = 0; this.outB = 0; this.ZF = 1; this.ZB = 1; this.rhoF = 1.2; this.rhoB = 1.2; this.TF = 300; this.TB = 300; this.hF = 3e5; this.hB = 3e5; this.uF = 0; this.uB = 0; this.pF = 0; this.pB = 0; this.mF = 0; this.mB = 0;
+    // Its ends lie in E, where the solver leaves them: a row for each value, B at b and F right after it.
+    this.E = NONE; this.b = 0;
     this.T = 0; this.c = 340; this.rho = 1.2; this.at = 0; this.n = 0; this.i = 0; this.wallT = 0; this.thick = 0.0015; this.metal = null; this.cover = 1; this.K = 0; this.up = []; this.share = 0; this.split = 1; this.dead = false; this.main = false; this.flow = 0; this.ohm = 0; this.name = '';
   }
+  // Height of the wave that arrives, impedance, density, temperature, enthalpy, speed, pressure.
+  get outB() { return this.E[this.b]; } get ZB() { return this.E[this.b + ROW]; } get rhoB() { return this.E[this.b + ROW * 2]; } get TB() { return this.E[this.b + ROW * 3]; } get hB() { return this.E[this.b + ROW * 4]; } get uB() { return this.E[this.b + ROW * 5]; } get pB() { return this.E[this.b + ROW * 6]; }
+  get outF() { return this.E[this.b + 1]; } get ZF() { return this.E[this.b + ROW + 1]; } get rhoF() { return this.E[this.b + ROW * 2 + 1]; } get TF() { return this.E[this.b + ROW * 3 + 1]; } get hF() { return this.E[this.b + ROW * 4 + 1]; } get uF() { return this.E[this.b + ROW * 5 + 1]; } get pF() { return this.E[this.b + ROW * 6 + 1]; }
 }
+
+// The numbers of a cylinder of a four-stroke, which lie in the solver's memory in this order (gas.c), and the gas that gathers unburnt behind it.
+const FIELDS = 'own force late fire bank m T burnt fuel p V phi xb dur start heat on spark inject pr Tr knocked pitch back flowOut lastP ring gone rang retard hc ready t I pre burnFuel lambda newAir newFuel backX backF outX outF mb me grab rate half guess slow slow0 kT kp stir rho0 airWas pot'.split(' ');
+export class Cylinder { constructor(rows, i, values) { this.rows = rows; this.i = i * 64; for (const k of FIELDS) this[k] = 0; Object.assign(this, values); } }
+FIELDS.forEach((k, n) => Object.defineProperty(Cylinder.prototype, k, { get() { return this.rows[this.i + n]; }, set(v) { this.rows[this.i + n] = v; } }));
+export class Pocket { constructor(rows, i, pipe) { this.rows = rows; this.i = i * 2; this.left = 0; this.pipe = pipe; this.fuel = this.air = 0; this.age = this.rise = this.fall = this.peak = 0; } get fuel() { return this.rows[this.i]; } set fuel(v) { this.rows[this.i] = v; } get air() { return this.rows[this.i + 1]; } set air(v) { this.rows[this.i + 1] = v; } }
+// Places of the numbers in plan and dial, as in gas.c.
+export const DIAL = Object.fromEntries('ANGLE TURN DT SHIFT CAM COOLED INSIDE AIR SPEED WALL COLD RPM HIT GONE TORQUE SLAM TICK RINGING AFTER FRONT PEAK KNOCK EGT EGTM BACK HISS INTO HEAT'.split(' ').map((k, i) => [k, i]));
 
 export class Gas {
   constructor(fs, fine = 1) {
-    this.fs = fs; this.fine = fine; const X = this.X = new WebAssembly.Instance(module(), {}).exports, B = X.memory.buffer;
+    this.fs = fs; this.fine = fine; this.slack = true; const X = this.X = new WebAssembly.Instance(module(), { m: Math }).exports, B = X.memory.buffer;
     for (const n of ['r', 'm', 'e', 'u', 'p', 'k', 'g', 'a', 'al', 'rub', 'drag', 'hot', 'film', 'still', 'q', 'h', 'ig', 'ka', 'stir']) this[n] = new Float32Array(B, X[n].value, MAX);
-    this.table = new Int32Array(B, X.pipes.value, 640); this.inn = new Float32Array(B, X.inn.value, 1280); this.out = new Float32Array(B, X.out.value, 2560); this.pipes = []; this.pairs = []; this.dP = 0;
+    this.table = new Int32Array(B, X.pipes.value, MOST * 4); this.ends = new Float32Array(B, X.ends.value, ROW * 7); this.give = new Float32Array(B, X.give.value, ROW * 3); this.geo = new Float32Array(B, X.geo.value, ROW * 4); this.pipes = []; this.pairs = []; this.dP = 0;
+    const D = (n, l) => new Float64Array(B, X[n].value, l); this.cyls = D('cyls', 1024); this.pots = D('pots', 32); this.lifts = D('lifts', 5776); this.plan = D('plan', 24); this.dial = D('dial', 40); this.reach = D('reach', 16); this.seed = new Uint32Array(B, X.seed.value, 1); this.event = new Int32Array(B, X.event.value, 16); this.cylPipes = new Int32Array(B, X.cylPipes.value, 32);
   }
   // Takes a new set of pipes. Where the old one had the same, the gas and the heat in it stay.
   lay(pipes, pairs, warm) {
@@ -36,7 +50,9 @@ export class Gas {
     for (const [a, b] of pairs) b.n = a.n; // a tube and the box around it are cut alike. The box comes last, so there is room.
     at = 8; for (const p of pipes) { p.at = at; at += p.n + 8; } this.used = at;
     for (const p of pipes) {
-      const dx = p.L / p.n, was = by.get(p.name), lam = 0.25 / Math.log10(p.rough / 1000 / (3.7 * p.d) + 0.0006) ** 2; p.parts = Math.max(1, Math.ceil(p.fast * dt / dx - 0.01)); this.table.set([p.at, p.n, p.parts, 0], p.i * 4);
+      const dx = p.L / p.n, was = by.get(p.name), lam = 0.25 / Math.log10(p.rough / 1000 / (3.7 * p.d) + 0.0006) ** 2; p.parts = Math.max(1, Math.ceil(p.fast * dt / dx - 0.01)); [p.S, p.SF].forEach((S, s) => [S, S / p.S, s ? -1 : 1, p.g].forEach((v, x) => { this.geo[x * ROW + p.i * 2 + s] = v; }));
+      // Thick slices need no step for every sample. How many samples it may wait: until its fastest wave has crossed one.
+      p.every = this.slack ? clamp(Math.floor(dx / (p.fast * dt) + 0.02), 1, 4) : 1; this.table.set([p.at, p.n, p.parts, p.every], p.i * 4);
       for (let j = -4; j < p.n + 4; j++) {
         const x = clamp((j + 0.5) / p.n, 0, 1), f = clamp(j / p.n, 0, 1), wide = (y) => ((p.d + (p.dF - p.d) * y) / p.d) ** 2, q = p.at + j, d = p.d + (p.dF - p.d) * x;
         this.k[q] = dt / dx; this.g[q] = p.g; this.a[q] = (wide(clamp(f, 0, 1)) + wide(clamp((j + 1) / p.n, 0, 1))) / 2; this.al[q] = wide(f); this.film[q] = 4 / d; this.rub[q] = lam / (2 * d) + p.bends / 2; this.drag[q] = p.drag; this.still[q] = 0.05 * 3.66 / d + p.still; this.q[q] = this.h[q] = 0; this.ig[q] = 1 / p.g; this.ka[q] = this.k[q] / this.a[q]; this.stir[q] = this.rub[q] * 2400 / this.film[q];
@@ -44,28 +60,27 @@ export class Gas {
         if (was) { wall = get(was.T); pr = get(was.v[2]); u = get(was.v[1]); T = (REF + pr) / (R * get(was.v[0])); if (!(T > 150)) { T = wall; u = 0; pr = this.dP; } } else { T = warm.gas(p); wall = warm.wall(p); }
         this.hot[q] = wall; const r = this.r[q] = (REF + pr) / (R * T); this.u[q] = u; this.p[q] = pr; this.m[q] = r * u; this.e[q] = pr / p.g + 0.5 * r * u * u;
       }
-      this.out.set([this.p[p.at], this.r[p.at], 1, 1, this.u[p.at], this.p[p.at]], p.i * 16); // until the first step
+      p.E = this.ends; p.b = p.i * 2;
     }
-    this.X.setPipes(pipes.length); this.look(); for (const p of pipes) { this.near(p, 0, p.outB * 2, p.TB); this.far(p, 0, p.outF * 2, p.TF); }
-    if (!old.length || true) { this.offerAll(); }
+    // four ends are worked on at once: the last ones are never empty
+    for (let q = pipes.length * 2; q < pipes.length * 2 + 4; q++) for (let x = 0; x < 4; x++) this.geo[x * ROW + q] = [1, 1, 1, 0.33][x];
+    const X = this.X, tie = new Int32Array(X.memory.buffer, X.pairs.value, 64), holes = new Float32Array(X.memory.buffer, X.open_.value, 64); pairs.forEach(([a, b, size], i) => { tie.set([a.i, b.i], i * 2); holes[i] = size; b.every = a.every = Math.min(a.every, b.every); for (const p of [a, b]) this.table[p.i * 4 + 3] = p.every; });
+    X.setPairs(pairs.length); X.setPipes(pipes.length, this.dP); this.look(); X.offers(); for (const p of pipes) { this.near(p, 0, 2 * p.outB, p.TB); this.far(p, 0, 2 * p.outF, p.TF); }
   }
-  offerAll() { this.X.offers(1 / this.fs); this.read(); for (const p of this.pipes) { this.near(p, 0, 2 * p.outB, p.TB); this.far(p, 0, 2 * p.outF, p.TF); } }
-  // What the ends offer now.
-  read() {
-    const o = this.out, dP = this.dP, l = this.pipes;
-    for (let i = 0; i < l.length; i++) {
-      const p = l[i], b = i * 16, f = b + 8, cp = p.g + 1;
-      p.outB = 0.5 * (o[b] - dP); p.rhoB = o[b + 1]; p.ZB = o[b + 2] / p.S; p.TB = o[b + 3]; p.uB = o[b + 4]; p.pB = o[b + 5] - dP; p.hB = cp / p.g * R * p.TB + 0.5 * p.uB * p.uB;
-      p.outF = 0.5 * (o[f] - dP); p.rhoF = o[f + 1]; p.ZF = o[f + 2] / p.SF; p.TF = o[f + 3]; p.uF = o[f + 4]; p.pF = o[f + 5] - dP; p.hF = cp / p.g * R * p.TF + 0.5 * p.uF * p.uF;
-    }
+  // Takes the joints, the closed ends and the open ones. nodes() works out what flows through all of them. Each gets its place in the solver's memory: at.
+  join(series, meets, shut, tips) {
+    const X = this.X, B = X.memory.buffer, I = (n, l) => new Int32Array(B, X[n].value, l), D = (n, l) => new Float64Array(B, X[n].value, l);
+    const s = I('series', MOST * 2), sN = D('seriesN', MOST * 2), m = I('meets', 1536), mN = D('meetN', 512), t = I('tips', 32); this.tipN = D('tipN', 128);
+    if (series.length > MOST || meets.length > 64 || shut.length > MOST || tips.length > 32) throw new Error('Too many pipes');
+    series.forEach((n, i) => { s.set([n.a.i, n.b.i], i * 2); sN.set([n.K, 0], i * 2); });
+    meets.forEach((n, i) => { m.set([n.ins.length, n.outs.length, ...n.ins.map((p) => p.i), ...n.outs.map((p) => p.i)], i * 24); mN.set([0, 9e5, 1e4, n.V, n.strict ? 1 : 0, 0, 0, 0], i * 8); });
+    I('shut', MOST).set(shut); tips.forEach((n, i) => { t[i] = n.a.i; this.tipN.set([n.r, n.mL, n.m, 0], i * 4); n.at = i * 4; }); X.setNodes(series.length, meets.length, shut.length, tips.length);
   }
+  nodes() { this.X.nodes(1 / this.fs, T0); }
   // m kg/s flow through the end, along the pipe, at pressure pr. h: what a kilogram that comes in from outside brings along, J/kg.
-  near(p, m, pr, h) { const q = p.i * 8, f = m / p.S, inside = m < 0, P = inside ? Math.max(LOW, pr + this.dP) : this.push(2 * p.outB, p.ZB * p.S, p.rhoB, f, p.g, h), rho = inside ? p.rhoB : (REF + P) * (p.g + 1) / (p.g * h); p.mB = m; this.inn[q] = f; this.inn[q + 1] = P + f * f / rho; this.inn[q + 2] = f * (inside ? p.hB : h); }
-  far(p, m, pr, h) { const q = p.i * 8 + 4, wide = p.SF / p.S, f = m / p.SF, inside = m >= 0, P = inside ? Math.max(LOW, pr + this.dP) : this.push(2 * p.outF, p.ZF * p.SF, p.rhoF, -f, p.g, h), rho = inside ? p.rhoF : (REF + P) * (p.g + 1) / (p.g * h); p.mF = m; this.inn[q] = f * wide; this.inn[q + 1] = (P + f * f / rho) * wide; this.inn[q + 2] = f * wide * (inside ? p.hF : h); }
-  // The pressure at an end through which f kg/s per m² come in: they have to push on what is there, at the speed they need at that pressure. But not faster
-  // than sound: then the pressure rises until they fit through.
-  push(J, c, r, f, g, h) { const A = J + this.dP + REF, B = r * c * f * h * g / (g + 1), sonic = f * Math.sqrt(2 * g * h / (g + 2)) / (g + 1); return Math.max(0.5 * (A + Math.sqrt(A * A + 4 * B)), sonic, REF + LOW) - REF; }
-  step() { const dt = 1 / this.fs; for (const x of this.pairs) this.X.holes(x[0].at, x[1].at, x[0].n, x[2], x[0].S, x[1].S, dt); this.X.step(dt); this.read(); }
+  near(p, m, pr, h) { const q = p.b, G = this.give; G[q] = m; G[q + ROW] = pr; G[q + ROW * 2] = h; }
+  far(p, m, pr, h) { const q = p.b + 1, G = this.give; G[q] = m; G[q + ROW] = pr; G[q + ROW * 2] = h; }
+  step() { this.X.step(1 / this.fs); }
   // Fire in a pipe: heat, in joules, spread over its first slices.
   burn(p, Q, share = 0.5) { const n = Math.max(2, Math.round(p.n * share)), each = Q / (n * p.L / p.n * p.S); for (let j = p.at; j < p.at + n; j++) { const T = (REF + this.p[j]) / (R * this.r[j]), y = each * Math.max(0, Math.min(1, (2800 - T) / 500)) /* no flame gets hotter than that */; this.e[j] += y / this.a[j]; this.p[j] += p.g * y / this.a[j]; } }
 
