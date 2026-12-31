@@ -116,7 +116,7 @@ export class Engine {
     const open = I.openness, need = this.total * s.ecu.redline / (this.two ? 72 : 120) * (1 + (hasTurbo(s) || s.boost.type !== 'none' ? s.boost.psi / 14.7 : 0)), least = Math.sqrt(need / (45 + 25 * (1 - open)) * 4 / PI);
     const wide = Math.max(0.035, least * (1 + 0.9 * open)); this.box = { V: 1e-3 * (2 + this.total * 2200 * (1 - open)) + (this.itb ? 1.5 * this.total : 0), q: this.box?.q || 0, K: 0.5 + 1.2 * (1 - open) };
     this.mouth = new Pipe(0.09 + 0.42 * (1 - open), wide, { fast: 680, g: 0.4, rough: 0.05, bends: 0.6 * (1 - open) }); this.mouth.name = 'mouth';
-    this.duct = new Pipe(0.12 + 0.3 * (1 - open), Math.max(wide, this.itb ? 0.06 : I.throttle * mm), { fast: 680, g: 0.4, rough: 0.05, bends: 0.5 }); this.duct.name = 'duct'; this.lips = { kind: 'tip', a: this.mouth, r: wide / 2, mL: 0, side: 0, n1: 0, n2: 0 };
+    this.duct = new Pipe(0.12 + 0.3 * (1 - open), Math.max(wide, this.itb ? 0.06 : I.throttle * mm), { fast: 680, g: 0.4, rough: 0.05, bends: 0.5 }); this.duct.name = 'duct'; this.lips = { kind: 'tip', a: this.mouth, r: wide / 2, mL: 0, m: 0, side: 0, n1: 0, n2: 0 };
 
     // ---- exhaust
     this.pipes = []; this.pairs = []; this.nodes = []; this.tips = []; this.shells = []; this.walls = [];
@@ -165,7 +165,8 @@ export class Engine {
     if (chamber) skin(body, X.headerMetal, X.headerWall, s.chamber.bellyDia * mm * 0.8, (s.chamber.diffuserLength + s.chamber.bellyLength + s.chamber.baffleLength) * mm * N, 0.03); // thin sheet, as wide as a hand: it rings
     else if (banks.length) { skin(this.pipes.filter((p) => p.main), X.metal, X.wall, X.pipeDia * mm, X.pipeLength * mm * banks.length, 0.03); }
     this.flow = this.flow || 0; this.sort();
-    this.gas.lay([...this.pipes, ...this.runners, this.mouth, this.duct], this.pairs, { gas: (p) => (p.g === 0.4 ? T0 + 8 : T0 + (this.egt - T0) * 0.8 || 700), wall: (p) => (p.g === 0.4 ? T0 + (p.first ? 30 : 4) : 720) }); this.gas.read();
+    this.gas.lay([...this.pipes, ...this.runners, this.mouth, this.duct], this.pairs, { gas: (p) => (p.g === 0.4 ? T0 + 8 : T0 + (this.egt - T0) * 0.8 || 700), wall: (p) => (p.g === 0.4 ? T0 + (p.first ? 30 : 4) : 720) });
+    this.gas.join(this.nodes.filter((n) => n.kind === 'series'), this.nodes.filter((n) => n.kind === 'meet'), this.pipes.filter((p) => p.closed).flatMap((p) => (p.closed === 2 ? [p.i * 2 + 1, p.i * 2] : [p.i * 2 + 1])), [...this.tips, this.lips]);
 
     // ---- boost
     this.charger = new Charger(s, fs, this.total, this.charger); this.turbo = this.charger.turbo; this.blown = this.charger.blower; this.power = [0, 0]; this.scream = 0;
@@ -351,7 +352,7 @@ export class Engine {
     // A chopping idle: a few strong cycles, then a few weak ones that let the engine sink.
     if (this.chop > 0) { const b = this.beat; b.at += turn / 720 / b.long; if (b.at >= 1) { b.at -= 1; b.long = this.dice() < 0.3 ? 3 : 2; } this.weak = this.chop * Math.max(0, Math.sin(2 * PI * b.at)) * clamp(this.rpm / s.ecu.idle * 5 - 3.9, 0, 1); } else this.weak = 0;
 
-    const gas = this.gas, pipes = this.pipes, runners = this.runners, duct = this.duct, mouth = this.mouth, box = this.box;
+    const gas = this.gas, runners = this.runners, duct = this.duct, mouth = this.mouth, box = this.box;
 
     // ---- the throttle and what feeds it
     // Lifting off high up, some air goes past the throttle, or the engine would suck its oil up.
@@ -482,49 +483,25 @@ export class Engine {
     this.flow += 2.5 * dt * (Math.max(0, gone) - this.flow);
     this.bare += 0.12 * ((gone - this.goneWas) * fs / (4 * PI) - this.bare); this.goneWas = gone;
 
-    // ---- where pipes meet
-    const nodes = this.nodes;
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (n.kind === 'series') {
-        const a = n.a, b = n.b, A = a.SF, B = b.S, x = 1 / A, y = 1 / B, half = 0.5 / (n.m >= 0 ? a.rhoF : b.rhoB), hit = (x - y) * (x - y), tight = 0.4 * Math.abs(x - y) * Math.max(x, y), k = n.K * Math.max(x * x, y * y);
-        // The speed changes with the area, and part of that is lost: all of the difference where a jet shoots into a wide room, less where it has to squeeze.
-        const m = through(2 * a.outF, 2 * b.outB, a.ZF + b.ZB, half * (y * y - x * x + (x > y ? hit : tight) + k), half * (x * x - y * y + (y > x ? hit : tight) + k));
-        const full = m > 0 ? choke(a.rhoF, a.uF, a.ZF * a.SF, Math.min(A, B)) : choke(b.rhoB, b.uB, b.ZB * B, Math.min(A, B)), w = n.m = clamp(m, -full, full);
-        gas.far(a, w, 2 * a.outF - a.ZF * w, b.hB); gas.near(b, w, 2 * b.outB + b.ZB * w, a.hF);
-      } else if (n.kind === 'meet') {
-        // The joint is a small room. What flows in fills and heats it, what leaves empties it; a stream that turns in loses part of its push.
-        const { ins, outs, strict } = n; let into = 0, heat = 0, brought = 0, push = 0, asked = 0;
-        for (let k = 0; k < ins.length; k++) { const a = ins[k], loss = 0.125 / (a.rhoF * a.SF * a.SF), full = choke(a.rhoF, a.uF, a.ZF * a.SF, a.SF); let free = through(2 * a.outF, n.p, a.ZF, loss, loss);
-          if (strict && 2 * a.outF < n.p + n.push) free = -through(n.p + n.push, 2 * a.outF, a.ZF, 4 * loss, 4 * loss);
-          const m = clamp(free, -n.crit * a.SF, full); gas.far(a, m, 2 * a.outF - a.ZF * m, n.h); if (strict) { const w = 4 * loss * m * m * m; if (m > 0) { brought += m; push += w; } else asked -= w; } into += m; heat += m * (m > 0 ? a.hF : n.h); }
-        for (let k = 0; k < outs.length; k++) { const b = outs[k]; let free = (n.p - 2 * b.outB) / b.ZB;
-          // In a ring of pipes the books have to be right: gas that leaves the joint has to be brought up to speed, and that costs pressure. The steady flow
-          // brings along two fifths of what it had (a bend and a merge cost the rest), but a wave has to pay in full. Without this, the ring feeds itself and howls.
-          const cost = strict ? 0.5 / (b.rhoB * b.S * b.S) : 0; if (strict && n.p + n.push > 2 * b.outB) free = through(n.p + n.push, 2 * b.outB, b.ZB, cost, cost);
-          const m = clamp(free, -choke(b.rhoB, b.uB, b.ZB * b.S, b.S), n.crit * b.S); gas.near(b, m, 2 * b.outB + b.ZB * m, n.h); if (strict) { const w = cost * m * m * m; if (m < 0) { brought -= m; push -= w; } else asked += w; } into -= m; heat -= m * (m > 0 ? n.h : b.hB); }
-        if (strict) n.push += Math.min(1, 50 * dt) * ((brought > 0 ? 0.4 * Math.min(push, asked) / brought : 0) - n.push);
-        const g = G - 1, M = (P0 + n.p) * n.V * CPG / (R * n.h), U = M * n.h / G; // mass in it, and energy
-        const now = Math.max(U * 0.5, U + heat * dt); n.p = clamp(now * g / n.V - P0, -0.9 * P0, 14 * P0); n.h = clamp(now * G / Math.max(M * 0.5, M + into * dt), 2.4e5, 3e6); n.crit = 0.67 * (P0 + n.p) / Math.sqrt(R * n.h / CPG);
-      } else {
-        // A turbine: the gas has to squeeze through it, and what pressure it loses turns the wheel.
-        // It chokes like any nozzle: beyond about twice the pressure behind it, only more pressure in front gets more gas through. That is what drives it.
-        n.gate += 0.0015 * ((n.goal || 0) - n.gate); const a = n.a, b = n.b, area = n.area * (1 + 2.4 * n.gate), back = Math.min(n.pu || P0, n.pd || P0), over = Math.max(400, Math.abs((n.pu || P0) - (n.pd || P0))), r = over / orifice(back + over, back, a.TF, area);
-        const m = 2 * (a.outF - b.outB) / (a.ZF + b.ZB + r); n.m += 0.4 * (m - n.m);
-        const past = s.boost.gate === 'air' && m > 0 ? m * 2.4 * n.gate / (1 + 2.4 * n.gate) : 0; this.scream += past;
-        const pu = P0 + 2 * a.outF - a.ZF * m, pd = P0 + 2 * b.outB + b.ZB * (m - past); n.pu = clamp(pu, 0.5 * P0, 14 * P0); n.pd = clamp(pd, 0.5 * P0, 14 * P0);
-        // What the wheel takes out, the gas behind it no longer has.
-        let work = 0; if (m > 0 && pu > pd) { work = n.eff / (1 + 2.4 * n.gate) * a.hF * (1 - Math.pow(pd / pu, 0.25)); this.power[n.stage] += work * m; }
-        gas.far(a, m, pu - P0, b.hB); gas.near(b, m - past, pd - P0, a.hF - work);
-      }
+    // ---- where pipes meet, and the ends that are closed or open (gas.c)
+    gas.nodes(); const tipN = gas.tipN;
+    for (const n of this.turbines) {
+      // A turbine: the gas has to squeeze through it, and what pressure it loses turns the wheel.
+      // It chokes like any nozzle: beyond about twice the pressure behind it, only more pressure in front gets more gas through. That is what drives it.
+      n.gate += 0.0015 * ((n.goal || 0) - n.gate); const a = n.a, b = n.b, area = n.area * (1 + 2.4 * n.gate), back = Math.min(n.pu || P0, n.pd || P0), over = Math.max(400, Math.abs((n.pu || P0) - (n.pd || P0))), r = over / orifice(back + over, back, a.TF, area);
+      const m = 2 * (a.outF - b.outB) / (a.ZF + b.ZB + r); n.m += 0.4 * (m - n.m);
+      const past = s.boost.gate === 'air' && m > 0 ? m * 2.4 * n.gate / (1 + 2.4 * n.gate) : 0; this.scream += past;
+      const pu = P0 + 2 * a.outF - a.ZF * m, pd = P0 + 2 * b.outB + b.ZB * (m - past); n.pu = clamp(pu, 0.5 * P0, 14 * P0); n.pd = clamp(pd, 0.5 * P0, 14 * P0);
+      // What the wheel takes out, the gas behind it no longer has.
+      let work = 0; if (m > 0 && pu > pd) { work = n.eff / (1 + 2.4 * n.gate) * a.hF * (1 - Math.pow(pd / pu, 0.25)); this.power[n.stage] += work * m; }
+      gas.far(a, m, pu - P0, b.hB); gas.near(b, m - past, pd - P0, a.hF - work);
     }
-    for (let i = 0; i < pipes.length; i++) { const p = pipes[i]; if (p.closed) { gas.far(p, 0, 2 * p.outF, 9e5); if (p.closed === 2) gas.near(p, 0, 2 * p.outB, 9e5); } }
     this.fires(dt);
 
     // ---- the open ends: what doesn't bounce back is what we hear
     let L = 0, Rr = 0, skin = 0;
     for (let i = 0; i < this.tips.length; i++) {
-      const t = this.tips[i], a = t.a, w = this.open1(t, dt), u = Math.abs(t.m) / (a.rhoF * a.SF);
+      const t = this.tips[i], a = t.a, w = tipN[t.at + 3]; t.m = tipN[t.at + 2]; const u = Math.abs(t.m) / (a.rhoF * a.SF);
       // The gas rushes where it leaves the tip: with the cube of its speed, and in low, soft tones, the lower the wider and slower the jet is. It is wind, not static.
       const kj = Math.min(0.5, 2 * PI * (200 + 0.25 * u / t.r) * (this.two ? 2.5 : 1) * dt), j = u * u * u / a.c * a.rhoF * 0.006 * (this.two ? 10 : 1) * air / Math.sqrt(kj) * this.both(); t.n1 += kj * (j - t.n1); t.n2 += 2 * PI * 120 * dt * (t.n1 - t.n2);
       const raw = w;
@@ -553,7 +530,7 @@ export class Engine {
     // of its duct), and from the box into the duct. Along the pipes, the air in the mouth flows backwards: its far end is the open one.
     { const hm = 0.5 / (mouth.rhoB * mouth.S * mouth.S), full = P0 + box.q, md = fits(duct, through(box.q, 2 * duct.outB, duct.ZB * 1.04, 0.55 / (duct.rhoB * duct.S * duct.S), 0), full, T0), mm = fits(mouth, through(box.q, 2 * mouth.outB, mouth.ZB, hm, hm * box.K), full, T0);
       gas.near(duct, md, 2 * duct.outB + duct.ZB * md, CPA * T0); gas.near(mouth, mm, 2 * mouth.outB + mouth.ZB * mm, CPA * T0); const k = 1.4 * R * T0 / box.V * dt; box.q = clamp(box.q - k * (md + mm + (this.itb ? takes * (1 - bare) : 0)) / (1 + k * (1 / duct.ZB + 1 / mouth.ZB)), -0.6 * P0, 0.6 * P0); } // with what the pipes give back in this step: without that a small box fed itself and hummed
-    const drawn = this.open1(this.lips, dt) + bare * (intakeFlow - (A.last || 0)) * fs / (4 * PI), hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.004 * air;
+    const drawn = tipN[this.lips.at + 3] + bare * (intakeFlow - (A.last || 0)) * fs / (4 * PI), hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.004 * air;
     A.hs = (A.hs || 0) + 0.15 * (hiss - (A.hs || 0)); A.last = intakeFlow; A.lp += A.a * (drawn - A.lp);
     out[2] = (A.lp + A.hs * 2.4) * 1.5;
 
@@ -591,14 +568,6 @@ export class Engine {
     const n = this.noiseOf(m, ex, pp, air), after = clamp(back + pp.ZB * (m + n), -0.9 * P0, 14 * P0); gas.near(pp, m + n, after, CPG * c.T); c.p = c.m * R * c.T / V;
     const share = this.inj.inCyl ? 0 : 1 / (1 + this.fuel.afr * (c.lambda || 1) / this.dry), q = K.step(dt, x, V, this.Vc, c, rp, share, Math.max(220, rp.TF - cooled), phi, gas); this.sum.gave = (this.sum.gave || 0) + q * dt * share; this.sum.in = (this.sum.in || 0) + q * dt * (1 - share);
     return [m, after, 2 * rp.outF - rp.ZF * q];
-  }
-
-  // The open end of a pipe. The air in front of it has to be pushed out of the way (0.61 radii of it swing along), and what isn't thrown back is sound.
-  // Gives the pressure one metre away, from how fast the volume that comes out changes.
-  open1(t, dt) {
-    const a = t.a, Z = a.ZF, J = 2 * a.outF, into = t.m < 0 ? 1.5 / (2 * 1.2 * a.SF * a.SF) * -t.m : 0, free = (J + Z * t.mL) / (2 * Z + into), most = choke(a.rhoF, a.uF, Z * a.SF, a.SF), m = t.m = Math.min(free, most), p = J - Z * m, k = 0.6133 * t.r / (a.SF * dt);
-    // At the speed of sound the pressure that is left over no longer moves the air outside any faster: it goes on in the jet.
-    const hold = free > most ? (m - t.mL) * k : p - into * m; t.mL += hold / k; this.gas.far(a, m, p, CPA * T0); return 0.4076 * t.r * hold * 1.2 / a.rhoF;
   }
 
   // The front of a pulse is never as sharp in the open air as in a straight, still pipe: swirl and hot streaks tear it up on the way. So the pressure

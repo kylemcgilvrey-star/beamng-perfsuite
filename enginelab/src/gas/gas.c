@@ -24,12 +24,22 @@ F(k) F(g) F(a) F(al) F(rub) F(drag) F(hot) F(film) F(still) F(ig) F(ka) F(stir)
 // What reached the walls since they were last asked about: heat, and how readily it goes over.
 F(q) F(h)
 static F(fr) static F(fm) static F(fe)
-// Per pipe: first slice, how many, and how many smaller steps it takes in one.
+// Per pipe: first slice, how many, how many smaller steps it takes in one of its own, and how many samples one of its own steps lasts. A pipe cut into
+// thick slices needs no step for every sample: a wave takes several to cross one of them.
 OUT int pipes[ENDS * 4]; static int count;
-// Per pipe and end, what comes in from outside: mass, momentum and energy through the end; and what the pipe offers there: the pressure of the wave
-// that arrives (twice its height), density, speed of sound, temperature, speed, pressure.
-OUT float inn[ENDS * 8], out[ENDS * 16];
-OUT void setPipes(int n) { count = n; }
+// The ends of the pipes. Number of an end: twice that of its pipe, and one more where it leads to. Each value has a row of its own, ROW apart, so that four
+// ends can be worked on at once. ends: what the pipe offers there: the height of the wave that arrives, its impedance, density, temperature, enthalpy, speed,
+// pressure. give: what goes through the end, as whoever is joined to it says: flow along the pipe, pressure, enthalpy of what comes in from outside.
+#define ROW 324
+OUT float ends[ROW * 7] __attribute__((aligned(16))), give[ROW * 3] __attribute__((aligned(16)));
+#define OF(n) (ends + ROW * (n))
+// geo: area of the end, the same against the area the pipe begins with, 1 where it begins and -1 where it leads to, ratio of heats - 1.
+OUT float geo[ROW * 4] __attribute__((aligned(16)));
+// What comes in through the ends: mass, momentum and energy, and the same gathered over the samples of a long step.
+static float inn[ROW * 3] __attribute__((aligned(16))), sum[ROW * 3]; static int done[ENDS], goal[ENDS];
+// Still air outside, against P.
+static float dP;
+OUT void setPipes(int n, float air) { count = n; dP = air; for (int i = 0; i < n; i++) { int every = pipes[i * 4 + 3]; done[i] = 0; goal[i] = every > 1 ? 1 + i % every : 1; } for (int i = 0; i < ROW * 3; i++) sum[i] = 0; } // not all at the same sample
 
 #define L(b, i) ((v4)(*(const u4 *)((b) + (i))))
 #define S(b, i, x) (*(u4 *)((b) + (i)) = (x))
@@ -83,14 +93,15 @@ INLINE float flux(int from, int to, float part) {
 
 INLINE float absf(float x) { return x < 0 ? -x : x; }
 INLINE float least(float x, float y) { return x < y ? x : y; }
-// What the ends of a pipe offer to whatever is joined to them: the wave that arrives there during the next step.
-static void offer(int i, int s, int n) {
-  for (int side = 0; side < 2; side++) {
-    int x = side ? s + n - 1 : s, y = side ? x - 1 : x + 1, z = side ? x - 2 : x + 2; float *o = out + (i * 2 + side) * 8;
-    float c = __builtin_sqrtf((g[x] + 1) * (P + p[x]) / r[x]), Z = side ? r[x] * c : -r[x] * c, un = side ? u[x] : -u[x];
-    float w = p[x] + Z * u[x], w1 = p[y] + Z * u[y], w2 = p[z] + Z * u[z], nu = least(3, k[x] * (c + un)), d = w - w1, d1 = w1 - w2;
-    float sl = 0.5f * d + (nu < 1 ? (d - d1) * (2 - nu) / 6 : 0); if (sl * d < 0) sl = 0; else if (absf(sl) > absf(d)) sl = d; // up to a parabola through the last three
-    o[0] = w + (1 - nu) * sl; o[1] = r[x]; o[2] = c; o[3] = (P + p[x]) / (RG * r[x]); o[4] = u[x]; o[5] = p[x];
+// What the ends of the pipes offer to whatever is joined to them: the wave that arrives there during the next sample.
+static void offer(void) {
+  for (int e = 0; e < count * 2; e += 4) {
+    float R0[4], U0[4], Q0[4], R1[4], U1[4], Q1[4], K[4], G[4], late[4]; float U2[4], Q2[4]; // the last slice, the one before it and the one before that
+    for (int i = 0; i < 4; i++) { int n = e + i < count * 2 ? e + i : e, *t = pipes + (n >> 1) * 4, s = n & 1, x = s ? t[0] + t[1] - 1 : t[0], d = s ? -1 : 1; R0[i] = r[x]; U0[i] = u[x]; Q0[i] = p[x]; U1[i] = u[x + d]; Q1[i] = p[x + d]; U2[i] = u[x + 2 * d]; Q2[i] = p[x + 2 * d]; K[i] = k[x]; G[i] = g[x]; late[i] = 2 * done[n >> 1] + 1; }
+    v4 rr = L(R0, 0), uu = L(U0, 0), pp = L(Q0, 0), gg = L(G, 0), sign = -L(geo, ROW * 2 + e), ir = 1 / rr, c = root((gg + 1) * (P + pp) * ir), Z = sign * rr * c;
+    v4 w = pp + Z * uu, d = w - (L(Q1, 0) + Z * L(U1, 0)), d1 = w - d - (L(Q2, 0) + Z * L(U2, 0)), nu = lo(c4(3), L(K, 0) * (c + sign * uu));
+    v4 sl = 0.5f * d + pick(nu < 1, (d - d1) * (2 - nu) * (1.f / 6), c4(0)); sl = pick(sl * d < 0, c4(0), pick(mag(sl) > mag(d), d, sl)); // up to a parabola through the last three
+    v4 T = (P + pp) * ir * (1 / RG); S(OF(0), e, 0.5f * (w + (1 - nu * L(late, 0)) * sl - dP)); S(OF(1), e, c / L(geo, e)); S(OF(2), e, rr); S(OF(3), e, T); S(OF(4), e, (gg + 1) / gg * RG * T + 0.5f * uu * uu); S(OF(5), e, uu); S(OF(6), e, pp - dP);
   }
 }
 // Slices beyond the ends, for the polynomials: the line of the last ones goes on for half a slice.
@@ -98,8 +109,8 @@ INLINE void lay(float *b, int x, int d) { float v = b[x], z = v - b[x - d], y = 
 static void ghosts(int s, int n) { int t = s + n - 1; lay(r, t, 1); lay(u, t, 1); lay(p, t, 1); lay(r, s, -1); lay(u, s, -1); lay(p, s, -1); }
 
 static float solve(int s, int n, int i, float part, float dt) {
-  float quick = flux(s + 1, s + n, part), *A = inn + i * 8, *B = A + 4; int t = s + n;
-  fr[s] = A[0]; fm[s] = A[1]; fe[s] = A[2]; fr[t] = B[0]; fm[t] = B[1]; fe[t] = B[2];
+  float quick = flux(s + 1, s + n, part); int t = s + n;
+  fr[s] = inn[i]; fm[s] = inn[ROW + i]; fe[s] = inn[ROW * 2 + i]; fr[t] = inn[i + 1]; fm[t] = inn[ROW + i + 1]; fe[t] = inn[ROW * 2 + i + 1];
   for (int j = s; j < t; j += 4) {
     v4 G = L(g, j), IG = L(ig, j), kk = part * L(ka, j), pp = L(p, j);
     v4 R = hi(c4(0.03f), L(r, j) + kk * (L(fr, j) - L(fr, j + 1))), M = L(m, j) + kk * (L(fm, j) - L(fm, j + 1) + pp * (L(al, j + 1) - L(al, j))), E = L(e, j) + kk * (L(fe, j) - L(fe, j + 1));
@@ -114,23 +125,108 @@ static float solve(int s, int n, int i, float part, float dt) {
   ghosts(s, n); return quick;
 }
 
-// One step of dt seconds for all pipes. Where the gas is too fast for one, it takes smaller ones.
-OUT void step(float dt) {
-  for (int i = 0; i < count; i++) {
-    int *t = pipes + i * 4, s = t[0], n = t[1], parts = t[2]; float part = 1.f / parts, quick = 0;
-    for (int x = 0; x < parts; x++) { float f = solve(s, n, i, part, dt * part); if (f > quick) quick = f; }
-    quick *= parts * 1.06f; t[2] = quick > 0 && quick < 12 ? 1 + (int)quick : 12; offer(i, s, n);
-  }
-}
-OUT void offers(void) { for (int i = 0; i < count; i++) { int *t = pipes + i * 4; ghosts(t[0], t[1]); offer(i, t[0], t[1]); } }
-
 INLINE void move(int x, float dm, float dh) { float R = r[x] + dm, U = u[x] * (dm < 0 ? 1 : r[x] / R), E = e[x] + dh, M = R * U; r[x] = R; m[x] = M; e[x] = E; u[x] = U; p[x] = g[x] * (E - 0.5f * M * U); }
 // Pairs of slices, a tube with holes and the box around it, let gas through where the pressure differs. The same mass leaves one and enters the other.
 // size: open area for each square metre of the tube's cross-section and metre of its length. V, W: the areas of the tube and of the box around it.
-OUT void holes(int s, int o, int n, float size, float V, float W, float dt) {
+static void holes(int s, int o, int n, float size, float V, float W, float dt) {
   for (int j = 0; j < n; j++) {
     int x = s + j, y = o + j; float d = p[x] - p[y]; int f = d > 0 ? x : y;
     float v = 0.7f * size * V * __builtin_sqrtf(2 * absf(d) * r[f] + 1), most = absf(d) * r[f] / (1.4f * P) * 0.3f * least(V, W) / dt, mm = least(v, most) * (d > 0 ? dt : -dt), hh = (e[f] + p[f] + P * ig[f] + P) / r[f] * mm;
     move(x, -mm / V, -hh / V); move(y, mm / W, hh / W);
+  }
+}
+// Which pipes are such pairs: tube, box, and the size of the holes.
+OUT int pairs[64]; OUT float open_[64]; static int twos;
+OUT void setPairs(int n) { twos = n; }
+
+INLINE double top(double x, double y) { return x > y ? x : y; }
+INLINE double low(double x, double y) { return x < y ? x : y; }
+INLINE double held(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+INLINE double size(double x) { return x < 0 ? -x : x; }
+#define P0 (P + dP)
+// give, as the flows of mass, momentum and energy through the ends.
+static void enter(void) {
+  for (int e = 0; e < count * 2; e += 4) {
+    v4 sign = L(geo, ROW * 2 + e), g = L(geo, ROW * 3 + e), wide = L(geo, ROW + e), S_ = L(geo, e), m = L(give, e), h = L(give, ROW * 2 + e), rho = L(OF(2), e), f = m / S_, into = f * sign;
+    // The pressure at an end through which gas comes in: it has to push on what is there, at the speed it needs at that pressure. But not faster than
+    // sound: then the pressure rises until it fits through.
+    v4 J = 2 * L(OF(0), e) + dP, A = J + P, F = hi(into, c4(0)), y = rho * L(OF(1), e) * S_ * F * h * g / (g + 1), push = J + 2 * y / (A + root(A * A + 4 * y)), sonic = F * root(2 * g * h / (g + 2)) / (g + 1) - P;
+    i4 out = into < 0; v4 q = pick(out, hi(c4(-96000), L(give, ROW + e) + dP), hi(hi(push, sonic), c4(-96000))), flow = f * wide;
+    S(inn, e, flow); S(inn, ROW + e, (q + f * f * pick(out, 1 / rho, g * h / ((P + q) * (g + 1)))) * wide); S(inn, ROW * 2 + e, flow * pick(out, L(OF(4), e), h));
+  }
+}
+
+// One sample of dt seconds for all pipes. Where the gas is too fast for one step, it takes smaller ones.
+OUT void step(float dt) {
+  enter();
+  for (int i = 0; i < twos; i++) { int a = pairs[i * 2], b = pairs[i * 2 + 1], *x = pipes + a * 4, *y = pipes + b * 4; if (done[a] + 1 == goal[a]) holes(x[0], y[0], x[1], open_[i], geo[a * 2], geo[b * 2], dt * goal[a]); }
+  for (int i = 0; i < count; i++) {
+    int *t = pipes + i * 4, parts = t[2], far = goal[i], e = i * 2;
+    if (++done[i] < far) { for (int x = 0; x < 3; x++) for (int y = e; y < e + 2; y++) sum[x * ROW + y] += inn[x * ROW + y]; continue; }
+    if (far > 1) { float one = 1.f / far; for (int x = 0; x < 3; x++) for (int y = e; y < e + 2; y++) { inn[x * ROW + y] = (sum[x * ROW + y] + inn[x * ROW + y]) * one; sum[x * ROW + y] = 0; } }
+    float part = (float)far / parts, quick = 0; for (int x = 0; x < parts; x++) { float f = solve(t[0], t[1], e, part, dt * part); if (f > quick) quick = f; }
+    done[i] = 0; goal[i] = t[3]; quick *= (float)parts / far * t[3] * 1.06f; t[2] = quick > 0 && quick < 12 ? 1 + (int)quick : 12;
+  }
+  offer();
+}
+OUT void offers(void) { for (int i = 0; i < count; i++) ghosts(pipes[i * 4], pipes[i * 4 + 1]); offer(); }
+
+// ---- where pipes meet. Each kind has its rows of numbers, filled in by gas.js.
+// Flow from J1 behind Z1 to J2 behind Z2 (both twice the arriving waves), with a loss that grows with the square of the flow. forth, back: that loss in
+// Pa/(kg/s)², for each direction. Below zero the pipe widens gently and gives pressure back.
+INLINE double through(double J1, double J2, double Z, double forth, double back) { double d = J1 - J2, C = d > 0 ? forth : back, x = size(d); if (size(C) * x < 1e-6 * Z * Z) return d / Z; return (d > 0 ? 2 : -2) * x / (Z + __builtin_sqrt(top(0.16 * Z * Z, Z * Z + 4 * C * x))); }
+// The most that fits through area A, from gas of density r that comes along at speed u; c is its speed of sound.
+INLINE double choke(double r, double u, double c, double A) { double M = low(1.2, size(u) / c), k = 1 + 0.165 * M * M; return 0.585 * r * k * k * k * __builtin_sqrt(k) * c * A; }
+INLINE void set(int e, double m, double p, double h) { give[e] = m; give[ROW + e] = p; give[ROW * 2 + e] = h; }
+#define J(e) (double)ends[e]
+#define Z(e) (double)ends[ROW + (e)]
+#define RHO(e) (double)ends[ROW * 2 + (e)]
+#define H(e) (double)ends[ROW * 4 + (e)]
+#define SPEED(e) (double)ends[ROW * 5 + (e)]
+// series: pipe a goes on as pipe b. Numbers: K, and the flow now.
+OUT int series[ENDS * 2]; OUT double seriesN[ENDS * 2]; static int lines;
+// meet: a list of pipes that end there and one of pipes that begin there. Numbers: pressure, enthalpy, the most that a square metre lets out, volume,
+// whether it is part of a ring, and the push that the streams bring along there.
+OUT int meets[64 * 24]; OUT double meetN[64 * 8]; static int rooms;
+// shut: ends that are closed. tips: open ends. Numbers of a tip: radius, flow held back by the air in front, flow, and the pressure one metre away.
+OUT int shut[ENDS], tips[32]; OUT double tipN[32 * 4]; static int closed, mouths;
+OUT void setNodes(int a, int b, int c, int d) { lines = a; rooms = b; closed = c; mouths = d; }
+
+// T0: temperature outside.
+OUT void nodes(double dt, double T0) {
+  const double G = 1.33, CPG = 287 * G / (G - 1), CPA = 1005;
+  for (int i = 0; i < lines; i++) {
+    int ai = series[i * 2], bi = series[i * 2 + 1]; double *N = seriesN + i * 2; int a = ai * 2 + 1, b = bi * 2; double A = geo[a], B = geo[b], x = 1 / A, y = 1 / B;
+    double half = 0.5 / (N[1] >= 0 ? RHO(a) : RHO(b)), hit = (x - y) * (x - y), tight = 0.4 * size(x - y) * top(x, y), k = N[0] * top(x * x, y * y);
+    // The speed changes with the area, and part of that is lost: all of the difference where a jet shoots into a wide room, less where it has to squeeze.
+    double m = through(2 * J(a), 2 * J(b), Z(a) + Z(b), half * (y * y - x * x + (x > y ? hit : tight) + k), half * (x * x - y * y + (y > x ? hit : tight) + k));
+    double full = m > 0 ? choke(RHO(a), SPEED(a), Z(a) * A, low(A, B)) : choke(RHO(b), SPEED(b), Z(b) * B, low(A, B)), w = N[1] = held(m, -full, full);
+    set(a, w, 2 * J(a) - Z(a) * w, H(b)); set(b, w, 2 * J(b) + Z(b) * w, H(a));
+  }
+  for (int i = 0; i < rooms; i++) {
+    // The joint is a small room. What flows in fills and heats it, what leaves empties it; a stream that turns in loses part of its push.
+    const int *l = meets + i * 24, ins = l[0], outs = l[1]; double *N = meetN + i * 8, p = N[0], h = N[1], crit = N[2], V = N[3], into = 0, heat = 0, more = p + N[5], brought = 0, given = 0, asked = 0; const int strict = N[4] > 0; l += 2;
+    for (int k = 0; k < ins; k++) {
+      int a = l[k] * 2 + 1; double S = geo[a], loss = 0.125 / (RHO(a) * S * S), free = strict && 2 * J(a) < more ? -through(more, 2 * J(a), Z(a), 4 * loss, 4 * loss) : through(2 * J(a), p, Z(a), loss, loss), m = held(free, -crit * S, choke(RHO(a), SPEED(a), Z(a) * S, S));
+      set(a, m, 2 * J(a) - Z(a) * m, h); if (strict) { double w = 4 * loss * m * m * m; if (m > 0) { brought += m; given += w; } else asked -= w; } into += m; heat += m * (m > 0 ? H(a) : h);
+    }
+    for (int k = ins; k < ins + outs; k++) {
+      // In a ring of pipes the books have to be right: gas that leaves the joint has to be brought up to speed, and that costs pressure. The steady flow
+      // brings along two fifths of what it had (a bend and a merge cost the rest), but a wave has to pay in full. Without this, the ring feeds itself and howls.
+      int b = l[k] * 2; double S = geo[b], cost = strict ? 0.5 / (RHO(b) * S * S) : 0, free = strict && more > 2 * J(b) ? through(more, 2 * J(b), Z(b), cost, cost) : (p - 2 * J(b)) / Z(b), m = held(free, -choke(RHO(b), SPEED(b), Z(b) * S, S), crit * S);
+      set(b, m, 2 * J(b) + Z(b) * m, h); if (strict) { double w = cost * m * m * m; if (m < 0) { brought -= m; given -= w; } else asked += w; } into -= m; heat -= m * (m > 0 ? h : H(b));
+    }
+    if (strict) N[5] += low(1, 50 * dt) * ((brought > 0 ? 0.4 * low(given, asked) / brought : 0) - N[5]);
+    double y = G - 1, M = (P0 + p) * V * CPG / (287 * h), U = M * h / G, now = top(U * 0.5, U + heat * dt); // mass in it, and energy
+    p = N[0] = held(now * y / V - P0, -0.9 * P0, 14 * P0); h = N[1] = held(now * G / top(M * 0.5, M + into * dt), 2.4e5, 3e6); N[2] = 0.67 * (P0 + p) / __builtin_sqrt(287 * h / CPG);
+  }
+  for (int i = 0; i < closed; i++) { set(shut[i], 0, 2 * J(shut[i]), 9e5); }
+  // The open end of a pipe. The air in front of it has to be pushed out of the way (0.61 radii of it swing along), and what isn't thrown back is sound: the
+  // pressure one metre away follows from how fast the volume that comes out changes.
+  for (int i = 0; i < mouths; i++) {
+    int a = tips[i] * 2 + 1; double *N = tipN + i * 4, S = geo[a], z = Z(a), wave = 2 * J(a), into = N[2] < 0 ? 1.5 / (2 * 1.2 * S * S) * -N[2] : 0;
+    double free = (wave + z * N[1]) / (2 * z + into), most = choke(RHO(a), SPEED(a), z * S, S), m = N[2] = low(free, most), p = wave - z * m, k = 0.6133 * N[0] / (S * dt);
+    // At the speed of sound the pressure that is left over no longer moves the air outside any faster: it goes on in the jet.
+    double hold = free > most ? (m - N[1]) * k : p - into * m; N[1] += hold / k; set(a, m, p, CPA * T0); N[3] = 0.4076 * N[0] * hold * 1.2 / RHO(a);
   }
 }
