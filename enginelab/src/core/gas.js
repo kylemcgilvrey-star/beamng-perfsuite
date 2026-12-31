@@ -5,9 +5,9 @@
 import code from './gas.wasm.js';
 import { P0, T0, SIGMA } from './air.js';
 
-const REF = 101325, R = 287, PI = Math.PI, MAX = 6144, LOW = -96000; // hardly anything left
+const REF = 101325, R = 287, PI = Math.PI, MAX = 8192, LOW = -96000; // hardly anything left
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const ROW = 324, NONE = new Float32Array(ROW * 7); // as in gas.c
+const MOST = 256, ROW = 516, NONE = new Float32Array(ROW * 7); // as in gas.c
 let made = null;
 const module = () => (made ||= new WebAssembly.Module(typeof Buffer !== 'undefined' ? Buffer.from(code, 'base64') : (() => { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', back = new Uint8Array(128); for (let i = 0; i < 64; i++) back[A.charCodeAt(i)] = i; const n = code.replace(/=+$/, '').length, out = new Uint8Array(n * 3 >> 2); let bits = 0, held = 0, at = 0; for (let i = 0; i < n; i++) { held = (held << 6 | back[code.charCodeAt(i)]) & 0xffffff; bits += 6; if (bits >= 8) { bits -= 8; out[at++] = held >> bits & 255; } } return out; })()));
 
@@ -21,8 +21,8 @@ export class Pipe {
     this.T = 0; this.c = 340; this.rho = 1.2; this.at = 0; this.n = 0; this.i = 0; this.wallT = 0; this.thick = 0.0015; this.metal = null; this.cover = 1; this.K = 0; this.up = []; this.share = 0; this.split = 1; this.dead = false; this.main = false; this.flow = 0; this.ohm = 0; this.name = '';
   }
   // Height of the wave that arrives, impedance, density, temperature, enthalpy, speed, pressure.
-  get outB() { return this.E[this.b]; } get ZB() { return this.E[this.b + 324]; } get rhoB() { return this.E[this.b + 648]; } get TB() { return this.E[this.b + 972]; } get hB() { return this.E[this.b + 1296]; } get uB() { return this.E[this.b + 1620]; } get pB() { return this.E[this.b + 1944]; }
-  get outF() { return this.E[this.b + 1]; } get ZF() { return this.E[this.b + 325]; } get rhoF() { return this.E[this.b + 649]; } get TF() { return this.E[this.b + 973]; } get hF() { return this.E[this.b + 1297]; } get uF() { return this.E[this.b + 1621]; } get pF() { return this.E[this.b + 1945]; }
+  get outB() { return this.E[this.b]; } get ZB() { return this.E[this.b + ROW]; } get rhoB() { return this.E[this.b + ROW * 2]; } get TB() { return this.E[this.b + ROW * 3]; } get hB() { return this.E[this.b + ROW * 4]; } get uB() { return this.E[this.b + ROW * 5]; } get pB() { return this.E[this.b + ROW * 6]; }
+  get outF() { return this.E[this.b + 1]; } get ZF() { return this.E[this.b + ROW + 1]; } get rhoF() { return this.E[this.b + ROW * 2 + 1]; } get TF() { return this.E[this.b + ROW * 3 + 1]; } get hF() { return this.E[this.b + ROW * 4 + 1]; } get uF() { return this.E[this.b + ROW * 5 + 1]; } get pF() { return this.E[this.b + ROW * 6 + 1]; }
 }
 
 // The numbers of a cylinder of a four-stroke, which lie in the solver's memory in this order (gas.c), and the gas that gathers unburnt behind it.
@@ -37,7 +37,7 @@ export class Gas {
   constructor(fs, fine = 1) {
     this.fs = fs; this.fine = fine; this.slack = true; const X = this.X = new WebAssembly.Instance(module(), { m: Math }).exports, B = X.memory.buffer;
     for (const n of ['r', 'm', 'e', 'u', 'p', 'k', 'g', 'a', 'al', 'rub', 'drag', 'hot', 'film', 'still', 'q', 'h', 'ig', 'ka', 'stir']) this[n] = new Float32Array(B, X[n].value, MAX);
-    this.table = new Int32Array(B, X.pipes.value, 640); this.ends = new Float32Array(B, X.ends.value, ROW * 7); this.give = new Float32Array(B, X.give.value, ROW * 3); this.geo = new Float32Array(B, X.geo.value, ROW * 4); this.pipes = []; this.pairs = []; this.dP = 0;
+    this.table = new Int32Array(B, X.pipes.value, MOST * 4); this.ends = new Float32Array(B, X.ends.value, ROW * 7); this.give = new Float32Array(B, X.give.value, ROW * 3); this.geo = new Float32Array(B, X.geo.value, ROW * 4); this.pipes = []; this.pairs = []; this.dP = 0;
     const D = (n, l) => new Float64Array(B, X[n].value, l); this.cyls = D('cyls', 1024); this.pots = D('pots', 32); this.lifts = D('lifts', 5776); this.plan = D('plan', 24); this.dial = D('dial', 40); this.reach = D('reach', 16); this.seed = new Uint32Array(B, X.seed.value, 1); this.event = new Int32Array(B, X.event.value, 16); this.cylPipes = new Int32Array(B, X.cylPipes.value, 32);
   }
   // Takes a new set of pipes. Where the old one had the same, the gas and the heat in it stay.
@@ -70,11 +70,11 @@ export class Gas {
   // Takes the joints, the closed ends and the open ones. nodes() works out what flows through all of them. Each gets its place in the solver's memory: at.
   join(series, meets, shut, tips) {
     const X = this.X, B = X.memory.buffer, I = (n, l) => new Int32Array(B, X[n].value, l), D = (n, l) => new Float64Array(B, X[n].value, l);
-    const s = I('series', 320), sN = D('seriesN', 320), m = I('meets', 1536), mN = D('meetN', 512), t = I('tips', 32); this.tipN = D('tipN', 128);
-    if (series.length > 160 || meets.length > 64 || shut.length > 160 || tips.length > 32) throw new Error('Too many pipes');
+    const s = I('series', MOST * 2), sN = D('seriesN', MOST * 2), m = I('meets', 1536), mN = D('meetN', 512), t = I('tips', 32); this.tipN = D('tipN', 128);
+    if (series.length > MOST || meets.length > 64 || shut.length > MOST || tips.length > 32) throw new Error('Too many pipes');
     series.forEach((n, i) => { s.set([n.a.i, n.b.i], i * 2); sN.set([n.K, 0], i * 2); });
     meets.forEach((n, i) => { m.set([n.ins.length, n.outs.length, ...n.ins.map((p) => p.i), ...n.outs.map((p) => p.i)], i * 24); mN.set([0, 9e5, 1e4, n.V, n.strict ? 1 : 0, 0, 0, 0], i * 8); });
-    I('shut', 160).set(shut); tips.forEach((n, i) => { t[i] = n.a.i; this.tipN.set([n.r, n.mL, n.m, 0], i * 4); n.at = i * 4; }); X.setNodes(series.length, meets.length, shut.length, tips.length);
+    I('shut', MOST).set(shut); tips.forEach((n, i) => { t[i] = n.a.i; this.tipN.set([n.r, n.mL, n.m, 0], i * 4); n.at = i * 4; }); X.setNodes(series.length, meets.length, shut.length, tips.length);
   }
   nodes() { this.X.nodes(1 / this.fs, T0); }
   // m kg/s flow through the end, along the pipe, at pressure pr. h: what a kilogram that comes in from outside brings along, J/kg.

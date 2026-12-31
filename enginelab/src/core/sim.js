@@ -51,6 +51,7 @@ const choke = (r, u, c, A) => { const M = Math.min(1.2, Math.abs(u) / c), k = 1 
 const fits = (p, m, P, T) => clamp(m, -choke(p.rhoB, p.uB, p.ZB * p.S, p.S), 0.67 * P / Math.sqrt(R * T) * p.S);
 // Where pipes meet: about as much room as the shortest pieces of them that a wave crosses in one step and a half.
 const joint = (ins, outs) => { const l = [...ins, ...outs]; return { kind: 'meet', ins, outs, strict: false, push: 0, p: 0, h: 9e5, crit: 1e4, V: l.reduce((a, p) => a + p.S, 0) * Math.max(0.026, 0.3 * Math.max(...l.map((p) => p.d))) }; };
+const SOAK = 0.8;
 export const OUT = ['exhaustL', 'exhaustR', 'intake', 'mech', 'boost', 'pipe'];
 const OIL = { thin: [0.97, 0.7], mid: [1, 1], thick: [1.03, 1.35], race: [1.06, 1.7] }; // what it costs warm, and how much more when cold
 const CP = 1150, CPG = R * G / (G - 1), CPA = 1005; // of exhaust gas; the same in the pipes; of air
@@ -115,7 +116,7 @@ export class Engine {
     // The way in: the mouth, the air box behind it and the duct to the throttle or the charger. An open filter is a short, wide mouth without a box.
     this.air = { was: undefined, lp: 0, a: 1 - Math.exp(-2 * PI * (1500 + 9000 * I.openness ** 2) / fs) };
     const open = I.openness, need = this.total * s.ecu.redline / (this.two ? 72 : 120) * (1 + (hasTurbo(s) || s.boost.type !== 'none' ? s.boost.psi / 14.7 : 0)), least = Math.sqrt(need / (45 + 25 * (1 - open)) * 4 / PI);
-    const wide = Math.max(0.035, least * (1 + 0.9 * open)); this.box = { V: 1e-3 * (2 + this.total * 2200 * (1 - open)) + (this.itb ? 1.5 * this.total : 0), q: this.box?.q || 0, K: 0.5 + 1.2 * (1 - open) };
+    const wide = Math.max(0.035, least * (1 + 0.9 * open)); this.box = { V: 1e-3 * (2 + this.total * 2200 * (1 - open)) + (this.itb ? 1.5 * this.total : 0), q: this.box?.q || 0, md: this.box?.md || 0, mm: this.box?.mm || 0, K: 0.5 + 1.2 * (1 - open) };
     this.mouth = new Pipe(0.09 + 0.42 * (1 - open), wide, { fast: 680, g: 0.4, rough: 0.05, bends: 0.6 * (1 - open) }); this.mouth.name = 'mouth';
     this.duct = new Pipe(0.12 + 0.3 * (1 - open), Math.max(wide, this.itb ? 0.06 : I.throttle * mm), { fast: 680, g: 0.4, rough: 0.05, bends: 0.5 }); this.duct.name = 'duct'; this.lips = { kind: 'tip', a: this.mouth, r: wide / 2, mL: 0, m: 0, side: 0, n1: 0, n2: 0 };
 
@@ -501,11 +502,13 @@ export class Engine {
     const bare = this.itb && !charged ? s.intake.openness ** 2 : 0; gas.far(duct, this.itb ? 0 : takes, 2 * duct.outF - (this.itb ? 0 : duct.ZF * takes), CPA * this.Tp);
     // From the mouth into the box, through the paper of the filter, which swallows a little sound (4%: without it a small intake sings by itself at the pitch
     // of its duct), and from the box into the duct. Along the pipes, the air in the mouth flows backwards: its far end is the open one.
-    { const hm = 0.5 / (mouth.rhoB * mouth.S * mouth.S), full = P0 + box.q, md = fits(duct, through(box.q, 2 * duct.outB, duct.ZB * 1.04, 0.55 / (duct.rhoB * duct.S * duct.S), 0), full, T0), mm = fits(mouth, through(box.q, 2 * mouth.outB, mouth.ZB, hm, hm * box.K), full, T0);
-      gas.near(duct, md, 2 * duct.outB + duct.ZB * md, CPA * T0); gas.near(mouth, mm, 2 * mouth.outB + mouth.ZB * mm, CPA * T0); const k = 1.4 * R * T0 / box.V * dt; box.q = clamp(box.q - k * (md + mm + (this.itb ? takes * (1 - bare) : 0)) / (1 + k * (1 / duct.ZB + 1 / mouth.ZB)), -0.6 * P0, 0.6 * P0); } // with what the pipes give back in this step: without that a small box fed itself and hummed
+    // The paper, the soft walls and the foam of a box also soak up what swings to and fro (SOAK), but not the steady stream, so it costs no power. Without it
+    // the intake honked on one note, louder than the exhaust.
+    { const hm = 0.5 / (mouth.rhoB * mouth.S * mouth.S), full = P0 + box.q, soak = this.itb ? 0 : SOAK, md = fits(duct, through(box.q + soak * duct.ZB * box.md, 2 * duct.outB, duct.ZB * (1.04 + soak), 0.55 / (duct.rhoB * duct.S * duct.S), 0), full, T0), mm = fits(mouth, through(box.q + soak * mouth.ZB * box.mm, 2 * mouth.outB, mouth.ZB * (1 + soak), hm, hm * box.K), full, T0);
+      gas.near(duct, md, 2 * duct.outB + duct.ZB * md, CPA * T0); gas.near(mouth, mm, 2 * mouth.outB + mouth.ZB * mm, CPA * T0); box.md += (md - box.md) * 40 * dt; box.mm += (mm - box.mm) * 40 * dt; const k = 1.4 * R * T0 / box.V * dt; box.q = clamp(box.q - k * (md + mm + (this.itb ? takes * (1 - bare) : 0)) / (1 + k * (1 / duct.ZB + 1 / mouth.ZB)), -0.6 * P0, 0.6 * P0); } // with what the pipes give back in this step: without that a small box fed itself and hummed
     const drawn = tipN[this.lips.at + 3] + bare * (intakeFlow - (A.last || 0)) * fs / (4 * PI), hiss = this.both() * intakeFlow * intakeFlow / (this.throttleArea * (this.itb ? N : 1) * open + 1e-5) * 0.004 * air;
     A.hs = (A.hs || 0) + 0.15 * (hiss - (A.hs || 0)); A.last = intakeFlow; A.lp += A.a * (drawn - A.lp);
-    out[2] = (A.lp + A.hs * 2.4) * 1.5;
+    out[2] = (A.lp + A.hs * 2.4) * 1.2;
 
     // ---- metal
     // Metal gives way a little when it is struck, so no blow is over within one step. Without this, every tick is a crack with all tones in it, and forty
@@ -616,13 +619,13 @@ export class Engine {
       if (s.ecu.limiter === 'soft') return this.rnd() > 0.55;
       return false;
     }
-    if (this.car.shift > 0) { c.spark = false; return this.rnd() < s.ecu.pops * 0.8; }
+    if (this.car.shift > 0) { c.spark = false; return this.rnd() < s.ecu.pops ** 0.6 * 0.8; }
     if (this.overrun) {
       if (s.ecu.antilag && this.turbo) { c.spark = this.rnd() < 0.25; c.lambda = 0.8; return true; }
       // Less and less as the pipes cool down.
       // Wet walls go on giving off fuel for a moment.
       const drip = this.inj.film * 0.5 * Math.exp(-this.overFor / 0.55); if (drip > 0.02 && this.rnd() < drip) { c.spark = this.rnd() < 0.5; c.lambda = 1; return true; }
-      if (this.rnd() < s.ecu.pops * Math.exp(-this.overFor / (0.5 + 2.2 * s.ecu.pops))) { c.spark = this.rnd() < 0.35; c.lambda = 0.75; return true; }
+      const much = s.ecu.pops ** 0.6; if (this.rnd() < much * 0.8 * Math.exp(-this.overFor / (0.6 + 3 * much))) { c.spark = this.rnd() < 0.35; c.lambda = 0.75; return true; }
       return false;
     }
     // What is left out now is missed only when that cylinder's turn comes. Three in a row would stop a light engine.
@@ -684,6 +687,7 @@ export class Engine {
 
   // Unburnt fuel that reached the exhaust goes off there when it is hot enough.
   fires(dt) {
+    this.popWait = (this.popWait || 0) - dt;
     for (const k of this.pockets) {
       if (k.left > 0) {
         // A sharp front, then it dies away.
@@ -700,7 +704,10 @@ export class Engine {
       // spark or fuel meant for it to make a bang.
       const wild = (this.overrun && this.worked > 0.2) || this.cut > 0 || this.car.shift > 0; if (!wild) { const x = 1 - dt * 30; k.fuel *= x; k.air *= x; continue; }
       const usable = Math.min(k.fuel, (k.air + one * 2.2) / this.fuel.afr * 1.2);
-      if (usable > one * 0.05 && hot > 640 && this.rnd() < dt * 26 * clamp((hot - 600) / 300, 0, 2) * Math.min(3, usable / (one * 0.12))) {
+      // It takes a while to gather and to find a spark or a glowing spot, then all of it goes at once. In recordings there are five to ten bangs a second,
+      // in bursts, each of them 10 to 20 dB above the engine. If every bit went off as it came, they would run together into a hiss.
+      if (usable > one * 0.08 && hot > 600 && this.popWait <= 0 && this.rnd() < dt * 60 * clamp((hot - 560) / 200, 0.2, 2) * Math.min(3, usable / (one * 0.3))) {
+        this.popWait = this.rnd() < 0.4 ? 0.02 + 0.05 * this.rnd() : 0.06 - Math.log(1 - 0.98 * this.rnd()) * 0.11 * (1.6 - this.s.ecu.pops);
         const Q = usable * this.fuel.lhv * 0.75, mass = Q / (1150 * hot); // as if that much gas appeared
         k.rise = 0.00025 + 0.0004 * this.rnd(); k.fall = 0.0012 + 0.0022 * this.rnd(); k.peak = Math.min(0.9, mass / (k.fall + k.rise / 2)); k.age = 0; k.left = 1; k.fuel -= usable; k.air = 0;
         this.bangs = (this.bangs || 0) + 1;

@@ -154,6 +154,27 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.12.0, tested automatically only
+
+The owner on 1.11.0, in the app and in the game: "the engines still don't have the throaty sound and pops, and there just weak and not dynamic. And they're also sounding compressed." Compared with about 30 recordings of real V8s and race engines by numbers. Nobody here has heard the result, neither in the app nor in the game.
+
+- The volume limiter let go between two beats and flattened each blip by 11 to 14 dB. `Desk` in `dsp.js` turns the whole take down instead and brings it back over seconds. Peaks now stand 9 to 15 dB above the mean (recordings: 10 to 12), before 5 to 9.
+- The air intake honked on one note at full throttle, up to 25 dB louder than the exhaust for somebody near the engine (V12 at 2200 rpm, straight six at 4500). The air box now soaks up part of what swings (`SOAK` in `sim.js`), not the stream, so power is the same. Single throttles have no box and stay as they were.
+- Idle was as loud as full throttle on the cammed V8, the big block and the V-twin. It is 3 to 20 dB below now, and full throttle always leads.
+- Throat (`sound.throat`, 0 to 100 %, new slider): the growl tears with each pulse, and a bare resonating note turns raspy. At 0 it is off.
+- Pops: fuel gathers and goes off as single bangs, five to ten a second in bursts. Pops in the game are louder too.
+- Game loops: peaks up to 12.5 dB above the mean, off the throttle at most 14 dB below the loudest. "Punch in the game" had stopped doing anything and sets the difference between on and off again.
+- Older bug: a slice of pipe that ran nearly empty got an absurd speed, and the sound of extreme builds (20 mm headers, 25 psi and more) broke off for good. `gas.c` limits it at 2200 m/s.
+- Known: an engine with more than 160 pipes (only with extreme settings) can't be built and throws an error.
+- Mods installed in the game keep the old sound until the engine is installed again. Contains 1.11.1.
+
+## Engine Lab 1.11.1, tested automatically only
+
+- An open exhaust flap (`exhaust.flap`) with a chambered, stock or turbo silencer made the pipes howl by themselves, about 25 times too loud near 400 to 600 Hz. Found while building an LS3 for the phone app. The silencer and the way around it form a ring, and the joints gave gas that sped up its push for free, so the ring fed itself.
+- Now the silencer ends in a tube of its own, and in the two joints of the ring (`strict` in `sim.js`) gas pays for its speed. All other joints work as before, so engines without an open flap sound the same. Those with one (Voodoo) can sound slightly different; full power of the Rally boxer with the flap open went from 364 to 362 hp.
+- `test/flap.test.mjs` compares four silencers at three openings and three speeds, on three engines, with the same exhaust without a silencer.
+- Mods installed in the game keep the old sound until the engine is installed again.
+
 ## Engine Lab 1.11.0, tested automatically only
 
 - The owner asked for better graphics, "alot more detailed and accurate" engine models, "and make sure that parts of the engine don't go through other parts".
@@ -504,6 +525,8 @@ The owner found the phone app very slow. Measured in the build machine, not on a
 - **Picture:** parts of one material are joined (`pack3d.js`), pistons and rods are not drawn while the engine is closed, shadows are drawn only when
   something moved, nothing is drawn while nothing moves, and 120 Hz screens get 60 pictures a second. When a phone is still too slow, the picture first gets
   softer. Eight engines in eleven views were compared with the old pictures.
+- It also has the new sound of Engine Lab 1.12.0 (see there).
+- Engines with more than 160 pipes or 6144 slices no longer fail.
 - **Building an engine** happens in a worker (`ship3d.js`), on the computer too.
 - **Tested automatically only.** Not tested on a real phone, and nobody has listened to it yet. Settings shows pictures a second and the load of the sound.
 - One test was made fairer: how far the big block's idle swings in four seconds is luck, before and after this change, so it now looks at three stretches.

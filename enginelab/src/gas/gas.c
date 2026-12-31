@@ -8,8 +8,8 @@
 // Pressures and energies are kept as differences from a reference, so that single precision is enough for the quietest idle.
 // Compiled by tools/gas.mjs. Four slices are worked on at a time.
 #include <wasm_simd128.h>
-#define MAX 6144
-#define ENDS 160
+#define MAX 8192
+#define ENDS 256
 #define OUT __attribute__((visibility("default")))
 #define INLINE static inline __attribute__((always_inline))
 typedef float v4 __attribute__((vector_size(16))); typedef float u4 __attribute__((vector_size(16), aligned(4))); typedef int i4 __attribute__((vector_size(16)));
@@ -30,7 +30,7 @@ OUT int pipes[ENDS * 4]; static int count;
 // The ends of the pipes. Number of an end: twice that of its pipe, and one more where it leads to. Each value has a row of its own, ROW apart, so that four
 // ends can be worked on at once. ends: what the pipe offers there: the height of the wave that arrives, its impedance, density, temperature, enthalpy, speed,
 // pressure. give: what goes through the end, as whoever is joined to it says: flow along the pipe, pressure, enthalpy of what comes in from outside.
-#define ROW 324
+#define ROW 516
 OUT float ends[ROW * 7] __attribute__((aligned(16))), give[ROW * 3] __attribute__((aligned(16)));
 #define OF(n) (ends + ROW * (n))
 // geo: area of the end, the same against the area the pipe begins with, 1 where it begins and -1 where it leads to, ratio of heats - 1.
@@ -115,7 +115,8 @@ static float solve(int s, int n, int i, float part, float dt) {
     v4 G = L(g, j), IG = L(ig, j), kk = part * L(ka, j), pp = L(p, j);
     v4 R = hi(c4(0.03f), L(r, j) + kk * (L(fr, j) - L(fr, j + 1))), M = L(m, j) + kk * (L(fm, j) - L(fm, j + 1) + pp * (L(al, j + 1) - L(al, j))), E = L(e, j) + kk * (L(fe, j) - L(fe, j + 1));
     // Friction slows the gas down and leaves its energy as heat.
-    v4 IR = 1 / R, U = M * IR, speed = mag(U); U = U / (1 + dt * (L(rub, j) * speed + L(drag, j)));
+    // A slice that is all but empty keeps the least density above, so its gas may not go on with the push of more than that: nothing in a pipe gets this fast.
+    v4 IR = 1 / R, U = hi(c4(-2200), lo(c4(2200), M * IR)), speed = mag(U); U = U / (1 + dt * (L(rub, j) * speed + L(drag, j)));
     M = R * U; v4 kin = 0.5f * M * U, pn = hi(c4(-92000), G * (E - kin));
     // Heat to the walls: turbulence carries it the way it carries the friction (Reynolds and Colburn), half as much again in a flow that pulses.
     v4 full = pn + P, T = full * IR * (1 / RG), hh = L(still, j) + L(stir, j) * R * speed, away = hh * (T - L(hot, j)), cool = dt * L(film, j) * away, room = 0.2f * full * IG;

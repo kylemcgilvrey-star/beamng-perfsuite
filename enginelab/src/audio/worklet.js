@@ -1,6 +1,6 @@
 // Runs the engine on the sound card's own clock. Everything heard and shown comes from here.
 import { Engine } from '../core/sim.js';
-import { Strip, Loudness, Sides, soften } from '../core/dsp.js';
+import { Strip, Loudness, Sides, Desk, soften } from '../core/dsp.js';
 import { tempo } from '../core/cold.js';
 import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
@@ -11,7 +11,7 @@ const REC = NAMES.length; // the recording comes after them
 class EngineNode extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.exRms = 0; this.tame = 1; this.gain = 0; this.speed = 1; this.frac = 0; this.wish = 0; this.ease = 1; this.a = new Float64Array(REC + 1); this.b = new Float64Array(REC + 1);
+    this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.gain = 0; this.speed = 1; this.frac = 0; this.wish = 0; this.ease = 1; this.a = new Float64Array(REC + 1); this.b = new Float64Array(REC + 1);
     this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.least = 0.35; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
     this.port.onmessage = ({ data }) => this.take(data);
   }
@@ -21,7 +21,7 @@ class EngineNode extends AudioWorkletProcessor {
       if (!this.engine) { this.engine = new Engine(d.spec, sampleRate); this.strips = NAMES.map(() => new Strip(sampleRate)).concat(new Strip(sampleRate)); }
       else if (d.physics) this.engine.build(d.spec);
       else this.engine.s.sound = d.spec.sound;
-      NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth } : d.spec.sound[n])); this.strips[REC].set(d.spec.sound.record);
+      NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth, throat: d.spec.sound.throat } : d.spec.sound[n])); this.strips[REC].set(d.spec.sound.record);
       if (d.fresh) this.loud.tune(loudest(d.spec, sampleRate));
     }
     const e = this.engine; if (!e) return;
@@ -79,16 +79,14 @@ class EngineNode extends AudioWorkletProcessor {
       const w = this.speed === 1 ? 1 : Math.min(1, this.frac), g = g0 + (g1 - g0) * i / n, a = this.a, b = this.b;
       for (let c = 0; c < REC; c++) {
         let x = a[c] * (1 - w) + b[c] * w; sum += c === 4 ? 0 : x * x; if (c < 2) exE += x * x;
-        x = this.strips[c].run(x * (c < 2 ? g * this.tame : g)) * (c < 2 ? cosb : 1);
+        x = this.strips[c].run(x * (c < 2 ? g * this.loud.tame : g)) * (c < 2 ? cosb : 1);
         if (c < 2 && blend > 0) { const rec = a[REC] * (1 - w) + b[REC] * w; if (!c) reE += rec * rec; x += (c ? this.lastRec : (this.lastRec = this.strips[REC].run(rec * this.recGain * g))) * sinb; }
-        outputs[c][0][i] = soften(x * 0.9);
+        outputs[c][0][i] = x * 0.9;
       }
     }
     this.crank(outputs[3][0], n);
     if (blend > 0) { this.exE += (exE / n / 2 - this.exE) * 0.01; this.reE += (reE / n - this.reE) * 0.01; this.recGain = Math.sqrt(this.exE / (this.reE + 1e-9)); }
     this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.range / 100);
-    // An open exhaust fitted to a quiet engine would drown everything. Only the exhaust itself is held back for that, by half of what it is too loud.
-    this.exRms += (exE / n - this.exRms) * Math.min(1, dt / 0.1); const over = Math.sqrt(this.exRms) * g1 / 0.26; this.tame += ((over > 1 ? over ** -0.5 : 1) - this.tame) * Math.min(1, dt / 0.05);
     this.heard += (sum / n - this.heard) * Math.min(1, dt / 0.12);
     const took = Date.now() - t0; this.busy += took; this.owed = Math.max(0, (this.owed || 0) + took / 1000 - dt * 0.9); this.since += dt; this.sent += dt;
     if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate, 1, e.gas.fine); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
@@ -102,3 +100,10 @@ class EngineNode extends AudioWorkletProcessor {
   }
 }
 registerProcessor('engine', EngineNode);
+
+// The whole mix with its room on its way to the loudspeakers.
+class DeskNode extends AudioWorkletProcessor {
+  constructor() { super(); this.desk = new Desk(sampleRate); }
+  process([[l, r = l]], [[a, b]]) { if (l) for (let i = 0; i < l.length; i++) { this.desk.run(l[i], r[i]); a[i] = this.desk.a; if (b) b[i] = this.desk.b; } return true; }
+}
+registerProcessor('desk', DeskNode);
