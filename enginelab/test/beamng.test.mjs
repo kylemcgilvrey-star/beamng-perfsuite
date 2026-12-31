@@ -8,6 +8,7 @@ import { parse, text, turbo } from '../src/core/beamng.js';
 import { dyno, rawLoop, finishLoops, finishTurbo, LOADS, PLACES } from '../src/core/render.js';
 import { wav, readWav } from '../src/core/dsp.js';
 import { PRESETS, clone, clean } from '../src/core/spec.js';
+import { LIFT } from '../src/core/render.js';
 import * as game from '../electron/game.js';
 import { CAR, BROKEN } from './fixture.mjs';
 
@@ -36,7 +37,7 @@ test('puts a V8 into the car', async () => {
   const q = e.mainEngine; for (const [i, rpm] of m.curve.rpm.entries()) if (rpm > 1000) { const got = at(q.torque.slice(1), rpm) - q.friction - q.dynamicFriction * rpm * Math.PI / 30; assert.ok(Math.abs(got - m.curve.torque[i]) < m.curve.peakTorque.nm * 0.03, `${rpm}: ${got} for ${m.curve.torque[i]}`); }
   for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]], b = JSON.parse(strFromU8(z[`${c.sampleFolder}${c.sampleName}.sfxBlend2D.json`])); assert.equal(b.samples.length, 2); for (const l of b.samples) { assert.equal(l.length, 2); for (const [f, rpm] of l) { const s = readWav(z[f]); assert.equal(s.fs, 44100); assert.ok(s.x.length / s.fs * rpm / 120 > 5); } } }
   assert.equal(Object.keys(z).filter((k) => k.endsWith('.sfxBlend2D.json')).length, 2, 'two sounds, as every car has them'); assert.ok(!Object.keys(q).some((k) => /engineLabPlaces|engineLabLow/.test(k)));
-  for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]]; assert.ok(c.lowShelfGain === 6 && c.highShelfGain === (w === 'soundConfig' ? 6 : 8) && c.maxLoadMix === 1 && c.mainGain === '$labVolume'); }
+  for (const w of ['soundConfig', 'soundConfigExhaust']) { const c = e[q[w]]; assert.ok(c.lowShelfGain === LIFT.db && c.highShelfGain === (w === 'soundConfig' ? LIFT.db : LIFT.tips) && LIFT.tips <= 12 && c.maxLoadMix === 1 && c.mainGain === '$labVolume'); }
   for (const s of JSON.stringify(e).matchAll(/\$lab\w+/g)) assert.ok(e.variables.some((v) => v[0] === s[0]), s[0] + ' is declared'); assert.ok(z[q.starterSample], 'its starter is in the mod'); assert.ok(Object.keys(z).some((k) => k.endsWith('/credits.txt'))); assert.equal(q.starterSampleExhaust, undefined); 
   const lua = Object.keys(z).filter((k) => k.endsWith('.lua')); assert.equal(lua.length, 2); assert.ok(!z['lua/vehicle/extensions/auto/engineLab.lua'], 'a mod from before has a script under that name, and the game takes one of the two'); const [, key] = lua[0].match(/auto\/(engineLab_\w+)\.lua$/); assert.equal(q[key], 'Coyote-style V8 5.0'); for (const f of lua) assert.ok(strFromU8(z[f]).includes(`local KEY = '${key}'`), f);
   // Heat: the game turns what the table leaves over into it. An engine that wastes nothing stays cold.

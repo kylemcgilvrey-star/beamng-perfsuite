@@ -154,6 +154,20 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.12.0, tested automatically only
+
+The owner on 1.11.0, in the app and in the game: "the engines still don't have the throaty sound and pops, and there just weak and not dynamic. And they're also sounding compressed." Compared with about 30 recordings of real V8s and race engines by numbers. Nobody here has heard the result, neither in the app nor in the game.
+
+- The volume limiter let go between two beats and flattened each blip by 11 to 14 dB. `Desk` in `dsp.js` turns the whole take down instead and brings it back over seconds. Peaks now stand 9 to 15 dB above the mean (recordings: 10 to 12), before 5 to 9.
+- The air intake honked on one note at full throttle, up to 25 dB louder than the exhaust for somebody near the engine (V12 at 2200 rpm, straight six at 4500). The air box now soaks up part of what swings (`SOAK` in `sim.js`), not the stream, so power is the same. Single throttles have no box and stay as they were.
+- Idle was as loud as full throttle on the cammed V8, the big block and the V-twin. It is 3 to 20 dB below now, and full throttle always leads.
+- Throat (`sound.throat`, 0 to 100 %, new slider): the growl tears with each pulse, and a bare resonating note turns raspy. At 0 it is off.
+- Pops: fuel gathers and goes off as single bangs, five to ten a second in bursts. Pops in the game are louder too.
+- Game loops: peaks up to 12.5 dB above the mean, off the throttle at most 14 dB below the loudest. "Punch in the game" had stopped doing anything and sets the difference between on and off again.
+- Older bug: a slice of pipe that ran nearly empty got an absurd speed, and the sound of extreme builds (20 mm headers, 25 psi and more) broke off for good. `gas.c` limits it at 2200 m/s.
+- Known: an engine with more than 160 pipes (only with extreme settings) can't be built and throws an error.
+- Mods installed in the game keep the old sound until the engine is installed again. Contains 1.11.1.
+
 ## Engine Lab 1.11.1, tested automatically only
 
 - An open exhaust flap (`exhaust.flap`) with a chambered, stock or turbo silencer made the pipes howl by themselves, about 25 times too loud near 400 to 600 Hz. Found while building an LS3 for the phone app. The silencer and the way around it form a ring, and the joints gave gas that sped up its push for free, so the ring fed itself.

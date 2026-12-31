@@ -104,7 +104,8 @@ static float solve(int s, int n, int i, float part, float dt) {
     v4 G = L(g, j), IG = L(ig, j), kk = part * L(ka, j), pp = L(p, j);
     v4 R = hi(c4(0.03f), L(r, j) + kk * (L(fr, j) - L(fr, j + 1))), M = L(m, j) + kk * (L(fm, j) - L(fm, j + 1) + pp * (L(al, j + 1) - L(al, j))), E = L(e, j) + kk * (L(fe, j) - L(fe, j + 1));
     // Friction slows the gas down and leaves its energy as heat.
-    v4 IR = 1 / R, U = M * IR, speed = mag(U); U = U / (1 + dt * (L(rub, j) * speed + L(drag, j)));
+    // A slice that is all but empty keeps the least density above, so its gas may not go on with the push of more than that: nothing in a pipe gets this fast.
+    v4 IR = 1 / R, U = hi(c4(-2200), lo(c4(2200), M * IR)), speed = mag(U); U = U / (1 + dt * (L(rub, j) * speed + L(drag, j)));
     M = R * U; v4 kin = 0.5f * M * U, pn = hi(c4(-92000), G * (E - kin));
     // Heat to the walls: turbulence carries it the way it carries the friction (Reynolds and Colburn), half as much again in a flow that pulses.
     v4 full = pn + P, T = full * IR * (1 / RG), hh = L(still, j) + L(stir, j) * R * speed, away = hh * (T - L(hot, j)), cool = dt * L(film, j) * away, room = 0.2f * full * IG;
