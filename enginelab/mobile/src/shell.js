@@ -66,6 +66,8 @@ export const phone = {
     if (!$('nav')) build(); const v = $('view'), w = Math.max(2, v.clientWidth), h = Math.max(2, v.clientHeight), dpr = devicePixelRatio || 1, q = scene.quality, r = Math.min(dpr, { low: 1, medium: 1.5, high: 2, ultra: 3 }[q] || 1.5);
     // Upright the picture is narrow: a wider lens, so that the engine fits from side to side.
     const a = w / h; scene.cam.fov = a >= 1.5 ? 34 : Math.min(62, 2 * Math.atan(Math.tan(17 * Math.PI / 180) * 1.5 / a) * 180 / Math.PI); scene.shift([0, 0, 0]); scene.size(w, h, r);
+    // Every shadow and every mirror draws the whole engine once more. A phone gets one shadow and no mirror, unless a high quality is asked for.
+    const rich = q === 'high' || q === 'ultra'; if (scene.rim.castShadow !== rich) scene.rim.castShadow = rich; if (!scene.mirrors) { const all = scene.renderMirror; scene.mirrors = true; scene.renderMirror = function () { if (['high', 'ultra'].includes(this.quality)) all.call(this); }; }
   },
   async saveAs(name, bytes) {
     name = name.replace(/[\u0000-\u001f]/g, ' '); if (!native) { const a = el('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return name; }

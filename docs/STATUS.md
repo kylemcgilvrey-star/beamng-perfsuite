@@ -476,8 +476,9 @@ Only tested automatically, on Linux and on a Windows build machine. **Nobody has
 - Turbo engines use the game's own turbo, set up so that boost and torque meet the app's curve. How fast it spools in the game is a guess.
 - Diesel engines burn the car's petrol in the game.
 
-## Engine Lab for Android 1.0.0
+## Engine Lab for Android 1.1.0
 
+- 1.1.0 has the engine models and the picture of desktop 1.11.0, at 40 % of their detail, with one shadow and no mirroring floor at medium quality.
 - New in `enginelab/mobile`. Everything of the desktop app except installing into BeamNG. The desktop version number is unchanged; its only new
   button, *Save this car for the phone*, goes out with the next desktop version.
 - **Tested automatically:** every page at three screen sizes, starting, the gas, tuning, saving and opening engines, a recording, a car file and
