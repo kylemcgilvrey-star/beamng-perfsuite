@@ -154,6 +154,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.11.1, tested automatically only
+
+- An open exhaust flap (`exhaust.flap`) with a chambered, stock or turbo silencer made the pipes howl by themselves, about 25 times too loud near 400 to 600 Hz. Found while building an LS3 for the phone app. The silencer and the way around it form a ring, and the joints gave gas that sped up its push for free, so the ring fed itself.
+- Now the silencer ends in a tube of its own, and in the two joints of the ring (`strict` in `sim.js`) gas pays for its speed. All other joints work as before, so engines without an open flap sound the same. Those with one (Voodoo) can sound slightly different; full power of the Rally boxer with the flap open went from 364 to 362 hp.
+- `test/flap.test.mjs` compares four silencers at three openings and three speeds, on three engines, with the same exhaust without a silencer.
+- Mods installed in the game keep the old sound until the engine is installed again.
+
 ## Engine Lab 1.11.0, tested automatically only
 
 - The owner asked for better graphics, "alot more detailed and accurate" engine models, "and make sure that parts of the engine don't go through other parts".

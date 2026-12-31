@@ -50,7 +50,7 @@ const choke = (r, u, c, A) => { const M = Math.min(1.2, Math.abs(u) / c), k = 1 
 // Flow m into the near end of a pipe from a room at pressure P and temperature T, or out of it: never faster than sound.
 const fits = (p, m, P, T) => clamp(m, -choke(p.rhoB, p.uB, p.ZB * p.S, p.S), 0.67 * P / Math.sqrt(R * T) * p.S);
 // Where pipes meet: about as much room as the shortest pieces of them that a wave crosses in one step and a half.
-const joint = (ins, outs) => { const l = [...ins, ...outs]; return { kind: 'meet', ins, outs, p: 0, h: 9e5, crit: 1e4, V: l.reduce((a, p) => a + p.S, 0) * Math.max(0.026, 0.3 * Math.max(...l.map((p) => p.d))) }; };
+const joint = (ins, outs) => { const l = [...ins, ...outs]; return { kind: 'meet', ins, outs, strict: false, push: 0, p: 0, h: 9e5, crit: 1e4, V: l.reduce((a, p) => a + p.S, 0) * Math.max(0.026, 0.3 * Math.max(...l.map((p) => p.d))) }; };
 export const OUT = ['exhaustL', 'exhaustR', 'intake', 'mech', 'boost', 'pipe'];
 const OIL = { thin: [0.97, 0.7], mid: [1, 1], thick: [1.03, 1.35], race: [1.06, 1.7] }; // what it costs warm, and how much more when cold
 const CP = 1150, CPG = R * G / (G - 1), CPA = 1005; // of exhaust gas; the same in the pipes; of air
@@ -247,7 +247,9 @@ export class Engine {
       if (X.muffler === 'none') join(e, tail);
       else if (X.flap > 0.01) {
         const split = pipe(0.05, dd), last = pipe(0.05, dd), way = pipe(ml + 0.1, dd * Math.sqrt(X.flap));
-        meet([e], [split, way]); meet([inside(split), way], [last]); join(last, tail);
+        // The silencer ends in a tube of its own. A joint takes the pressure in a pipe as it is, so gas that went from a wide room straight into the narrow
+        // pipe behind it would get its speed for nothing, and that kept the two ways round howling by themselves.
+        const neck = pipe(0.05, dd); join(inside(split), neck, 0); meet([e], [split, way]).strict = true; meet([neck, way], [last]).strict = true; join(last, tail);
       } else join(inside(e), tail);
       const end = pipe(0.12, dd, { to: X.tipDia * mm * (wide > 1 ? 1.15 : 1) }); join(tail, end);
       tip(end, sideOf(i, second.length), end.dF);
@@ -492,9 +494,16 @@ export class Engine {
         gas.far(a, w, 2 * a.outF - a.ZF * w, b.hB); gas.near(b, w, 2 * b.outB + b.ZB * w, a.hF);
       } else if (n.kind === 'meet') {
         // The joint is a small room. What flows in fills and heats it, what leaves empties it; a stream that turns in loses part of its push.
-        const { ins, outs } = n; let into = 0, heat = 0;
-        for (let k = 0; k < ins.length; k++) { const a = ins[k], loss = 0.125 / (a.rhoF * a.SF * a.SF), full = choke(a.rhoF, a.uF, a.ZF * a.SF, a.SF), m = clamp(through(2 * a.outF, n.p, a.ZF, loss, loss), -n.crit * a.SF, full); gas.far(a, m, 2 * a.outF - a.ZF * m, n.h); into += m; heat += m * (m > 0 ? a.hF : n.h); }
-        for (let k = 0; k < outs.length; k++) { const b = outs[k], m = clamp((n.p - 2 * b.outB) / b.ZB, -choke(b.rhoB, b.uB, b.ZB * b.S, b.S), n.crit * b.S); gas.near(b, m, 2 * b.outB + b.ZB * m, n.h); into -= m; heat -= m * (m > 0 ? n.h : b.hB); }
+        const { ins, outs, strict } = n; let into = 0, heat = 0, brought = 0, push = 0, asked = 0;
+        for (let k = 0; k < ins.length; k++) { const a = ins[k], loss = 0.125 / (a.rhoF * a.SF * a.SF), full = choke(a.rhoF, a.uF, a.ZF * a.SF, a.SF); let free = through(2 * a.outF, n.p, a.ZF, loss, loss);
+          if (strict && 2 * a.outF < n.p + n.push) free = -through(n.p + n.push, 2 * a.outF, a.ZF, 4 * loss, 4 * loss);
+          const m = clamp(free, -n.crit * a.SF, full); gas.far(a, m, 2 * a.outF - a.ZF * m, n.h); if (strict) { const w = 4 * loss * m * m * m; if (m > 0) { brought += m; push += w; } else asked -= w; } into += m; heat += m * (m > 0 ? a.hF : n.h); }
+        for (let k = 0; k < outs.length; k++) { const b = outs[k]; let free = (n.p - 2 * b.outB) / b.ZB;
+          // In a ring of pipes the books have to be right: gas that leaves the joint has to be brought up to speed, and that costs pressure. The steady flow
+          // brings along two fifths of what it had (a bend and a merge cost the rest), but a wave has to pay in full. Without this, the ring feeds itself and howls.
+          const cost = strict ? 0.5 / (b.rhoB * b.S * b.S) : 0; if (strict && n.p + n.push > 2 * b.outB) free = through(n.p + n.push, 2 * b.outB, b.ZB, cost, cost);
+          const m = clamp(free, -choke(b.rhoB, b.uB, b.ZB * b.S, b.S), n.crit * b.S); gas.near(b, m, 2 * b.outB + b.ZB * m, n.h); if (strict) { const w = cost * m * m * m; if (m < 0) { brought -= m; push -= w; } else asked += w; } into -= m; heat -= m * (m > 0 ? n.h : b.hB); }
+        if (strict) n.push += Math.min(1, 50 * dt) * ((brought > 0 ? 0.4 * Math.min(push, asked) / brought : 0) - n.push);
         const g = G - 1, M = (P0 + n.p) * n.V * CPG / (R * n.h), U = M * n.h / G; // mass in it, and energy
         const now = Math.max(U * 0.5, U + heat * dt); n.p = clamp(now * g / n.V - P0, -0.9 * P0, 14 * P0); n.h = clamp(now * G / Math.max(M * 0.5, M + into * dt), 2.4e5, 3e6); n.crit = 0.67 * (P0 + n.p) / Math.sqrt(R * n.h / CPG);
       } else {
