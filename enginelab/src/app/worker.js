@@ -2,6 +2,7 @@
 import { dyno, steady, together, rawLoop, finishLoops, finishTurbo } from '../core/render.js';
 import { describe, Strip, soften } from '../core/dsp.js';
 import { fromRecording, fromLoops, loopOf } from '../core/recording.js';
+import { build } from '../ui/ship3d.js';
 
 const jobs = {
   dyno: ({ spec, points }) => dyno(spec, { points }),
@@ -16,6 +17,8 @@ const jobs = {
   finish: ({ spec, raw, bank }) => finishLoops(spec, raw, 44100, bank ? loopOf(bank) : null),
   turbo: ({ spec, raw }) => finishTurbo(spec, raw),
   recording: ({ sound, fs, options }) => fromRecording(sound, fs, options),
+  // The engine as one sees it. Its shapes are handed over, not copied.
+  body: (o) => build(o),
   loops: ({ list, options }) => fromLoops(list, options),
 };
-self.onmessage = ({ data }) => { try { self.postMessage({ id: data.id, value: jobs[data.kind](data.args) }); } catch (e) { self.postMessage({ id: data.id, error: e.message }); } };
+self.onmessage = ({ data }) => { try { const r = jobs[data.kind](data.args); if (r?.send) self.postMessage({ id: data.id, value: r.value }, r.send); else self.postMessage({ id: data.id, value: r }); } catch (e) { self.postMessage({ id: data.id, error: e.message }); } };

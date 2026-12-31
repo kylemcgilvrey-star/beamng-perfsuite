@@ -224,7 +224,16 @@ export function buildTwo(s, mats, fit = null, detail = 1, raw = false) {
   }
 
   // ---- what moves
-  const wrap = (a) => ((a % 360) + 360) % 360, update = (deg, t) => {
+  const turns = { two: s, r, rod, crown, moving: Object.assign(moving, { crank }) }, update = turnerTwo(turns);
+  update(0, null); K.done(); if (!raw) K.merge();
+  const tp = tips.map((t) => t.p), left = tp.filter((p) => p.x > 0.01), right = tp.filter((p) => p.x < -0.01), inlet = mean(mouths);
+  return { group: g, parts: K.parts, update, turns, tips, small: fit || !small ? 0 : bottom, routed: null, joined: false, mounts, low: -bottom, seats: banks.map((bk) => { const l = ports.filter((q) => q.side === bk.side).map((q) => q.p); return { side: bk.side, x: Math.abs(l[0].x), y: l[0].y, front: Math.max(...l.map((p) => p.z)), back: Math.min(...l.map((p) => p.z)), low: fit ? fit.under + 0.22 : under }; }), len, topY: topAt, height: deck + headH, cut: flat ? { n: V(0, -1, 0), d: 0 } : inline ? { n: V(0, 0, -1), d: 0 } : { n: V(-Math.cos(tilts[0]), Math.sin(tilts[0]), 0), d: 0 },
+    places: { exhaustL: mean(left.length && !inline ? left : tp), exhaustR: mean(right.length && !inline ? right : tp), intake: inlet, mech: V(0, 0.1, 0), pipe: mean(curves), boost: inlet }, litres: displacement(s) * 1000 };
+}
+
+// What moves, see turner in engine3d.js.
+export function turnerTwo({ two: s, r, rod, crown, moving }) {
+  const crank = moving.crank, wrap = (a) => ((a % 360) + 360) % 360; return (deg, t) => {
     const a = deg * RAD; crank.rotation.z = -a; for (const p of moving.spin) p.o.rotation.z = -a * p.ratio; const tops = [];
     for (const m of moving.pistons) { const q = a + m.pin - m.tilt, sn = Math.sin(q) * r, cs = Math.cos(q) * r, y = cs + Math.sqrt(rod * rod - sn * sn); m.p.position.y = y; m.R.position.set(sn, cs, m.z); m.R.rotation.z = Math.atan2(sn, y - cs); tops[m.i] = y + crown; }
     const gas = t?.throttle ?? 0, wide_ = powerValve(s, t?.rpm || 0); for (const v of moving.valves) v.o.rotation.z = v.side * 0.9 * wide_;
@@ -232,8 +241,4 @@ export function buildTwo(s, mats, fit = null, detail = 1, raw = false) {
     for (const x of moving.slides) if (x.turn) x.o.rotation.z = gas * 1.45; else x.o.position.y = x.r * (0.12 + 1.86 * gas);
     for (const f of moving.glow) { const c = t?.cyl?.[f.i], q = c ? c[1] : 0, h = clamp((q - 900) / 1700, 0, 1), top = tops[f.i]; f.o.visible = h > 0.02; if (!f.o.visible) continue; const hh = Math.max(0.004, f.top - top); f.o.scale.y = hh; f.o.position.y = top + hh / 2; f.o.material.opacity = 0.16 + 0.75 * h * h; f.o.material.color.setRGB(3.2 * h + 0.4, 1.15 * h * h + 0.05, 0.28 * h ** 4 + 0.01); }
   };
-  update(0, null); K.done(); if (!raw) K.merge();
-  const tp = tips.map((t) => t.p), left = tp.filter((p) => p.x > 0.01), right = tp.filter((p) => p.x < -0.01), inlet = mean(mouths);
-  return { group: g, parts: K.parts, update, tips, small: fit || !small ? 0 : bottom, routed: null, joined: false, mounts, low: -bottom, seats: banks.map((bk) => { const l = ports.filter((q) => q.side === bk.side).map((q) => q.p); return { side: bk.side, x: Math.abs(l[0].x), y: l[0].y, front: Math.max(...l.map((p) => p.z)), back: Math.min(...l.map((p) => p.z)), low: fit ? fit.under + 0.22 : under }; }), len, topY: topAt, height: deck + headH, cut: flat ? { n: V(0, -1, 0), d: 0 } : inline ? { n: V(0, 0, -1), d: 0 } : { n: V(-Math.cos(tilts[0]), Math.sin(tilts[0]), 0), d: 0 },
-    places: { exhaustL: mean(left.length && !inline ? left : tp), exhaustR: mean(right.length && !inline ? right : tp), intake: inlet, mech: V(0, 0.1, 0), pipe: mean(curves), boost: inlet }, litres: displacement(s) * 1000 };
 }

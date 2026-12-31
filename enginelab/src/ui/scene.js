@@ -5,22 +5,27 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { makeMaterials, dress, normals } from './materials.js';
 import { buildEngine } from './engine3d.js';
+import { pack, wire } from './pack3d.js';
 import { buildStand } from './stand3d.js';
+import { named, unpack } from './ship3d.js';
 import { MADE } from './rooms.js';
 import { Fit, room as roomIn } from './fit3d.js';
 import { buildCar } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, UP = 0.86;
 export const VIEWS = { front: 'Front corner', headers: 'Headers', top: 'From above', exhaust: 'Exhaust', tail: 'Tips', intake: 'Intake', whole: 'Everything', place: 'Wide shot', bay: 'Engine bay', under: 'Under the car', car: 'The whole car' };
+// What nobody sees while the engine is closed.
+const INNER = new Set(['pistons', 'rods']);
 export const MODES = { solid: 'Closed', cut: 'Cut open', xray: 'X-ray', inside: 'Moving parts' };
 
 const QUAD = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const shader = (uniforms, fragmentShader, defines = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])), vertexShader: QUAD, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, defines, depthTest: false, depthWrite: false }));
 
 export class Scene {
-  constructor(canvas) {
-    this.canvas = canvas; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = true;
+  // phone: a small graphics chip, and a picture nobody else reads.
+  constructor(canvas, phone = false) {
+    this.canvas = canvas; this.small = phone; this.stale = 3; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !phone });
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = true; r.shadowMap.autoUpdate = false; // the shadows are drawn anew only when something moved (draw)
     this.s = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 1.6, 0.05, 400); this.cam.position.set(2.25, 1.75, 2.35);
     const c = this.ctl = new OrbitControls(this.cam, canvas); c.enableDamping = true; c.dampingFactor = 0.07; c.target.set(0, 1.0, -0.1); c.minDistance = 0.25; c.maxDistance = 14; c.maxPolarAngle = PI * 0.52; c.zoomToCursor = true;
     c.addEventListener('start', () => { this.fly = null; });
@@ -35,14 +40,24 @@ export class Scene {
   }
 
   // ---------------------------------------------------------------- the engine
+  // Built here and now: with a car around it, where the exhaust and the car are worked out together.
   setEngine(spec) {
-    const t0 = performance.now(); this.spec = spec; dress(this.mats.M, spec.exhaust); const fit = this.car && this.car.data.id === spec.car.id ? new Fit(this.car.data, spec) : null, old = this.e, e = buildEngine(spec, this.mats, fit, this.detail);
-    if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
+    const t0 = performance.now(); this.turn = (this.turn || 0) + 1; dress(this.mats.M, spec.exhaust); const fit = this.fits(spec) ? new Fit(this.car.data, spec) : null, e = buildEngine(spec, this.mats, fit, this.detail), stand = fit ? null : buildStand(e, this.mats, this.standPaint, UP, this.detail);
+    pack(e, (o) => o.userData.part === 'exhaust' && fit); const spots = this.place(spec, wire(e), stand, fit); this.took = performance.now() - t0; return spots;
+  }
+  fits(spec) { return !!this.car && this.car.data.id === spec.car.id; }
+  // Built by a worker, while the window goes on. Gives nothing when a newer one is on its way.
+  async bring(spec, run) {
+    if (this.fits(spec)) return this.setEngine(spec); const t0 = performance.now(), turn = this.turn = (this.turn || 0) + 1; let made; try { made = await run({ spec, detail: this.detail, high: UP, paints: named(this.mats, this.standPaint) }); } catch (e) { if (e.replaced || turn !== this.turn) return null; console.error(e); return this.setEngine(spec); }
+    if (turn !== this.turn) return null; dress(this.mats.M, spec.exhaust); const { e, stand } = unpack(made, this.mats, this.standPaint), spots = this.place(spec, e, stand, null); this.took = performance.now() - t0; return spots;
+  }
+  place(spec, e, stand, fit) {
+    this.stale = 3; this.spec = spec; const old = this.e; if (old) { this.engineRoot.remove(old.group); old.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispose(); }); }
     const R = this.engineRoot; if (fit) { R.position.copy(fit.o).add(this.car.group.position); this.makeLift(); R.quaternion.copy(fit.q); this.car.show(this.bare ? 'glass' : spec.car.body); } else { R.position.set(0, UP, 0); R.quaternion.identity(); this.raised = 0; } if (this.car) this.car.group.visible = !!fit; this.fit = fit; R.updateMatrixWorld(true);
-    this.e = e; R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
+    this.e = e; this.fires = []; e.group.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending) this.fires.push(o); }); R.add(e.group); this.setMode(this.mode); this.hover = null; this.stand.visible = !fit; this.fitStand(stand); for (const l of [this.key, this.rim, this.fill]) l.target.position.set(0, fit ? 0.6 : 0.8, fit ? 0 : -0.4);
     for (const f of this.flames) { R.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); }
     this.flames = e.tips.slice(0, 16).map((t) => this.makeFlame(t)); this.space = fit ? roomIn(this.car.data, e.group, fit.m) : null;
-    this.lifting(0); R.updateMatrixWorld(true); this.took = performance.now() - t0; return this.spotsOf();
+    this.lifting(0); R.updateMatrixWorld(true); return this.spotsOf();
   }
   // A lift, so that one can look at the exhaust from below. how: 1 up, 0 on the floor.
   makeLift() {
@@ -51,28 +66,28 @@ export class Scene {
   }
   // How far the hood is closed over the engine: 1 shut, 0 open, or not there.
   get shut() { if (!this.fit || !['whole', 'glass'].includes(this.spec.car.body)) return 0; const l = [...this.car.hinges.values()].filter((h) => h.what === 'hood'); return l.length ? 1 - Math.max(...l.map((h) => h.now)) : this.car.data.meshes.some((m) => m.kind === 'lid') ? 1 : 0; }
-  open(what, on) { if (!this.fit) throw new Error('Pick a car first'); if (!this.car.open(what, on)) throw new Error('This car has nothing like that to open'); }
+  open(what, on) { if (!this.fit) throw new Error('Pick a car first'); if (!this.car.open(what, on)) throw new Error('This car has nothing like that to open'); this.stale = 3; }
   // What opens under the pointer.
   lidAt(x, y) { if (!this.fit) return null; this.pick.setFromCamera(new THREE.Vector2(x, y), this.cam); const h = this.pick.intersectObjects([this.car.group, this.e.group], true).find((i) => i.object.visible); return (h?.object.userData.move && this.car.hinges.get(h.object.userData.move)) || null; }
-  raise(how) { this.raised = this.fit ? how : 0; }
+  raise(how) { this.stale = 3; this.raised = this.fit ? how : 0; }
   get height() { const r = this.bounds ? Math.min(1.5, this.bounds[1] + 0.1 - (this.car.data.box.max[1] - this.car.data.ground)) : 1.5; return Math.max(0.5, r); }
   lifting(dt) {
-    if (!this.car) return; if (this.car.swing(dt)) { this.car.group.updateMatrixWorld(true); } const to = this.raised || 0, was = this.up_ || 0; if (was !== to) this.up_ = Math.abs(to - was) < 0.004 ? to : was + (to - was) * Math.min(1, dt * 5); const y = this.fit ? (this.up_ || 0) * this.height : 0; this.car.group.position.y = y - this.car.data.ground; if (this.fit) this.engineRoot.position.y = this.fit.o.y + this.car.group.position.y; if (this.lift) { this.lift.visible = !!this.fit && this.up_ > 0; this.arms.position.y = y + this.car.data.box.min[1] - this.car.data.ground - 0.02; }
+    if (!this.car) return; if (this.car.swing(dt)) { this.stale = 3; this.car.group.updateMatrixWorld(true); } const to = this.raised || 0, was = this.up_ || 0; if (was !== to) this.stale = 3, this.up_ = Math.abs(to - was) < 0.004 ? to : was + (to - was) * Math.min(1, dt * 5); const y = this.fit ? (this.up_ || 0) * this.height : 0; this.car.group.position.y = y - this.car.data.ground; if (this.fit) this.engineRoot.position.y = this.fit.o.y + this.car.group.position.y; if (this.lift) { this.lift.visible = !!this.fit && this.up_ > 0; this.arms.position.y = y + this.car.data.box.min[1] - this.car.data.ground - 0.02; }
     if (this.fit && was !== this.up_ && this.up_ === to) { this.engineRoot.updateMatrixWorld(true); this.moved?.(this.spotsOf()); }
   }
   spotsOf() { return Object.fromEntries(Object.entries(this.e.places).map(([k, p]) => [k, this.engineRoot.localToWorld(p.clone()).toArray()])); }
   // The car the engine is built for, as electron/car.js reads it. null: the engine stands on its own again.
   async setCar(data) {
-    const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; this.fit = this.space = null; if (this.lift) this.lift.visible = false; if (!next) return;
+    this.stale = 3; const next = data ? { ...(await buildCar(data, this.r)), data } : null; if (this.car) { this.s.remove(this.car.group); this.car.free(); } this.car = next; this.fit = this.space = null; if (this.lift) this.lift.visible = false; if (!next) return;
     next.open('hood'); next.swing(9); this.bare = false; this.up_ = this.raised = 0; next.group.position.set(0, -data.ground, -(data.box.min[2] + data.box.max[2]) / 2); this.s.add(next.group);
   }
-  setPaint(hex) { this.mats.M.paint.color.set(hex); this.mats.shell.paint.color.set(hex); }
+  setPaint(hex) { this.stale = 3; this.mats.M.paint.color.set(hex); this.mats.shell.paint.color.set(hex); }
   setMode(m) {
-    if (!MODES[m]) throw new Error('There is no view called ' + m); this.mode = m; if (!this.e) return;
+    if (!MODES[m]) throw new Error('There is no view called ' + m); this.mode = m; this.stale = 3; if (!this.e) return;
     this.mats.planes.length = 0; if (m === 'cut') { const p = new THREE.Plane(this.e.cut.n.clone(), 0); this.engineRoot.updateMatrixWorld(); p.applyMatrix4(this.engineRoot.matrixWorld); this.mats.planes.push(p); }
     for (const x of Object.values(this.mats.shell)) { x.clippingPlanes = m === 'cut' ? this.mats.planes : null; x.transparent = m === 'xray'; x.opacity = m === 'xray' ? 0.1 : 1; x.depthWrite = m !== 'xray'; x.needsUpdate = true; }
     const ghost = m === 'cut'; for (const k of ['header', 'steel']) this.mats.M[k].needsUpdate = true;
-    this.e.group.traverse((o) => { if (!o.isMesh) return; const part = o.userData.part, sh = Object.values(this.mats.shell).includes(o.material); if (m === 'inside') o.visible = !(sh || ['front', 'intake', 'fuel', 'boost', 'head', 'block', 'ignition'].includes(part)) || part === 'crank'; else o.visible = !(ghost && (part === 'header' || part === 'exhaust') && this.near(o)); });
+    this.e.group.traverse((o) => { if (!o.isMesh) return; const part = o.userData.part, sh = Object.values(this.mats.shell).includes(o.material); if (m === 'inside') o.visible = !(sh || ['front', 'intake', 'fuel', 'boost', 'head', 'block', 'ignition'].includes(part)) || part === 'crank'; else o.visible = !(m === 'solid' && INNER.has(part)) && !(ghost && (part === 'header' || part === 'exhaust') && this.near(o)); });
     this.e.group.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
   }
   // Headers in front of the cut would hide it.
@@ -89,14 +104,13 @@ export class Scene {
   makeStand() {
     const g = this.stand = new THREE.Group(), M = this.mats.M, paint = new THREE.MeshPhysicalMaterial({ color: 0x20262e, metalness: 0.4, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 }); this.standPaint = paint; this.s.add(g); void M;
   }
-  fitStand() {
-    const g = this.stand; g.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); g.clear(); if (this.fit) return;
-    const s = buildStand(this.e, this.mats, this.standPaint, UP, this.detail); s.position.y = UP; g.add(s);
+  fitStand(made) {
+    const g = this.stand; g.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); g.clear(); if (made) { made.position.y = UP; g.add(made); }
   }
 
   // ---------------------------------------------------------------- rooms
   setRoom(id) {
-    const { canvas: cv, rnd } = this.mats, s = this.s; if (this.roomGroup) { s.remove(this.roomGroup); this.roomGroup.traverse((o) => { o.geometry?.dispose(); }); } const g = this.roomGroup = new THREE.Group(); s.add(g); this.room = id; this.screen = null;
+    this.stale = 3; const { canvas: cv, rnd } = this.mats, s = this.s; if (this.roomGroup) { s.remove(this.roomGroup); this.roomGroup.traverse((o) => { o.geometry?.dispose(); }); } const g = this.roomGroup = new THREE.Group(); s.add(g); this.room = id; this.screen = null;
     const tex = (w, h, draw, rx = 1, ry = 1, color = true) => { const t = new THREE.CanvasTexture(cv(w, h, draw)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; }, S = (o) => new THREE.MeshStandardMaterial(o), put = (geo, mat, x, y, z, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rot) m.rotation.set(...rot); m.receiveShadow = true; g.add(m); return m; }, light = (w, d, x, y, z, k = 6, color = 0xfff4e6) => { put(new THREE.BoxGeometry(w + 0.06, 0.07, d + 0.06), S({ color: 0x22262b, roughness: 0.6 }), x, y + 0.04, z); return put(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), toneMapped: false }), x, y, z, [PI / 2, 0, 0]); };
     const grime = (base, spread, spots) => (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let i = 0; i < spots; i++) { const r = 4 + rnd() * w * 0.16, x = rnd() * w, y = rnd() * h, q = c.createRadialGradient(x, y, 0, x, y, r), v = rnd() < 0.5 ? '0,0,0' : '255,255,255'; q.addColorStop(0, `rgba(${v},${rnd() * spread})`); q.addColorStop(1, `rgba(${v},0)`); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); } };
     const floor = (size, color, mirror, rough = 0.42, rep = 6, scratched = true) => { const m = S({ map: tex(1024, 1024, (c, w, h) => { grime(color, 0.028, 260)(c, w, h); for (let i = 0; i < 9000; i++) { c.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${rnd() * 0.05})`; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); } c.globalAlpha = 0.09; for (let i = 0; i < (scratched ? 26 : 0); i++) { c.strokeStyle = rnd() < 0.5 ? '#000' : '#fff'; c.lineWidth = 0.5 + rnd(); c.beginPath(); let x = rnd() * w, y = rnd() * h; c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 120; y += (rnd() - 0.5) * 120; c.lineTo(x, y); } c.stroke(); } }, rep, rep), roughness: rough, metalness: 0.02 }); const f = put(new THREE.PlaneGeometry(size[0], size[1]), m, 0, 0, 0, [-PI / 2, 0, 0]); if (mirror) this.mirrorOn(m, mirror); return f; };
@@ -155,13 +169,13 @@ export class Scene {
   renderMirror() {
     const m = this.mirror; if (!m || this.quality === 'low') return; const c = this.cam, v = this.mCam ||= new THREE.PerspectiveCamera(); c.updateMatrixWorld();
     v.copy(c, false); v.matrixAutoUpdate = false; const flip = new THREE.Matrix4().makeScale(1, -1, 1); v.matrixWorld.multiplyMatrices(flip, c.matrixWorld).multiply(new THREE.Matrix4().makeScale(1, -1, 1)); v.matrixWorldInverse.copy(v.matrixWorld).invert(); v.projectionMatrix.copy(c.projectionMatrix); v.matrixWorldAutoUpdate = false;
-    m.mat.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); const floorM = this.roomGroup.children.filter((o) => o.position.y < 0.01 && o.geometry?.type === 'PlaneGeometry'); floorM.forEach((o) => { o.visible = false; }); this.r.setRenderTarget(this.mirrorT); this.r.clear(); this.r.render(this.s, v); this.r.setRenderTarget(null); this.r.shadowMap.autoUpdate = false; floorM.forEach((o) => { o.visible = true; });
+    m.mat.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); const floorM = this.roomGroup.children.filter((o) => o.position.y < 0.01 && o.geometry?.type === 'PlaneGeometry'); floorM.forEach((o) => { o.visible = false; }); this.r.setRenderTarget(this.mirrorT); this.r.clear(); this.r.render(this.s, v); this.r.setRenderTarget(null); floorM.forEach((o) => { o.visible = true; });
   }
 
   // The screen on the wall shows the last run on the dyno.
   makeScreen(put, p, ry, w, h) { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const n = V(Math.sin(ry), 0, Math.cos(ry)); put(new RoundedBoxGeometry(w + 0.08, h + 0.08, 0.05, 3, 0.012), new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.4 }), p.x, p.y, p.z, [0, ry, 0]); put(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }), p.x + n.x * 0.03, p.y, p.z + n.z * 0.03, [0, ry, 0]); this.screen = { c, t }; }
   drawScreen(live) {
-    this.live = live; if (!this.screen) return; const { c, t } = this.screen, g = c.getContext('2d'), W = c.width, H = c.height, d = live.dyno; g.fillStyle = '#0b0e11'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e4da'; g.font = '600 44px Bahnschrift, "Arial Narrow", sans-serif'; g.fillText(live.name || '', 40, 66); if (!d) { t.needsUpdate = true; return; }
+    this.live = live; this.stale = 3; if (!this.screen) return; const { c, t } = this.screen, g = c.getContext('2d'), W = c.width, H = c.height, d = live.dyno; g.fillStyle = '#0b0e11'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e4da'; g.font = '600 44px Bahnschrift, "Arial Narrow", sans-serif'; g.fillText(live.name || '', 40, 66); if (!d) { t.needsUpdate = true; return; }
     g.font = '30px Bahnschrift, "Arial Narrow", sans-serif'; g.fillStyle = '#a7a297'; g.fillText(`${Math.round(d.peakPower.hp)} hp at ${d.peakPower.rpm} rpm     ${Math.round(d.peakTorque.nm)} Nm at ${d.peakTorque.rpm} rpm`, 40, 108);
     const x0 = 50, x1 = W - 40, y0 = H - 40, y1 = 140, mx = Math.max(...d.torque) * 1.08, mp = Math.max(...d.power) * 1.08, X = (r) => x0 + (r - d.rpm[0]) / (d.rpm.at(-1) - d.rpm[0]) * (x1 - x0); g.strokeStyle = '#23282d'; g.lineWidth = 2; for (let i = 0; i < 5; i++) { const y = y0 - (y0 - y1) * i / 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
     for (const [arr, m, col] of [[d.power, mp, '#e0a21a'], [d.torque, mx, '#5b9bd8']]) { g.strokeStyle = col; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); arr.forEach((v, i) => { const y = y0 - Math.max(0, v) / m * (y0 - y1); i ? g.lineTo(X(d.rpm[i]), y) : g.moveTo(X(d.rpm[i]), y); }); g.stroke(); } t.needsUpdate = true;
@@ -169,10 +183,12 @@ export class Scene {
 
   // ---------------------------------------------------------------- the picture
   makePost() {
-    const half = { type: THREE.HalfFloatType, depthBuffer: false }; this.main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })); this.bl = Array.from({ length: 6 }, () => new THREE.WebGLRenderTarget(4, 4, half)); this.up = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, half));
+    // Light without a limit. On a phone in half the memory: its graphics chip waits for memory most of the time.
+    const light = this.small && this.r.getContext().getExtension('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
+    const half = { ...light, depthBuffer: false }; this.main = new THREE.WebGLRenderTarget(4, 4, { ...light, samples: 4 }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })); this.bl = Array.from({ length: 6 }, () => new THREE.WebGLRenderTarget(4, 4, half)); this.up = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, half));
     this.ao = shader({ tDepth: null, inv: new THREE.Matrix4(), proj: new THREE.Matrix4(), px: new THREE.Vector2(), R: 0.11 }, `uniform sampler2D tDepth; uniform mat4 inv, proj; uniform vec2 px; uniform float R; vec3 at(vec2 u){ vec4 p = inv * vec4(vec3(u, texture2D(tDepth, u).x) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){ float z = texture2D(tDepth, vUv).x; if (z >= 1.0) { gl_FragColor = vec4(1.0); return; } vec3 p = at(vUv); vec3 dx1 = at(vUv + vec2(px.x,0.0)) - p, dx2 = p - at(vUv - vec2(px.x,0.0)), dy1 = at(vUv + vec2(0.0,px.y)) - p, dy2 = p - at(vUv - vec2(0.0,px.y)); vec3 n = normalize(cross(abs(dx1.z) < abs(dx2.z) ? dx1 : dx2, abs(dy1.z) < abs(dy2.z) ? dy1 : dy2));
-      float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, o = 0.0; float s = proj[1][1] * 0.5 / -p.z; for (int i = 0; i < 20; i++) { float f = (float(i) + 0.5) / 20.0, r = f * f * 2.6 * R + 0.004, t = a + float(i) * 2.39996; vec2 u = vUv + vec2(cos(t) * px.x / px.y, sin(t)) * r * s; vec3 d = at(u) - p; float l = length(d); o += max(0.0, dot(n, d) / (l + 1e-4) - 0.12) * smoothstep(R * 3.2, R * 0.4, l); } gl_FragColor = vec4(vec3(clamp(1.0 - o / 20.0 * 2.1, 0.0, 1.0)), 1.0); }`);
+      float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, o = 0.0; float s = proj[1][1] * 0.5 / -p.z; for (int i = 0; i < NS; i++) { float f = (float(i) + 0.5) / float(NS), r = f * f * 2.6 * R + 0.004, t = a + float(i) * 2.39996; vec2 u = vUv + vec2(cos(t) * px.x / px.y, sin(t)) * r * s; vec3 d = at(u) - p; float l = length(d); o += max(0.0, dot(n, d) / (l + 1e-4) - 0.12) * smoothstep(R * 3.2, R * 0.4, l); } gl_FragColor = vec4(vec3(clamp(1.0 - o / float(NS) * 2.1, 0.0, 1.0)), 1.0); }`, { NS: this.small ? 12 : 20 });
     this.blur = shader({ t: null, tDepth: null, d: new THREE.Vector2(), near: 0.05, far: 400 }, 'uniform sampler2D t, tDepth; uniform vec2 d; uniform float near, far; float z(vec2 u){ float x = texture2D(tDepth, u).x; return near * far / (far - x * (far - near)); } void main(){ float c = z(vUv), w = 0.0, s = 0.0; for (int i = -3; i <= 3; i++) { vec2 u = vUv + d * float(i); float k = exp(-float(i*i) * 0.12) * exp(-abs(z(u) - c) * 60.0 / c); s += texture2D(t, u).r * k; w += k; } gl_FragColor = vec4(vec3(s / w), 1.0); }');
     this.down = shader({ t: null, px: new THREE.Vector2(), first: 0 }, 'uniform sampler2D t; uniform vec2 px; uniform float first; vec3 g(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; if (first > 0.5) { c = min(c, vec3(24.0)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.9, 2.2, l); } return c; } void main(){ vec3 c = g(vec2(0.0)) * 0.2 + (g(vec2(-1.0,-1.0)) + g(vec2(1.0,-1.0)) + g(vec2(-1.0,1.0)) + g(vec2(1.0,1.0))) * 0.125 + (g(vec2(-2.0,0.0)) + g(vec2(2.0,0.0)) + g(vec2(0.0,2.0)) + g(vec2(0.0,-2.0))) * 0.075; gl_FragColor = vec4(c, 1.0); }');
     this.upq = shader({ a: null, b: null, px: new THREE.Vector2() }, 'uniform sampler2D a, b; uniform vec2 px; void main(){ vec3 c = vec3(0.0); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) c += texture2D(a, vUv + vec2(float(x), float(y)) * px).rgb * (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0); gl_FragColor = vec4(c / 16.0 + texture2D(b, vUv).rgb, 1.0); }');
@@ -180,11 +196,11 @@ export class Scene {
       void main(){ vec3 c = texture2D(t, vUv).rgb; float a = texture2D(ao, vUv).r; float l = dot(c, vec3(0.3,0.6,0.1)); c *= mix(1.0, mix(a * a, 1.0, smoothstep(0.8, 3.0, l)), aoK); c += texture2D(bloom, vUv).rgb * 0.055; c = agx(c * exposure * 1.35); vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42; c += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898,78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`);
     this.exposure = 1;
   }
-  size(w, h, ratio = 1) { const W = Math.max(2, Math.round(w * ratio)), H = Math.max(2, Math.round(h * ratio)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.main.setSize(W, H); this.aoT.forEach((t) => t.setSize(W >> 1, H >> 1)); this.bl.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.up.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.mirrorT?.setSize(Math.min(1280, W >> 1), Math.min(800, H >> 1)); this.W = W; this.H = H; this.shift(); }
+  size(w, h, ratio = 1) { this.stale = 3; const W = Math.max(2, Math.round(w * ratio)), H = Math.max(2, Math.round(h * ratio)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.main.setSize(W, H); this.aoT.forEach((t) => t.setSize(W >> 1, H >> 1)); this.bl.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.up.forEach((t, i) => t.setSize(Math.max(2, W >> (i + 1)), Math.max(2, H >> (i + 1)))); this.mirrorT?.setSize(Math.min(1280, W >> 1), Math.min(800, H >> 1)); this.W = W; this.H = H; this.shift(); }
   // Panels cover part of the window: the middle of the picture moves to where it can be seen. pads: share covered left, right and below.
   shift(pads = this.pads) { this.pads = pads; if (!pads || !this.W) return; const [l, r, b] = pads; this.cam.setViewOffset(this.W, this.H, (r - l) / 2 * this.W, b / 2 * this.H, this.W, this.H); }
   drawnByProcessor() { const g = this.r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|basic render|llvmpipe|software/i.test(String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))); }
-  setQuality(q) { this.quality = q; const n = q === 'low' ? 0 : q === 'medium' ? 2 : 4; if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } const m = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048; for (const l of [this.key, this.rim, this.day]) if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.set(m, m); l.shadow.map?.dispose(); l.shadow.map = null; } }
+  setQuality(q) { this.quality = q; this.stale = 3; const n = q === 'low' ? 0 : q === 'medium' ? 2 : 4; if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } const m = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048; for (const l of [this.key, this.rim, this.day]) if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.set(m, m); l.shadow.map?.dispose(); l.shadow.map = null; } }
 
   // t: what the engine does now. dt in seconds, speed: slow motion.
   frame(dt, t, speed = 1) {
@@ -193,16 +209,20 @@ export class Scene {
     this.time = (this.time || 0) + dt; this.roomTick?.(this.time); const rpm = (t?.rpm || 0) * speed;
     // Fast engines are drawn slower than they turn, or the eye sees them going backwards.
     if (rpm <= 420 && t) { let d = t.crank + rpm * 6 * (t.age || 0) - this.angle; d -= 720 * Math.round(d / 720); this.angle += Math.abs(d) > 180 ? d : d * Math.min(1, dt * 14) + 0; if (speed < 1) this.angle = t.crank + rpm * 6 * (t.age || 0); } else this.angle += Math.min(rpm, 420 + (rpm - 420) * 0.05) * 6 * dt;
-    this.angle = ((this.angle % 720) + 720) % 720; this.e?.update(this.angle, t);
+    this.angle = ((this.angle % 720) + 720) % 720; this.e?.update(this.angle, t); if (this.mode === 'solid' && this.fires) for (const o of this.fires) o.visible = false;
     const H = THREE.MathUtils.clamp(((t?.rpm ? t.egt : 300) - 780) / 520, 0, 1); this.hot = (this.hot || 0) + (H * (0.35 + 0.65 * (t?.throttle || 0)) - (this.hot || 0)) * Math.min(1, dt * 0.35); this.mats.M.header.emissiveIntensity = this.hot ** 2 * 1.1; this.mats.M.hot.emissiveIntensity = this.hot ** 1.6 * 1.8; this.glowLight.intensity = this.hot ** 2 * 1.5; if (this.e) this.glowLight.position.copy(this.e.places.boost).setY(-0.1);
     let fl = 0; for (const f of this.flames) { f.k *= Math.exp(-dt * 13); f.o.visible = f.k > 0.03; if (!f.o.visible) continue; f.o.material.uniforms.k.value = f.k; f.o.material.uniforms.t.value = this.time; f.o.scale.set(f.t.r * 0.95, f.len * (0.6 + 0.5 * f.k), f.t.r * 0.95); fl = Math.max(fl, f.k); this.engineRoot.localToWorld(this.flash.position.copy(f.t.p).addScaledVector(f.t.d, 0.2)); } this.flash.intensity = fl * 9;
     // A running engine shakes on its mounts.
     if (this.e) { const k = t?.rpm > 60 ? 0.0007 * Math.max(0.3, 1.6 - t.rpm / 2500) * (1 + (t.throttle || 0)) : 0; this.e.group.rotation.z = Math.sin(this.time * 71) * k * 1.4 + Math.sin(this.time * 47) * k; this.e.group.position.y = Math.sin(this.time * 83) * k * 0.4; }
-    this.lifting(dt); this.draw();
+    this.lifting(dt);
+    // Nothing moves and nobody turns the picture: the last one still holds. Twice a second it is drawn all the same.
+    const C = this.cam, e = C.matrixWorld.elements, q = C.projectionMatrix.elements; C.updateMatrixWorld(); const same = this.seen && this.seen.every((v, i) => Math.abs(v - (i < 16 ? e[i] : i < 32 ? q[i - 16] : this.hot)) < (i < 32 ? 1e-6 : 0.004)), turning = rpm > 1 || Math.abs(this.angle - (this.drawnAt ?? -1)) > 0.01;
+    this.idle = (this.idle || 0) + dt; this.drew = !!(!same || turning || fl || this.stale || this.roomTick || this.idle > 0.5); if (!this.drew) return;
+    this.idle = 0; this.seen = [...e, ...q, this.hot]; this.drawnAt = this.angle; this.shadow = this.stale > 0 || (turning && this.mode !== 'solid' && (!this.small || (this.odd = !this.odd))); if (this.stale) this.stale--; this.draw();
   }
   draw() {
     const r = this.r, pass = (q, to, u) => { for (const k in u) q.material.uniforms[k].value = u[k]; r.setRenderTarget(to); q.render(r); };
-    r.shadowMap.autoUpdate = true; this.renderMirror(); r.setRenderTarget(this.main); r.clear(); r.render(this.s, this.cam);
+    r.shadowMap.needsUpdate = this.shadow !== false; this.renderMirror(); r.setRenderTarget(this.main); r.clear(); r.render(this.s, this.cam);
     const low = this.quality === 'low', px = (t) => new THREE.Vector2(1 / t.width, 1 / t.height);
     if (!low) { pass(this.ao, this.aoT[0], { tDepth: this.main.depthTexture, inv: this.cam.projectionMatrixInverse, proj: this.cam.projectionMatrix, px: px(this.aoT[0]) }); pass(this.blur, this.aoT[1], { t: this.aoT[0].texture, tDepth: this.main.depthTexture, d: new THREE.Vector2(1 / this.aoT[0].width, 0) }); pass(this.blur, this.aoT[0], { t: this.aoT[1].texture, d: new THREE.Vector2(0, 1 / this.aoT[0].height) }); }
     let src = this.main; this.bl.forEach((t, i) => { pass(this.down, t, { t: src.texture, px: px(src), first: i ? 0 : 1 }); src = t; }); let top = this.bl[5]; for (let i = 4; i >= 0; i--) { pass(this.upq, this.up[i], { a: top.texture, b: this.bl[i].texture, px: px(top) }); top = this.up[i]; }
@@ -227,5 +247,5 @@ export class Scene {
   lookAt(part) { const o = this.e?.parts[part]; if (!o) return false; const b = new THREE.Box3(); for (const m of o) b.expandByObject(m); const c = b.getCenter(V()), s = b.getSize(V()).length(); const d = this.cam.position.clone().sub(this.ctl.target).setY(0.45).normalize(); this.goto(c.clone().addScaledVector(d, Math.max(0.7, Math.min(3.4, s * 1.15))), c); return true; }
   over(x, y) { if (!this.e) return null; this.pick.setFromCamera(new THREE.Vector2(x, y), this.cam); const h = this.pick.intersectObject(this.e.group, true).find((i) => i.object.visible && i.object.userData.part && (this.mode !== 'cut' || !this.mats.planes[0] || this.mats.planes[0].distanceToPoint(i.point) >= 0 || !Object.values(this.mats.shell).includes(i.object.material))); return h ? h.object.userData.part : null; }
   eye() { const p = this.cam.position, d = this.cam.getWorldDirection(V()); return { at: [p.x, p.y, p.z], dir: [d.x, d.y, d.z] }; }
-  photo(w = 1280, h = 800) { const W = this.W, H = this.H, pads = this.pads; this.pads = null; this.cam.clearViewOffset(); this.size(w, h); this.draw(); const u = this.r.domElement.toDataURL('image/jpeg', 0.88); this.pads = pads; this.size(W, H); this.draw(); return u; }
+  photo(w = 1280, h = 800) { const W = this.W, H = this.H, pads = this.pads; this.pads = null; this.cam.clearViewOffset(); this.size(w, h); this.shadow = true; this.draw(); const u = this.r.domElement.toDataURL('image/jpeg', 0.88); this.pads = pads; this.size(W, H); this.draw(); return u; }
 }

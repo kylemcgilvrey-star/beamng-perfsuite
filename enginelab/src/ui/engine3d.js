@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { layout, displacement } from '../core/spec.js';
 import { isTwo } from '../core/two.js';
-import { buildTwo } from './two3d.js';
+import { buildTwo, turnerTwo } from './two3d.js';
 import { V, PI, RAD, mm, AZ, UP, bent, kit, Room } from './kit3d.js';
 import { buildBottom } from './bottom3d.js';
 import { buildTop } from './top3d.js';
@@ -52,20 +52,26 @@ export function buildEngine(s, mats, fit = null, detail = 1, raw = false) {
   }
 
   // ---- what moves
-  const moving = E.moving, crank = moving.crank, wrap = (a) => ((a % 720) + 720) % 720, inC = 360 + h.lobeSeparation - h.camAdvance, exC = 360 - h.lobeSeparation - h.camAdvance;
+  const turns = { r, rod, crown, moving: E.moving, inC: 360 + h.lobeSeparation - h.camAdvance, exC: 360 - h.lobeSeparation - h.camAdvance, inD: h.intakeDuration, inL: h.intakeLift, exD: h.exhaustDuration, exL: h.exhaustLift }, update = turner(turns);
+  update(0, null);
+  const { tips, routed, joined, turboSpots, mid, floor } = pipes, T = tips.length ? tips : [{ p: V(0, 0, -2), d: V(0, 0, -1), r: 0.03 }], left = T.filter((t) => t.p.x > 0.01), right = T.filter((t) => t.p.x < -0.01), mean = (l) => l.reduce((a, t) => a.add(t.p), V()).multiplyScalar(1 / l.length), topY = Math.max(...banks.map((b) => (b.y0 + headH) * Math.cos(b.t)));
+  return { group: g, parts: K.parts, update, turns, tips, routed, joined, mounts: d.mounts, low: d.panLow, seats: banks.map((bk) => { const l = bk.mine.map((c) => port(bk, c, false).p); return { side: bk.side, x: Math.abs(l[0].x), y: l[0].y, front: Math.max(...l.map((p) => p.z)), back: Math.min(...l.map((p) => p.z)), low: fit ? fit.under + 0.22 : floor }; }), len, topY, height: deck + headH, cut: inline ? { n: V(-1, 0, 0), d: 0 } : flat ? { n: V(0, -1, 0), d: 0 } : { n: V(-Math.cos(half), Math.sin(half), 0), d: 0 },
+    places: { exhaustL: left.length ? mean(left) : mean(T), exhaustR: right.length ? mean(right) : mean(T), intake: air.inlet, mech: V(0, 0.15, 0), pipe: mid || V(0, mean(T).y, mean(T).z * 0.5), boost: turboSpots[0] || air.blowerAt || air.inlet }, litres: displacement(s) * 1000 };
+}
+
+// What moves, from the numbers in turns: the window can do this with an engine that was built somewhere else (ship3d.js).
+export function turner(q) {
+  if (q.two) return turnerTwo(q); const { r, rod, crown, moving, inC, exC, inD, inL, exD, exL } = q;
+  const crank = moving.crank, wrap = (a) => ((a % 720) + 720) % 720;
   const liftOf = (phi, c, dur, mx) => { let q = phi - c; q -= 720 * Math.round(q / 720); const x = q / (dur / 2); return Math.abs(x) < 1 ? mx * mm * (1 - x * x) ** 2.3 : 0; };
-  const update = (deg, t) => {
+  return (deg, t) => {
     const a = deg * RAD; crank.rotation.z = -a; for (const c of moving.cams) c.o.rotation.z = -a / 2;
     const tops = [];
     for (const m of moving.pistons) { const q = a + m.pin - m.tilt, sn = Math.sin(q) * r, cs = Math.cos(q) * r, y = cs + Math.sqrt(rod * rod - sn * sn); m.p.position.y = y; m.R.position.set(sn, cs, m.z); m.R.rotation.z = Math.atan2(sn, y - cs); tops[m.i] = y + crown; }
-    for (const v of moving.valves) { const phi = wrap(deg - v.fire), l = v.kind === 'in' ? liftOf(phi, inC, h.intakeDuration, h.intakeLift) : liftOf(phi, exC, h.exhaustDuration, h.exhaustLift); v.inner.position.y = -l; v.sp.position.y = v.base; v.sp.scale.y = Math.max(0.004, v.stem - v.base - l); if (v.arm) { v.rod.position.y = l * v.up; v.arm.rotation.z = l * v.turn; } }
+    for (const v of moving.valves) { const phi = wrap(deg - v.fire), l = v.kind === 'in' ? liftOf(phi, inC, inD, inL) : liftOf(phi, exC, exD, exL); v.inner.position.y = -l; v.sp.position.y = v.base; v.sp.scale.y = Math.max(0.004, v.stem - v.base - l); if (v.arm) { v.rod.position.y = l * v.up; v.arm.rotation.z = l * v.turn; } }
     for (const p of moving.spin) p.o.rotation.z = -a * p.ratio;
     if (moving.flap) moving.flap.rotation.x = PI / 2 - (t?.throttle ?? 0) * 1.4 - 0.06;
     for (const w of moving.turbos || []) w.rotation.z -= Math.min(2.2, (t?.shaft || 0) / 60000);
     for (const f of moving.glow) { const c = t?.cyl?.[f.i], T = c ? c[1] : 0, k = THREE.MathUtils.clamp((T - 900) / 1700, 0, 1), top = tops[f.i]; f.o.visible = k > 0.02; if (!f.o.visible) continue; const hh = Math.max(0.004, f.top - top); f.o.scale.y = hh; f.o.position.y = top + hh / 2; f.o.material.opacity = 0.16 + 0.75 * k * k; f.o.material.color.setRGB(3.2 * k + 0.4, 1.15 * k * k + 0.05, 0.28 * k ** 4 + 0.01); }
   };
-  update(0, null);
-  const { tips, routed, joined, turboSpots, mid, floor } = pipes, T = tips.length ? tips : [{ p: V(0, 0, -2), d: V(0, 0, -1), r: 0.03 }], left = T.filter((t) => t.p.x > 0.01), right = T.filter((t) => t.p.x < -0.01), mean = (l) => l.reduce((a, t) => a.add(t.p), V()).multiplyScalar(1 / l.length), topY = Math.max(...banks.map((b) => (b.y0 + headH) * Math.cos(b.t)));
-  return { group: g, parts: K.parts, update, tips, routed, joined, mounts: d.mounts, low: d.panLow, seats: banks.map((bk) => { const l = bk.mine.map((c) => port(bk, c, false).p); return { side: bk.side, x: Math.abs(l[0].x), y: l[0].y, front: Math.max(...l.map((p) => p.z)), back: Math.min(...l.map((p) => p.z)), low: fit ? fit.under + 0.22 : floor }; }), len, topY, height: deck + headH, cut: inline ? { n: V(-1, 0, 0), d: 0 } : flat ? { n: V(0, -1, 0), d: 0 } : { n: V(-Math.cos(half), Math.sin(half), 0), d: 0 },
-    places: { exhaustL: left.length ? mean(left) : mean(T), exhaustR: right.length ? mean(right) : mean(T), intake: air.inlet, mech: V(0, 0.15, 0), pipe: mid || V(0, mean(T).y, mean(T).z * 0.5), boost: turboSpots[0] || air.blowerAt || air.inlet }, litres: displacement(s) * 1000 };
 }

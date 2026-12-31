@@ -21,7 +21,7 @@ const desk = window.lab || null, phone = window.phone || null /* mobile/src/phon
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list' && typeof v !== 'string') e[k] = v; else if (k === 'text') e.textContent = v; else if (k === 'value') e.value = v; else e.setAttribute(k === 'cls' ? 'class' : k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false)); return e; };
 const memo = { get(k, d) { try { return JSON.parse(localStorage.getItem('engine-lab.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('engine-lab.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
-const canvas = $('view'), pool = new Pool('worker.js', Math.max(2, Math.min(phone ? 4 : 8, (navigator.hardwareConcurrency || 4) - 2))), sound = new Sound('worklet.js', phone ? { wait: 0.08, least: 0.2 } : {}), scene = new Scene(canvas), lab = new Lab({ pool, sound, scene, desk });
+const canvas = $('view'), pool = new Pool('worker.js', Math.max(2, Math.min(phone ? 3 : 8, (navigator.hardwareConcurrency || 4) - 2))), sound = new Sound('worklet.js', phone ? { wait: 0.08, least: 0.2 } : {}), scene = new Scene(canvas, !!phone), lab = new Lab({ pool, sound, scene, desk });
 let units = memo.get('units', 'us'), section = 'block', tab = 'mix', chart = 'power', stale = true, slow = 1, room = 'dyno', cars = null, picked = new Set(), exporting = null, bankChoice = null;
 const conv = { torque: (nm) => (units === 'us' ? nm * 0.737562 : nm), temp: (k) => (units === 'us' ? (k - 273.15) * 1.8 + 32 : k - 273.15) }, nmName = () => (units === 'us' ? 'lb-ft' : 'Nm'), tName = () => (units === 'us' ? '°F' : '°C');
 
@@ -117,8 +117,8 @@ function fitExhaust() {
 }
 function again() { lab.back.push({ spec: lab.spec, by: 'you', why: 'Exhaust worked out for this car', list: [] }); lab.forth = []; due = true; redraw(); facts(); }
 // Builds the picture anew. With a car around it, the length of the exhaust follows from its way through the car.
-function redraw() {
-  scene.spots = scene.setEngine(lab.spec); sound.place(scene.spots); if (due && scene.fit) { due = false; fitExhaust(); return; } const s = lab.spec, to = scene.fit && s.car.follow && s.exhaust.header !== 'open' ? scene.e.routed : null; if (to && Object.entries(to).some(([p, v]) => Math.abs(get(s, p) - v) >= (p === 'exhaust.bends' ? 1 : 10))) lab.follow(to); if (section === 'car' || section === 'exhaust') tune();
+async function redraw() {
+  const spots = await scene.bring(lab.spec, (job) => pool.run('body', job, 'body')); if (!spots) return; scene.spots = spots; sound.place(spots); if (due && scene.fit) { due = false; fitExhaust(); return; } const s = lab.spec, to = scene.fit && s.car.follow && s.exhaust.header !== 'open' ? scene.e.routed : null; if (to && Object.entries(to).some(([p, v]) => Math.abs(get(s, p) - v) >= (p === 'exhaust.bends' ? 1 : 10))) lab.follow(to); if (section === 'car' || section === 'exhaust') tune();
 }
 scene.moved = (spots) => { scene.spots = spots; sound.place(spots); };
 
@@ -270,16 +270,18 @@ function drawCharts() {
 const READ = [['Torque', (t) => `${Math.round(conv.torque(t.torque))} ${nmName()}`], ['Power', (t) => `${Math.round(Math.max(0, t.torque * t.rpm / 9549 * 1.34102))} hp`], ['Throttle', (t) => Math.round(t.throttle * 100) + '%'], ['Manifold', (t) => t.map.toFixed(0) + ' kPa'], ['Lambda', (t) => t.lambda.toFixed(2)], ['Exhaust', (t) => Math.round(conv.temp(t.egt)) + tName()], ['At the tip', (t) => Math.round(conv.temp(t.tail || 293)) + tName()], ['Back pressure', (t) => (t.back || 0).toFixed(1) + ' kPa', (t) => t.back > 45], ['Coolant', (t) => Math.round(conv.temp((t.coolant ?? 20) + 273)) + tName(), (t) => t.coolant > 112], ['Timing', (t) => t.spark.toFixed(0) + '°'], ['Knock', (t) => t.knock.toFixed(2), (t) => t.knock > 1], ['At 1 m', (t) => Math.max(0, Math.round(t.spl)) + ' dB']];
 const reads = READ.map(([n]) => [h('span', {}, n), h('b', {}, '0')]); $('read').append(...reads.flat()); const gauge = new Gauge($('gauge'));
 
-let last = performance.now(), charted = 0, texted = 0, frames = 0, slowFrames = 0;
+let heardFrom = null, last = performance.now(), charted = 0, texted = 0, frames = 0, slowFrames = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(frame); // asked for first: one bad picture must not stop all the next ones
+  requestAnimationFrame(frame); if (phone && now - last < 10) return; // a screen of 120 pictures a second gets 60: the sound needs the time more
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; // asked for first: one bad picture must not stop all the next ones
   try { tick(dt, now); } catch (e) { if (!frame.said) { frame.said = true; console.error(e); toast('Something went wrong in the picture: ' + e.message); } }
   // Too slow a picture for this computer or phone: one step less, once.
+  if (phone?.pace(scene, dt)) return;
   if (++frames > 90 && !document.hidden) { slowFrames = slowFrames * 0.98 + (dt > 0.04 ? 0.02 : 0); if (slowFrames > 0.75 && !memo.get('quality') && scene.quality !== 'low') { scene.setQuality(scene.quality === 'high' ? 'medium' : 'low'); size(); slowFrames = 0; frames = 0; toast('Lowered the picture quality to keep it smooth. You can change it in Settings.'); } }
 }
 function tick(dt, now) {
-  const t = lab.live; if (t) t.age = Math.min(0.1, (performance.now() - lab.liveAt) / 1000); scene.frame(dt, t, slow); sound.shut = scene.shut; if (sound.ctx) sound.listen(scene.eye()); gauge.draw(t, lab.spec.ecu.redline, dt, { units, spec: lab.spec });
-  if (stale || now - charted > (chart === 'power' || chart === 'health' ? 100 : 33)) { charted = now; stale = false; drawCharts(); }
+  const t = lab.live; if (t) t.age = Math.min(0.1, (performance.now() - lab.liveAt) / 1000); scene.frame(dt, t, slow); sound.shut = scene.shut; if (sound.ctx) { const e = scene.eye(), now_ = [...e.at, ...e.dir, sound.shut || 0]; if (!heardFrom || now_.some((v, i) => Math.abs(v - heardFrom[i]) > 1e-4)) { heardFrom = now_; sound.listen(e); } } gauge.draw(t, lab.spec.ecu.redline, dt, { units, spec: lab.spec });
+  if ((!phone || $('charts').offsetParent) && (stale || now - charted > (chart === 'power' || chart === 'health' ? 100 : 33))) { charted = now; stale = false; drawCharts(); }
   if (t && now - texted > 150) { texted = now; READ.forEach(([, f, bad], i) => { const v = f(t); if (reads[i][1].textContent !== v) reads[i][1].textContent = v; reads[i][1].classList.toggle('hot', !!bad?.(t)); }); const on = running(); $('start').textContent = on ? 'Stop engine' : 'Start engine'; $('start').classList.toggle('main', !on); if (t.pull && $('pedal').value !== '1') { $('pedal').value = 1; paint($('pedal')); } if (t.mode !== mode) extra(t.mode); if ($('claude-state')) $('claude-state').textContent = state(); }
 }
 
@@ -317,7 +319,7 @@ addEventListener('blur', () => { if (!$('stay').checked) pedal(0); }); addEventL
 
 // Without a graphics card the processor draws the picture, and the engine needs that processor: begin with the plain picture there.
 const q = memo.get('quality') || (scene.drawnByProcessor() ? 'low' : phone ? 'medium' : null); if (q) scene.setQuality(q); if (memo.get('paint')) scene.setPaint(memo.get('paint'));
-scene.detail = phone ? 0.4 : 1; redraw(); page.bring(); lab.library = desk ? await guard(() => desk.library()) || [] : memo.get('library', []);
+scene.detail = phone ? 0.4 : 1; await redraw(); page.bring(); lab.library = desk ? await guard(() => desk.library()) || [] : memo.get('library', []);
 document.body.append(h('div', { id: 'hello' }, h('button', { cls: 'btn main', onclick: () => ignition(true) }, 'Start the engine')));
 tune(); side(); extra('free'); marks(); board(); size(); scene.look('front'); if (scene.fly) scene.fly.t = 0.999; guard(() => lab.dyno()); push();
 window.engineLab = { lab, scene, sound, tick, look, run, bringIn, pool, size, toast, guard, openFile: (o) => lab.load(o), garage: () => loadCars(true), choose: (id) => page.choose(id), paused: false }; phone?.ready(window.engineLab); if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame(frame);

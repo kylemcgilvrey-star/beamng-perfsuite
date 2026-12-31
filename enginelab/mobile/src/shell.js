@@ -11,6 +11,8 @@ const ICONS = { run: 'M12 14l4-5M4 17a9 9 0 1 1 16 0', tune: 'M4 7h9M17 7h3M4 12
 const icon = (k) => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[k]); s.append(p); return s; };
 const PAGES = { run: 'Run', tune: 'Tune', charts: 'Dyno', sound: 'Sound', view: 'View' };
 let app = null, page = 'run', last = '', lost = false;
+// How sharp the picture is, as a share of what the quality asks for. A phone that can't keep up gets a softer picture before a jerky one.
+const sharp = { k: 1, sum: 0, n: 0, was: 0, rest: 0, good: 0 };
 
 // ---------------------------------------------------------------- pages
 function build() {
@@ -65,9 +67,17 @@ export const phone = {
   size(scene) {
     if (!$('nav')) build(); const v = $('view'), w = Math.max(2, v.clientWidth), h = Math.max(2, v.clientHeight), dpr = devicePixelRatio || 1, q = scene.quality, r = Math.min(dpr, { low: 1, medium: 1.5, high: 2, ultra: 3 }[q] || 1.5);
     // Upright the picture is narrow: a wider lens, so that the engine fits from side to side.
-    const a = w / h; scene.cam.fov = a >= 1.5 ? 34 : Math.min(62, 2 * Math.atan(Math.tan(17 * Math.PI / 180) * 1.5 / a) * 180 / Math.PI); scene.shift([0, 0, 0]); scene.size(w, h, r);
+    const a = w / h; scene.cam.fov = a >= 1.5 ? 34 : Math.min(62, 2 * Math.atan(Math.tan(17 * Math.PI / 180) * 1.5 / a) * 180 / Math.PI); scene.shift([0, 0, 0]); scene.size(w, h, r * sharp.k);
     // Every shadow and every mirror draws the whole engine once more. A phone gets one shadow and no mirror, unless a high quality is asked for.
     const rich = q === 'high' || q === 'ultra'; if (scene.rim.castShadow !== rich) scene.rim.castShadow = rich; if (!scene.mirrors) { const all = scene.renderMirror; scene.mirrors = true; scene.renderMirror = function () { if (['high', 'ultra'].includes(this.quality)) all.call(this); }; }
+  },
+  // After every picture. True while there is still something to give up: then the quality itself stays.
+  pace(scene, dt) {
+    if (!scene.drew || document.hidden || dt >= 0.1) return sharp.k > 0.6; sharp.sum += dt; if (++sharp.n < 40) return sharp.k > 0.6; const t = sharp.sum / sharp.n; sharp.sum = sharp.n = 0; if (sharp.rest > 0) { sharp.rest--; return false; }
+    const set = (k) => { sharp.k = k; this.size(scene); };
+    if (sharp.was) { const helped = t < sharp.was * 0.95; sharp.was = 0; if (!helped) { set(Math.min(1, sharp.k / 0.82)); sharp.rest = 20; return false; } } // it isn't the picture that takes the time
+    if (t > 0.021 && sharp.k > 0.6) { sharp.was = t; sharp.good = 0; set(sharp.k * 0.82); } else if (t < 0.0175 && sharp.k < 1) { if (++sharp.good > 12 + (sharp.tries || 0) * 20) { sharp.good = 0; sharp.tries = (sharp.tries || 0) + 1; set(Math.min(1, sharp.k / 0.82)); } } else sharp.good = 0;
+    return sharp.k > 0.6;
   },
   async saveAs(name, bytes) {
     name = name.replace(/[\u0000-\u001f]/g, ' '); if (!native) { const a = el('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return name; }
