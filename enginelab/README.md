@@ -55,6 +55,7 @@ Only programs on the same computer that can read the key in the user's own folde
 game: installing engines, and reading cars from it. *Car, Save this car for the phone* on the computer makes a file that the phone opens. Claude gets the engine as text
 through the share menu, and its answer is pasted back. The app asks for no permissions and never goes online.
 
+Speed: `src/ui/pack3d.js` joins what is drawn, `src/ui/ship3d.js` builds engines in a worker, `pace` in `mobile/src/shell.js` lowers the sharpness.
 `mobile/src/shell.js` is what the window borrows from the phone (`window.phone`), `mobile/android` the Android side. `npm run phone:apk` needs only
 an Android SDK and Java. Its version is in `mobile/version.json`; `code` has to rise with every build that people get. The key that signs it is not in this repository.
 

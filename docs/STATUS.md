@@ -485,3 +485,25 @@ Only tested automatically, on Linux and on a Windows build machine. **Nobody has
   Claude's answer, in a browser with touch. The finished app in Android 15 (emulator): see the check *Engine Lab on a phone*.
 - **Not tested:** a real phone. How fast the picture is there, and whether the biggest engines run without gaps in the sound, is unknown. On a 2.3 GHz
   server core a V8 near its red line takes 60 to 100% of the time there is at the coarsest gas; the V-twin 20%.
+
+## Engine Lab for Android 1.2.0: faster
+
+The owner found the phone app very slow. Measured in the build machine, not on a phone:
+
+| | Before | Now |
+| --- | --- | --- |
+| Sound engine, V8 at 4000 rpm and full throttle, share of one core at 35% detail | 117% | 60% |
+| The same at the lowest detail (20%) | 99% | 49% |
+| The same at full detail (computers) | 185% | 149% |
+| Things drawn for each picture, V8 on the stand | 916 | 141 |
+| Window stands still after changing a part, V8 | 1.1 s | under 0.05 s |
+
+- **Sound:** the ends and joints of the pipes and the four-stroke cylinders moved into the gas solver (`gas.c`). At full detail every band is within
+  0.4 dB of before and the torque within 0.4%, on four engines. At low detail, pipes cut into thick slices take longer steps, which keeps more treble below
+  2 kHz than before. A phone that had to use the lowest detail can now afford more, and that is heard.
+- **Picture:** parts of one material are joined (`pack3d.js`), pistons and rods are not drawn while the engine is closed, shadows are drawn only when
+  something moved, nothing is drawn while nothing moves, and 120 Hz screens get 60 pictures a second. When a phone is still too slow, the picture first gets
+  softer. Eight engines in eleven views were compared with the old pictures.
+- **Building an engine** happens in a worker (`ship3d.js`), on the computer too.
+- **Tested automatically only.** Not tested on a real phone, and nobody has listened to it yet. Settings shows pictures a second and the load of the sound.
+- One test was made fairer: how far the big block's idle swings in four seconds is luck, before and after this change, so it now looks at three stretches.
