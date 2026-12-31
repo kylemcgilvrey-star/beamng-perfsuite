@@ -57,7 +57,10 @@ test('where one stands decides what one hears', () => {
 });
 test('nothing pops at idle, and only a chopping idle swings', () => {
   const swing = (s) => { let lo = 1e9, hi = 0; const e = alone(s, 4, (o, e) => { lo = Math.min(lo, e.rpm); hi = Math.max(hi, e.rpm); }); assert.equal(e.bangs || 0, 0, s.name + ' pops at idle'); assert.ok(lo > s.ecu.idle * 0.35 && hi < s.ecu.idle * 2.2, `${s.name} ${lo} ${hi}`); return hi - lo; };
-  const calm = swing(change(preset('Coyote'), { 'ecu.chop': 0 })), chop = swing(preset('Coyote')); assert.ok(chop > calm * 2 && chop > 200, `${chop} after ${calm}`); assert.ok(swing(preset('Big block')) > 250, 'a big cam lopes by itself'); assert.ok(swing(preset('GM')) < 150, 'a family car does not');
+  const calm = swing(change(preset('Coyote'), { 'ecu.chop': 0 })), chop = swing(preset('Coyote')); assert.ok(chop > calm * 2 && chop > 200, `${chop} after ${calm}`); 
+  // How far it swings in four seconds is luck (230 to 370 rpm), so three stretches count together.
+  const spans = [0, 1, 2].map(() => [1e9, 0]); alone(preset('Big block'), 12, (o, e, i) => { const w = spans[Math.floor(i / 192000)]; w[0] = Math.min(w[0], e.rpm); w[1] = Math.max(w[1], e.rpm); }); const lope = spans.reduce((a, w) => a + w[1] - w[0], 0) / 3;
+  assert.ok(lope > 250, `a big cam lopes by itself: ${lope}`);  assert.ok(swing(preset('GM')) < 150, 'a family car does not');
 });
 test('nothing clicks in step with the slow control', () => { // moved in steps, the throttle buzzed at 187 Hz and all its multiples
   for (const name of ['Big block', 'High-rev']) { const s = preset(name), by = new Float64Array(256); let last = null; alone(s, 2, (o, e) => { if (last !== null) by[e.w & 255] += (o[2] - last) ** 2; last = o[2]; }); const mid = [...by].sort((a, b) => a - b)[128]; assert.ok(Math.max(...by) < mid * 1.6, `${name} ${Math.max(...by) / mid}`); }

@@ -25,11 +25,20 @@ export class Pipe {
   get outF() { return this.E[this.b + 1]; } get ZF() { return this.E[this.b + 325]; } get rhoF() { return this.E[this.b + 649]; } get TF() { return this.E[this.b + 973]; } get hF() { return this.E[this.b + 1297]; } get uF() { return this.E[this.b + 1621]; } get pF() { return this.E[this.b + 1945]; }
 }
 
+// The numbers of a cylinder of a four-stroke, which lie in the solver's memory in this order (gas.c), and the gas that gathers unburnt behind it.
+const FIELDS = 'own force late fire bank m T burnt fuel p V phi xb dur start heat on spark inject pr Tr knocked pitch back flowOut lastP ring gone rang retard hc ready t I pre burnFuel lambda newAir newFuel backX backF outX outF mb me grab rate half guess slow slow0 kT kp stir rho0 airWas pot'.split(' ');
+export class Cylinder { constructor(rows, i, values) { this.rows = rows; this.i = i * 64; for (const k of FIELDS) this[k] = 0; Object.assign(this, values); } }
+FIELDS.forEach((k, n) => Object.defineProperty(Cylinder.prototype, k, { get() { return this.rows[this.i + n]; }, set(v) { this.rows[this.i + n] = v; } }));
+export class Pocket { constructor(rows, i, pipe) { this.rows = rows; this.i = i * 2; this.left = 0; this.pipe = pipe; this.fuel = this.air = 0; this.age = this.rise = this.fall = this.peak = 0; } get fuel() { return this.rows[this.i]; } set fuel(v) { this.rows[this.i] = v; } get air() { return this.rows[this.i + 1]; } set air(v) { this.rows[this.i + 1] = v; } }
+// Places of the numbers in plan and dial, as in gas.c.
+export const DIAL = Object.fromEntries('ANGLE TURN DT SHIFT CAM COOLED INSIDE AIR SPEED WALL COLD RPM HIT GONE TORQUE SLAM TICK RINGING AFTER FRONT PEAK KNOCK EGT EGTM BACK HISS INTO HEAT'.split(' ').map((k, i) => [k, i]));
+
 export class Gas {
   constructor(fs, fine = 1) {
-    this.fs = fs; this.fine = fine; this.slack = true; const X = this.X = new WebAssembly.Instance(module(), {}).exports, B = X.memory.buffer;
+    this.fs = fs; this.fine = fine; this.slack = true; const X = this.X = new WebAssembly.Instance(module(), { m: Math }).exports, B = X.memory.buffer;
     for (const n of ['r', 'm', 'e', 'u', 'p', 'k', 'g', 'a', 'al', 'rub', 'drag', 'hot', 'film', 'still', 'q', 'h', 'ig', 'ka', 'stir']) this[n] = new Float32Array(B, X[n].value, MAX);
     this.table = new Int32Array(B, X.pipes.value, 640); this.ends = new Float32Array(B, X.ends.value, ROW * 7); this.give = new Float32Array(B, X.give.value, ROW * 3); this.geo = new Float32Array(B, X.geo.value, ROW * 4); this.pipes = []; this.pairs = []; this.dP = 0;
+    const D = (n, l) => new Float64Array(B, X[n].value, l); this.cyls = D('cyls', 1024); this.pots = D('pots', 32); this.lifts = D('lifts', 5776); this.plan = D('plan', 24); this.dial = D('dial', 40); this.reach = D('reach', 16); this.seed = new Uint32Array(B, X.seed.value, 1); this.event = new Int32Array(B, X.event.value, 16); this.cylPipes = new Int32Array(B, X.cylPipes.value, 32);
   }
   // Takes a new set of pipes. Where the old one had the same, the gas and the heat in it stay.
   lay(pipes, pairs, warm) {
