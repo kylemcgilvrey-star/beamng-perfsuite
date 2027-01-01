@@ -196,7 +196,7 @@ the real game yet, and the sounds were compared by measurement, not by ear.
   game's own distance. A car that names no exhaust end got its exhaust sound from the engine; now it comes from the back of the car, low down.
 - **Ringing at idle:** the user heard "a really bad ringing when idling and stuff" on 1.13.0 and sent a recording of the LS3 NPP. One bare note of 2,340 Hz stood
   far above the engine. Pipe joints were computed with the pressure of the step before, which gives fast waves a little more back than they bring, and joints
-  close together (the X-pipe, the exhaust flap) rang by themselves as soon as little gas flowed. Fixed in `gas.c` for all joints. `test/ring.test.mjs` lets every
+  close together (the X-pipe, the exhaust flap) rang by themselves as soon as little gas flowed. Fixed in `gas.c` for all joints; no engine gained or lost power by it. `test/ring.test.mjs` lets every
   four-stroke idle and listens for such a note; it finds it in 1.13.0. The phone app 1.2.0 still has the fault.
 - Not known: how strongly the game itself fades a sound with distance. If front and back differ too much or too little, those three numbers in
   `game/script.js` (`stand`) are the place. Engines must be installed again to get all of this.
