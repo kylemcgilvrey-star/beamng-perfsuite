@@ -385,6 +385,13 @@ function arrange(s, right) {
 
 // ---------------------------------------------------------------- ready-made engines
 
+// The 2008 Corvette's engine, after the owner's data sheet. GM counts the cylinders as we do: odd ones on the left.
+const LS3 = {
+  'block.firing': '1-8-7-2-6-5-4-3', 'block.bore': 103.25, 'block.stroke': 92, 'block.rod': 154.9, 'block.compression': 10.7, 'block.inertia': 0.2, 'block.friction': 1.05, 'block.clearance': 0.03,
+  'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 55, 'head.exhaustValve': 40.4, 'head.flow': 0.72, 'head.intakeLift': 14, 'head.exhaustLift': 13.25, 'head.intakeDuration': 267, 'head.exhaustDuration': 275, 'head.lobeSeparation': 117.5, 'head.camAdvance': -2.5, 'head.vvt': 0, 'head.lash': 0.3,
+  'intake.runnerLength': 272, 'intake.runnerDia': 50, 'intake.plenum': 8, 'intake.throttle': 90, 'intake.openness': 0.45, 'fuel.type': 'p95', 'fuel.injectorSize': 440, 'ecu.idle': 650, 'ecu.chop': 0, 'ecu.redline': 6600, 'ecu.pops': 0.05, 'air.coolant': 86,
+  'exhaust.header': 'log', 'exhaust.primaryLength': 180, 'exhaust.primaryDia': 43, 'exhaust.unequal': 20, 'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 5, 'exhaust.collectorLength': 250, 'exhaust.collectorDia': 64, 'exhaust.crossover': 'x', 'exhaust.crossoverDia': 50, 'exhaust.pipeLength': 2600, 'exhaust.pipeDia': 64, 'exhaust.metal': 's409', 'exhaust.bends': 5, 'exhaust.cat': 'stock',
+  'exhaust.muffler': 'chambered', 'exhaust.mufflerLength': 480, 'exhaust.mufflerVolume': 14, 'exhaust.packing': 0, 'exhaust.exit': 'both', 'exhaust.tailLength': 300 };
 const P = (name, about, o) => { const s = { name, about }; for (const [k, v] of Object.entries(o)) set(s, k, v); return clean(s); };
 export const PRESETS = [
   P('Coyote-style V8 5.0', 'Modern four-valve cross-plane V8 with a chopping idle tune.', { 'ecu.chop': 0.7 }),
@@ -402,6 +409,8 @@ export const PRESETS = [
     'block.crank': 'alt', 'block.firstBank': 'right', 'block.bore': 94, 'block.stroke': 93, 'block.rod': 150.7, 'block.compression': 12, 'block.inertia': 0.12, 'block.clearance': 0.035, 'head.intakeValve': 38.3, 'head.exhaustValve': 32.5, 'head.flow': 0.84, 'head.intakeLift': 14, 'head.exhaustLift': 14, 'head.intakeDuration': 262, 'head.exhaustDuration': 270, 'head.lobeSeparation': 113.5, 'head.camAdvance': 0.5, 'head.vvt': 24, 'head.lash': 0.3,
     'intake.runnerLength': 268, 'intake.runnerDia': 50.5, 'intake.plenum': 8, 'intake.throttle': 87, 'intake.openness': 0.7, 'fuel.injectorSize': 363, 'ecu.idle': 900, 'ecu.chop': 0, 'ecu.redline': 8250, 'ecu.cutTime': 60, 'ecu.pops': 0.2,
     'block.spread': 5, 'block.friction': 0.88, 'sound.rasp': 0.9, 'sound.air': 3, 'exhaust.header': 'pairs', 'exhaust.secondaryLength': 560, 'exhaust.bankOffset': 50, 'exhaust.headerMetal': 's304', 'exhaust.primaryLength': 480, 'exhaust.primaryDia': 48, 'exhaust.unequal': 45, 'exhaust.collectorLength': 150, 'exhaust.collectorDia': 60, 'exhaust.crossover': 'x', 'exhaust.crossoverAt': 15, 'exhaust.crossoverDia': 34, 'exhaust.pipeLength': 2550, 'exhaust.pipeDia': 70, 'exhaust.cat': 'sport', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 365, 'exhaust.mufflerVolume': 20, 'exhaust.packing': 0.21, 'exhaust.flap': 0.95, 'exhaust.tailLength': 750, 'exhaust.tipDia': 75 }),
+  P('Chevrolet LS3 6.2 (2008 Corvette)', 'The pushrod V8 of the 2008 Corvette with the standard exhaust: 430 hp at 5900, 424 lb-ft at 4600. Port flow, runners, friction, manifold and silencer sizes are estimates, set so that power and torque meet the factory figures.', LS3),
+  P('Chevrolet LS3 6.2 NPP (2008 Corvette)', 'The same engine with the optional NPP exhaust and its valves open. Set Exhaust flap to 0 and the valves are shut, as when cruising.', { ...LS3, 'exhaust.flap': 1, 'exhaust.tipDia': 102 }),
   P('GM 3.1 V6 (LH0)', 'The 1990s front-wheel-drive V6: iron block, pushrods, 140 hp. One muffled pipe. Cam timing, ports and exhaust sizes are estimates, set so that power and torque meet the factory figures.', {
     'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 5, 'exhaust.metal': 'aluminised', 'exhaust.wall': 1.4, 'exhaust.bend': 'crush', 'exhaust.bends': 7,
     'block.cylinders': 6, 'block.bankAngle': 60, 'block.firing': '1-2-3-4-5-6', 'block.firstBank': 'right', 'block.bore': 89.02, 'block.stroke': 84, 'block.rod': 144.8, 'block.compression': 8.8, 'block.inertia': 0.17, 'block.material': 'iron', 'block.clearance': 0.04, 'block.friction': 1.65,

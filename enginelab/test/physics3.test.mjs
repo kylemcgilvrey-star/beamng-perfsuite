@@ -29,6 +29,13 @@ test('the Ford Voodoo is the real one', () => {
   const s = preset('Ford 5.2'), L = layout(s), ford = (n) => (n % 2 ? (n + 1) / 2 : n / 2 + 4); assert.equal(L.order.map(ford).join('-'), '1-5-4-8-3-7-2-6'); assert.ok(L.even && !L.refused); assert.deepEqual([0, 2, 4, 6].map((i) => L.cyl[i].pin), [0, 180, 0, 180]); assert.ok(Math.abs(displacement(s) * 1e6 - 5163) < 1);
   const d = dyno(s, { points: 12, from: 4750, to: 7500 }); assert.ok(Math.abs(d.torque[0] * 0.7376 - 429) < 10, `${d.torque[0] * 0.7376} lb-ft`); assert.ok(Math.abs(d.power.at(-1) * 1.341 - 526) < 12, `${d.power.at(-1) * 1.341} hp`);
 });
+test('the Chevrolet LS3 is the real one, and the valves of the NPP exhaust open it up', () => {
+  const s = preset('Chevrolet LS3 6.2 (2008'), n = preset('Chevrolet LS3 6.2 NPP'), L = layout(s); assert.equal(L.order.join('-'), '1-8-7-2-6-5-4-3'); assert.ok(L.even && !L.refused); assert.ok(Math.abs(displacement(s) * 1e6 - 6162) < 2);
+  const d = dyno(s, { points: 2, from: 4600, to: 5900 }); assert.ok(Math.abs(d.torque[0] * 0.7376 - 424) < 8, `${d.torque[0] * 0.7376} lb-ft`); assert.ok(Math.abs(d.power[1] * 1.341 - 430) < 8, `${d.power[1] * 1.341} hp`);
+  const open = dyno(n, { points: 2, from: 5800, to: 5900 }); assert.ok(open.power[1] > d.power[1] + 1 && Math.abs(open.power[1] * 1.341 - 436) < 8, `${open.power[1] * 1.341} hp`);
+  // How loud it is to the ear, which hardly hears the bass: the steps from one sample to the next.
+  const loud = (x) => { let e = 0; const c = steady(x, 3000, 1, { seconds: 0.5 }).ch[0]; for (let i = 1; i < c.length; i++) e += (c[i] - c[i - 1]) ** 2; return 10 * Math.log10(e / c.length); }, shut = loud(change(n, { 'exhaust.flap': 0 })); assert.ok(loud(n) > shut + 4, `${loud(n)} ${shut}`);
+});
 test('the exhaust pushes back: narrow, long, bent or choked pipes cost pressure and power', () => {
   const s = preset('Coyote'), run = (o) => { const d = dyno(change(s, o), { points: 2, from: 6000, to: 6500 }); return { back: d.back[1], hp: d.power[1] }; }, wide = run({}), narrow = run({ 'exhaust.pipeDia': 42 }), crushed = run({ 'exhaust.bends': 12, 'exhaust.bend': 'crush', 'exhaust.pipeDia': 50 }), smooth = run({ 'exhaust.bends': 0, 'exhaust.pipeDia': 50 });
   assert.ok(narrow.back > wide.back + 15 && narrow.hp < wide.hp * 0.95, JSON.stringify([wide, narrow])); assert.ok(crushed.back > smooth.back && crushed.hp < smooth.hp, JSON.stringify([crushed, smooth]));
