@@ -2,6 +2,7 @@
 #include "hooks.h"
 #include "settings.h"
 #include "warp.h"
+#include "../../common/live_event.hpp"
 
 #include <d3d12.h>
 #include <algorithm>
@@ -72,6 +73,7 @@ struct ListState {
     bool in_pass = false;
     uint64_t pipeline = 0;
     uint8_t info = 0;
+    bool looked_up = false;  // `info` belongs to `pipeline`
     // Trace: draws into one screen-sized render target, written as one line.
     uint64_t run_res = 0, run_frame = 0, run_pipeline = 0;
     uint32_t run_draws = 0, run_full = 0, run_alpha = 0, run_depth = 0, run_unknown = 0;
@@ -131,7 +133,20 @@ ListState& list_state(command_list* cmd) {
     return t_list;
 }
 
-bool watching() { return g_active.load(std::memory_order_relaxed) && !t_own_commands; }
+// Grows with every pause of the events. What a thread remembers from before one may be about textures that are gone.
+std::atomic<uint32_t> g_epoch{0};
+thread_local uint32_t t_epoch = 0;
+
+bool watching() {
+    if (!g_active.load(std::memory_order_relaxed) || t_own_commands) return false;
+    if (const uint32_t e = g_epoch.load(std::memory_order_relaxed); e != t_epoch) {
+        t_epoch = e;
+        t_list = ListState{};
+        t_ui = GameUi{};
+        t_hud_draw = {};
+    }
+    return true;
+}
 bool patterns_on() { return g_settings.enabled && g_settings.hud_enable && g_settings.hud_patterns; }
 
 int find_target(uint64_t res) {
@@ -274,9 +289,18 @@ void on_bind_pipeline(command_list* cmd, pipeline_stage, pipeline pipe) {
     if (!watching()) return;
     ListState& s = list_state(cmd);
     s.pipeline = pipe.handle;
-    std::shared_lock<std::shared_mutex> lock(g_pipe_mutex);
-    const auto it = g_pipes.find(pipe.handle);
-    s.info = it != g_pipes.end() ? it->second : 0;
+    s.looked_up = false;
+}
+
+// Only for draws that matter: the game binds thousands of pipelines per frame on several threads, and they would all meet at this lock.
+uint8_t pipeline_info(ListState& s) {
+    if (!s.looked_up) {
+        std::shared_lock<std::shared_mutex> lock(g_pipe_mutex);
+        const auto it = g_pipes.find(s.pipeline);
+        s.info = it != g_pipes.end() ? it->second : 0;
+        s.looked_up = true;
+    }
+    return s.info;
 }
 
 // Render target 0 changed to `res`.
@@ -342,9 +366,11 @@ void on_reset_command_list(command_list* cmd) {
 void on_draw_any(command_list* cmd, bool full_screen) {
     if (!watching()) return;
     ListState& s = list_state(cmd);
-    const bool known = (s.info & kKnown) != 0;
-    const bool depth_tested = s.dsv && (s.info & kDepthTest);
-    const uint8_t blend = s.info & kBlendMask;
+    if (s.target < 0 && !s.cand && !s.run_res && !t_hud_draw.rendering) return;  // nearly all draws: not into a texture of the screen's size and format
+    const uint8_t info = pipeline_info(s);
+    const bool known = (info & kKnown) != 0;
+    const bool depth_tested = s.dsv && (info & kDepthTest);
+    const uint8_t blend = info & kBlendMask;
     if (s.run_res) {
         if (!s.run_draws) s.run_pipeline = s.pipeline;
         ++s.run_draws;
@@ -656,7 +682,10 @@ void on_destroy_swapchain(swapchain* sc) {
 
 void request_trace() { g_trace_request = true; }
 
+void follow_need(uint64_t frame);
+
 void on_present(uint64_t frame) {
+    struct Follow { uint64_t frame; ~Follow() { follow_need(frame); } } follow{frame};
     if (g_trace_request.exchange(false)) {
         g_trace_lines = 0;
         g_trace_to = frame + 1 + kTraceFrames;
@@ -685,40 +714,51 @@ void on_present(uint64_t frame) {
     }
 }
 
+// Off the record unless the HUD search or a trace needs them: these run for every draw, barrier and binding of the game.
+template <class F> void each_recording_event(F&& f) {
+    static pfs::LiveEvent<reshade::addon_event::bind_pipeline> e0{on_bind_pipeline}; f(e0);
+    static pfs::LiveEvent<reshade::addon_event::bind_render_targets_and_depth_stencil> e1{on_bind_render_targets}; f(e1);
+    static pfs::LiveEvent<reshade::addon_event::begin_render_pass> e2{on_begin_render_pass}; f(e2);
+    static pfs::LiveEvent<reshade::addon_event::end_render_pass> e3{on_end_render_pass}; f(e3);
+    static pfs::LiveEvent<reshade::addon_event::reset_command_list> e4{on_reset_command_list}; f(e4);
+    static pfs::LiveEvent<reshade::addon_event::draw> e5{on_draw}; f(e5);
+    static pfs::LiveEvent<reshade::addon_event::draw_indexed> e6{on_draw_indexed}; f(e6);
+    static pfs::LiveEvent<reshade::addon_event::barrier> e7{on_barrier}; f(e7);
+    static pfs::LiveEvent<reshade::addon_event::clear_render_target_view> e8{on_clear_render_target_view}; f(e8);
+    static pfs::LiveEvent<reshade::addon_event::copy_resource> e9{on_copy_resource}; f(e9);
+    static pfs::LiveEvent<reshade::addon_event::copy_texture_region> e10{on_copy_texture_region}; f(e10);
+}
+pfs::LiveEvent<reshade::addon_event::dispatch> g_dispatch{on_dispatch};  // only the trace looks at these
+
+// Every present, on its thread.
+void follow_need(uint64_t frame) {
+    const uint64_t from = g_trace_from.load();
+    const bool trace = from != kNever && frame + 1 >= from;
+    const bool wanted = trace || patterns_on();
+    static bool was = true;
+    if (wanted != was) {
+        was = wanted;
+        if (wanted) ++g_epoch;
+        logf(Log::info, "HUD search %s", wanted ? "on: watching the game's draws" : "off: the game's draws aren't watched, so this costs nothing");
+    }
+    each_recording_event([&](auto& e) { e.listen(wanted); });
+    g_dispatch.listen(trace);
+}
+
 void register_events() {
     reshade::register_event<reshade::addon_event::init_pipeline>(on_init_pipeline);
     reshade::register_event<reshade::addon_event::destroy_pipeline>(on_destroy_pipeline);
-    reshade::register_event<reshade::addon_event::bind_pipeline>(on_bind_pipeline);
-    reshade::register_event<reshade::addon_event::bind_render_targets_and_depth_stencil>(on_bind_render_targets);
-    reshade::register_event<reshade::addon_event::begin_render_pass>(on_begin_render_pass);
-    reshade::register_event<reshade::addon_event::end_render_pass>(on_end_render_pass);
-    reshade::register_event<reshade::addon_event::reset_command_list>(on_reset_command_list);
-    reshade::register_event<reshade::addon_event::draw>(on_draw);
-    reshade::register_event<reshade::addon_event::draw_indexed>(on_draw_indexed);
-    reshade::register_event<reshade::addon_event::dispatch>(on_dispatch);
-    reshade::register_event<reshade::addon_event::barrier>(on_barrier);
-    reshade::register_event<reshade::addon_event::clear_render_target_view>(on_clear_render_target_view);
-    reshade::register_event<reshade::addon_event::copy_resource>(on_copy_resource);
-    reshade::register_event<reshade::addon_event::copy_texture_region>(on_copy_texture_region);
     reshade::register_event<reshade::addon_event::destroy_resource>(on_destroy_resource);
+    each_recording_event([](auto& e) { e.open(); });
+    g_dispatch.open();
 }
 
 void unregister_events() {
-    reshade::unregister_event<reshade::addon_event::init_pipeline>(on_init_pipeline);
-    reshade::unregister_event<reshade::addon_event::destroy_pipeline>(on_destroy_pipeline);
-    reshade::unregister_event<reshade::addon_event::bind_pipeline>(on_bind_pipeline);
-    reshade::unregister_event<reshade::addon_event::bind_render_targets_and_depth_stencil>(on_bind_render_targets);
-    reshade::unregister_event<reshade::addon_event::begin_render_pass>(on_begin_render_pass);
-    reshade::unregister_event<reshade::addon_event::end_render_pass>(on_end_render_pass);
-    reshade::unregister_event<reshade::addon_event::reset_command_list>(on_reset_command_list);
-    reshade::unregister_event<reshade::addon_event::draw>(on_draw);
-    reshade::unregister_event<reshade::addon_event::draw_indexed>(on_draw_indexed);
-    reshade::unregister_event<reshade::addon_event::dispatch>(on_dispatch);
-    reshade::unregister_event<reshade::addon_event::barrier>(on_barrier);
-    reshade::unregister_event<reshade::addon_event::clear_render_target_view>(on_clear_render_target_view);
-    reshade::unregister_event<reshade::addon_event::copy_resource>(on_copy_resource);
-    reshade::unregister_event<reshade::addon_event::copy_texture_region>(on_copy_texture_region);
+    g_dispatch.close();
+    each_recording_event([](auto& e) { e.close(); });
     reshade::unregister_event<reshade::addon_event::destroy_resource>(on_destroy_resource);
+    reshade::unregister_event<reshade::addon_event::destroy_pipeline>(on_destroy_pipeline);
+    reshade::unregister_event<reshade::addon_event::init_pipeline>(on_init_pipeline);
 }
 
 Status status() {

@@ -89,6 +89,10 @@ void Frame::set_preset(const Preset& p, bool save) {
     if (save) first_start_ = false;
     if (save && !folder_.empty() && !pfs::write_file(folder_ + L"active.json", p.json())) warn("BeamRT\\active.json can't be written");
 }
+bool Frame::wants() {
+    std::lock_guard<std::mutex> lock(m_);
+    return !safe_ && preset_.enabled && (preset_.reflections || preset_.gi || preset_.sun_shadows || preset_.local_shadows);
+}
 Settings Frame::settings() { std::lock_guard<std::mutex> lock(m_); return settings_; }
 void Frame::set_settings(const Settings& s) {
     { std::lock_guard<std::mutex> lock(m_); settings_ = s; }
@@ -115,7 +119,7 @@ std::string Frame::menu_status() {
     std::string all, targets;
     for (const auto& n : names) all += (all.empty() ? "" : ",") + quote(n);
     for (const auto& t : buffers::list(s.width, s.height)) if (t.readable) targets += (targets.empty() ? "" : ",") + quote(t.id());
-    return "\"drawing\":" + yes(s.drawing) + ",\"state\":" + quote(s.state) + ",\"error\":" + quote(s.error) + ",\"rr\":" + quote(s.rr) + ",\"rtMs\":" + num(s.rt_ms) + ",\"rrMs\":" + num(s.rr_ms) + ",\"fps\":" + num(s.fps) +
+    return "\"drawing\":" + yes(s.drawing) + ",\"wants\":" + yes(wants()) + ",\"state\":" + quote(s.state) + ",\"error\":" + quote(s.error) + ",\"rr\":" + quote(s.rr) + ",\"rtMs\":" + num(s.rt_ms) + ",\"rrMs\":" + num(s.rr_ms) + ",\"fps\":" + num(s.fps) +
         ",\"vramUsed\":" + num(s.vram_used) + ",\"vramBudget\":" + num(s.vram_budget) + ",\"giStep\":" + num(s.gi_step) + ",\"speedStep\":" + num(s.speed_step) + ",\"sunKnown\":" + yes(s.sun >= 0) + ",\"menuSeq\":" + quote(menu_seq_) +
         ",\"presets\":[" + all + "],\"settings\":" + preset().json() +
         ",\"options\":{\"safe\":" + yes(safe_) + ",\"debugView\":" + num(debug_view) + ",\"showNoisy\":" + yes(set.show_noisy) + ",\"overlayKey\":" + num(set.overlay_key) + ",\"safeKey\":" + num(set.safe_key) +

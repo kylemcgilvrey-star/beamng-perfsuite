@@ -201,6 +201,8 @@ public:
     void invalidate_capture(HudSource source);
 
     uint64_t present_count() const;
+    bool resting() const;   // NVIDIA's part doesn't start here, so nothing is done for it
+    void try_again();
 
     // F9 calibration: turn exactly 360 degrees in the game between start and finish.
     void toggle_calibration();

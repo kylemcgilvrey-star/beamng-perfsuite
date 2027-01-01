@@ -848,6 +848,11 @@ struct LatewarpFeature {
     bool fixed_failed = false;
 } g_lw;  // used by one thread at a time: the present thread (in the game's frames) or the presenter
 
+// Latewarp refused to start this often in a row. Until Frame Warp is switched off and on again it is left alone then: copying every
+// picture for it, and trying again every 3 seconds, slowed the game down on PCs without NVIDIA's file.
+std::atomic<int> g_lw_refused{0};
+constexpr int kLwTries = 3;
+
 void reset_routes() {
     g_lw.routes = {};
     g_route_share[0] = -1.0f;
@@ -2215,8 +2220,12 @@ bool ensure_latewarp(ID3D12GraphicsCommandList* list, uint32_t w, uint32_t h, bo
         std::snprintf(g_lw.status, sizeof(g_lw.status), "creating Frame Warp failed: 0x%08X %s", unsigned(r), ngx_result_hint(unsigned(r)));
         if (unsigned(r) != g_lw.last_error) logf(Log::error, "%s", g_lw.status);
         g_lw.last_error = unsigned(r);
+        // Not found, not supported or out of date: those don't pass by themselves. Others can, while the game starts.
+        const bool lasting = unsigned(r) == 0xBAD00001u || unsigned(r) == 0xBAD00004u || unsigned(r) == 0xBAD0000Cu;
+        if (lasting && ++g_lw_refused == kLwTries) logf(Log::warning, "Frame Warp rests until it is switched off and on again, because NVIDIA's part doesn't start");
         return false;
     }
+    g_lw_refused = 0;
     g_lw.handle = handle;
     g_lw.w = w;
     g_lw.h = h;
@@ -2833,6 +2842,7 @@ void handle_keys() {
 
 const char* skip_reason(bool foreground) {
     const bool testing = g_settings.test_yaw != 0.0f;
+    if (g_warp.resting()) return "resting: NVIDIA's Frame Warp file (nvngx_latewarp.dll) is missing or doesn't start on this PC. It costs no speed";
     if (!g_settings.enabled) return "off";
     if (g_calibrating) return "paused while calibrating";
     if (!testing && !foreground) return "paused: the game is not the foreground window";
@@ -5887,6 +5897,9 @@ void Warp::toggle_calibration() {
     std::snprintf(g_calib_result, sizeof(g_calib_result), "%lld counts per turn = %.5f degrees per count (saved, set by hand)", counts, s);
     logf(Log::info, "calibration: %s", g_calib_result);
 }
+
+bool Warp::resting() const { return g_lw_refused.load() >= kLwTries; }
+void Warp::try_again() { g_lw_refused = 0; }
 
 void Warp::on_init_swapchain(reshade::api::swapchain*) {
     // The frame textures follow the new back buffers at the next present (ensure_frame).

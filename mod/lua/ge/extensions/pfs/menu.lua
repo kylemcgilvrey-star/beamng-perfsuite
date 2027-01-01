@@ -185,7 +185,7 @@ local function remote(which, list)
   end
 end
 
-local MODELS = { { 0, 'Automatic', 'What suits your card: DLSS 4.5 on RTX 40 and 50, DLSS 4 on RTX 20 and 30' }, { 1, 'DLSS 4.5', 'M, and L for Ultra Performance' }, { 2, 'M', 'Always model M' }, { 3, 'L', 'Always model L: the heaviest' },
+local MODELS = { { 0, 'Automatic', 'What suits your card: DLSS 4.5 on RTX 40 and 50, DLSS 4 on RTX 20 and 30' }, { 1, 'DLSS 4.5', 'NVIDIA\'s own choice for each resolution: K, M for Performance, L for Ultra Performance' }, { 2, 'M', 'Always model M: sharper, and slower at Quality and DLAA' }, { 3, 'L', 'Always model L: the heaviest' },
   { 4, 'DLSS 4', 'The older model K: lighter still, softer in motion' } }
 local MODEL_TEXT = {
   active = { GOOD, 'Working.' }, starting = { MUTED, 'DLSS is starting again with this model. The picture blinks once or twice.' },

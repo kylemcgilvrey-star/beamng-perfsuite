@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+- Switched off, ray tracing costs the game nothing any more: the add-on stops listening to the game's barriers, and the game script stops collecting cars and lamps and sending them.
+- *DLSS 4.5* takes NVIDIA's own model for each mode: K for DLAA, Quality and Balanced, M for Performance, L for Ultra Performance. It used the slower M for all but Ultra Performance. M and L can still be picked for every mode.
+- Empty entries are no longer put in the list of ray traced things. Microsoft's software renderer could crash over them.
+
 ## 0.7.1
 
 - Ray tracing also rests in the split screen of other versions of the game, and goes on when all players share one picture.

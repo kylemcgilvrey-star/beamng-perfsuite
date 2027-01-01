@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       show: { description: "Pictures of the window to print to the log as base64, e.g. 13-play", default: "" }
+      compare: { description: "Earlier releases to time next to this one, e.g. 1.9.0,1.21.0", default: "" }
       enginelab: { description: "Build and try Engine Lab too, without publishing it", type: boolean, default: false }
 permissions:
   contents: write
@@ -88,6 +89,9 @@ jobs:
       - run: ./tools/test_installer.ps1
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }   # only for the list of releases
+      - run: ./tools/test_speed.ps1 -Compare "$env:COMPARE"
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}', COMPARE: '${{ inputs.compare }}' }
       - name: Pictures for the log
         if: ${{ !cancelled() && inputs.show != '' }}
         shell: pwsh

@@ -9,6 +9,7 @@ local stamp, age, readIn, skyIn, lampIn, adviceIn = nil, 99, 0, 0, 0, 1
 local failures = {}
 local sun, clip, mapLamps, lamps, sizes, wheels, note = nil, { near = 0.1, far = 0 }, {}, {}, {}, {}, nil
 M.sent, M.errors = 0, {}
+M.idle = false   -- ray tracing is switched off: nobody reads the packets, so none are made
 
 -- One part that fails is logged once and left out; the rest goes on.
 local function try(name, f, ...)
@@ -321,7 +322,7 @@ end
 local static, around = {}, {}
 local askIn, clipIn, nearIn, lampsAgain = 0, 0, 0, 20
 function M.onPreRender()
-  if not udp or age > 3 or not core_camera then return end
+  if M.idle or not udp or age > 3 or not core_camera then return end
   local pos, r, u, f = core_camera.getPosition(), core_camera.getRight(), core_camera.getUp(), core_camera.getForward()
   if not (pos and r and u and f) then return end
   frame = frame + 1
@@ -366,6 +367,7 @@ function M.onUpdate(_, _, dtRaw)
     if type(s) == 'table' and s.tick ~= stamp then
       if stamp ~= nil then age = 0 end   -- the first one may be left over from the last session
       stamp = s.tick
+      M.idle = s.wants == false
       if tonumber(s.port) and s.port > 0 and s.port ~= port then connect(s.port) end
     end
     return
@@ -376,7 +378,7 @@ function M.onUpdate(_, _, dtRaw)
     if n ~= note then note = n; try('request', jsonWriteFile, REQUEST, { note = n }, true) end
     return
   end
-  if age >= 3 or not core_camera then return end
+  if M.idle or age >= 3 or not core_camera then return end
   if askIn <= 0 then askIn = math.max(0.07, 0.25 / math.max(#around, 1)) try('electrics', ask, around) return end
   if skyIn <= 0 then
     skyIn = 0.5

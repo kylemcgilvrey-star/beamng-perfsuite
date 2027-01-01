@@ -136,7 +136,7 @@ void pages() {
         line("Installed by", zip ? zip->name + " " + zip->version : opti ? opti->name + " " + opti->version : "-");
         const double r = s.out_width ? double(s.width) / s.out_width : 0;
         line("Mode", s.width ? f1("%.0f x %.0f", s.width, s.height) + f1(" to %.0f x %.0f", s.out_width, s.out_height) + (r > 0.95 ? " (DLAA)" : r > 0.64 ? " (Quality)" : r > 0.56 ? " (Balanced)" : r > 0.45 ? " (Performance)" : " (Ultra Performance)") : "waiting");
-        const char* models[] = {"Automatic (NVIDIA's choice for each mode)", "DLSS 4.5 (M, and L for Ultra Performance)", "DLSS 4.5, always M", "DLSS 4.5, always L", "DLSS 4 (K)"};
+        const char* models[] = {"Automatic (NVIDIA's choice for each mode)", "DLSS 4.5 (NVIDIA's choice for each mode: K, M for Performance, L for Ultra Performance)", "DLSS 4.5, always M (slower)", "DLSS 4.5, always L (slowest)", "DLSS 4 (K)"};
         if (ImGui::Combo("Upscaler model", &set.dlss_model, models, 5)) f.set_settings(set);
         const ngx::Upscaler u = ngx::upscaler();
         if (u.asked != set.dlss_model) ImGui::TextColored(kWarn, "Waits until DLSS starts again: change the DLSS mode once, or use the F3 menu, which does it for you");

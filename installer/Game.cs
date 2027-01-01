@@ -212,6 +212,8 @@ namespace PerfSuite.Setup
             var r = g.Renderer();
             if (r != null && r != "D3D12") c.Add(new Check("Renderer", State.Warn, "BeamNG runs on " + r + ". Pick Direct3D 12 in its launcher"));
             if (g.Setting("GraphicHDREnabled") == "true" && Dlss5.Present(g)) c.Add(new Check("HDR", State.Warn, "HDR is on in BeamNG, so frame generation makes no frames. Setup turns it off"));
+            if (g.Setting("GraphicAntialiasType") == "\"dlss\"" && g.Setting("GraphicUpscalingQuality") is string q && q.StartsWith("1"))
+                c.Add(new Check("Upscaling", State.Warn, "DLSS runs at full resolution (DLAA), which is slower than the game without DLSS. Pick Quality under Settings for more frames"));
             if (BeamRt.Version(g) != null && BeamRt.Possible)
             {
                 var said = BeamRt.RrInGame(g);

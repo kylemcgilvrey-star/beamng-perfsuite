@@ -7,7 +7,7 @@
 #include <nvsdk_ngx_defs.h>
 #include <nvsdk_ngx_params.h>
 
-struct Counters { int sr, rr, rr_created, released, bad; char why[200]; bool refuse_rr; unsigned model, model_ultra; bool refuse_model; };
+struct Counters { int sr, rr, rr_created, released, bad; char why[200]; bool refuse_rr; unsigned model, model_ultra, model_fast; bool refuse_model; };
 using Create = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
 using Evaluate = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*, void*);
 
@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
     create(list, NVSDK_NGX_Feature_SuperSampling, params, &sr);
     unsigned wish = 0;
     params->Get("DLSS.Hint.Render.Preset.Quality", &wish);
-    check(count.model == 13 && count.model_ultra == 12 && wish == 5, "the upscaler starts with DLSS 4.5 (M, L for Ultra Performance) and the game's parameters are put back", count.model, 13);
+    check(count.model == 11 && count.model_ultra == 12 && count.model_fast == 13 && wish == 5, "the upscaler starts with NVIDIA's model for each mode (K, M for Performance, L for Ultra Performance) and the game's parameters are put back", count.model, 11);
     count.refuse_model = true;
     NVSDK_NGX_Handle* other = nullptr;
     params->Set("DLSS.Hint.Render.Preset.Quality", 0u);

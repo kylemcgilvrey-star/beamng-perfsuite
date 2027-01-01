@@ -35,7 +35,8 @@ namespace PerfSuite.Setup
                 var all = @".\reshade-shaders\" + Paths[i, 1] + @"\**";
                 if (!have.Has(@"reshade-shaders\" + Paths[i, 1] + @"\**")) Ini.Set(lines, "GENERAL", Paths[i, 0], have.Length > 0 ? have + "," + all : all);
             }
-            Ini.Set(lines, "GENERAL", "SkipLoadingDisabledEffects", "1");  // costs nothing until it's switched on
+            Ini.Set(lines, "GENERAL", "SkipLoadingDisabledEffects", "1");
+            Installer.DepthSearch(lines, true);   // the effects need it. It costs some frame rate even while they are off
             File.WriteAllLines(ini, lines, Util.Utf8);
             s.Ui.Log("Screen-space fallback added. In the game, open ReShade (Shift+F3) and tick vort_MotionEffects, then NGLighting");
         }
@@ -44,6 +45,8 @@ namespace PerfSuite.Setup
         {
             foreach (var f in Files) s.TakeBack("file", f.Rel);
             s.Tidy(s.G.In("reshade-shaders"));
+            var ini = s.G.In("ReShade.ini");
+            if (File.Exists(ini)) { var lines = Ini.Read(ini); Installer.DepthSearch(lines, s.HasEffects()); File.WriteAllLines(ini, lines, Util.Utf8); }
             s.Ui.Log("Screen-space fallback removed");
         }
     }

@@ -284,6 +284,7 @@ do
   tick(6)
   local n = #sent pfs_split.onPreRender() check(#sent == n and pfs_split.views == 0 and pfs_split.report() == nil, 'nothing without split screen')
   n = #sent pfs_camera.onPreRender() check(#sent == n + 1, 'then the main camera is sent')
+  pfs_status.warp.wants = false n = #sent pfs_camera.onPreRender() check(#sent == n, 'no camera is sent with Frame Warp off') pfs_status.warp.wants = nil
   local REQ, RTS = '/settings/perfsuite/framewarp_request.json', '/settings/beamrt/status.json'
   local rtWas, warpWas = files[RTS], pfs_core.get('warp', 'enabled')
   files[RTS] = { tick = 1, version = '0.7.0', state = 'Drawing', settings = { enabled = true }, options = {}, menuSeq = '' }

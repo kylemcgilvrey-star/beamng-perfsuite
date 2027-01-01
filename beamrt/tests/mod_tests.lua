@@ -41,6 +41,14 @@ check(#sent == 0, 'a status file left by the last session starts nothing')
 files['/settings/beamrt/status.json'] = { tick = 2, port = 4001 }
 run(0.6)
 check(sent.host == '127.0.0.1' and sent.port == 4001 and #sent > 5, 'packets go to the port the add-on opened, on this PC only')
+-- Switched off, it makes nothing for nobody; switched on again it goes on within a second. An older add-on says nothing about it.
+files['/settings/beamrt/status.json'] = { tick = 3, port = 4001, wants = false }
+run(1)
+do local n, a = #sent, #asked run(2) check(#sent == n and #asked == a, 'nothing is sent or asked with ray tracing off') end
+files['/settings/beamrt/status.json'] = { tick = 4, port = 4001, wants = true }
+do local n = #sent run(1) check(#sent > n + 20, 'and it goes on when it is switched on') end
+files['/settings/beamrt/status.json'] = { tick = 5, port = 4001 }
+run(1)
 local day = sent[#sent]
 local head = { day:match('^BRT1 (%d+) 1 2 3 1 0 0 0 0 1 0 1 0 1%.1%d* ([%d%.]+) (%d+) ([%d%.]+) ([%d%.]+) 1 (%d+) (%d+) ') }
 check(head[2] == '0.15' and head[3] == '4000', 'clip planes come from the level')

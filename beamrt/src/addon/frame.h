@@ -49,6 +49,7 @@ public:
     void set_roles(const buffers::Roles& r);
     std::string menu_status();                      // for the F3 menu, the inside of a JSON object
     void menu_request(const std::string& json);
+    bool wants();   // ray tracing is switched on, whether or not it can draw right now
     void safe_mode(bool on); bool safe() const { return safe_; }
     std::atomic<int> debug_view{0};
     std::wstring folder() const { return folder_; }

@@ -75,8 +75,9 @@ Test-That ((& $ctl | Out-String) -match 'screenshot') 'help'
 Stop-Job $job; Remove-Job $job -Force; $env:BEAMCTL_USER = $null
 Remove-Item "$u\settings\perfsuite" -Recurse -Force
 $s = Get-Content "$u\settings\settings.json" -Raw | ConvertFrom-Json
-Test-That ($s.GraphicAntialias -eq 4 -and $s.GraphicAntialiasType -eq 'dlss' -and $s.GraphicDisplayModes -eq 'Borderless' -and $s.fpsLimit -eq 45) 'BeamNG settings'
+Test-That ($s.GraphicAntialias -eq 4 -and $s.GraphicAntialiasType -eq 'dlss' -and $s.GraphicDisplayModes -eq 'Borderless' -and $s.GraphicUpscalingQuality -eq 0.667 -and $s.fpsLimit -eq 45) 'BeamNG settings'
 Test-That ((Get-Content "$b\ReShade.ini" -Raw) -match 'KeyOverlay=114,0,1,0') 'ReShade key'
+Test-That ((Get-Content "$b\ReShade.ini" -Raw) -match 'DisabledAddons=Generic Depth') 'ReShade''s depth search is off, because nothing uses it'
 
 $z = "$root\zip"
 foreach ($f in 'BeamNGNative.dll', 'version.dll', 'nvngx.dll_BeamNGBridge.dll', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll', 'BeamNGNative\streamline\sl.interposer.dll', 'BeamNGNative\streamline\sl.common.dll',
@@ -96,8 +97,10 @@ Remove-Item "$b\nvngx_latewarp.dll"
 
 Invoke-Setup raytracing $at
 Test-That (Test-Path "$b\reshade-shaders\Shaders\PerfSuiteRT\NGLighting.fx") 'ray tracing installed'
+Test-That ((Get-Content "$b\ReShade.ini" -Raw) -notmatch 'Generic Depth') 'its effects get the depth search'
 Invoke-Setup remove-raytracing $at
 Test-That (-not (Test-Path "$b\reshade-shaders")) 'ray tracing removed'
+Test-That ((Get-Content "$b\ReShade.ini" -Raw) -match 'DisabledAddons=Generic Depth') 'and the depth search goes off with them'
 
 New-Item -ItemType Directory "$b\_dlss5mod_disabled" | Out-Null
 Move-Item "$b\version.dll" "$b\_dlss5mod_disabled\version.dll"

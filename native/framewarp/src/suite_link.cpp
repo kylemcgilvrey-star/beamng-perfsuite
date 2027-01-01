@@ -32,6 +32,7 @@ namespace {
 std::thread g_thread;
 std::atomic<bool> g_run{false};
 std::atomic<int> g_port{0};
+std::atomic<bool> g_wanted{true};   // switched on and able to run, even if it pauses right now
 
 std::mutex g_mutex;
 pfs::CameraPacket g_packet;
@@ -100,11 +101,11 @@ void write_status(const std::wstring& folder) {
     const auto& f = st.fg_stats;
     char b[2048];
     std::snprintf(b, sizeof(b),
-        "{\"tick\":%llu,\"version\":\"" PFS_VERSION "\",\"port\":%d,\"packets\":%llu,\"packetAgeMs\":%.1f,\"enabled\":%s,\"warping\":%s,"
+        "{\"tick\":%llu,\"version\":\"" PFS_VERSION "\",\"port\":%d,\"packets\":%llu,\"packetAgeMs\":%.1f,\"enabled\":%s,\"wants\":%s,\"warping\":%s,"
         "\"state\":%s,\"latewarp\":%s,\"latewarpStatus\":%s,\"camera\":\"%s\",\"leadMs\":%.2f,\"kept\":%.3f,\"edgePeak\":%.4f,"
         "\"frameGen\":%s,\"pictures\":%u,\"warped\":%u,\"hudSeparated\":%u,\"gameFps\":%.1f,\"pictureFps\":%.1f,\"calibrating\":%s,"
         "\"calibration\":%s,\"reduction\":%.2f,\"mouseTurns\":%s,\"vfov\":%.1f",
-        static_cast<unsigned long long>(++tick), g_port.load(), static_cast<unsigned long long>(packets), age, yes(g_settings.enabled), yes(st.warping),
+        static_cast<unsigned long long>(++tick), g_port.load(), static_cast<unsigned long long>(packets), age, yes(g_settings.enabled), yes(g_wanted), yes(st.warping),
         json_lite::quote(st.state).c_str(), yes(st.latewarp_dll_loaded), json_lite::quote(st.latewarp).c_str(), camera, lead, kept, peak,
         yes(st.fg_on), f.pictures, f.corrected, f.hud, double(st.game_fps), double(st.picture_fps), yes(st.calibrating),
         json_lite::quote(st.calibration_result).c_str(), double(g_settings.latency_reduction), yes(g_settings.mouse_turns), double(st.vfov_deg));
@@ -261,7 +262,7 @@ void apply_settings() {
     const bool hold = switching();
     if (hold != held) logf(Log::info, hold ? "paused while frame generation is switched" : "resumed, frame generation has settled");
     held = hold;
-    struct Apply { ~Apply() { g_settings.enabled = wanted && !held && !split::active(); } } apply;
+    struct Apply { ~Apply() { g_settings.enabled = wanted && !held && !split::active() && !g_warp.resting(); g_wanted = wanted && !g_warp.resting(); } } apply;
     Request r;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -282,6 +283,7 @@ void apply_settings() {
     }
     const bool changed = wanted != r.enabled || s.fg_support != r.with_fg || s.mouse_turns != r.mouse || s.latency_reduction != r.reduction ||
                          s.edge_blur != r.edge || s.clean_warp != r.clean;
+    if (r.enabled && !wanted) g_warp.try_again();
     wanted = r.enabled;
     s.fg_support = r.with_fg;
     s.mouse_turns = r.mouse;

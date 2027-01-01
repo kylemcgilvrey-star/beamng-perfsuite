@@ -3,6 +3,7 @@
 #include <imgui.h>
 #include <reshade.hpp>
 #include "../../../native/common/game_window.hpp"
+#include "../../../native/common/live_event.hpp"
 #include "../../overlay/overlay.h"
 #include "buffers.h"
 #include "frame.h"
@@ -47,6 +48,8 @@ void on_barrier(command_list* l, uint32_t n, const resource* r, const resource_u
             buffers::barrier(reinterpret_cast<ID3D12Resource*>(r[i].handle), t, (to[i] & resource_usage::shader_resource_non_pixel) != 0, to[i] == resource_usage::render_target);
     }
 }
+// Needed to find the game's buffers, so only with ray tracing on: ReShade translates every barrier of the game for this.
+pfs::LiveEvent<addon_event::barrier> g_barriers{on_barrier};
 void report() {
     const auto all = parts();
     info("in the game: %zu graphics parts, in the order they were loaded", all.size());
@@ -61,6 +64,7 @@ void on_present(command_queue* q, swapchain* sc, const rect*, const rect*, uint3
     Frame& f = Frame::get();
     f.set_queue(reinterpret_cast<ID3D12CommandQueue*>(q->get_native()));
     f.present();
+    g_barriers.listen(f.wants());
     static unsigned n = 0;
     if (++n == 600) report();
     static bool lost = false;
@@ -94,7 +98,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         reshade::register_event<reshade::addon_event::destroy_device>(on_destroy_device);
         reshade::register_event<reshade::addon_event::init_resource>(on_init_resource);
         reshade::register_event<reshade::addon_event::destroy_resource>(on_destroy_resource);
-        reshade::register_event<reshade::addon_event::barrier>(on_barrier);
+        g_barriers.open();
         reshade::register_event<reshade::addon_event::present>(on_present);
         reshade::register_event<reshade::addon_event::reshade_overlay>(overlay::draw);
         reshade::register_overlay("BeamRT", overlay::draw_tab);

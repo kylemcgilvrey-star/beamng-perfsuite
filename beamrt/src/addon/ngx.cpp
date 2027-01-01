@@ -53,9 +53,11 @@ std::atomic<int> g_model{int(DlssModel::automatic)};
 std::mutex g_upscaler_mutex;
 Upscaler g_upscaler;
 
-unsigned hint(DlssModel m, bool ultra_performance) {
+// i: as in create_upscaler: DLAA, Ultra Quality, Quality, Balanced, Performance, Ultra Performance.
+unsigned hint(DlssModel m, int i) {
     switch (m) {
-    case DlssModel::dlss45: return ultra_performance ? NVSDK_NGX_DLSS_Hint_Render_Preset_L : NVSDK_NGX_DLSS_Hint_Render_Preset_M;
+    // NVIDIA's own choice per mode (nvsdk_ngx_defs.h). M everywhere cost frame rate at Quality and DLAA, where K is the default.
+    case DlssModel::dlss45: return i == 5 ? NVSDK_NGX_DLSS_Hint_Render_Preset_L : i == 4 ? NVSDK_NGX_DLSS_Hint_Render_Preset_M : NVSDK_NGX_DLSS_Hint_Render_Preset_K;
     case DlssModel::m: return NVSDK_NGX_DLSS_Hint_Render_Preset_M;
     case DlssModel::l: return NVSDK_NGX_DLSS_Hint_Render_Preset_L;
     case DlssModel::k: return NVSDK_NGX_DLSS_Hint_Render_Preset_K;
@@ -71,7 +73,7 @@ NVSDK_NGX_Result create_upscaler(ID3D12GraphicsCommandList* list, NVSDK_NGX_Para
     if (m == DlssModel::automatic) r = g_create(list, NVSDK_NGX_Feature_SuperSampling, p, out);
     else {
         unsigned was[6] = {};
-        for (int i = 0; i < 6; ++i) { if (!get(p, names[i], &was[i])) was[i] = 0; p->Set(names[i], hint(m, i == 5)); }
+        for (int i = 0; i < 6; ++i) { if (!get(p, names[i], &was[i])) was[i] = 0; p->Set(names[i], hint(m, i)); }
         r = g_create(list, NVSDK_NGX_Feature_SuperSampling, p, out);
         for (int i = 0; i < 6; ++i) p->Set(names[i], was[i]);   // whoever owns the parameters finds them as they were
         if (NVSDK_NGX_FAILED(r)) {
@@ -88,7 +90,7 @@ NVSDK_NGX_Result create_upscaler(ID3D12GraphicsCommandList* list, NVSDK_NGX_Para
     if (path[0]) u.version = file_version(path);
     unsigned a = 0, b = 0;
     u.old = std::sscanf(u.version.c_str(), "%u.%u", &a, &b) == 2 && (a < 310 || (a == 310 && b < 5));   // M and L came with 310.5
-    static const char* const said[] = {"its own choice", "DLSS 4.5 (M, L for Ultra Performance)", "M", "L", "K"};
+    static const char* const said[] = {"its own choice", "DLSS 4.5 (K, M for Performance, L for Ultra Performance)", "M", "L", "K"};
     info("DLSS upscaler: model asked for: %s, nvngx_dlss.dll %s", said[int(m)], u.version.empty() ? "not loaded as a file of its own" : u.version.c_str());
     if (u.old && m != DlssModel::automatic && m != DlssModel::k) warn("this nvngx_dlss.dll is older than 310.5, the first one with the DLSS 4.5 models");
     std::lock_guard<std::mutex> lock(g_upscaler_mutex);

@@ -168,15 +168,17 @@ local function followUpdate(dt)
   C().writeJson(UPDATE, { state = 'seen', version = u.version, text = '' })
 end
 
-local wasMp = false
+local wasMp, every = false, 0.125
 function M.tick(dt)
   restoreMode(dt)
   followSession()
   followUpdate(dt)
   readIn = readIn - dt
   if readIn <= 0 then
-    M.read(0.125 - readIn)
-    readIn = 0.125
+    M.read(every - readIn)
+    -- With nothing on the screen that shows them, once a second for each file is enough.
+    every = (C().get('overlay', 'enabled') or extensions.pfs_menu.isOpen()) and 0.125 or 0.25
+    readIn = every
     if M.multiplayer ~= wasMp then
       wasMp = M.multiplayer
       M.requestWrite()

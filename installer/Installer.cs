@@ -220,6 +220,9 @@ namespace PerfSuite.Setup
             if (!quiet) Dlss5.Enable(this);
             M.Set("version", "suite", Util.AppVersion.ToString());
             M.Save();
+            // At full resolution DLSS costs more than the smoothing it replaces. Only for someone who didn't use DLSS yet: it is their first resolution.
+            if (!quiet && G.Setting("GraphicAntialiasType") != "\"dlss\"" && G.Setting("GraphicAntialias") != "4" && (G.Setting("GraphicUpscalingQuality") ?? "1").StartsWith("1")
+                && SetGame("GraphicUpscalingQuality", "0.667")) Ui.Log("Set DLSS to Quality, which is faster than the game without DLSS");
             if (!quiet) Ui.Log(SetGame("GraphicAntialias", "4", "GraphicAntialiasType", "\"dlss\"", "GraphicDisplayModes", "\"Borderless\"") ? "Turned on DLSS and Borderless in BeamNG's settings" : "BeamNG already uses DLSS and Borderless");
             if (!quiet) Dlss5.Settings(this);
             M.Save();
@@ -343,9 +346,25 @@ namespace PerfSuite.Setup
             var key = Ini.Get(lines, "INPUT", "KeyOverlay");
             if (key == null || key.Replace(" ", "") == "36,0,0,0") Ini.Set(lines, "INPUT", "KeyOverlay", "114,0,1,0");
             Ini.Set(lines, "INPUT", "ForceShortcutModifiers", "1");
+            DepthSearch(lines, HasEffects());
             File.WriteAllLines(ini, lines, Util.Utf8);
             M.Set("file", "ReShade.ini", "*");
             M.Save();
+        }
+
+        // ReShade brings an add-on that follows every draw call to find the depth buffer for its effects. Without an effect file nothing
+        // can use that, and it costs frame rate all the time.
+        const string Depth = "Generic Depth";
+        public static void DepthSearch(List<string> lines, bool on)
+        {
+            var off = (Ini.Get(lines, "ADDON", "DisabledAddons") ?? "").Split(',').Select(a => a.Trim()).Where(a => a.Length > 0 && a != Depth).ToList();
+            if (!on) off.Add(Depth);
+            if (off.Count > 0 || Ini.Get(lines, "ADDON", "DisabledAddons") != null) Ini.Set(lines, "ADDON", "DisabledAddons", string.Join(",", off));
+        }
+        public bool HasEffects()
+        {
+            try { return Directory.Exists(G.In("reshade-shaders")) && Directory.EnumerateFiles(G.In("reshade-shaders"), "*.fx", SearchOption.AllDirectories).Any(); }
+            catch (Exception) { return true; }
         }
 
         // The tested version, or a newer one with add-on support. Builds with that carry no signature.

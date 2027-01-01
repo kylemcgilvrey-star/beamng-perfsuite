@@ -43,7 +43,7 @@ struct Params final : NVSDK_NGX_Parameter {
     void Reset() override { v.clear(); }
 };
 
-struct Counters { int sr = 0, rr = 0, rr_created = 0, released = 0, bad = 0; char why[200] = {}; bool refuse_rr = false; unsigned model = 99, model_ultra = 99; bool refuse_model = false; };
+struct Counters { int sr = 0, rr = 0, rr_created = 0, released = 0, bad = 0; char why[200] = {}; bool refuse_rr = false; unsigned model = 99, model_ultra = 99, model_fast = 99; bool refuse_model = false; };
 static Counters g;
 struct Handle { unsigned id; int feature; };
 
@@ -73,8 +73,8 @@ FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComman
         ++g.rr_created;
     }
     if (f == NVSDK_NGX_Feature_SuperSampling) {
-        g.model = g.model_ultra = 0;
-        p->Get("DLSS.Hint.Render.Preset.Quality", &g.model); p->Get("DLSS.Hint.Render.Preset.UltraPerformance", &g.model_ultra);
+        g.model = g.model_ultra = g.model_fast = 0;
+        p->Get("DLSS.Hint.Render.Preset.Quality", &g.model); p->Get("DLSS.Hint.Render.Preset.UltraPerformance", &g.model_ultra); p->Get("DLSS.Hint.Render.Preset.Performance", &g.model_fast);
         if (g.refuse_model && g.model) return NVSDK_NGX_Result_FAIL_InvalidParameter;
     } else { unsigned m = 0; p->Get("DLSS.Hint.Render.Preset.Quality", &m); need(m == 0 || m == 5, "only the upscaler gets a model"); }
     *o = reinterpret_cast<NVSDK_NGX_Handle*>(new Handle{1, f});
