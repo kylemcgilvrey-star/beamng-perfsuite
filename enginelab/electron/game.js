@@ -46,7 +46,7 @@ export class Folder {
   read(e) { return fs.readFileSync(path.join(this.dir, e.name)); }
   close() {}
 }
-const split = (e) => { const at = e.name.split('/'); return at.length > 2 && at[0].toLowerCase() === 'vehicles' ? at : null; }, isInfo = (at) => at.length === 3 && at[2].toLowerCase() === 'info.json';
+const split = (e) => { const at = e.name.split('/'); return at.length > 2 && at[0].toLowerCase() === 'vehicles' ? at : null; }, isLua = (at) => at[2].toLowerCase() === 'lua' && /\.lua$/i.test(at.at(-1)), isInfo = (at) => at.length === 3 && at[2].toLowerCase() === 'info.json';
 const tell = (g, z, e, folder, words) => { try { g.about(folder, parse(z.read(e).toString('utf8')), words); } catch { g.names[folder] ??= folder; } };
 function part(g, z, e, folder) { let t; try { t = z.read(e).toString('utf8'); } catch { return; } g.note(folder, t); if (!t.includes('"mainEngine"')) return; try { g.add(folder, parse(t)); } catch { /* a file the game can't read either */ } }
 const breath = () => new Promise((r) => setImmediate(r));
@@ -64,7 +64,7 @@ export async function garage(bin64, user) {
   let words = {}; try { words = JSON.parse(fs.readFileSync(path.join(root, 'locales/translations/en-US/vehiclesGenerated.translation.json'), 'utf8')); } catch { /* the folder names do */ }
   for (const f of files) {
     await breath(); let z; try { z = new Zip(path.join(dir, f)); } catch { g.unread.push(f); continue; }
-    try { for (const e of z.list) { const at = split(e); if (!at) continue; if (isInfo(at)) tell(g, z, e, at[1], words); else if (/\.jbeam$/i.test(e.name)) part(g, z, e, at[1]); } } finally { z.close(); }
+    try { for (const e of z.list) { const at = split(e); if (!at) continue; if (isInfo(at)) tell(g, z, e, at[1], words); else if (/\.jbeam$/i.test(e.name)) part(g, z, e, at[1]); else if (isLua(at)) g.script(at[1], z.read(e).toString('utf8')); } } finally { z.close(); }
   }
   // Mods that only change one of the game's cars are not read: an engine of theirs is no measure of how one sits in it.
   const have = new Set([...Object.keys(g.names), ...files.map((f) => f.slice(0, -4))].map((n) => n.toLowerCase()).concat('common', NOT));
@@ -73,7 +73,7 @@ export async function garage(bin64, user) {
     try {
       const all = z.list.map((e) => [e, split(e)]).filter(([, at]) => at), cars = new Set(); for (const [e, at] of all) if (isInfo(at) && !have.has(at[1].toLowerCase())) { have.add(at[1].toLowerCase()); cars.add(at[1]); tell(g, z, e, at[1], words); } if (!cars.size) continue;
       const own = 'common:' + m.name; for (const c of cars) { g.shared.set(c, own); g.mods.set(c, { file: m.name, off: m.off }); }
-      for (const [e, at] of all) if (/\.jbeam$/i.test(e.name)) { if (cars.has(at[1])) part(g, z, e, at[1]); else if (at[1].toLowerCase() === 'common') part(g, z, e, own); }
+      for (const [e, at] of all) if (/\.jbeam$/i.test(e.name)) { if (cars.has(at[1])) part(g, z, e, at[1]); else if (at[1].toLowerCase() === 'common') part(g, z, e, own); } else if (isLua(at) && cars.has(at[1])) g.script(at[1], z.read(e).toString('utf8'));
     } finally { z.close(); }
   }
   return g;
