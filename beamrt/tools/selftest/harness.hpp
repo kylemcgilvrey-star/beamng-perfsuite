@@ -38,12 +38,13 @@ static void complaints() {
     ID3D12InfoQueue* q = nullptr;
     if (!dev || FAILED(dev->QueryInterface(IID_PPV_ARGS(&q)))) return;
     static int said = 0;
+    static std::vector<int> times(4096);   // of each kind only a few, or one harmless warning in every frame hides all others
     for (UINT64 i = 0; i < q->GetNumStoredMessages(); ++i) {
         SIZE_T n = 0;
         q->GetMessage(i, nullptr, &n);
         std::vector<char> m(n);
         auto* t = reinterpret_cast<D3D12_MESSAGE*>(m.data());
-        if (SUCCEEDED(q->GetMessage(i, t, &n)) && t->Severity <= D3D12_MESSAGE_SEVERITY_WARNING && ++said <= 40) std::printf("D3D12 %d: %.600s\n", int(t->ID), t->pDescription);
+        if (SUCCEEDED(q->GetMessage(i, t, &n)) && t->Severity <= D3D12_MESSAGE_SEVERITY_WARNING && ++times[size_t(t->ID) % times.size()] <= 8 && ++said <= 80) std::printf("D3D12 %d: %.600s\n", int(t->ID), t->pDescription);
     }
     q->ClearStoredMessages();
     q->Release();

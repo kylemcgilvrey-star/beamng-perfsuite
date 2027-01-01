@@ -77,11 +77,11 @@ D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS bottom(const D3D12_RAYTRACI
     in.pGeometryDescs = g;
     return in;
 }
-D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS top(D3D12_GPU_VIRTUAL_ADDRESS instances) {
+D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS top(D3D12_GPU_VIRTUAL_ADDRESS instances, UINT count) {
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS in{};
     in.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
     in.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-    in.NumDescs = kInstances;
+    in.NumDescs = count;
     in.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
     in.InstanceDescs = instances;
     return in;
@@ -265,7 +265,7 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
         ok = ok && structure(blas_world_, bottom(&g), scratch_world_, L"BeamRT world BLAS");
         g = boxes(0, BRT_VEHICLE_SLOTS);
         for (auto& b : blas_veh_) ok = ok && structure(b, bottom(&g), scratch_veh_, L"BeamRT vehicle BLAS");
-        ok = ok && structure(tlas_, top(0), s, L"BeamRT TLAS");
+        ok = ok && structure(tlas_, top(0, kInstances), s, L"BeamRT TLAS");
         scratch_veh_ = std::max(scratch_veh_, s);
         first_ = true;
         world_built_ = false;
@@ -411,8 +411,8 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
 bool Renderer::vehicle_due(uint32_t i, uint32_t fresh) const { return constants_.veh_half[i].w > 0 && (i == 0 || fresh >> i & 1 || first_ || !veh_built_[i] || (frame_ + i) % 4 == 0); }
 
 void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) {
-    // Every structure has scratch memory of its own. Sharing it, with barriers in between, is allowed and would save a little, but
-    // Microsoft's WARP lost the device over it (self-test parts 13 and 17), and nothing says that no driver would.
+    // Every structure has scratch memory of its own. Sharing it, with barriers in between, is allowed and would save a little.
+    // WARP once lost the device over it, but the cause was the empty entries in the instance list, see below.
     const auto as = [&](ID3D12Resource* dest, const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& in, uint64_t scratch) {
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC d{};
         d.DestAccelerationStructureData = dest->GetGPUVirtualAddress();
@@ -427,26 +427,30 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
     const auto aabb = tex_[BRT_B_AABB].res->GetGPUVirtualAddress();
     auto* inst = reinterpret_cast<D3D12_RAYTRACING_INSTANCE_DESC*>(inst_map_) + frame_ % kRing * kInstances;
     std::memset(inst, 0, sizeof(*inst) * kInstances);
-    for (UINT i = 0; i < kInstances; ++i) {
-        auto& d = inst[i];
+    // Only what is there goes into the list. DXR allows entries without a structure, but Microsoft's WARP (1.0.23) leaves their place in the
+    // scratch memory unwritten and then uses what it finds there as an index: a crash or a lost device, depending on what was in that memory.
+    UINT count = 0;
+    const auto add = [&](ID3D12Resource* structure, UINT mask) -> D3D12_RAYTRACING_INSTANCE_DESC& {
+        auto& d = inst[count++];
         d.Transform[0][0] = d.Transform[1][1] = d.Transform[2][2] = 1;
-        d.InstanceMask = i == 0 ? BRT_MASK_SCREEN : i == 1 ? BRT_MASK_WORLD : BRT_MASK_VEHICLE(i - 2);
+        d.InstanceMask = mask;
         d.Flags = D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE;
-    }
+        d.AccelerationStructure = structure->GetGPUVirtualAddress();
+        return d;
+    };
     const FrameConstants& c = constants_;
-    inst[0].AccelerationStructure = blas_mesh_->GetGPUVirtualAddress();
-    inst[1].AccelerationStructure = blas_world_->GetGPUVirtualAddress();
-    inst[1].Transform[0][3] = -c.cam_pos.x; inst[1].Transform[1][3] = -c.cam_pos.y; inst[1].Transform[2][3] = -c.cam_pos.z;
+    add(blas_mesh_, BRT_MASK_SCREEN);
+    auto& scenery = add(blas_world_, BRT_MASK_WORLD);
+    scenery.Transform[0][3] = -c.cam_pos.x; scenery.Transform[1][3] = -c.cam_pos.y; scenery.Transform[2][3] = -c.cam_pos.z;
     for (UINT i = 0; i < BRT_VEHICLES; ++i) {
-        auto& d = inst[2 + i];
+        if (c.veh_half[i].w == 0) continue;
+        auto& d = add(blas_veh_[i], BRT_MASK_VEHICLE(i));
         d.InstanceID = BRT_WORLD_SLOTS + i * BRT_VEHICLE_SLOTS;
-        if (c.veh_half[i].w == 0) continue;   // no structure: never hit
         if (vehicle_due(i, fresh)) {
             const auto g = boxes(aabb + 24ull * d.InstanceID, BRT_VEHICLE_SLOTS);
             as(blas_veh_[i], bottom(&g), scratch_mesh_ + scratch_world_ + scratch_veh_ * i);
             veh_built_[i] = true;
         }
-        d.AccelerationStructure = blas_veh_[i]->GetGPUVirtualAddress();
         const float3 x{c.veh_x[i].x, c.veh_x[i].y, c.veh_x[i].z}, y{c.veh_y[i].x, c.veh_y[i].y, c.veh_y[i].z}, z = cross(x, y);
         const float3 p{c.veh_pos[i].x - c.cam_pos.x, c.veh_pos[i].y - c.cam_pos.y, c.veh_pos[i].z - c.cam_pos.z};
         const float m[3][4] = {{x.x, y.x, z.x, p.x}, {x.y, y.y, z.y, p.y}, {x.z, y.z, z.z, p.z}};
@@ -459,7 +463,7 @@ void Renderer::build(ID3D12GraphicsCommandList4* l, bool world, uint32_t fresh) 
     D3D12_RESOURCE_BARRIER b{};
     b.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;   // every bottom level before the top level
     l->ResourceBarrier(1, &b);
-    as(tlas_, top(inst_->GetGPUVirtualAddress() + frame_ % kRing * kInstances * sizeof(*inst)), scratch_mesh_ + scratch_world_ + scratch_veh_ * BRT_VEHICLES);
+    as(tlas_, top(inst_->GetGPUVirtualAddress() + frame_ % kRing * kInstances * sizeof(*inst), count), scratch_mesh_ + scratch_world_ + scratch_veh_ * BRT_VEHICLES);
     l->ResourceBarrier(1, &b);
 }
 
