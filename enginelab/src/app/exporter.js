@@ -10,7 +10,7 @@ export async function renderMod(spec, bank, pool, step = () => {}) {
   const points = spec.block.strokes === 'two' ? 40 : 24, [curve, natural] = await Promise.all([pool.run('dyno', { spec, points }).then(tick), blown ? pool.run('dyno', { spec: bare, points }).then(tick) : Promise.resolve(null).then(tick)]);
   const most = (rpm) => { const i = Math.max(1, curve.rpm.findIndex((r) => r >= rpm)), a = curve.rpm[i - 1], x = Math.max(0, Math.min(1, (rpm - a) / (curve.rpm[i] - a))); return rpm > curve.rpm.at(-1) ? curve.torque.at(-1) : curve.torque[i - 1] * (1 - x) + curve.torque[i] * x; };
   const raw = await Promise.all(LOADS.flatMap((load) => list.map((rpm) => pool.run('loop', { spec, rpm, load, most: most(rpm) }).then(tick))));
-  step(0.96, 'Mixing'); const [mixed, spun] = await Promise.all([pool.run('finish', { spec, raw, bank }), pool.run('turbo', { spec, raw })]), turbo = spun && { full: spun.full, loops: spun.loops.map((l) => ({ ...l, turbo: wav(l.turbo, 44100) })) }, loops = mixed.map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })); step(1);
+  step(0.96, 'Mixing'); const [mixed, spun] = await Promise.all([pool.run('finish', { spec, raw, bank }), pool.run('turbo', { spec, raw })]), turbo = spun && { full: spun.full, lift: { loud: spun.lift.loud, wav: wav(spun.lift.sound, 44100) }, loops: spun.loops.map((l) => ({ ...l, turbo: wav(l.turbo, 44100) })) }, loops = mixed.map((l) => ({ rpm: l.rpm, load: l.load, ...Object.fromEntries(PLACES.map((k) => [k, wav(l[k], 44100)])) })); step(1);
   return { spec, curve, natural, loops, turbo };
 }
 export const loopName = (which, load, rpm) => `${which}_${load === 0 ? 'off' : load === 1 ? 'on' : 'load' + Math.round(load * 100)}_${rpm}.wav`;

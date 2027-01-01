@@ -198,4 +198,16 @@ export function finishLoops(spec, raw, fs = 44100, record = null) {
   return made;
 }
 // The turbo's own loops, by its speed instead of the engine's.
-export const finishTurbo = (spec, raw, fs = 44100) => turboLoops(spec, raw, FRONT, TOP, fs);
+export const finishTurbo = (spec, raw, fs = 44100) => { const t = turboLoops(spec, raw, FRONT, TOP, fs); return t && { ...t, lift: liftOff(spec, t.up, fs) }; };
+
+// What a turbo does when the throttle shuts at full boost: the blow-off valve, or without one the flutter of the air that runs back through the wheel. The
+// game plays it once per lift, but would start it again when it is over, so a minute of silence follows. Its tone controls don't reach this sound: LIFT is
+// in here. The wheel's own note stays out, as its loops go on meanwhile. loud: how much louder than full scale it ought to be, for the game's volume.
+export function liftOff(spec, up, fs = 44100) {
+  const e = new Engine({ ...spec, ecu: { ...spec.ecu, pops: 0, antilag: false } }, fs), from = spec.ecu.redline * 0.8; e.mode = 'hold'; e.target = e.rpm = from; e.pedal = e.throttle = 1; e.egt = e.metal = 1150; e.charger.prime(0.72, spec.boost.psi * 0.9);
+  for (let i = 0; i < fs * 1.2; i++) e.step(); for (const w of e.charger.stages) w.voice = { run: () => 0 }; for (let i = 0; i < fs * 0.1; i++) e.step(); e.pedal = 0;
+  const s = new Strip(fs), dark = new Biquad().low(Math.min(FRONT.boost.cut, fs * 0.45), 0.5, fs), n = Math.round(fs * 2.4), y = new Float32Array(n); s.set(spec.sound.boost); let most = 1e-9;
+  for (let i = 0; i < n; i++) { e.target = Math.max(from * 0.6, from * (1 - 0.15 * i / fs)); const fade = Math.min(1, i / (fs * 0.004), (n - i) / (fs * 0.5)); y[i] = dark.run(s.run(e.step()[4])) * fade; most = Math.max(most, Math.abs(y[i])); }
+  // A rush of air has few high peaks. They are rounded off where it should be louder than a file can be.
+  const loud = most * up * 10 ** (LIFT.db / 20) / 0.96, push = Math.max(1, Math.min(2.5, loud)), x = new Float32Array(n + fs * 60); for (let i = 0; i < n; i++) x[i] = 0.96 * (push > 1 ? Math.tanh(y[i] / most * push) / Math.tanh(push) : y[i] / most); return { sound: x, loud: loud / push };
+}

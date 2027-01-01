@@ -27,5 +27,5 @@ export function turboLoops(spec, raw, gains, top, fs = 44100) {
   const sound = (share, flow) => { const x = whirl(B, share, flow, fs, B.size, B.count), s = new Strip(fs); s.set(spec.sound.boost); if (two) { const slow = whirl(B, share * 0.7, flow, fs, B.size * 1.5, 1); for (let i = 0; i < x.length; i++) x[i] += 0.8 * slow[i % slow.length]; } const y = new Float32Array(x.length); for (let r = 0; r < 2; r++) for (let i = 0; i < x.length; i++) y[i] = s.run(x[i]); return y; };
   const flow = Math.max(0.35, Math.min(1, full.flow || 0.6)), want = top + Math.max(-26, Math.min(-3, beside + NEARER)), up = 10 ** (want / 20) / (rms(sound(full.spin, flow)) + 1e-9);
   const loops = []; for (let i = 0; i < SPEEDS; i++) { const rpm = Math.round(SPIN * FROM * (TO / FROM) ** (i / (SPEEDS - 1)) / 10) * 10; for (const load of [0, 1]) { const y = sound(rpm / SPIN, load ? flow : 0.12); let most = 0; for (const v of y) most = Math.max(most, Math.abs(v)); const g = Math.min(up, 0.96 / (most + 1e-9)); loops.push({ rpm, load, turbo: y.map((v) => v * g) }); } }
-  return { loops, full: full.spin * SPIN };
+  return { loops, full: full.spin * SPIN, up };
 }

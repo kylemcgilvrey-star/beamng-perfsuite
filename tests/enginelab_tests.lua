@@ -22,4 +22,29 @@ M.onReset() M.updateGFX(0.01) assert(starts == 2)
 
 lab.soundConfiguration.exhaust.blendFile = 'hub'
 lab:setEngineSoundParameterList(7, { base_gain = -9, base_muffled = 0.8, gainOffset = 0, mufflingOffset = 0 }, 'exhaust') assert(seen.mainEngineexhaust.muffled == 0.8, 'a sound that the hub plays is left alone')
+
+-- Where sounds come from: the camera's place decides between the engine and the tips. y points to the back of the car, as in the game's cars.
+lab.soundConfiguration.exhaust.blendFile, lab.engineNodeID, lab.engineSoundID = nil, 1, 6
+local at, asked, ends_, spot = { [1] = { x = 0, y = -1.5, z = 0.6 }, [2] = { x = 0, y = 2.2, z = 0.3 }, [3] = { x = 0, y = 1, z = 1.2 } }, {}, nil, nil
+objectId = 42
+obj = { getNodePosition = function(_, cid) return at[cid] end, queueGameEngineLua = function(_, t) asked[#asked + 1] = t end }
+v.data.nodes = {} for cid, p in pairs(at) do v.data.nodes[cid] = { cid = cid, pos = p } end
+getObjectByID = function(id) assert(id == 42) return { getPosition = function() return { x = 100, y = 200, z = 5 } end, queueLuaCommand = function(_, t) assert(loadstring(t))() end } end
+core_camera = { getPositionXYZ = function() return 100 + spot[1], 200 + spot[2], 5 + spot[3] end }
+local M2 = assert(loadstring(text))()
+local car = engine('car', 1)
+car.engineNodeID, car.engineSoundID, car.thermals = 1, 6, { exhaustEndNodes = {} }
+car.soundConfiguration.exhaust.blendFile, car.soundConfiguration.engine = 'e', { blendFile = 'b', params = { base_gain = 0, base_muffled = 0, gainOffset = 0, mufflingOffset = 0, eq_a_gain = 8.5, eq_b_gain = 8.5 } }
+car.setExhaustSoundNodes = function(_, id, list) assert(id == 7) ends_ = list end
+v.data.car = { engineLabKey = 'Test', soundConfigExhaust = 'x' } lab = car other = engine('none', 1)
+local function look(x, y, z) spot = { x, y, z } for _ = 1, 60 do M2.updateGFX(0.03) for _, t in ipairs(asked) do assert(loadstring(t))() end asked = {} end return seen.carexhaust, seen.carengine end
+local tail = look(0, 7, 1.8)
+assert(ends_[1][2] == 2, 'a car that names no exhaust end still has it at the back, low down')
+assert(tail.main_gain == -2 and tail.muffled == 0, 'behind the car the exhaust plays in full')
+local x, e = look(0, -0.9, 1.3)
+assert(x.main_gain < -7 and x.muffled > 0.1 and e.eq_a_gain > 12, 'over the hood the engine and its intake lead: ' .. x.main_gain .. ' ' .. e.eq_a_gain)
+x, e = look(0, -9, 1.5) assert(x.main_gain < -7 and e.eq_b_gain > 12, 'and in front of the car too')
+x, e = look(4, 0.3, 1.5) assert(x.main_gain < -2.5 and x.main_gain > -6, 'beside it one hears both ' .. x.main_gain)
+x, e = look(0, 7, 1.8) assert(x.main_gain == -2 and x.muffled == 0 and e.eq_a_gain == 8.5, 'and it all goes back')
+car:setExhaustSoundNodes(7, { { 1, 3 } }) assert(ends_[1][2] == 3, 'a real end is used as it is')
 print('Engine Lab script: fine')
