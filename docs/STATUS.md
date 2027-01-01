@@ -107,6 +107,7 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - Reflex *Automatic*: only while Frame Warp runs. A saved *On* becomes *Automatic* once, because it was the default and can't be told from a choice.
 - The hub's *Add-ons* switch renames `dxgi.dll` to `dxgi.dll.off`. Updates keep it that way. The F3 mod still loads.
 - `tools/test_speed.ps1` runs in every build: a made-up game (`native/cost`) records 6,000 draws a frame through the real ReShade, and the suite with everything off may not cost more than ReShade alone. It times the recording on the processor only: not the graphics card, and not the game.
+- Measured, ns per draw: game alone 297, ReShade alone 325, 1.22.0 with everything off 320, with Frame Warp and ray tracing on 397; 1.21.0 off 466, 1.9.0 off 471. So this cost was there in 1.9.0, too, and doesn't explain by itself why a later version felt slower.
 
 ## New in 1.21.0, tested automatically only
 

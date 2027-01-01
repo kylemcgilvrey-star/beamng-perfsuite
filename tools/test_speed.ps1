@@ -52,16 +52,13 @@ foreach ($round in 1..3) { foreach ($n in $runs.Keys) {   # in turns, so a busy 
     if (-not $p.WaitForExit(90000)) { $p.Kill(); "::error::$n hung"; exit 1 }
     $text = Get-Content $out -Raw
     if ($text -notmatch 'ns per draw: ([\d.]+)') { $text; Get-Content "$g\Bin64\ReShade.log" -Tail 40 -ErrorAction Ignore; "::error::$n didn't run: $text"; exit 1 }
+    if ($n -eq 'this version, features off') { $offLog = Get-Content "$g\Bin64\ReShade.log" -Raw }   # the next run writes it anew
     $got[$n] = @($got[$n]) + [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) | Where-Object { $_ }
 } }
 'SPEED recording one draw, in nanoseconds, best of three (all three)'
 $best = @{}
 foreach ($n in $runs.Keys) { $best[$n] = ($got[$n] | Measure-Object -Minimum).Minimum; 'SPEED {0,-32} {1,7:0}   ({2})' -f $n, $best[$n], (($got[$n] | ForEach-Object { '{0:0}' -f $_ }) -join ', ') }
-foreach ($n in 'suite') {
-    $log = Get-Content "$root\$n\Bin64\ReShade.log" -Raw
-    $log -split "`n" | Select-String 'add-on|HUD search|ERROR' | Select-Object -First 25 | ForEach-Object { "LOG $_" }
-    if ($log -notmatch 'HUD search') { '::error::Frame Warp did not say whether it watches the draws, so this test proves nothing'; exit 1 }
-}
+if ($offLog -notmatch 'HUD search off') { $offLog; '::error::Frame Warp did not say that it stopped watching the draws, so this test proves nothing'; exit 1 }
 $ini = Get-Content "$root\suite\Bin64\ReShade.ini" -Raw
 if ($ini -notmatch 'DisabledAddons=.*Generic Depth') { "::error::ReShade's depth search is still on"; exit 1 }
 # Off has to mean off: no more than ReShade itself, with some room for a noisy machine.
