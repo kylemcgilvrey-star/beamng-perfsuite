@@ -601,3 +601,8 @@ The owner found the phone app very slow. Measured in the build machine, not on a
 - **Building an engine** happens in a worker (`ship3d.js`), on the computer too.
 - **Tested automatically only.** Not tested on a real phone, and nobody has listened to it yet. Settings shows pictures a second and the load of the sound.
 - One test was made fairer: how far the big block's idle swings in four seconds is luck, before and after this change, so it now looks at three stretches.
+
+## Engine Lab for Android 1.3.0
+
+The same code as the desktop's 1.14.0: no more ringing at idle on engines with short pipes between joints, and the new turbo and supercharger sounds. A V8 takes
+no more of the processor than in 1.2.0. Tested automatically only, in a browser with touch and in the Android emulator; not tried on a real phone.
