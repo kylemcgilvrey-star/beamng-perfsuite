@@ -77,7 +77,7 @@ local function newCar(o)
   extensions, damageTracker, playerInfo, settings = {}, { getDamage = function() return o.leaks end }, { anyPlayerSeated = o.seated ~= false }, { getValue = function() return false end }
   powertrain = { getDevicesByType = function() return { e } end }
   obj = { getEnvTemperature = function() return air + 273.15 end, setVolumePitchCT = function(_, _, volume, p) assert(volume >= 0 and volume <= 2) pitch = p end }
-  v = { data = { mainEngine = { engineLabKey = not o.other and 'Test' or nil, thermalsEnabled = o.thermals ~= false, engineLabStarterRPM = 115.3, engineLabStart = (o.text or V8):gsub('DIES', o.dies and '-40:1,90:1' or '-40:0,90:0') } } }
+  v = { data = { mainEngine = { engineLabKey = not o.other and 'Test' or nil, thermalsEnabled = o.thermals ~= false, engineLabStarterRPM = 115.3, engineLabHeld = o.held, engineLabStart = (o.text or V8):gsub('DIES', o.dies and '-40:1,90:1' or '-40:0,90:0') } } }
   if o.hub then o.hub(e) end
   local m = assert(loadstring(text))()
   local car = { m = m, e = e, time = 0 }
@@ -118,6 +118,18 @@ do
   d.run(100) local later = d.e.idleAVOverwrite / d.e.idleAV
   check(later < up, 'and comes down: ' .. later)
   air = was
+end
+do -- electronics that hold the torque (the Ducati) hold it at the clutch, and the gauge shows the crankshaft
+  local m0, h = nil, 'gear=2;friction=5;drag=0.0045;brake=14;inertia=0.0068;peak=162'
+  local d = newCar({ held = h, limiter = function(_, _, _, throttle) return throttle or 1 end }) d.run(0.1) local e = d.e
+  e.friction, e.dynamicFriction, e.engineBrakeTorque, e.inertia, e.maxTorqueLimit, e.outputAV1, e.wearFrictionCoef = 20, 0.02, 50, 0.09, 75, 700, 1
+  for _ = 1, 2000 do e:applyRevLimiter(700, 1, 0.0005) end
+  local function net(limit, f, dr, b, most) return limit - f - dr * 700 - b * (1 - math.min(limit / most, 1)) end
+  local most = e.torqueCurve[math.floor(700 * RPM)] - 20 - 14
+  check(math.abs(net(e.maxTorqueLimit, 20, 0.02, 50, most) - net(75, 5, 0.0045, 14, 162)) < 0.5, 'as much reaches the clutch as with the old engine: ' .. e.maxTorqueLimit)
+  local once = e.maxTorqueLimit for _ = 1, 50 do e:applyRevLimiter(700, 1, 0.0005) end check(math.abs(e.maxTorqueLimit - once) < 1e-6, 'it does not add up')
+  e.maxTorqueLimit = math.huge e:applyRevLimiter(700, 1, 0.0005) check(e.maxTorqueLimit == math.huge, 'without a limit there is nothing to do')
+  electrics = { values = {} } d.m.updateGFX(1 / 60) check(math.abs(electrics.values.rpm - e.outputAV1 * RPM / 2) < 1, 'the gauge shows the crankshaft') electrics = nil
 end
 do -- nobody loses the spark with the pedal down, and in gear the limiter holds instead of cutting
   local was = air air = -20

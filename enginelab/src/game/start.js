@@ -296,6 +296,35 @@ local function limiter(car)
   end
 end
 
+-- ---------------------------------------------------------------- electronics that hold the torque
+
+-- Some cars (the Ducati) come with electronics that limit what the pistons make (maxTorqueLimit), worked out for the friction and the light crankshaft of
+-- their own engine. What they mean is the torque at the clutch. So what this engine needs beyond the old one for its friction and for turning itself
+-- faster comes on top. They go on holding the wheel as they did.
+local function held(car, text)
+  local h = {}
+  for k, x in string.gmatch(text or '', '(%w+)=([%d%.eE%-]+)') do h[k] = tonumber(x) end
+  local engine, was = car.engine, car.engine.applyRevLimiter
+  if not h.friction or not h.drag or not h.brake or not h.inertia or not h.peak or type(was) ~= 'function' then return end
+  if (h.gear or 1) ~= 1 then car.gear = h.gear end
+  local asked, mine, last, rise = nil, nil, engine.outputAV1, 0
+  engine.applyRevLimiter = function(device, av, throttle, dt)
+    local limit = device.maxTorqueLimit
+    if limit ~= mine then asked = limit end
+    if dt > 0 then rise, last = rise + ((av - last) / dt - rise) * math.min(1, dt * 40), av end
+    if not car.gone and type(asked) == 'number' and asked < 9000 then
+      local own = device.friction * number(device.wearFrictionCoef, 1) * number(device.damageFrictionCoef, 1) + device.dynamicFriction * number(device.wearDynamicFrictionCoef, 1) * number(device.damageDynamicFrictionCoef, 1) * math.abs(av)
+      local brake = number(device.engineBrakeTorque, 0)
+      local most = math.max((device.torqueCurve[math.floor(av * RPM)] or 0) * number(device.forcedInductionCoef, 1) - own, 1)
+      local net = asked - h.friction - h.drag * math.abs(av) - h.brake * (1 - math.min(asked / h.peak, 1))
+      local spin = math.max(device.inertia - h.inertia, 0) * clamp(rise, 0, 4000) * 0.9
+      mine = math.max(asked, (net + own + brake + spin) / (1 + brake / most))
+      device.maxTorqueLimit = mine
+    else mine = nil end
+    return was(device, av, throttle, dt)
+  end
+end
+
 -- ---------------------------------------------------------------- attaching it to the car
 
 function M.detach()
@@ -349,7 +378,7 @@ local function attach()
     local e = data and data[KEY] and M.read(data.engineLabStart)
     if e and engine.starterTorque and engine.invStarterMaxAV and engine.updateFixedStep and engine.outputAV1 then
       takeOver(engine)
-      e.cylinders = clamp(number(e.cylinders, 8), 1, 24)
+      e.cylinders = clamp(number(e.cylinders, 8), 0.3, 24)
       local car = { engine = engine, e = e, loud = 1, wear = 1, recorded = number(data.engineLabStarterRPM, 180), thermostat = number(data.thermostatTemperature, 90), mine = { idleAVOverwrite = 0, maxIdleThrottleOverwrite = 0 },
         was = { torque = engine.starterTorque, inv = engine.invStarterMaxAV } }
       if not data.thermalsEnabled or not engine.thermals then car.own = settings and settings.getValue and settings.getValue('startThermalsPreHeated') and 80 or outside() end
@@ -367,6 +396,7 @@ local function attach()
         end
       end
       limiter(car)
+      held(car, data.engineLabHeld)
       cars[#cars + 1] = car
     end
   end
@@ -375,6 +405,7 @@ end
 local function frame(car, dt)
   local engine = car.engine
   takeOver(engine)
+  if car.gear and electrics and electrics.values then electrics.values.rpm = engine.outputAV1 * RPM / car.gear end   -- of the crankshaft, for the gauges
   if car.heat then writeHeat(car, car.heat) car.heat, car.pipe = nil, nil end   -- after a reset
   local on = running(car)
   heat(car, dt, on)

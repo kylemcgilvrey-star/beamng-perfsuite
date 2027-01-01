@@ -154,6 +154,15 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.12.1, tested automatically only
+
+- The owner: "when i make a custom engine and put it in my ducati it has almost no hp". The Ducati's script holds the engine's torque (`maxTorqueLimit`) at what the rear tyre can take, worked out for its own V4 with next to no friction and flywheel. In first gear that is about 75 Nm, and the supercharged 8.2 V8 lost more than that in itself. Its clutch also works by engine speeds that a V8 never reaches.
+- Cars whose own scripts set `maxTorqueLimit` (so far the Ducati GP25 and the Yamaha YZ250) now get the engine through a primary gear, so that its red line meets that of the old engine (`throughGear` in `beamng.js`). The power is the same. The gauge shows the speed of the crankshaft. The sounds are the same recordings, filed under the geared speeds.
+- `held` in `start.js` adds to their limit what the new engine needs for its friction and for turning itself faster, compared with the old one. Traction control and anti-wheelie work as before, so the tyre still sets how much power can be used at low speed.
+- Calculated ride with the Ducati's limits and gears, 260 kg: the installed V8 brought 20 hp to the wheel, now 770 hp, 0 to 300 km/h in 9.9 s (its own V4: 317 hp, 10.1 s). Nobody has ridden it in the game yet.
+- The engine idles higher there than in the app (about 1,800 rpm for the drag V8), because the bike's script opens the throttle below its old idle speed.
+- All other cars get the same files as before. Installed engines have to be installed again.
+
 ## Engine Lab 1.12.0, tested automatically only
 
 The owner on 1.11.0, in the app and in the game: "the engines still don't have the throaty sound and pops, and there just weak and not dynamic. And they're also sounding compressed." Compared with about 30 recordings of real V8s and race engines by numbers. Nobody here has heard the result, neither in the app nor in the game.
