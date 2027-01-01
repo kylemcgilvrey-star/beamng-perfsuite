@@ -109,6 +109,9 @@ bool wait_for(unsigned n, double ms) {
 
 void start() { if (!g_run.exchange(true)) g_thread = std::thread(run); }
 void stop() { if (g_run.exchange(false) && g_thread.joinable()) g_thread.join(); }
+// The game quits without closing its graphics device, and Windows has ended the thread already. A thread object nobody took leave of ends
+// the process with an error.
+void abandon() { if (g_thread.joinable()) g_thread.detach(); }
 bool packet_number(unsigned n, ScenePacket& out) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_any || n > g_newest || g_ring[n % kKeep].n != n) return false;

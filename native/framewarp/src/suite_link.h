@@ -6,6 +6,7 @@
 namespace r2w::link {
 
 void start();
+void abandon();  // when the game quits
 void stop();  // outside the loader lock, before the add-on can be unloaded
 
 // The camera the game last committed, for the picture DLSS is working on. False without a fresh one.

@@ -98,6 +98,14 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
+## New in 1.22.1, tested automatically only
+
+- Found in the logs of a PC with an RTX 2080 Ti, the first report from a card other than the RTX 5070: `NGX could not be hooked: MH_ERROR_UNSUPPORTED_FUNCTION`, and F3 stayed on "Starting". On the same PC Frame Warp found both NGX functions behind `WINMM.dll` (Zip's download for RTX 20 to 40) and hooked behind it. BeamRT now does the same. DLSS, frame generation and Frame Warp did run there.
+- Frame Warp failed in the same way at `slDLSSGSetOptions` (frame generation in split screen) and follows the jump there, too.
+- `hooktest` puts such a jump in front of NGX before BeamRT hooks it. The real `winmm.dll` isn't part of the test.
+- The game ended with 0xC0000409 after quitting in three sessions. Read from the code, not reproduced: destroying a thread object that is still joinable ends a process that way, and BeamRT and Frame Warp both left one when the game quit without closing its device.
+- Not explained: one crash in the game's own code while a map was being closed (`deleteAllObjects`).
+
 ## New in 1.22.0, tested automatically only
 
 - Found by reading the code after a report that the game runs at almost half its speed with every extra off. That PC wasn't measured, so how much of it these were isn't known.
@@ -334,7 +342,7 @@ loops. A recording from the game would tell. Not heard, and not driven in the ga
 - The Steam sign-in by QR code (needs the owner's phone).
 - Zip's real download, about 350 MB. Version 1.0.0 would have refused it, because it now holds an unpacked mod. 1.1.0 is tested with
   a stand-in made after the file list on Nexus Mods.
-- RTX 20, 30 and 40 cards, workstation cards, the choice of preset for them, a PC without Microsoft's C++ runtime, and Windows 10.
+- Ray tracing on RTX 20, 30 and 40 cards (on an RTX 2080 Ti DLSS, frame generation and Frame Warp ran), workstation cards, the choice of preset for them, a PC without Microsoft's C++ runtime, and Windows 10.
 - A BeamMP server. How it treats mods was read from BeamMP's source (December 2026) and is covered by automatic tests with stand-ins only.
 - Which DLSS 5 style is which was worked out by comparing pictures: 0 Default, 1 Natural, 2 Cinematic. NVIDIA's labels aren't in the files.
 ## To judge by eye

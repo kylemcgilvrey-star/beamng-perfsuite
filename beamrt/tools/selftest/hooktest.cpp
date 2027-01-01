@@ -11,6 +11,27 @@ struct Counters { int sr, rr, rr_created, released, bad; char why[200]; bool ref
 using Create = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
 using Evaluate = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*, void*);
 
+// Another mod that hooked NGX first, the way the winmm.dll in Zip's downloads for RTX 20 to 40 cards does: a two-byte jump at the start of
+// the function to a long jump just in front of it.
+static Create g_real_create;
+static Evaluate g_real_evaluate;
+static int g_other_creates, g_other_evaluates;
+static NVSDK_NGX_Result NVSDK_CONV other_create(ID3D12GraphicsCommandList* l, NVSDK_NGX_Feature f, NVSDK_NGX_Parameter* p, NVSDK_NGX_Handle** o) { ++g_other_creates; return g_real_create(l, f, p, o); }
+static NVSDK_NGX_Result NVSDK_CONV other_evaluate(ID3D12GraphicsCommandList* l, const NVSDK_NGX_Handle* h, const NVSDK_NGX_Parameter* p, void* c) { ++g_other_evaluates; return g_real_evaluate(l, h, p, c); }
+static bool short_jump(void* function, const void* to) {
+    auto* p = static_cast<uint8_t*>(function);
+    for (int i = 1; i <= 14; ++i) if (p[-i] != 0xCC && p[-i] != 0x90) return false;   // no room
+    DWORD was = 0;
+    if (!VirtualProtect(p - 14, 16, PAGE_EXECUTE_READWRITE, &was)) return false;
+    const uint8_t code[6] = {0xFF, 0x25, 0, 0, 0, 0};
+    std::memcpy(p - 14, code, 6);
+    std::memcpy(p - 8, &to, 8);
+    p[0] = 0xEB;
+    p[1] = 0xF0;   // 16 back from the next instruction
+    VirtualProtect(p - 14, 16, was, &was);
+    return FlushInstructionCache(GetCurrentProcess(), p - 14, 16) != 0;
+}
+
 static std::string packet(int n, const Game& g, const Camera& c, int flags) {
     char b[2000];
     int at = std::snprintf(b, sizeof(b), "BRT1 %d %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g 0.1 4000 2.5 0.7 1 %d ", n, double(c.pos.x), double(c.pos.y), double(c.pos.z),
@@ -54,7 +75,11 @@ int main(int argc, char** argv) {
     { Settings s = f.settings(); s.dlss_model = 1; f.set_settings(s); ngx::set_model(ngx::DlssModel::dlss45); }
     f.set_queue(queue);
     ngx::set_handler(&Frame::on_upscale);
-    check(ngx::poll(), "NGX is hooked");
+    g_real_create = reinterpret_cast<Create>(fn("Fake_CreateFeature"));
+    g_real_evaluate = reinterpret_cast<Evaluate>(fn("Fake_EvaluateFeature"));
+    check(short_jump(fn("NVSDK_NGX_D3D12_CreateFeature"), reinterpret_cast<const void*>(&other_create)) &&
+          short_jump(fn("NVSDK_NGX_D3D12_EvaluateFeature"), reinterpret_cast<const void*>(&other_evaluate)), "another mod hooks NGX with a short jump first");
+    check(ngx::poll() && !ngx::failed(), "NGX is hooked behind the other mod's short jump");
 
     params->Set("Width", unsigned(Game::W)); params->Set("Height", unsigned(Game::H)); params->Set("OutWidth", unsigned(Game::W)); params->Set("OutHeight", unsigned(Game::H));
     params->Set("DLSS.Feature.Create.Flags", 1 | 2 | 8);
@@ -189,6 +214,7 @@ int main(int argc, char** argv) {
     check(pfs::write_time(dir + L"BeamRT\\calibration.json") != 0 && pfs::write_time(dir + L"beamrt.log") != 0, "calibration and log are on disk");
     f.device_lost_or_gone(true);
     check(count.released >= 1, "NGX features are released");
+    check(g_other_creates > 0 && g_other_evaluates > 0, "the other mod still gets its calls");
     ngx::shutdown();
     check(SUCCEEDED(dev->GetDeviceRemovedReason()), "the device is still alive");
     std::printf("%d passed, %d failed\n", passed, failed);

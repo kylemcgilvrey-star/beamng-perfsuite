@@ -15,11 +15,17 @@ public:
     void open(const std::wstring& path) {
         std::lock_guard<std::mutex> lock(m_);
         // The log of the session before stays as beamrt.previous.log: after a crash that is the one that matters.
+        // While the game starts it tests each graphics card, and ReShade loads and unloads the add-ons every time: one log for all of them.
+        wchar_t mark[32] = {};
+        const std::wstring now = std::to_wstring(GetCurrentProcessId());
+        const bool again = GetEnvironmentVariableW(L"BEAMRT_LOG", mark, 32) && now == mark;
+        SetEnvironmentVariableW(L"BEAMRT_LOG", now.c_str());
         const size_t dot = path.rfind(L".log");
-        MoveFileExW(path.c_str(), (path.substr(0, dot) + L".previous.log").c_str(), MOVEFILE_REPLACE_EXISTING);
-        file_ = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (!again) MoveFileExW(path.c_str(), (path.substr(0, dot) + L".previous.log").c_str(), MOVEFILE_REPLACE_EXISTING);
+        file_ = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, again ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         path_ = path;
     }
+    void close() { std::lock_guard<std::mutex> lock(m_); if (file_ != INVALID_HANDLE_VALUE) CloseHandle(file_); file_ = INVALID_HANDLE_VALUE; }
     void write(const char* level, const char* text) {
         SYSTEMTIME t;
         GetLocalTime(&t);

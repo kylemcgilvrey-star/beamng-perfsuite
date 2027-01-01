@@ -59,6 +59,7 @@ add_library(fake_nvngx SHARED tools/selftest/fake_nvngx.cpp)
 target_include_directories(fake_nvngx SYSTEM PRIVATE ${BRT_DEPS}/Streamline/external/ngx-sdk/include)
 target_link_libraries(fake_nvngx PRIVATE options)
 set_target_properties(fake_nvngx PROPERTIES OUTPUT_NAME "_nvngx")
+target_link_options(fake_nvngx PRIVATE /INCREMENTAL:NO /FUNCTIONPADMIN:16 /OPT:NOICF)   # room in front of each function for the test's short jump
 add_executable(beamrt_hooktest tools/selftest/hooktest.cpp)
 target_link_libraries(beamrt_hooktest PRIVATE frame d3d12 dxgi)
 add_dependencies(beamrt_hooktest fake_nvngx)

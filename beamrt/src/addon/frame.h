@@ -88,7 +88,7 @@ private:
     std::atomic<uint64_t> hz_{0};
 
     const void* entry_ = nullptr;   // the evaluation BeamRT draws in front of
-    double entry_at_ = -1e9;
+    double entry_at_ = -1e9, first_present_ = 0;
     uint64_t entry_present_ = 0;
     int switches_ = 0;
     ID3D12Resource *color_ = nullptr, *output_ = nullptr;

@@ -1,7 +1,14 @@
-Full speed again with everything switched off. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Ray tracing starts again on RTX 20, 30 and 40 cards. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Ray tracing stuck on "Starting":** fixed for PCs with Zip's DLSS 5 download for RTX 20, 30 and 40. Ray tracing gave up when another mod had connected to DLSS first in the way that download does
+- **F3 says why** when ray tracing can't start, instead of "Starting" for good
+- **Quitting the game:** the add-ons could make Windows report an error when the game closed
+- Tested automatically, not confirmed in the real game yet
+
+**New in 1.22.0**
 
 - **Speed with the extras off:** the suite went on watching every single draw of the game for Frame Warp and ray tracing, also when both were off, and ReShade searched the depth of every draw for effects nobody uses. Both are gone: what is off no longer listens
 - **Frame Warp** rests when NVIDIA's file for it is missing. Until now it copied every picture and tried again every three seconds

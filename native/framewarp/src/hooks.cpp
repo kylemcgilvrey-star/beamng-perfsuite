@@ -428,11 +428,21 @@ void remove_far_hooks() {
     g_far_hook_count = 0;
 }
 
+void* follow_detours(void* fn);
+
 // MinHook, or a far hook when MinHook finds no free memory near the function (`near_module`: see far_hook).
 template <class T>
 bool install(void* target, void* detour, T& original, const char* what, HMODULE near_module = nullptr) {
     if (!target || !g_mh_ready) return false;
     MH_STATUS s = MH_CreateHook(target, detour, reinterpret_cast<void**>(&original));
+    if (s == MH_ERROR_UNSUPPORTED_FUNCTION) {   // another add-on's short jump: see follow_detours
+        void* const end = follow_detours(target);
+        if (end && end != target) {
+            logf(Log::info, "%s is behind another add-on's detour; hooking %s", what, describe(end).c_str());
+            target = end;
+            s = MH_CreateHook(target, detour, reinterpret_cast<void**>(&original));
+        }
+    }
     if (s == MH_ERROR_MEMORY_ALLOC) {
         std::string note;
         if (far_hook(target, detour, reinterpret_cast<void**>(&original), near_module, note)) {

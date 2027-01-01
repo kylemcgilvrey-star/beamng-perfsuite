@@ -8,7 +8,8 @@
 
 namespace brt {
 
-Frame& Frame::get() { static Frame f; return f; }
+// Never destroyed: when the game quits, its graphics device is beyond use before this would be.
+Frame& Frame::get() { static Frame* f = new Frame; return *f; }
 
 // ---------------------------------------------------------------- files
 
@@ -209,7 +210,9 @@ void Frame::present() {
     const bool fg = now - ngx::fg_seen() < 1;
     if (fg != fg_was_) { hold_until_ = now + 2; info("frame generation %s: pausing for 2 s", fg ? "on" : "off"); }
     fg_was_ = fg;
-    if (now - entry_at_ > 2 && !safe_ && status().drawing) say("Waiting", "The game isn't running an upscaler. Pick a DLSS mode in the DLSS 5 menu or the game's options.");
+    if (first_present_ == 0) first_present_ = now;
+    if (now - entry_at_ > 2 && !safe_ && ngx::failed()) say("Off", "BeamRT can't reach the game's DLSS (" + ngx::order() + "). Please send beamrt.log.");
+    else if (now - entry_at_ > 2 && !safe_ && (status().drawing || (status().state == "Starting" && now - first_present_ > 10))) say("Waiting", "The game isn't running an upscaler. Pick a DLSS mode in the DLSS 5 menu or the game's options.");
 }
 
 void Frame::device_lost_or_gone(bool idle) {

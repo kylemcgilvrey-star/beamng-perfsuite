@@ -7,6 +7,7 @@
 namespace brt::link {
 
 void start();
+void abandon();   // when the game quits
 void stop();
 // The packet `back` packets before the newest one; false when it isn't there any more. `newest` gets the newest number.
 bool packet(unsigned back, ScenePacket& out, unsigned* newest = nullptr);

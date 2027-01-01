@@ -62,7 +62,7 @@ FAKE_EXPORT Counters* Fake_Counters() { return &g; }
 FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_AllocateParameters(NVSDK_NGX_Parameter** o) { *o = new Params; return NVSDK_NGX_Result_Success; }
 FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_DestroyParameters(NVSDK_NGX_Parameter* p) { delete static_cast<Params*>(p); return NVSDK_NGX_Result_Success; }
 FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* h) { ++g.released; delete reinterpret_cast<Handle*>(h); return NVSDK_NGX_Result_Success; }
-FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature f, NVSDK_NGX_Parameter* p, NVSDK_NGX_Handle** o) {
+FAKE_EXPORT Result NVSDK_CONV Fake_CreateFeature(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature f, NVSDK_NGX_Parameter* p, NVSDK_NGX_Handle** o) {
     if (f == NVSDK_NGX_Feature_RayReconstruction) {
         if (g.refuse_rr) return NVSDK_NGX_Result_FAIL_FeatureNotFound;
         unsigned w = 0, ow = 0, rough = 9, depth = 9; int flags = 0, mode = 0;
@@ -80,7 +80,7 @@ FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsComman
     *o = reinterpret_cast<NVSDK_NGX_Handle*>(new Handle{1, f});
     return NVSDK_NGX_Result_Success;
 }
-FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList* l, const NVSDK_NGX_Handle* h, const NVSDK_NGX_Parameter* p, PFN_NVSDK_NGX_ProgressCallback) {
+FAKE_EXPORT Result NVSDK_CONV Fake_EvaluateFeature(ID3D12GraphicsCommandList* l, const NVSDK_NGX_Handle* h, const NVSDK_NGX_Parameter* p, PFN_NVSDK_NGX_ProgressCallback) {
     ID3D12Resource *color = nullptr, *output = nullptr;
     p->Get("Color", &color); p->Get("Output", &output);
     if (!color || !output) return NVSDK_NGX_Result_FAIL_InvalidParameter;
@@ -103,4 +103,7 @@ FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsComm
     copy(l, color, output);
     return NVSDK_NGX_Result_Success;
 }
+// The exports only pass the call on, so the test can put another mod's hook at their start and still reach the work behind them.
+FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsCommandList* l, NVSDK_NGX_Feature f, NVSDK_NGX_Parameter* p, NVSDK_NGX_Handle** o) { return Fake_CreateFeature(l, f, p, o); }
+FAKE_EXPORT Result NVSDK_CONV NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList* l, const NVSDK_NGX_Handle* h, const NVSDK_NGX_Parameter* p, PFN_NVSDK_NGX_ProgressCallback c) { return Fake_EvaluateFeature(l, h, p, c); }
 BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }

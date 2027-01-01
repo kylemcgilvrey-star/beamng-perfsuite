@@ -660,7 +660,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
             reshade::register_overlay(nullptr, &draw_overlay);
             break;
         case DLL_PROCESS_DETACH:
-            if (reserved) break;  // the process is ending
+            if (reserved) { link::abandon(); break; }  // the process is ending
             reshade::unregister_overlay(nullptr, &draw_overlay);
             ue4::unregister_events();
             hud::unregister_events();

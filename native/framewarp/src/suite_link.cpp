@@ -182,6 +182,12 @@ void start() {
     g_thread = std::thread(run);
 }
 
+// The game can quit without closing its graphics device. Windows has ended the thread by then, and destroying a thread object that is
+// still joinable ends the process with an error (0xC0000409).
+void abandon() {
+    if (g_thread.joinable()) g_thread.detach();
+}
+
 void stop() {
     if (!g_run) return;
     g_run = false;

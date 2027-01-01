@@ -25,7 +25,7 @@ PfnAllocate g_allocate = nullptr;
 PfnDestroy g_destroy = nullptr;
 PfnRelease g_release = nullptr;
 void *g_create_at = nullptr, *g_evaluate_at = nullptr;
-std::atomic<bool> g_hooked{false}, g_behind_warp{false};
+std::atomic<bool> g_hooked{false}, g_behind_warp{false}, g_failed{false};
 std::atomic<Handler> g_handler{nullptr};
 std::atomic<double> g_fg{0};
 std::string g_order = "NGX not loaded yet";
@@ -146,16 +146,20 @@ NVSDK_NGX_Result NVSDK_CONV hk_evaluate(ID3D12GraphicsCommandList* list, const N
 }
 
 // Where a jump at the start of a function leads: somebody hooked it before.
-std::wstring detour_owner(void* f, HMODULE own) {
+std::wstring detour_owner(void* f, HMODULE own, void** end) {
     auto* p = static_cast<const uint8_t*>(f);
     for (int i = 0; i < 6; ++i) {
         const uint8_t* to = nullptr;
+        *end = const_cast<uint8_t*>(p);
         if (p[0] == 0xE9) { int32_t d; std::memcpy(&d, p + 1, 4); to = p + 5 + d; }
+        else if (p[0] == 0xEB) to = p + 2 + static_cast<int8_t>(p[1]);
+        else if (p[0] == 0x48 && p[1] == 0xB8 && p[10] == 0xFF && p[11] == 0xE0) std::memcpy(&to, p + 2, 8);
         else if (p[0] == 0xFF && p[1] == 0x25) { int32_t d; std::memcpy(&d, p + 2, 4); std::memcpy(&to, p + 6 + d, 8); }
         else break;
         MEMORY_BASIC_INFORMATION m;
-        if (!VirtualQuery(to, &m, sizeof(m)) || m.State != MEM_COMMIT) break;
+        if (!VirtualQuery(to, &m, sizeof(m)) || m.State != MEM_COMMIT || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) break;
         p = to;
+        *end = const_cast<uint8_t*>(p);
         HMODULE mod = nullptr;
         if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(p), &mod) && mod != own) {
             wchar_t path[MAX_PATH] = {};
@@ -165,6 +169,14 @@ std::wstring detour_owner(void* f, HMODULE own) {
         }
     }
     return p == f ? L"" : L"unknown code";
+}
+
+// The winmm.dll in Zip's downloads for RTX 20 to 40 hooks NGX with a two-byte jump, which MinHook can't move. Then the function that jump
+// leads to is hooked instead: the call goes through the other mod, through BeamRT and on to NGX.
+MH_STATUS hook(void*& at, void* end, void* ours, void** original) {
+    MH_STATUS s = MH_CreateHook(at, ours, original);
+    if (s == MH_ERROR_UNSUPPORTED_FUNCTION && end != at) { at = end; s = MH_CreateHook(at, ours, original); }
+    return s;
 }
 
 }  // namespace
@@ -177,6 +189,7 @@ void set_handler(Handler h) { g_handler = h; }
 void set_model(DlssModel m) { g_model = int(m); }
 Upscaler upscaler() { std::lock_guard<std::mutex> lock(g_upscaler_mutex); return g_upscaler; }
 bool hooked() { return g_hooked; }
+bool failed() { return g_failed; }
 bool behind_warp() { return g_behind_warp; }
 double fg_seen() { return g_fg; }
 std::string order() { std::lock_guard<std::mutex> lock(g_order_mutex); return g_order; }
@@ -194,8 +207,16 @@ bool poll() {
     g_allocate = reinterpret_cast<PfnAllocate>(at("NVSDK_NGX_D3D12_AllocateParameters"));
     g_destroy = reinterpret_cast<PfnDestroy>(at("NVSDK_NGX_D3D12_DestroyParameters"));
     g_release = reinterpret_cast<PfnRelease>(at("NVSDK_NGX_D3D12_ReleaseFeature"));
-    if (!g_create_at || !g_evaluate_at || !g_allocate || !g_destroy || !g_release) { fail("the driver's NGX core has no Direct3D 12 functions"); return false; }
-    const std::wstring owner = detour_owner(g_evaluate_at, m);
+    if (!g_create_at || !g_evaluate_at || !g_allocate || !g_destroy || !g_release) {
+        fail("the driver's NGX core has no Direct3D 12 functions");
+        g_failed = true;
+        std::lock_guard<std::mutex> lock(g_order_mutex);
+        g_order = "the driver's NGX core has no Direct3D 12 functions";
+        return false;
+    }
+    void *create_end = nullptr, *evaluate_end = nullptr;
+    detour_owner(g_create_at, m, &create_end);
+    const std::wstring owner = detour_owner(g_evaluate_at, m, &evaluate_end);
     std::string text = "BeamRT is first";
     if (!owner.empty()) {
         text = "behind " + utf8(owner);
@@ -207,11 +228,11 @@ bool poll() {
     }
     MH_STATUS s = MH_Initialize();
     if (s == MH_ERROR_ALREADY_INITIALIZED) s = MH_OK;
-    if (s == MH_OK) s = MH_CreateHook(g_create_at, reinterpret_cast<void*>(&hk_create), reinterpret_cast<void**>(&g_create));
-    if (s == MH_OK) s = MH_CreateHook(g_evaluate_at, reinterpret_cast<void*>(&hk_evaluate), reinterpret_cast<void**>(&g_evaluate));
+    if (s == MH_OK) s = hook(g_create_at, create_end, reinterpret_cast<void*>(&hk_create), reinterpret_cast<void**>(&g_create));
+    if (s == MH_OK) s = hook(g_evaluate_at, evaluate_end, reinterpret_cast<void*>(&hk_evaluate), reinterpret_cast<void**>(&g_evaluate));
     if (s == MH_OK) s = MH_EnableHook(g_create_at);
     if (s == MH_OK) s = MH_EnableHook(g_evaluate_at);
-    if (s != MH_OK) { fail("NGX could not be hooked: %s", MH_StatusToString(s)); text = std::string("hook failed: ") + MH_StatusToString(s); }
+    if (s != MH_OK) { MH_RemoveHook(g_create_at); MH_RemoveHook(g_evaluate_at); g_failed = true; fail("NGX could not be hooked, %s: %s", text.c_str(), MH_StatusToString(s)); text = std::string("hook failed: ") + MH_StatusToString(s); }
     else { g_hooked = true; info("NGX hooked, %s", text.c_str()); }
     std::lock_guard<std::mutex> lock(g_order_mutex);
     g_order = text;

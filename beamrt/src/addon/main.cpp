@@ -86,7 +86,7 @@ void on_present(command_queue* q, swapchain* sc, const rect*, const rect*, uint3
 
 }  // namespace
 
-BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         if (!pfs::in_beamng()) return FALSE;   // never in any other program
         if (!reshade::register_addon(module)) return FALSE;
@@ -103,8 +103,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         reshade::register_event<reshade::addon_event::reshade_overlay>(overlay::draw);
         reshade::register_overlay("BeamRT", overlay::draw_tab);
     } else if (reason == DLL_PROCESS_DETACH) {
+        if (reserved) { link::abandon(); return TRUE; }   // the game quits
         ngx::shutdown();
         reshade::unregister_addon(module);
+        Log::get().close();
     }
     return TRUE;
 }

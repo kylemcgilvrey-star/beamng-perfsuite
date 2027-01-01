@@ -424,7 +424,7 @@ void on_finish_present(command_queue*, swapchain* sc) {
 
 }  // namespace
 
-BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         if (!reshade::register_addon(module)) return FALSE;
         if (!pfs::in_beamng()) return TRUE;
@@ -437,7 +437,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     } else if (reason == DLL_PROCESS_DETACH) {
         if (g_timer.waiter.joinable()) g_timer.waiter.detach();
         if (g_worker.joinable()) g_worker.detach();  // only when the process is ending
-        reshade::unregister_addon(module);
+        if (!reserved) reshade::unregister_addon(module);
     }
     return TRUE;
 }

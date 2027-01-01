@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.3
+
+- Ray tracing starts on PCs with Zip's DLSS 5 download for RTX 20 to 40 cards. Its `winmm.dll` hooks NGX with a two-byte jump that MinHook can't move (`MH_ERROR_UNSUPPORTED_FUNCTION`), and BeamRT gave up. Now it hooks the function that jump leads to, so both get every call.
+- When NGX can't be hooked or no upscaler runs, the menu says so instead of "Starting" for good.
+- Quitting the game no longer ends with an error over a thread that was still registered.
+- One log for the whole start of the game. Each time ReShade loaded the add-on again, the log of that load could get lost.
+- Tested automatically only.
+
 ## 0.7.2
 
 - Switched off, ray tracing costs the game nothing any more: the add-on stops listening to the game's barriers, and the game script stops collecting cars and lamps and sending them.

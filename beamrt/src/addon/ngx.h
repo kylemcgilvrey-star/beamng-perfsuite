@@ -32,6 +32,7 @@ bool poll();         // hooks NGX once it is loaded; true when hooked
 void shutdown();
 bool hooked();
 std::string order(); // who else sits on the same functions, for the log and the overlay
+bool failed();       // the game's DLSS can't be reached
 bool behind_warp();  // a FrameWarp build got there first and would take Ray Reconstruction for the game's camera
 double fg_seen();    // time of the last DLSS frame generation evaluation, 0 never
 
