@@ -98,6 +98,10 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
+## New in 1.23.0, tested automatically only
+
+- 1.23.0, BeamRT 0.8.0: the user's video of 1.22.1 on an RTX 2080 Ti shows ray tracing **running in the real game** there, which confirms that fix, but at 26 rendered frames a second with a constant 38 ms, and with smeared leaves, road texture wiped off in patches in the shade, and a dark patch beside a bike's rear wheel. New: a built-in clean-up instead of Ray Reconstruction on RTX 20 and 30. Self-test parts 21 and 22, in software: behind a moving car the grain on paint falls from 0.054 to 0.013 and on road and walls from 0.015 to 0.003, brightness within 0.1% of a long average; on the jungle road from 0.0052 to 0.0005. **Not seen in the game, and the time it takes on a real card is not measured.** Whether the dark patch beside the bike came from the stand-in floor is a guess. Without ray tracing the same PC showed 73 frames a second at 99% GPU use on Jungle Rock Island; why is open. The *Measure* button in F3, Stats and the graphics card readout are there to find out.
+
 ## New in 1.22.1, tested automatically only
 
 - Found in the logs of a PC with an RTX 2080 Ti, the first report from a card other than the RTX 5070: `NGX could not be hooked: MH_ERROR_UNSUPPORTED_FUNCTION`, and F3 stayed on "Starting". On the same PC Frame Warp found both NGX functions behind `WINMM.dll` (Zip's download for RTX 20 to 40) and hooked behind it. BeamRT now does the same. DLSS, frame generation and Frame Warp did run there.

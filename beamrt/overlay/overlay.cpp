@@ -117,15 +117,15 @@ void pages() {
         line("Sun direction", s.sun >= 0 ? "Confirmed" : "Not confirmed yet: sun shadows wait for it", s.sun >= 0 ? &kGood : &kWarn);
         ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("Ray Reconstruction")) {
-        changed |= ImGui::Checkbox("DLSS Ray Reconstruction (the denoiser)", &p.rr);
-        line("Status", s.rr, s.rr == "Running" ? &kGood : &kWarn);
+    if (ImGui::BeginTabItem("Clean-up")) {
+        const char* ways[] = {"Automatic, what suits the card", "DLSS Ray Reconstruction", "Built in, the fastest"};
+        changed |= ImGui::Combo("What takes the noise out", &p.denoiser, ways, 3);
+        line("Status", s.rr, s.rr == "Running" || s.rr == "Built-in clean-up" ? &kGood : &kWarn);
         const Part* d = find_part(g_parts, "nvngx_dlssd");
         line("nvngx_dlssd.dll", d ? d->version + "  " + d->path : "not loaded as a file of its own");
         line("Resolution", f1("%.0f x %.0f, denoise only", s.width, s.height));
         line("NGX hook", ngx::order());
-        if (ImGui::Checkbox("Without it, show the undenoised light", &set.show_noisy)) f.set_settings(set);
-        note("Off by default: without the denoiser the game's own picture is shown.");
+        note("Ray Reconstruction is NVIDIA's denoiser. On RTX 20 and 30 cards it takes about as long as all the rays, so Automatic uses BeamRT's own there. It also steps in where Ray Reconstruction can't run.");
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("DLSS 5")) {
@@ -162,7 +162,7 @@ void pages() {
     }
     if (ImGui::BeginTabItem("Timings")) {
         line("Ray tracing", f1("%.2f ms", s.rt_ms));
-        line("Ray Reconstruction", f1("%.2f ms", s.rr_ms));
+        line("Clean-up", f1("%.2f ms", s.rr_ms));
         line("All of BeamRT", f1("%.2f ms", s.total_ms));
         line("Base frame rate", f1("%.0f FPS, before frame generation", s.fps));
         line("Cars, lamps", f1("%.0f, %.0f", s.vehicles, s.lights));

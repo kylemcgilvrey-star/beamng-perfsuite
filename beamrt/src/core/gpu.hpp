@@ -25,6 +25,13 @@ inline int card_tier(const std::string& name, double vram_mb) {
     else if (vram_mb > 0 && vram_mb < 9000 && tier > 1) tier = 1;
     return tier < 0 ? 0 : tier;
 }
+// RTX 20 and 30. NVIDIA's own figures for Ray Reconstruction at 1920x1080: 4.8 ms on an RTX 2080 Ti, 3.4 on a 3070, 1.5 on a 5070.
+inline bool slow_reconstruction(const std::string& name) {
+    const size_t at = name.find("GeForce RTX ");
+    const int model = at == std::string::npos ? 0 : std::atoi(name.c_str() + at + 12);
+    return (model >= 2000 && model < 4000) || name.find("TITAN RTX") != std::string::npos;
+}
+inline int preset_tier(const std::string& preset) { return preset == "Performance" ? 0 : preset == "Balanced" ? 1 : preset == "Quality" ? 2 : 3; }
 inline const char* first_preset(const std::string& name, double vram_mb) {
     static const char* const names[] = {"Performance", "Balanced", "Quality"};
     return names[card_tier(name, vram_mb)];

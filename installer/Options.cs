@@ -309,7 +309,7 @@ namespace PerfSuite.Setup
             In("Advanced", "Updates", "suite");
             Check("menu.updates", "Update the suite by itself", "true", "Looks for a newer version when the hub opens and installs it right away, and when the game starts to install it after you close the game");
             In("Advanced", "Ray tracing", "ray");
-            Check("rayReconstruction", "DLSS Ray Reconstruction, the denoiser");
+            Pick("denoiser", "What takes the noise out", "0=Automatic|1=Ray Reconstruction|2=Built in", null, "Automatic uses NVIDIA's Ray Reconstruction on RTX 40 and 50 cards. On RTX 20 and 30 it takes about as long as all the rays, so BeamRT's own is used there");
             Slide("meshStep", "Screen mesh, pixels between points", 2, 8, 1, "", "Lower follows shapes more closely and costs more");
             Slide("cacheRange", "Remembered surroundings", 50, 1000, 10, " m");
             Slide("cacheRefresh", "Frames between their updates", 1, 8, 1);

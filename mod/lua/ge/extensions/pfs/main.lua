@@ -59,6 +59,8 @@ function M.onUpdate(dtReal, _, dtRaw)
   guard('force feedback', extensions.pfs_wheel.tick, dt)
   guard('tires', extensions.pfs_tires.tick, dt)
   guard('stats', extensions.pfs_overlay.push, dt)
+  guard('speed test', extensions.pfs_speed.recover)
+  guard('speed test', extensions.pfs_speed.tick, dt)
   if not guest() then guard('overlay', extensions.pfs_overlay.render) end
   guard('menu', extensions.pfs_menu.render, dt)
 end
@@ -83,6 +85,7 @@ function M.onExtensionLoaded()
 end
 
 local function leave()
+  guard('speed test', extensions.pfs_speed.onExit)   -- first: it puts settings back
   guard('save', C().save)
   guard('add-on settings', extensions.pfs_remote.onExit)
   guard('force feedback', extensions.pfs_wheel.onExit)

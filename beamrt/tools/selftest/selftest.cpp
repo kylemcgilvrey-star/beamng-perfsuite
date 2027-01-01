@@ -851,7 +851,7 @@ int main(int argc, char** argv) {
     }
     // --- 20. A motorbike on a jungle road: broad leaves swaying on both sides, a roof of leaves above, and light only from a glaring hole ahead,
     // seen by the user as noise, smeared leaves and a wide dark strip under and behind the bike.
-    if (part(20)) {
+    for (const bool own : {false, true}) if (part(own ? 22 : 20)) {   // 22: with the built-in clean-up
         Renderer n;
         if (!n.init(dev, error)) return 2;
         const float3 noon = g.sun;
@@ -867,7 +867,9 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 70; ++k) {
             g.draw();
             std::string e;
-            if (!n.record(list, g.inputs(), q, 0, nullptr, true, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
+            FrameInputs in = g.inputs();
+            in.own_clean = own;
+            if (!n.record(list, in, q, 0, nullptr, !own, e)) { std::printf("record: %s\n", e.c_str()); return 2; }
             if (k < 58) { submit(); g.next(); continue; }
             const Image x = read(n.texture(BRT_T_OUTPUT)), plain = read(g.colour);
             g.next();
@@ -897,7 +899,7 @@ int main(int argc, char** argv) {
             check(off[c] / all[c] < 0.012, ("no static in the jungle: " + what).c_str(), off[c] / all[c], 0.012);
             check(change[c] / both[c] < 0.013, ("and no flicker: " + what).c_str(), change[c] / both[c], 0.013);
             check(std::fabs(bright[c] / all[c] - 1) < 0.08, ("as bright as the game's: " + what).c_str(), bright[c] / all[c], 1);
-            check(past[c] / many[c] > 0.8, ("sharp as the game drew them, not redrawn by Ray Reconstruction: " + what).c_str(), past[c] / many[c], 0.8);
+            if (!own) check(past[c] / many[c] > 0.8, ("sharp as the game drew them, not redrawn by Ray Reconstruction: " + what).c_str(), past[c] / many[c], 0.8);
         }
         const auto shade = [&](float px, float py) { const float3 a{px, py, 0}, b{px < 0 ? -2.2f : 2.2f, py, 0};
             return (near_point(sum, g.cam, a, 0.008f).y / near_point(shown, g.cam, a, 0.008f).y) / (near_point(sum, g.cam, b, 0.008f).y / near_point(shown, g.cam, b, 0.008f).y); };
@@ -905,6 +907,83 @@ int main(int argc, char** argv) {
         for (const float y : {-1.4f, -1.8f, -2.2f}) check(shade(0, y) > 0.9, "no second shadow behind a bike that stands in the shade: brightness", shade(0, y), 0.9);
         n.release();
         g.jungle = false; g.open = {}; g.sun = noon; g.day();
+    }
+    // --- 21. The built-in clean-up for cards on which Ray Reconstruction costs too much: as calm as it has to be, without changing how bright the
+    // light is, without trails behind a moving car, and without touching what the game drew on the surfaces.
+    if (part(21)) for (const char* kind : {"Quality", "Balanced"}) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        const float3 noon = g.sun;
+        g.sun = {0.3f, 0.25f, 0.92f};
+        Preset q = quality();
+        if (*kind == 'B') { const std::ifstream file("presets/Balanced.json"); if (file) { std::stringstream t; t << file.rdbuf(); q.load(t.str()); } else q.reflection_scale = 2; }
+        float pace = 0.35f;
+        const auto place = [&](float at, float speed) {
+            g.boxes = {{{0, at, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.05f, 0.04f, 1}, {0, speed, 0, 0}}, {{-3.2f, 24, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.4f, 0.4f, 0.42f, 0}, {}},
+                       {{6, 16, 1.5f, 0}, {0.2f, 14, 1.5f, 0}, {0.6f, 0.55f, 0.5f, 0}, {}}, {{4.5f, 20, 2.8f, 0}, {1.4f, 12, 0.1f, 0}, {0.4f, 0.4f, 0.4f, 0}, {}}};
+            g.look(0.06f, {-0.6f, at - 7.5f, 2.2f}, -0.16f);
+        };
+        const auto shot = [&](bool own, Image* plain) {
+            g.draw();
+            FrameInputs in = g.inputs();
+            in.own_clean = own;
+            std::string e;
+            if (!n.record(list, in, q, 0, nullptr, !own, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+            if (!plain) { submit(); g.next(); return Image{}; }
+            const Image x = read(n.texture(BRT_T_OUTPUT));
+            *plain = read(g.colour);
+            g.next();
+            return x;
+        };
+        struct Grain { double off = 0, all = 0; double value() const { return off / std::max(all, 1e-9); } };
+        // Against the four neighbours on plain surfaces; car: its paint, otherwise the ground and the walls.
+        const auto grain = [&](const Image& x, const Image& plain, Grain* sums) {
+            for (int v = 1; v + 1 < x.h; ++v) for (int u = 1; u + 1 < x.w; ++u) {
+                const float c = plain.at(u, v)[1], l = plain.at(u - 1, v)[1], rt = plain.at(u + 1, v)[1], t = plain.at(u, v - 1)[1], o = plain.at(u, v + 1)[1];
+                if (plain.at(u, v)[3] > 0.5f || std::max({std::fabs(l - c), std::fabs(rt - c), std::fabs(t - c), std::fabs(o - c)}) > 0.01f * c) continue;
+                Grain& s = sums[plain.at(u, v)[0] > 3 * c ? 1 : 0];
+                s.off += std::fabs(x.at(u, v)[1] - 0.25f * (x.at(u - 1, v)[1] + x.at(u + 1, v)[1] + x.at(u, v - 1)[1] + x.at(u, v + 1)[1])); s.all += x.at(u, v)[1];
+            }
+        };
+        Image plain;
+        Grain raw[2], drive[2], rest[2];
+        float at = 0;
+        for (int k = 0; k < 20; ++k, at += pace) { place(at, pace); if (k == 0) g.prev = g.cam; shot(false, nullptr); }
+        for (int k = 0; k < 3; ++k, at += pace) { place(at, pace); const Image x = shot(false, &plain); grain(x, plain, raw); }
+        double trail = 0;
+        for (int k = 0; k < 24; ++k, at += pace) {
+            place(at, pace);
+            if (k < 20) { shot(true, nullptr); continue; }
+            const Image x = shot(true, &plain);
+            grain(x, plain, drive);
+            const auto ratio = [&](float side, float y) { return near_point(x, g.cam, {side, y, 0}, 0.012f).y / near_point(plain, g.cam, {side, y, 0}, 0.012f).y; };
+            for (const float back : {0.9f, 1.3f, 1.7f}) trail = std::max(trail, double(1 - ratio(0, at - 2.2f - back) / ratio(-2.2f, at - 2.2f - back)));
+            if (k == 23) { save(x, out + "/R_" + kind + "_drive.bmp", 3); save(plain, out + "/R_game.bmp", 3); }
+        }
+        place(at, 0);
+        for (int k = 0; k < 24; ++k) shot(true, nullptr);
+        Image before, sum; double flicker = 0, bright = 0;
+        for (int k = 0; k < 8; ++k) {
+            const Image x = shot(true, &plain);
+            grain(x, plain, rest);
+            if (k) for (size_t i = 1; i < x.px.size(); i += 4) if (plain.px[i + 2] < 0.5f) { flicker += std::fabs(x.px[i] - before.px[i]); bright += x.px[i]; }
+            if (!k) { sum = x; save(x, out + "/R_" + kind + "_stand.bmp", 3); } else for (size_t i = 0; i < x.px.size(); ++i) sum.px[i] += x.px[i];
+            before = x;
+        }
+        for (float& v : sum.px) v /= 8;
+        const Image truth = average(g, n, q, BRT_T_OUTPUT, 32);
+        save(truth, out + "/R_" + kind + "_truth.bmp", 3);
+        double wrong = 0, level = 0, ref = 0;
+        for (size_t i = 1; i < truth.px.size(); i += 4) if (plain.px[i + 2] < 0.5f) { wrong += std::fabs(sum.px[i] - truth.px[i]); level += sum.px[i]; ref += truth.px[i]; }
+        for (int c = 0; c < 2; ++c) std::printf("      %s, %s: grain %.4f without it, %.4f with it while driving, %.4f standing\n", kind, c ? "paint" : "road and walls", raw[c].value(), drive[c].value(), rest[c].value());
+        std::printf("      %s: %.4f off a long average, brightness %.3f of it, %.4f from frame to frame, road behind the car darker by %.3f\n", kind, wrong / ref, level / ref, flicker / bright, trail);
+        check(drive[0].value() < 0.012 && drive[1].value() < 0.02, "the built-in clean-up is calm while driving: grain on paint", drive[1].value(), 0.02);
+        check(rest[1].value() < 0.02, "and standing: grain on paint", rest[1].value(), 0.02);
+        check(std::fabs(level / ref - 1) < 0.02, "it doesn't change the brightness", level / ref, 1);
+        check(wrong / ref < 0.03, "and ends where a long average does: off by", wrong / ref, 0.03);
+        check(trail < 0.12, "no trail behind a moving car: road darker by", trail, 0.12);
+        n.release();
+        g.sun = noon; g.day();
     }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);

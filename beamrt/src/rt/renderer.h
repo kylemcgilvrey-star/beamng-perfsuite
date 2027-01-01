@@ -32,6 +32,7 @@ struct FrameInputs {
     int roughness_channel = 0, metal_channel = 0;
     NormalCode judge = NormalCode::none;    // not none: `normal` is only a candidate and must not be used for shading
     int debug_view = 0;
+    bool own_clean = false;                 // clean the light up here instead of calling `denoise`
 };
 
 // What Ray Reconstruction gets. All in NON_PIXEL_SHADER_RESOURCE, except `output` in UNORDERED_ACCESS.
@@ -57,7 +58,7 @@ public:
 
     void rest();                              // instead of record in a frame without ray tracing; after 600 the memory is given back
     bool read_probe(ProbeData& out);          // the newest finished grid, once
-    struct Times { double rt = 0, denoise = 0, total = 0; };
+    struct Times { double rt = 0, denoise = 0, total = 0, scene = 0, direct = 0, light = 0; };   // rt is the sum of the last three: shapes and structures, shadows and reflections, indirect light
     Times times(uint64_t ticks_per_second);
     uint64_t frame() const { return frame_; }
     uint64_t memory() const { return memory_; }
@@ -71,6 +72,7 @@ private:
 
     ID3D12Resource* buffer(uint64_t size, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, const wchar_t* name);
     bool make_targets(const FrameInputs& in, int mesh_step, std::string& error);
+    static constexpr int kStamps = 6;
     void free_targets();
     void retire(ID3D12Object* o);
     void collect(bool all);
@@ -102,6 +104,7 @@ private:
     bool world_built_ = false, first_ = true;
     uint64_t stamped_ = 0;
     bool light_known_ = false;   // whether the last frame left gathered light
+    bool clean_known_ = false;   // and whether the built-in clean-up ran in it
     f4 before_[BRT_VEHICLES] = {};   // where the cars were in the last frame
     bool veh_built_[BRT_VEHICLES] = {};
     int veh_id_[BRT_VEHICLES] = {};

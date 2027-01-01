@@ -9,6 +9,24 @@ uint2 pick_pixel(uint2 cell, uint scale, uint salt) {
 
 // Takes one of the four nearest traced pixels, by how alike the surfaces are. Picking keeps the samples independent;
 // averaging would hand Ray Reconstruction blurred blotches.
+// The built-in clean-up has no use for independent samples. It gets that average: a picture at half the resolution then only is softer.
+float4 blend(uint2 p, uint scale, uint salt, float dist, float3 n, float rough) {
+    SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_REFLECT);
+    int2 base = int2(floor((p + 0.5) / scale - 0.5)), last = int2((F.size.xy + scale - 1) / scale) - 1;
+    float3 sum = 0; float total = 0, away = 0, best = 0; float4 none = float4(0, 0, 0, -1);
+    for (int i = 0; i < 4; ++i) {
+        int2 c = clamp(base + int2(i & 1, i >> 1), 0, last);
+        float4 r = t_BRT_T_REFLECT.Load(int3(c, 0));
+        if (r.w < 0) continue;
+        uint2 q = pick_pixel(c, scale, salt);
+        float4 qn = t_BRT_T_NORMAL.Load(int3(q, 0));
+        float2 off = (float2(q) - float2(p)) / scale;
+        float w = exp(-dot(off, off)) * (pow(saturate(dot(n, qn.xyz)), 16) * exp(-abs(t_BRT_T_LINEAR.Load(int3(q, 0)) - dist) / (0.05 * dist + 0.02)) * exp(-8 * abs(qn.w - rough)) + 1e-4);
+        sum += r.rgb * w; total += w;
+        if (w > best) { best = w; away = r.w; }
+    }
+    return total > 0 ? float4(sum / total, away) : none;
+}
 int2 choose(uint2 p, uint scale, uint salt, float dist, float3 n, float rough, inout uint seed) {
     if (scale == 1) return p;
     SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL);
@@ -104,6 +122,8 @@ void main(uint2 p : SV_DispatchThreadID) {
         float3 near_ = soft < 1 ? gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed, samples) : around;
         if (mask == 0) steady = calm * smoothstep(10, 40, samples);
         gi = lerp(game_ambient(n), lerp(near_, around, soft), traced_share(w));
+        // Leaves let light through and throw it on to each other, which rays against solid discs don't find. Without it a wood in the sun went nearly black.
+        gi += game_ambient(n) * soft * max(0.65 - luminance(gi) / max(luminance(game_ambient(n)), 1e-5), 0);
         // The game's cabin is already darker than the open, and of the surfaces behind the camera hardly anything is known: they
         // count as nearly black. With the traced light alone it all sank into the dark, and its surfaces with it.
         if (in_cabin(view_ray(pixel_uv(p)) * w)) gi = lerp(gi, game_ambient(n), 0.4);
@@ -114,7 +134,10 @@ void main(uint2 p : SV_DispatchThreadID) {
         added += diff * gi * F.strength.y;
     }
     if (flag(BRT_F_REFLECT)) {
-        float4 r = t_BRT_T_REFLECT.Load(int3(choose(p, F.trace.x, 2, w, n, nr.w, seed), 0));
+        float4 r;
+        if (!flag(BRT_F_OWN) || F.trace.x == 1) r = t_BRT_T_REFLECT.Load(int3(choose(p, F.trace.x, 2, w, n, nr.w, seed), 0));
+        else if (nr.w <= F.strength.z || dc.a > 0.5) r = blend(p, F.trace.x, 2, w, n, nr.w);
+        else r = float4(0, 0, 0, -1);
         float3 d = reflect(-v, n), flat_ = game_ambient(n);
         // Without a ray: what the sky and the ground would show there, as much of it as the light around lets through.
         float3 through = gi / max(flat_, 1e-5);
@@ -146,7 +169,8 @@ void main(uint2 p : SV_DispatchThreadID) {
         float v_ = t_BRT_T_SHADOW.Load(int3(clamp(int2(p) + (int2(i & 1, i >> 1 & 1) * 2 - 1) * (i < 4 ? 1 : 3), 0, int2(F.size.xy) - 1), 0)).x;
         span = float2(min(span.x, v_), max(span.y, v_));
     }
-    steady = max(soft, steady * saturate(1 - 4 * (span.y - span.x)));
+    // The built-in clean-up leaves textures alone, so it may smooth the last grain there as well.
+    steady = flag(BRT_F_OWN) ? soft : max(soft, steady * saturate(1 - 4 * (span.y - span.x)));
     if (F.counts.w == 7) added = gi;   // the overlay's view of the indirect light
     u_BRT_T_NOISY[p] = float4(min(added, 60000), 1); u_BRT_T_REMOVED[p] = float4(removed, steady); u_BRT_T_HITDIST[p] = hit;
 }

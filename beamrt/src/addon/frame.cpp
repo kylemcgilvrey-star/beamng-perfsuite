@@ -30,7 +30,6 @@ void Frame::start(const std::wstring& bin64) {
         settings_.safe_key = int(v["safeKey"].as_number(settings_.safe_key));
         settings_.safe_shift = v["safeShift"].as_bool(settings_.safe_shift);
         settings_.dlss_model = std::clamp(int(v["dlssModel"].as_number(settings_.dlss_model)), 0, 4);
-        settings_.show_noisy = v["showNoisy"].as_bool(false);
     }
     // active.json holds the preset with the user's changes, the files in presets\ stay as they were installed.
     if (!pfs::read_file(folder_ + L"active.json", text) || !preset_.load(text)) {   // new here: the card decides, once it is known
@@ -40,7 +39,9 @@ void Frame::start(const std::wstring& bin64) {
     else if (preset_.version < Preset::kVersion) {
         Preset fresh;
         if (pfs::read_file(folder_ + L"presets\\" + wide(preset_.name) + L".json", text)) fresh.load(text);
+        const bool old = preset_.version < 8;
         preset_.update_from(fresh);
+        recheck_ = old && preset_.json() == fresh.json();
         set_preset(preset_);
         info("settings from an older version: GI now uses %d ray(s) per traced pixel, %d in dark places", preset_.gi_rays, preset_.gi_dark_rays);
     }
@@ -98,7 +99,7 @@ Settings Frame::settings() { std::lock_guard<std::mutex> lock(m_); return settin
 void Frame::set_settings(const Settings& s) {
     { std::lock_guard<std::mutex> lock(m_); settings_ = s; }
     pfs::write_file(folder_ + L"settings.json", "{\n  \"preset\": " + json_lite::quote(s.preset) + ",\n  \"overlayKey\": " + std::to_string(s.overlay_key) + ",\n  \"safeKey\": " + std::to_string(s.safe_key) +
-                    ",\n  \"safeShift\": " + (s.safe_shift ? "true" : "false") + ",\n  \"dlssModel\": " + std::to_string(s.dlss_model) + ",\n  \"showNoisy\": " + (s.show_noisy ? "true" : "false") + "\n}\n");
+                    ",\n  \"safeShift\": " + (s.safe_shift ? "true" : "false") + ",\n  \"dlssModel\": " + std::to_string(s.dlss_model) + "\n}\n");
 }
 void Frame::set_roles(const buffers::Roles& r) {
     buffers::set_roles(r);
@@ -123,7 +124,7 @@ std::string Frame::menu_status() {
     return "\"drawing\":" + yes(s.drawing) + ",\"wants\":" + yes(wants()) + ",\"state\":" + quote(s.state) + ",\"error\":" + quote(s.error) + ",\"rr\":" + quote(s.rr) + ",\"rtMs\":" + num(s.rt_ms) + ",\"rrMs\":" + num(s.rr_ms) + ",\"fps\":" + num(s.fps) +
         ",\"vramUsed\":" + num(s.vram_used) + ",\"vramBudget\":" + num(s.vram_budget) + ",\"giStep\":" + num(s.gi_step) + ",\"speedStep\":" + num(s.speed_step) + ",\"sunKnown\":" + yes(s.sun >= 0) + ",\"menuSeq\":" + quote(menu_seq_) +
         ",\"presets\":[" + all + "],\"settings\":" + preset().json() +
-        ",\"options\":{\"safe\":" + yes(safe_) + ",\"debugView\":" + num(debug_view) + ",\"showNoisy\":" + yes(set.show_noisy) + ",\"overlayKey\":" + num(set.overlay_key) + ",\"safeKey\":" + num(set.safe_key) +
+        ",\"options\":{\"safe\":" + yes(safe_) + ",\"debugView\":" + num(debug_view) + ",\"overlayKey\":" + num(set.overlay_key) + ",\"safeKey\":" + num(set.safe_key) +
         ",\"safeShift\":" + yes(set.safe_shift) + ",\"dlssModel\":" + num(set.dlss_model) + ",\"autoNormals\":" + yes(r.auto_normals) + ",\"albedo\":" + quote(r.albedo) + ",\"material\":" + quote(r.material) +
         ",\"roughnessChannel\":" + num(r.roughness) + ",\"metalChannel\":" + num(r.metal) + "},\"targets\":[" + targets + "]" +
         ",\"dlss\":{\"asked\":" + num(u.asked) + ",\"version\":" + quote(u.version) + ",\"old\":" + yes(u.old) + ",\"running\":" + yes(seconds() - entry_at_ < 1) + "}";
@@ -149,10 +150,9 @@ void Frame::menu_request(const std::string& json) {
     s.overlay_key = key("overlayKey", s.overlay_key);
     s.safe_key = key("safeKey", s.safe_key);
     s.safe_shift = set["safeShift"].as_bool(s.safe_shift);
-    s.show_noisy = set["showNoisy"].as_bool(s.show_noisy);
     s.dlss_model = int(std::clamp(set["dlssModel"].as_number(s.dlss_model), 0.0, 4.0));
     const Settings old = settings();
-    if (s.overlay_key != old.overlay_key || s.safe_key != old.safe_key || s.safe_shift != old.safe_shift || s.show_noisy != old.show_noisy || s.dlss_model != old.dlss_model) set_settings(s);
+    if (s.overlay_key != old.overlay_key || s.safe_key != old.safe_key || s.safe_shift != old.safe_shift || s.dlss_model != old.dlss_model) set_settings(s);
     if (const bool on = set["safe"].as_bool(safe_); on != safe_) safe_mode(on);
     debug_view = int(std::clamp(set["debugView"].as_number(debug_view), 0.0, 16.0));
 
@@ -251,6 +251,14 @@ void Frame::find_card(ID3D12Device* dev) {
         const std::string name = utf8(d.Description);
         card_mb_ = double(d.DedicatedVideoMemory) / 1048576;
         info("%s, %.0f MB", name.c_str(), card_mb_);
+        slow_rr_ = slow_reconstruction(name);
+        // Settings that came along from an earlier version or another PC were never asked whether they suit this card.
+        if (recheck_ && !first_start_ && preset_tier(preset().name) > card_tier(name, card_mb_)) {
+            const std::string pick = first_preset(name, card_mb_);
+            info("preset %s is meant for faster cards than this one: now %s. The F3 menu changes it back", preset().name.c_str(), pick.c_str());
+            load_preset(pick);
+        }
+        recheck_ = false;
         if (first_start_) {
             const std::string pick = first_preset(name, card_mb_);
             info("first start on this card: preset %s", pick.c_str());
@@ -332,7 +340,6 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
         ~Rest() { if (f.renderer_.frame() != was) return; f.renderer_.rest(); std::lock_guard<std::mutex> lock(f.m_); f.status_.own_vram = double(f.renderer_.memory()) / 1048576; }
     } rest{*this, renderer_.frame()};
     Preset p = preset();
-    const Settings set = settings();
     const int view = debug_view;
     if (safe_) { reset_ = true; return nullptr; }
     if (!p.enabled || !(p.reflections || p.gi || p.sun_shadows || p.local_shadows)) { say("Off"); reset_ = true; return nullptr; }
@@ -414,17 +421,17 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     in.normal = b.normal; in.albedo = b.albedo; in.material = b.material; in.roughness_channel = b.roughness; in.metal_channel = b.metal;
     if (b.judging) in.judge = NormalCode::world_unorm; else in.normal_code = b.code;
 
-    // No denoiser and no wish to see noise: nothing is traced, instead of paying for a picture nobody gets to see.
-    const bool rr_ok = p.rr && !ngx::behind_warp();
-    if (!rr_ok && !set.show_noisy && !view) { say("Off", p.rr ? rr_.status : "Ray Reconstruction is off, and noise is hidden"); reset_ = true; return nullptr; }
+    // Ray Reconstruction where the card is made for it. Everywhere else, and where it can't run, BeamRT cleans the light up itself.
+    const bool reconstruct = (p.denoiser == 1 || (p.denoiser == 0 && !slow_rr_)) && !ngx::behind_warp() && !rr_.gave_up(in.width, in.height);
+    in.own_clean = !reconstruct;
 
     Seen& s = seen_[renderer_.frame() % 16];
     s = {renderer_.frame(), newest, use, sx_, sy_, in.depth_map, in.cam, in.prev, scene.sun_azimuth, scene.sun_elevation, scene.sun_known, b.judging ? b.normal : nullptr, in.width, in.height};
     const float frame_ms = float(std::clamp(since * 1000, 1.0, 200.0));
     speed_.ease(p);
     std::string error;
-    const auto denoise = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { return p.rr && rr_.evaluate(l, d, in.jitter_x, in.jitter_y, in.reset, inverted, in.cam, near_z, frame_ms); };
-    ID3D12Resource* out = renderer_.record(c.list, in, p, governor_.step, denoise, set.show_noisy, error);
+    const auto denoise = [&](ID3D12GraphicsCommandList4* l, const DenoiseInputs& d) { return rr_.evaluate(l, d, in.jitter_x, in.jitter_y, in.reset, inverted, in.cam, near_z, frame_ms); };
+    ID3D12Resource* out = renderer_.record(c.list, in, p, governor_.step, denoise, false, error);
     prev_ = in.cam; have_prev_ = true; reset_ = false; drawn_at_ = now;
     if (out && (renderer_.memory() != said_memory_)) {
         said_memory_ = renderer_.memory();
@@ -433,10 +440,7 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     if (++started_ == 120) DeleteFileW((folder_ + L"starting.flag").c_str());
     if (!error.empty()) { say("Off", error + ". The game draws as usual."); refuse(now); }
     else if (out) { say("Ray tracing"); if (tries_ && now - retry_at_ > 60) tries_ = 0; }
-    else {   // Ray Reconstruction gave up on the way
-        say("Off", "Ray Reconstruction: " + rr_.status);
-        refuse(now);
-    }
+    // Nothing at all: Ray Reconstruction gave up on the way, and the built-in clean-up takes over from the next picture on.
     learn(in);
 
     const double dt = std::min(since, 0.2);
@@ -460,14 +464,14 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     if (governor_.tick(used, dt)) warn("video memory %.0f of %.0f MB: GI quality step is now %d (0 is full)", used, governor_.budget_mb, governor_.step);
     const auto t = renderer_.times(hz_);
     note_times(now, since, t);
-    if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt, since < 0.2 ? since * 1000 : 0)) info("rays take %.1f of %.1f ms: GI savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);
+    if (speed_.tick(out ? t.rt : 0, p.ray_budget_ms, dt, since < 0.2 ? since * 1000 : 0)) info("rays take %.1f of %.1f ms: savings are now at step %d (0 is full quality)", t.rt, double(p.ray_budget_ms), speed_.step);
     std::lock_guard<std::mutex> lock(m_);
     status_.width = in.width; status_.height = in.height; status_.out_width = c.out_width; status_.out_height = c.out_height;
     status_.hdr = in.hdr; status_.inverted = inverted; status_.near_z = near_z;
     status_.rt_ms = t.rt; status_.rr_ms = t.denoise; status_.total_ms = t.total;
     status_.vram_used = used; status_.vram_budget = governor_.budget_mb; status_.own_vram = double(renderer_.memory()) / 1048576;
     status_.gi_step = governor_.step; status_.speed_step = speed_.step; status_.vehicles = scene.vehicles; status_.lights = scene.lights;
-    status_.rr = rr_.status; status_.mv_x = int(sx_); status_.mv_y = int(sy_); status_.camera_lag = lag_known_ || stored_ ? lag_ : -1; status_.sun = sun_;
+    status_.rr = reconstruct ? rr_.status : p.denoiser == 1 || (p.denoiser == 0 && !slow_rr_) ? "Built-in clean-up, because Ray Reconstruction can't run. " + rr_.status : "Built-in clean-up"; status_.mv_x = int(sx_); status_.mv_y = int(sy_); status_.camera_lag = lag_known_ || stored_ ? lag_ : -1; status_.sun = sun_;
     status_.entry_feature = unsigned(std::max(c.feature, 0)); status_.frames = renderer_.frame();
     status_.calibration = !lag_known_ ? (stored_ ? "From the last session, checking" : "Drive a little: measuring motion and camera") : sun_ < 0 ? "Motion confirmed, looking for the sun's side (needs daylight and slopes or walls)" : "Confirmed";
     status_.buffers = std::string(b.normal && !b.judging ? "Normals from the game" : "Normals from depth") + (b.albedo ? ", albedo from the game" : ", albedo estimated") + (b.material ? ", roughness from the game" : ", roughness estimated");
@@ -481,9 +485,11 @@ void Frame::note_times(double now, double since, const Renderer::Times& t) {
     auto& m = minute_;
     if (since < 1) { ++m.n; m.sum += since; m.worst = std::max(m.worst, since); if (m.sum > 0 && since > 2.5 * m.sum / m.n && since > 0.025) ++m.hitches; }
     m.rays += t.rt; m.worst_rays = std::max(m.worst_rays, t.rt); m.rr += t.denoise;
+    m.scene += t.scene; m.direct += t.direct; m.light += t.light;
     if (m.at <= 0) m.at = now;
     if (now - m.at < 60 || !m.n) return;
-    info("the last minute: %.0f fps, longest picture %.0f ms, %d stutter(s); rays %.1f ms (longest %.1f), Ray Reconstruction %.1f ms, savings step %d", m.n / m.sum, m.worst * 1000, m.hitches, m.rays / m.n, m.worst_rays, m.rr / m.n, speed_.step);
+    info("the last minute: %.0f fps, longest picture %.0f ms, %d stutter(s); rays %.1f ms (longest %.1f): shapes %.1f, shadows and reflections %.1f, indirect light %.1f; clean-up %.1f ms, savings step %d, %ux%u",
+         m.n / m.sum, m.worst * 1000, m.hitches, m.rays / m.n, m.worst_rays, m.scene / m.n, m.direct / m.n, m.light / m.n, m.rr / m.n, speed_.step, refused_w_, status().height);
     m = {}; m.at = now;
 }
 

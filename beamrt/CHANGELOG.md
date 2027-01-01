@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- A clean-up of its own (`clean.hlsl`) in place of Ray Reconstruction. Automatic uses it on RTX 20 and 30 cards, where NVIDIA's guide gives 4.8 ms at 1920x1080 on an RTX 2080 Ti, and wherever Ray Reconstruction can't run. It gathers how the new light differs from the game's, over time and over the surface around, so textures stay untouched. On RTX 40 and 50 Ray Reconstruction stays. How long it takes on a real card isn't measured yet: the log says so every minute.
+- `rayReconstruction` became `denoiser`: 0 automatic, 1 Ray Reconstruction, 2 built in. Who had switched it off gets the built-in one. "Show the undenoised light" is gone.
+- An untouched preset from before 0.8.0 that is meant for faster cards changes once to the one for the card.
+- The time limit has two more steps: a coarser screen mesh and fewer rebuilds of the surroundings, which cost the same however few rays there are.
+- Scenery in shade is lit by a factor, like cabins since 0.4.8, so Ray Reconstruction no longer wipes the stones out of a road.
+- No stand-in floor for vehicles up to 1.5 m wide that are higher than wide. Foliage keeps at least 65% of the game's ambient light.
+- Mirror images of things out of view have softer edges between the remembered patches.
+- The log's line every minute splits the time: shapes, shadows and reflections, indirect light, clean-up.
+- Tested automatically only.
+
 ## 0.7.3
 
 - Ray tracing starts on PCs with Zip's DLSS 5 download for RTX 20 to 40 cards. Its `winmm.dll` hooks NGX with a two-byte jump that MinHook can't move (`MH_ERROR_UNSUPPORTED_FUNCTION`), and BeamRT gave up. Now it hooks the function that jump leads to, so both get every call.

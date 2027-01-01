@@ -5,6 +5,21 @@ local function S() return extensions.pfs_status end
 
 M.FILE = '/settings/perfsuite/diagnostics.json'
 
+-- What keeps the graphics card from its full speed right now. Only said while it has work to do: an idle card slows down on purpose.
+function M.card()
+  local s = S().suite
+  local c = s and type(s.card) == 'table' and s.card
+  local out = {}
+  if not c or (tonumber(s.gpuUsage) or 0) < 85 then return out end
+  local function n(k) return tonumber(c[k]) or 0 end
+  if c.heldBy == 'heat' then out[#out + 1] = string.format('The graphics card slows itself down because it is too hot (%.0f °C). Clean its fans and the case, or raise the fan speed.', n('temp')) end
+  if c.heldBy == 'supply' then out[#out + 1] = 'The graphics card slows itself down because its power supply isn\'t steady. Check the power cables to the card.' end
+  if c.heldBy ~= 'heat' and c.heldBy ~= 'supply' and n('mhz') > 0 and n('maxMhz') > 0 and n('mhz') < 0.65 * n('maxMhz') then
+    out[#out + 1] = string.format('The graphics card runs at %.0f of %.0f MHz although it is busy. Look for a power limit in MSI Afterburner or a similar tool, and for "Prefer maximum performance" in the NVIDIA app.', n('mhz'), n('maxMhz')) end
+  if n('pcieWidth') > 0 and n('pcieWidth') < 8 then out[#out + 1] = string.format('The graphics card is connected with %.0f lanes instead of 16. Seat it firmly in the top slot of the mainboard.', n('pcieWidth')) end
+  return out
+end
+
 -- Each entry: ok (true, false, or nil when it can't be told yet), text, and an optional fix { label, action }.
 function M.checks()
   local c, s, out = C(), S(), {}
@@ -16,6 +31,7 @@ function M.checks()
   if suite and suite.gpu then
     add(suite.gpu.series and suite.gpu.series >= 20, string.format('%s, driver %s', tostring(suite.gpu.name), tostring(suite.gpu.driver)))
   end
+  for _, w in ipairs(M.card()) do add(false, w) end
   if warp then
     add(warp.latewarp == true, warp.latewarp and ('Frame Warp ' .. tostring(warp.version) .. ' is running')
       or 'Frame Warp is loaded, but NVIDIA\'s nvngx_latewarp.dll isn\'t. Get it in the installer.')

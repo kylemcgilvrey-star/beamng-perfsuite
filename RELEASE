@@ -1,7 +1,19 @@
-Ray tracing starts again on RTX 20, 30 and 40 cards. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Ray tracing made lighter for RTX 20 and 30 cards, and a test that shows what costs frames. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **RTX 20 and 30, ray tracing:** BeamRT cleans up the light itself instead of using NVIDIA's Ray Reconstruction, which NVIDIA lists at 4.8 ms per picture at 1080p on an RTX 2080 Ti, against 1.5 ms on an RTX 5070. F3, Ray tracing, Advanced has the choice
+- **The right preset:** a PC that still had the untouched *Quality* preset from an older version gets the one for its card, once
+- **When ray tracing takes too long** it can now save on the whole frame, not only on rays
+- **Road and walls in the shade** keep their texture on every card. Ray Reconstruction wiped it off in patches
+- **Motorbikes** no longer get a car's dark floor when handlebars or a rider make them wide, and leaves no longer go nearly black
+- **F3, Stats, *Measure*:** switches one thing at a time off, measures, puts it back, and lists what each costs on your PC
+- **F3, Stats, graphics card:** clock, heat, power and PCIe lanes, and a warning when one of them holds the card back
+- **F3, DLSS** says when there are too few real frames for frame generation to look right
+- Tested automatically, not confirmed in the real game yet
+
+**New in 1.22.1**
 
 - **Ray tracing stuck on "Starting":** fixed for PCs with Zip's DLSS 5 download for RTX 20, 30 and 40. Ray tracing gave up when another mod had connected to DLSS first in the way that download does
 - **F3 says why** when ray tracing can't start, instead of "Starting" for good

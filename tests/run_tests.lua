@@ -63,7 +63,7 @@ end })
 ui_imgui = im
 
 extensions = {}
-local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'menu', 'control', 'main' }
+local ORDER = { 'core', 'status', 'remote', 'lod', 'camera', 'split', 'overlay', 'wheel', 'tiremodel', 'tires', 'diagnostics', 'speed', 'menu', 'control', 'main' }
 local function boot()
   for _, n in ipairs(ORDER) do
     local e = assert(loadfile(MOD .. '/lua/ge/extensions/pfs/' .. n .. '.lua'))()
@@ -191,7 +191,7 @@ files[RTS] = { tick = 1, version = '0.1.1' } addons(3) draw() check(said('setup 
 pfs_core.set('menu', 'tab', 'dlss') draw() check(said('0.2.0 or newer'), 'also where the DLSS model is picked')
 files[RTS] = { tick = 1, version = '0.2.0', drawing = true, state = 'Ray tracing', error = '', menuSeq = '', presets = { 'Cinematic', 'Quality' }, targets = { 'R8#0' },
   settings = { name = 'Quality', enabled = true, gi = true, giRays = 1, giDarkRays = 4, giScale = 1, giBounces = 2, giStrength = 1, reflections = true, reflectionScale = 1, wetness = 0, meshStep = 3, sunShadows = true, shadowScope = 2 },
-  options = { safe = false, debugView = 0, showNoisy = false, overlayKey = 45, safeKey = 117, safeShift = true, dlssModel = 1, autoNormals = true, albedo = '', material = '', roughnessChannel = 0, metalChannel = 0 },
+  options = { safe = false, debugView = 0, overlayKey = 45, safeKey = 117, safeShift = true, dlssModel = 1, autoNormals = true, albedo = '', material = '', roughnessChannel = 0, metalChannel = 0 },
   dlss = { asked = 1, version = '310.9.1.0', old = false, running = true } }
 pfs_core.set('menu', 'tab', 'rt') addons(3)
 local rt = files[RTS]
@@ -481,7 +481,43 @@ local env = setmetatable({ load = function(p) loaded[p:gsub('/', '_')] = true en
 setfenv(assert(loadfile(MOD .. '/scripts/pfs/modScript.lua')), env)()
 local count = 0
 for n in pairs(loaded) do count = count + 1 check(manual[n] == 'manual' and extensions[n], n .. ' stays loaded in the main menu') end
-check(count == 14, 'all fourteen parts are loaded')
+check(count == 15, 'all fifteen parts are loaded')
+-- What costs frames: one thing at a time is switched off, and everything is as before afterwards.
+do
+  local sp, KEEP = pfs_speed, '/settings/perfsuite/speedtest.json'
+  local q, warp, multi, views = game.GraphicUpscalingQuality, pfs_core.get('warp', 'enabled'), pfs_status.multiplayer, pfs_split.views
+  pfs_split.views = 0
+  game.GraphicUpscalingQuality = 0.67 pfs_core.applyLodPreset('Quality') pfs_core.set('lod', 'mesh', 1.9) pfs_core.set('lod', 'preset', 'Custom')
+  local nr = game.BeamNGNativeNR
+  sp.start() check(sp.running(), 'speed test: runs')
+  local least, lod, clock = 1, nil, 0
+  while sp.running() and clock < 120 do
+    local slow = game.GraphicUpscalingQuality > 0.6 and 0.02 or 0.01   -- a pretend game in which only the resolution costs anything
+    sp.tick(slow) clock = clock + slow
+    least = math.min(least, game.GraphicUpscalingQuality)
+    if pfs_core.get('lod', 'preset') == 'Performance' then lod = true end
+  end
+  local r = sp.results
+  check(r and near(r.fps, 50) and least == 0.5 and lod, 'speed test: measures and tries the steps')
+  check(r.list[1].step[1] == 'res' and near(r.list[1].fps, 100) and near(r.list[1].gain, 10) and near(r.list[2].gain, 0), 'speed test: finds what costs the most')
+  check(game.GraphicUpscalingQuality == 0.67 and pfs_core.get('lod', 'preset') == 'Custom' and near(pfs_core.get('lod', 'mesh'), 1.9) and pfs_core.get('warp', 'enabled') == warp
+    and game.BeamNGNativeNR == nr and next(files[KEEP]) == nil, 'speed test: everything is put back')
+  pfs_core.set('menu', 'tab', 'overlay') pfs_status.suite = pfs_status.suite or {} local card, use = pfs_status.suite.card, pfs_status.suite.gpuUsage
+  pfs_status.suite.gpuUsage, pfs_status.suite.card = 99, { mhz = 900, maxMhz = 2100, temp = 88, watts = 120, limitWatts = 250, pcieGen = 3, pcieWidth = 4, heldBy = 'heat' }
+  seenText = {} pfs_menu.render(0.01) check(#pfs_diagnostics.card() == 2, 'a hot card and a loose one are named')
+  pfs_status.suite.card.heldBy = 'power' check(#pfs_diagnostics.card() == 2, 'and a card far below its clock')
+  pfs_status.suite.gpuUsage = 30 check(#pfs_diagnostics.card() == 0, 'not while it has nothing to do')
+  pfs_status.suite.card, pfs_status.suite.gpuUsage = card, use
+  sp.use(r.list[1].step) check(game.GraphicUpscalingQuality == 0.5, 'speed test: a finding can be taken over')
+  game.GraphicUpscalingQuality = 0.67 sp.start() for _ = 1, 2000 do sp.tick(0.01) if game.GraphicUpscalingQuality == 0.5 then break end end
+  check(files[KEEP].way == 'res' and files[KEEP].value == 0.67, 'speed test: what to put back is on disk')
+  local left = { way = 'res', value = 0.67 }
+  sp.onExit() check(game.GraphicUpscalingQuality == 0.67 and not sp.running(), 'speed test: leaving puts it back')
+  game.GraphicUpscalingQuality = 0.5 files[KEEP] = left sp.onExtensionLoaded()
+  check(game.GraphicUpscalingQuality == 0.67 and next(files[KEEP]) == nil, 'speed test: so does the next start after a crash')
+  game.GraphicUpscalingQuality, pfs_split.views = q, views pfs_core.applyLodPreset('Game')
+end
+
 -- The control tool.
 do
   local REQ, RES = '/settings/perfsuite/control_request.json', '/settings/perfsuite/control_result.json'

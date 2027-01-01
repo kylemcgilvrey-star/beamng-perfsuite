@@ -11,5 +11,7 @@ trace reflections
 trace diffuse
 soften main
 combine main
+clean gather
+clean spread
 composite main
 probe main

@@ -151,6 +151,10 @@ local function frameGen()
       if s.fg.state == 'stuck' and im.Button('Start it again##stuck') then s.unstick() end
       if s.fg.state == 'nodlss' and im.Button('Turn on DLSS##aa') then c.setGame('GraphicAntialiasType', 'dlss') end
     end
+    -- Generated frames are guessed from two real ones. Far apart, leaves and wheels between them smear.
+    if s.fg.state == 'working' and extensions.pfs_overlay.fps > 0 and extensions.pfs_overlay.fps < 45 then
+      text(string.format('Only %.0f real frames a second: generated ones smear leaves, wheels and the road while you drive. Get the real ones above 45 first, with a lower render resolution or less ray tracing.', extensions.pfs_overlay.fps), WARN)
+    end
     local m = choice('fgmode', { { 0, 'Fixed', 'Always the multiplier above' }, { 1, 'Dynamic', 'Changes the multiplier to hold a target frame rate' },
       { 2, 'Auto (legacy)' } }, tonumber(c.zip('fgMode')) or 0, 'Mode')
     if m then c.setZip('fgMode', m) end
@@ -306,8 +310,8 @@ local RT = {
   },
 }
 local RT_ADVANCED = {
-  { 'rayReconstruction', 'DLSS Ray Reconstruction (the denoiser)', 'check' },
-  { 'showNoisy', 'Without it, show the undenoised light', 'check', 'Off shows the game\'s own picture instead' },
+  { 'denoiser', 'What takes the noise out', { { 0, 'Automatic', 'Ray Reconstruction on RTX 40 and 50, BeamRT\'s own on RTX 20 and 30' },
+    { 1, 'Ray Reconstruction', 'NVIDIA\'s. On RTX 20 and 30 it takes about as long as all the rays' }, { 2, 'Built in', 'BeamRT\'s own, the fastest' } } },
   { 'meshStep', 'Screen mesh, pixels between points', 2, 8, 1, '%.0f', 'Lower follows shapes more closely and costs more' },
   { 'cacheRange', 'Remembered surroundings', 50, 1000, 10, '%.0f m' }, { 'cacheRefresh', 'Frames between their updates', 1, 8, 1 },
   { 'rayBudgetMs', 'Time limit for the rays', 0, 30, 0.5, '%.1f ms', 'Over it, dark places get fewer rays, then GI goes to half resolution. It comes back by itself. 0 is no limit' },
@@ -362,10 +366,10 @@ local function tabRt()
   if not s then text('BeamRT isn\'t running. Run the suite\'s setup again to add it.', WARN) return end
   if not r.ready('rt') then text('This BeamRT (' .. tostring(s.version) .. ') can\'t be set from here. Run the suite\'s setup again to update it.', WARN) return end
   if not resting('ray tracing') then text(tostring(s.state) .. (s.error and s.error ~= '' and '. ' .. s.error or ''), s.drawing and GOOD or WARN) end
-  muted(string.format('Rays %.1f ms   Ray Reconstruction %.1f ms   %.0f fps rendered   %.1f of %.1f GB', tonumber(s.rtMs) or 0, tonumber(s.rrMs) or 0, tonumber(s.fps) or 0,
+  muted(string.format('Rays %.1f ms   Clean-up %.1f ms   %.0f fps rendered   %.1f of %.1f GB', tonumber(s.rtMs) or 0, tonumber(s.rrMs) or 0, tonumber(s.fps) or 0,
     (tonumber(s.vramUsed) or 0) / 1024, (tonumber(s.vramBudget) or 0) / 1024))
   if (tonumber(s.giStep) or 0) > 0 then text('GI is reduced: video memory is over the budget.', WARN) end
-  if (tonumber(s.speedStep) or 0) > 0 then text('GI is reduced to keep the rays within their time limit. It\'s under Advanced.', WARN) end
+  if (tonumber(s.speedStep) or 0) > 0 then text('Ray tracing is reduced to keep it within its time limit. It\'s under Advanced.', WARN) end
   local p = choice('rtpage', { { 'main', 'Main' }, { 'reflections', 'Reflections' }, { 'gi', 'GI' }, { 'shadows', 'Shadows' }, { 'more', 'Advanced' } }, rtPage)
   if p then rtPage = p end
   if rtPage == 'more' then rtAdvanced(s, r) return end
@@ -497,6 +501,36 @@ local function tabOverlay()
     if v ~= nil then c.set('overlay', it[1], v) end
   end
   muted('Rendered counts the frames the game draws. Shown adds the generated ones.')
+
+  heading('What costs frames here')
+  local sp = extensions.pfs_speed
+  if sp.running() then
+    local done, what = sp.progress()
+    text(string.format('Measuring: %s. %.0f%% done. Stand still and leave the camera alone.', what, done * 100), WARN)
+    if im.Button('Stop##speed') then sp.stop() end
+  else
+    if im.Button('Measure##speed') then sp.start() end
+    tip('Switches one thing at a time off for a few seconds, measures, and puts it back')
+    muted('Takes about 40 seconds. Stand where it is slow. The picture changes meanwhile.')
+  end
+  if sp.error then text(sp.error, WARN) end
+  local r = sp.results
+  if r then
+    text(string.format('As it is now: %.0f fps, %.1f ms per frame.', r.fps, r.ms))
+    for i, l in ipairs(r.list) do
+      local worth = l.gain > 0.03 * r.ms
+      text(worth and string.format('%s: costs %.1f ms. Without it %.0f fps.', l.name, l.gain, l.fps) or string.format('%s: next to nothing here.', l.name), worth and WARN or MUTED)
+      if worth and im.Button(l.step[4] .. '##speed' .. i) then sp.use(l.step) end
+    end
+    if r.cpu > 0 then muted(string.format('The processor needs %.1f ms of each frame.%s', r.cpu, r.cpu > 0.85 * r.ms and ' It is what holds the game back here, so lighter graphics hardly help.' or ' The graphics card is what takes longest.')) end
+  end
+
+  heading('Graphics card')
+  local card = S().suite and S().suite.card
+  if type(card) ~= 'table' then muted('No reading. It needs an NVIDIA card and the suite add-on.') return end
+  local function n(k) return tonumber(card[k]) or 0 end
+  text(string.format('%.0f of %.0f MHz   %.0f °C   %.0f of %.0f W   PCIe %.0f x%.0f', n('mhz'), n('maxMhz'), n('temp'), n('watts'), n('limitWatts'), n('pcieGen'), n('pcieWidth')))
+  for _, w in ipairs(extensions.pfs_diagnostics.card()) do text(w, WARN) end
 end
 
 local function tabHelp()
