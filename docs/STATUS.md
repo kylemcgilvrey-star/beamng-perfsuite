@@ -183,6 +183,32 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.14.0, tested automatically only
+
+The user wants turbos and superchargers as in real recordings, and every sound in the game to come from where it does on a real car. Nobody has heard it in
+the real game yet, and the sounds were compared by measurement, not by ear.
+
+- **Measured on recordings from Freesound** (none of them is in the app): a Supra on a dyno (496171), a WRX (273334), an Audi (181165), a Volvo (95838), an
+  F350 diesel (443319 to 443322), a Ram (610771), a Saab (325104), blow-off valves (659544), a Vortech on a GT86 (191194), a Ford GT (19338), two blown big
+  V8s (144456, 750729) and some more. Under boost a turbo is one clear note, the blades passing. After a lift it runs down for seconds with the octave on
+  top. Flutter is noise around that note, chopped 13 to 55 times a second. A blow-off is broad, full for a quarter of a second, and gone after another 0.6.
+- **Before**, the app gave each turbo strong side tones and a hum at shaft speed, the boost and the whistle swung about 4 times a second while building, and
+  after a lift there was next to nothing. All of that is changed in `core/boost.js`. A supercharger's whine now carries the engine's gulps of air, gets
+  sharper with boost, and has its timing gears on top.
+- **The wastegate holds still:** the speed of the wheel swings by 0.2% at full boost on the rally engine (3% before). Two stages at 30 and 35 psi ran away or swung against
+  each other; they have a bypass flap around the small one now, as real ones do.
+- **Blow-off and flutter in the game** are this engine's own, recorded in the simulator, in place of the game's stock sounds. The game starts a sound like
+  this again when it is over, so a minute of silence follows it.
+- **Where sounds come from:** the script in the mod asks the game 20 times a second where the camera is. In front of the car and over its hood the exhaust
+  is up to 7 dB quieter and duller, the engine with its intake 5 dB louder and the turbo 6. Behind the car everything is as before. This comes on top of the
+  game's own distance. A car that names no exhaust end got its exhaust sound from the engine; now it comes from the back of the car, low down.
+- **Ringing at idle:** the user heard "a really bad ringing when idling and stuff" on 1.13.0 and sent a recording of the LS3 NPP. One bare note of 2,340 Hz stood
+  far above the engine. Pipe joints were computed with the pressure of the step before, which gives fast waves a little more back than they bring, and joints
+  close together (the X-pipe, the exhaust flap) rang by themselves as soon as little gas flowed. Fixed in `gas.c` for all joints; no engine gained or lost power by it. `test/ring.test.mjs` lets every
+  four-stroke idle and listens for such a note; it finds it in 1.13.0. The phone app 1.2.0 still has the fault.
+- Not known: how strongly the game itself fades a sound with distance. If front and back differ too much or too little, those three numbers in
+  `game/script.js` (`stand`) are the place. Engines must be installed again to get all of this.
+
 ## Engine Lab 1.13.0, tested automatically only
 
 - The owner: "also add the ls3 in as an option in the app". Two new ready-made engines, **Chevrolet LS3 6.2 (2008 Corvette)** and **the same with the NPP exhaust**, from the owner's data sheet. Simulated: 429 hp and 422 lb-ft with the standard exhaust (factory 430 and 424), 433 hp and 425 lb-ft with NPP (factory 436 and 428).

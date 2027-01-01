@@ -205,8 +205,13 @@ OUT void nodes(double dt, double T0) {
     set(a, w, 2 * J(a) - Z(a) * w, H(b)); set(b, w, 2 * J(b) + Z(b) * w, H(a));
   }
   for (int i = 0; i < rooms; i++) {
+    // The pipes feel the pressure that the room will have half a step later. With that of the step before, a fast wave always gets a little more back than it gave, and between two
+    // joints that lie close together (an X-pipe, a flap) that is enough to ring by itself as soon as little gas flows: 2,400 Hz at idle, 28 dB louder than the
+    // engine.
     // The joint is a small room. What flows in fills and heats it, what leaves empties it; a stream that turns in loses part of its push.
-    const int *l = meets + i * 24, ins = l[0], outs = l[1]; double *N = meetN + i * 8, p = N[0], h = N[1], crit = N[2], V = N[3], into = 0, heat = 0, more = p + N[5], brought = 0, given = 0, asked = 0; const int strict = N[4] > 0; l += 2;
+    const int *l = meets + i * 24, ins = l[0], outs = l[1]; double *N = meetN + i * 8, was = N[0], p = was, h = N[1], crit = N[2], V = N[3], into = 0, heat = 0, more, brought = 0, given = 0, asked = 0; const int strict = N[4] > 0; l += 2;
+    double flow = 0, give = 0; for (int k = 0; k < ins + outs; k++) { int e = l[k] * 2 + (k < ins); flow += (2 * J(e) - was) / Z(e); give += 1 / Z(e); }
+    const double stiff = 0.5 * (G - 1) * h * dt / V; p += stiff * flow / (1 + stiff * give); more = p + N[5];
     for (int k = 0; k < ins; k++) {
       int a = l[k] * 2 + 1; double S = geo[a], loss = 0.125 / (RHO(a) * S * S), free = strict && 2 * J(a) < more ? -through(more, 2 * J(a), Z(a), 4 * loss, 4 * loss) : through(2 * J(a), p, Z(a), loss, loss), m = held(free, -crit * S, choke(RHO(a), SPEED(a), Z(a) * S, S));
       set(a, m, 2 * J(a) - Z(a) * m, h); if (strict) { double w = 4 * loss * m * m * m; if (m > 0) { brought += m; given += w; } else asked -= w; } into += m; heat += m * (m > 0 ? H(a) : h);
@@ -218,7 +223,7 @@ OUT void nodes(double dt, double T0) {
       set(b, m, 2 * J(b) + Z(b) * m, h); if (strict) { double w = cost * m * m * m; if (m < 0) { brought -= m; given -= w; } else asked += w; } into -= m; heat -= m * (m > 0 ? h : H(b));
     }
     if (strict) N[5] += low(1, 50 * dt) * ((brought > 0 ? 0.4 * low(given, asked) / brought : 0) - N[5]);
-    double y = G - 1, M = (P0 + p) * V * CPG / (287 * h), U = M * h / G, now = top(U * 0.5, U + heat * dt); // mass in it, and energy
+    double y = G - 1, M = (P0 + was) * V * CPG / (287 * h), U = M * h / G, now = top(U * 0.5, U + heat * dt); // mass in it, and energy
     p = N[0] = held(now * y / V - P0, -0.9 * P0, 14 * P0); h = N[1] = held(now * G / top(M * 0.5, M + into * dt), 2.4e5, 3e6); N[2] = 0.67 * (P0 + p) / __builtin_sqrt(287 * h / CPG);
   }
   for (int i = 0; i < closed; i++) { set(shut[i], 0, 2 * J(shut[i]), 9e5); }

@@ -7,24 +7,105 @@ export default String.raw`-- Comes with every engine from Engine Lab. The record
 local M = {}
 local KEY = 'engineLabKey'
 local todo = true
-local spools = {}
+local spools, places = {}, {}
+
+local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
+-- Where the exhaust ends. Some cars name no end, and the game then lets the exhaust sound from the engine: there it comes from the back of the car instead.
+local function rear(engine)
+  local nodes, best, far = v.data.nodes, nil, nil
+  local from = nodes and nodes[engine.engineNodeID] and nodes[engine.engineNodeID].pos
+  if not from then return nil end
+  for _, n in pairs(nodes) do
+    local p = type(n) == 'table' and n.pos
+    if p and n.cid and p.z <= from.z and p.y > from.y + 0.6 and (not far or p.y > far) then best, far = n.cid, p.y end
+  end
+  return best
+end
+local function ends(place, pairs_)
+  local only, list = true, {}
+  for _, p in ipairs(pairs_ or {}) do list[#list + 1] = p[2] if p[2] ~= place.engine.engineNodeID then only = false end end
+  if only and place.rear then list, pairs_ = { place.rear }, { { place.rear, place.rear } } end
+  place.tips = list
+  return pairs_
+end
 
 local function open(engine, data)
   local c, set = engine.soundConfiguration and engine.soundConfiguration.exhaust, engine.setEngineSoundParameterList
   if engine[KEY] or not set or not c or not c.params or not engine.engineSoundIDExhaust then return end
   local config = v.data[data.soundConfigExhaust] or {}
-  local gain, own = tonumber(config.mainGain) or 0, c.blendFile
+  local gain, own, bay = tonumber(config.mainGain) or 0, c.blendFile, engine.soundConfiguration.engine
+  local place = { engine = engine, x = 0, cut = 0, lift = 0, dull = 0, tips = {}, own = own, bay = bay and bay.params and bay.blendFile }
+  place.a, place.b = bay and bay.params and bay.params.eq_a_gain, bay and bay.params and bay.params.eq_b_gain
+  local found, node = pcall(rear, engine)
+  place.rear = found and node or nil
   engine[KEY] = true
   engine.setEngineSoundParameterList = function(device, id, params, which)
     local mine = device.soundConfiguration.exhaust.blendFile == own   -- not when the hub plays another sound
     if which == 'exhaust' and mine and type(params) == 'table' then
-      if params.base_muffled then params.base_muffled = 0 end
-      if params.base_gain then params.base_gain = gain end
+      if params.base_muffled then params.base_muffled = place.dull end
+      if params.base_gain then params.base_gain = gain + place.cut end
+    elseif which == 'engine' and place.bay and device.soundConfiguration.engine.blendFile == place.bay and type(params) == 'table' then
+      if place.a and params.eq_a_gain then params.eq_a_gain = place.a + place.lift end
+      if place.b and params.eq_b_gain then params.eq_b_gain = place.b + place.lift end
     end
     return set(device, id, params, which)
   end
   engine:setEngineSoundParameterList(engine.engineSoundIDExhaust, c.params, 'exhaust')
+  if engine.setExhaustSoundNodes then
+    local move, now = engine.setExhaustSoundNodes, {}
+    for _, e in pairs(engine.thermals and engine.thermals.exhaustEndNodes or {}) do now[#now + 1] = { e.start, e.finish } end
+    engine.setExhaustSoundNodes = function(device, id, list) return move(device, id, id == device.engineSoundIDExhaust and ends(place, list) or list) end
+    engine:setExhaustSoundNodes(engine.engineSoundIDExhaust, #now > 0 and now or { { engine.engineNodeID, engine.engineNodeID } })
+    places[#places + 1] = place
+  end
   log('I', 'engineLab', tostring(data[KEY]) .. ': exhaust plays as recorded')
+end
+
+-- Who stands in front of a car, or looks over its hood, hears the engine, its intake and its turbo, and the exhaust from far behind, duller, with the whole
+-- car in between. Behind the car it is the other way round. The game only makes sounds quieter with distance, so the rest is done here: the camera's place,
+-- asked for 20 times a second, against those of the engine and of the tips. Without an answer everything stays as it is heard from behind.
+local EAR = 'engineLabEar_' .. KEY
+local ASK = [[pcall(function()
+  local o = getObjectByID(%d)
+  if not o then return end
+  local x, y, z = core_camera.getPositionXYZ()
+  local p = o:getPosition()
+  o:queueLuaCommand(string.format('if powertrain.%s then powertrain.%s(%%.3f,%%.3f,%%.3f) end', x - p.x, y - p.y, z - p.z))
+end)]]
+local ear, since = nil, 0
+local function away(cid)
+  local p = obj:getNodePosition(cid)
+  return math.sqrt((p.x - ear[1]) ^ 2 + (p.y - ear[2]) ^ 2 + (p.z - ear[3]) ^ 2), p
+end
+local function stand(place, dt)
+  local engine, want = place.engine, 0
+  if ear and #place.tips > 0 then
+    local de, pe = away(engine.engineNodeID)
+    local dx, apart = math.huge, 0
+    for _, cid in ipairs(place.tips) do
+      local d, p = away(cid)
+      if d < dx then dx, apart = d, math.sqrt((p.x - pe.x) ^ 2 + (p.y - pe.y) ^ 2 + (p.z - pe.z) ^ 2) end
+    end
+    -- -1 right behind the tips, 1 in front of the engine, at any distance
+    local u = clamp(((dx - de) / math.max(apart, 0.1) + 0.55) / 1.45, 0, 1)
+    want = u * u * (3 - 2 * u) * math.min(1, apart / 1.8)
+  end
+  place.x = place.x + (want - place.x) * (1 - math.exp(-8 * dt))
+  if math.abs(place.x - (place.told or 0)) < 0.03 and not (place.x < 0.01 and (place.told or 0) > 0) then return end
+  place.told = place.x < 0.01 and 0 or place.x
+  place.cut, place.lift, place.dull = -7 * place.told, 5 * place.told, 0.2 * place.told
+  local c = engine.soundConfiguration
+  if c.exhaust.blendFile == place.own then engine:setEngineSoundParameterList(engine.engineSoundIDExhaust, c.exhaust.params, 'exhaust') end
+  if place.bay and engine.engineSoundID and c.engine.blendFile == place.bay then engine:setEngineSoundParameterList(engine.engineSoundID, c.engine.params, 'engine') end
+end
+local function listen(dt)
+  since = since + dt
+  if since > 0.05 then
+    since = 0
+    powertrain[EAR] = function(x, y, z) ear = { x, y, z } end
+    obj:queueGameEngineLua(string.format(ASK, objectId, EAR, EAR))
+  end
+  for _, place in ipairs(places) do stand(place, dt) end
 end
 
 -- The turbo: one more sound of the kind the game has for engines, at the speed of its wheel. The game's own whistle stays silent while it plays; without it,
@@ -42,7 +123,7 @@ local function wind(engine, data)
   local id = powertrain.getEngineSoundID()
   obj:queueGameEngineLua(string.format('core_sounds.initEngineSound(%d,%d,%q,%s,1,1)', objectId, id, file, serialize({ engine.engineNodeID })))
   send('setEngineSoundParameterList', id, params)
-  spools[#spools + 1] = { engine = engine, turbo = t, id = id, per = tonumber(per) * 9.549296596425384, load = 0, own = c.blendFile, quiet = function() end }
+  spools[#spools + 1] = { engine = engine, turbo = t, id = id, per = tonumber(per) * 9.549296596425384, load = 0, own = c.blendFile, a = params.eq_a_gain, b = params.eq_b_gain, lift = 0, quiet = function() end }
   log('I', 'engineLab', tostring(data[KEY]) .. ': the turbo has its own sound')
 end
 local function spin(s, dt)
@@ -50,6 +131,12 @@ local function spin(s, dt)
   local mine = engine.soundConfiguration.engine.blendFile == s.own   -- not when the hub plays another sound
   if mine and t.updateSounds ~= s.quiet then s.before, t.updateSounds = t.updateSounds, s.quiet elseif not mine and t.updateSounds == s.quiet then t.updateSounds = s.before end
   local rpm, load = math.max(t.turboAV or 0, 0) * s.per, math.max(0, math.min(1, engine.instantEngineLoad or 0))
+  for _, place in ipairs(places) do
+    if place.engine == engine and math.abs(place.lift * 1.2 - s.lift) > 0.01 then
+      s.lift = place.lift * 1.2
+      send('setEngineSoundParameterList', s.id, { eq_a_gain = s.a + s.lift, eq_b_gain = s.b + s.lift })
+    end
+  end
   s.load = s.load + (load - s.load) * (1 - math.exp(-(load > s.load and 20 or 14) * dt))
   local loud = mine and math.max(0, math.min(1, (rpm - 450) / 450)) or 0
   obj:setEngineSound(s.id, math.max(rpm, 1), s.load, 500, loud)
@@ -67,6 +154,10 @@ function M.updateGFX(dt)
     todo = false
     local ok, why = pcall(start)
     if not ok then log('E', 'engineLab', tostring(why)) end
+  end
+  if #places > 0 then
+    local ok, why = pcall(listen, dt or 0.02)
+    if not ok then places = {} log('E', 'engineLab', tostring(why)) end
   end
   for i = #spools, 1, -1 do
     local ok, why = pcall(spin, spools[i], dt or 0.02)
