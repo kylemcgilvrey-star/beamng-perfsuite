@@ -49,7 +49,7 @@ void on_barrier(command_list* l, uint32_t n, const resource* r, const resource_u
     }
 }
 // Needed to find the game's buffers, so only with ray tracing on: ReShade translates every barrier of the game for this.
-pfs::LiveEvent<addon_event::barrier> g_barriers{on_barrier};
+pfs::LiveEvent<reshade::addon_event::barrier> g_barriers{on_barrier};
 void report() {
     const auto all = parts();
     info("in the game: %zu graphics parts, in the order they were loaded", all.size());

@@ -53,7 +53,7 @@ device* g_device = nullptr;
 int g_devices = 0;
 bool g_seen_other_api = false;
 
-std::atomic<bool> g_nvapi{false}, g_run{false}, g_dirty{true}, g_reflex_on{false};
+std::atomic<bool> g_nvapi{false}, g_run{false}, g_dirty{true}, g_stats{true}, g_reflex_on{false};
 std::atomic<int> g_mode{int(Reflex::off)};
 std::atomic<double> g_fps{0}, g_latency{-1};
 std::atomic<uint32_t> g_width{0}, g_height{0};
@@ -163,6 +163,9 @@ void marker(NV_LATENCY_MARKER_TYPE type) {
 }
 
 void set_sleep_mode(Reflex mode) {
+    static bool used = false;   // never switched on: the driver and the game keep what they have
+    if (mode == Reflex::off && !used) return;
+    used = true;
     NV_SET_SLEEP_MODE_PARAMS p = {};
     p.version = NV_SET_SLEEP_MODE_PARAMS_VER;
     p.bLowLatencyMode = mode != Reflex::off;
@@ -223,6 +226,7 @@ struct FrameTimer {
 } g_timer;
 
 void read_latency() {
+    if (!g_stats) { g_timer.enable(false); g_latency = -1; return; }
     static NV_LATENCY_RESULT_PARAMS r;
     static NvU64 newest = 0;
     static int idle = 0;
@@ -255,6 +259,7 @@ void read_request(const std::wstring& path) {
     const std::string m = v["reflex"].as_string("off");
     const int mode = int(m == "boost" ? Reflex::boost : m == "on" ? Reflex::on : Reflex::off);
     if (g_mode.exchange(mode) != mode) g_dirty = true;
+    g_stats = v["stats"].as_bool(true);
 }
 
 // Setup's copy in the user folder looks for a newer version, waits for the game to close and updates then. Once per start.
@@ -286,7 +291,8 @@ std::string status(const Nvml& nvml, uint64_t tick) {
         d3d12 = g_d3d != nullptr;
     }
     double used = 0, total = 0;
-    nvml.vram(used, total);
+    const bool stats = g_stats;   // nobody looks: the driver isn't asked
+    if (stats) nvml.vram(used, total);
     const bool sl = streamline();
     const auto yes = [](bool b) { return b ? "true" : "false"; };
     char b[1536];
@@ -297,7 +303,7 @@ std::string status(const Nvml& nvml, uint64_t tick) {
         "\"dlls\":{\"dlss\":%s,\"dlss5\":%s,\"dlssg\":%s,\"streamline\":%s,\"latewarp\":%s,\"frameWarp\":%s}}",
         static_cast<unsigned long long>(tick), d3d12 ? "d3d12" : g_seen_other_api ? "other" : "none", json_lite::quote(g.name).c_str(),
         json_lite::quote(g.driver).c_str(), g.series, yes(g.nvidia), sl ? "streamline" : g_reflex_on ? "suite" : "none", yes(d3d12 && g_nvapi && !sl),
-        yes(g_reflex_on), g_latency.load(), g_fps.load(), static_cast<unsigned long long>(g_presents.load()), nvml.usage(), used, total,
+        yes(g_reflex_on), g_latency.load(), g_fps.load(), static_cast<unsigned long long>(g_presents.load()), stats ? nvml.usage() : -1.0, used, total,
         g_width.load(), g_height.load(), yes(loaded(L"nvngx_dlss.dll")), yes(loaded(L"nvngx_dlssnr.dll")), yes(loaded(L"sl.dlss_g.dll")), yes(sl),
         yes(loaded(L"nvngx_latewarp.dll")), yes(loaded(L"BNGFrameWarp.addon64")));
     return b;
@@ -327,7 +333,7 @@ void worker() {
         }
         const uint64_t t = pfs::write_time(folder + L"suite_request.json");
         if (t && t != seen) { seen = t; read_request(folder + L"suite_request.json"); }
-        if (now >= next) { next = now + 500; pfs::write_file(folder + L"suite_status.json", status(nvml, ++tick)); }
+        if (now >= next) { next = now + (g_stats ? 500 : 1000); pfs::write_file(folder + L"suite_status.json", status(nvml, ++tick)); }
     }
 }
 

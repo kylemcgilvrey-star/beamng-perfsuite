@@ -258,7 +258,7 @@ namespace PerfSuite.Setup
             Check("warp.withFrameGen", "Warp generated frames too", "true");
             Check("warp.followCamera", "Mouse follows the game camera", "true");
             In("Frame Warp", "Reflex", "suite");
-            Pick("reflex.mode", "Reflex", "\"off\"=Off|\"on\"=On|\"boost\"=On + Boost", "\"on\"", "Without Zip's mod. With it, set Reflex under DLSS");
+            Pick("reflex.mode", "Reflex", "\"auto\"=Automatic|\"off\"=Off|\"on\"=On|\"boost\"=On + Boost", "\"auto\"", "Less delay for some frames per second. Automatic: only with Frame Warp. Without Zip's mod. With it, set Reflex under DLSS");
             In("Frame Warp", "More", "warp");
             Slide("MaxAngle", "Largest correction", 1, 45, 1, "\u00B0", "", "20");
             Check("UseGameDepth", "Use the game's depth", "true");

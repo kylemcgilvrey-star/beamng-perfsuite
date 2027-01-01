@@ -61,12 +61,13 @@ namespace PerfSuite.Setup
         static Part Shade(Game g)
         {
             var p = new Part { Id = "reshade", Name = "ReShade", Want = Installer.ReShadeVersion, Note = "Loads the add-ons into the game" };
-            var dll = g.In("dxgi.dll");
+            var dll = AddOns.File_(g);
             if (!Game.IsReShade(dll)) { p.Need = Need.Missing; return p; }
             var v = FileVersionInfo.GetVersionInfo(dll);
             p.Have = v.FileMajorPart + "." + v.FileMinorPart + "." + v.FileBuildPart;
             p.Need = Installer.ReShadeFine(dll) ? Need.Ready : Need.Update;
             if (p.Need == Need.Update) p.Note = p.Have == p.Want ? "This one can't load add-ons, so it's replaced" : "An older version is there";
+            if (AddOns.Resting(g)) p.Note = "Switched off on the Play page: the game runs without the add-ons";
             return p;
         }
 

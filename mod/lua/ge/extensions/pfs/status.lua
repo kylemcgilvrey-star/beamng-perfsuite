@@ -87,10 +87,22 @@ function M.read(dt)
   round = 0
 end
 
+-- Reflex makes the game wait, so that a frame starts as late as possible. On its own accord only while Frame Warp uses that.
+local function reflex()
+  local mode = C().get('reflex', 'mode')
+  if M.multiplayer then return 'off' end
+  if mode ~= 'auto' then return mode end
+  return C().get('warp', 'enabled') and not extensions.pfs_split.resting and M.warp and M.warp.wants ~= false and 'on' or 'off'
+end
+-- The driver is only asked for GPU use, memory and latency while somebody sees them.
+local function watched() return C().get('overlay', 'enabled') or extensions.pfs_menu.isOpen() end
+local told = ''
+
 function M.write()
   local w, mp = C().get('warp'), M.multiplayer
   local advanced, seq = extensions.pfs_remote.advanced()
-  C().writeJson(SUITE_REQ, { reflex = mp and 'off' or C().get('reflex', 'mode'), updates = C().get('menu', 'updates') })
+  told = reflex() .. tostring(watched())
+  C().writeJson(SUITE_REQ, { reflex = reflex(), stats = watched(), updates = C().get('menu', 'updates') })
   C().writeJson(WARP_REQ, {
     enabled = w.enabled and not mp and not extensions.pfs_split.resting, reduction = w.reduction, edgeBlur = w.edgeBlur, clean = math.floor(w.clean + 0.5),
     withFrameGen = w.withFrameGen, mouseTurns = not w.followCamera, calibrate = calibrate, trace = trace,
@@ -177,7 +189,8 @@ function M.tick(dt)
   if readIn <= 0 then
     M.read(every - readIn)
     -- With nothing on the screen that shows them, once a second for each file is enough.
-    every = (C().get('overlay', 'enabled') or extensions.pfs_menu.isOpen()) and 0.125 or 0.25
+    every = watched() and 0.125 or 0.25
+    if not writeIn and told ~= reflex() .. tostring(watched()) then M.requestWrite() end
     readIn = every
     if M.multiplayer ~= wasMp then
       wasMp = M.multiplayer
@@ -193,7 +206,7 @@ function M.tick(dt)
 end
 
 function M.onExtensionLoaded()
-  C().onChange('status', function(section) if section == 'warp' or section == 'reflex' or section == 'menu' then M.requestWrite() end end)
+  C().onChange('status', function(section) if section == 'warp' or section == 'reflex' or section == 'overlay' or section == 'menu' then M.requestWrite() end end)
 end
 
 return M

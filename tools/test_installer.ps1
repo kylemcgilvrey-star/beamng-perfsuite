@@ -46,6 +46,12 @@ $at = @('/game', "`"$g`"")
 Invoke-Setup install $at
 foreach ($f in 'dxgi.dll', 'ReShade.ini', 'BNGPerfSuite.addon64', 'BNGFrameWarp.addon64', 'BNGFrameWarp_input.exe') { Test-That (Test-Path "$b\$f") "$f installed" }
 Test-That (Test-Path "$u\mods\beamng_perfsuite.zip") 'mod installed'
+Invoke-Setup addons-off $at
+Test-That (-not (Test-Path "$b\dxgi.dll") -and (Test-Path "$b\dxgi.dll.off")) 'the add-ons can rest'
+Invoke-Setup install $at
+Test-That (-not (Test-Path "$b\dxgi.dll") -and (Test-Path "$b\dxgi.dll.off")) 'an update leaves them resting'
+Invoke-Setup addons-on $at
+Test-That ((Test-Path "$b\dxgi.dll") -and -not (Test-Path "$b\dxgi.dll.off")) 'and they come back'
 foreach ($f in "$b\BeamRT.addon64", "$b\BeamRT\presets\Quality.json", "$b\BeamRT\manifest.json", "$u\mods\beamrt.zip") { Test-That (Test-Path $f) "BeamRT: $(Split-Path $f -Leaf) installed" }
 Invoke-Setup check $at
 Test-That ($text -match "Ready  BeamRT ray tracing: $([regex]::Escape((Get-Content beamrt/VERSION -Raw).Trim()))") 'the check shows BeamRT'

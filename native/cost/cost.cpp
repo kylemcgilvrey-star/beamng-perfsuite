@@ -53,9 +53,11 @@ int main(int argc, char** argv) {
     ComPtr<IDXGISwapChain3> sc;
     HR(sc1.As(&sc));
 
-    D3D12_ROOT_PARAMETER rp{};
-    rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; rp.Constants.Num32BitValues = 4;
-    D3D12_ROOT_SIGNATURE_DESC rs{1, &rp, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
+    const D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 4, 0, 0, 0};
+    D3D12_ROOT_PARAMETER rp[2]{};
+    rp[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; rp[0].Constants.Num32BitValues = 4;
+    rp[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; rp[1].DescriptorTable = {1, &range};
+    D3D12_ROOT_SIGNATURE_DESC rs{2, rp, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
     ComPtr<ID3DBlob> blob, vs, ps;
     HR(D3D12SerializeRootSignature(&rs, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr));
     ComPtr<ID3D12RootSignature> root;
@@ -90,6 +92,18 @@ int main(int argc, char** argv) {
     const ComPtr<ID3D12Resource> depth = texture(DXGI_FORMAT_D32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_STATE_DEPTH_WRITE);
     const D3D12_CPU_DESCRIPTOR_HANDLE dsv = dsvs->GetCPUDescriptorHandleForHeapStart();
     dev->CreateDepthStencilView(depth.Get(), nullptr, dsv);
+    // Every draw gets its textures copied into a table of its own, as engines do.
+    ComPtr<ID3D12DescriptorHeap> store, tables;
+    hd = {D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 64, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
+    HR(dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&store)));
+    hd = {D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kThreads * 3 * kDraws * 4, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
+    HR(dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&tables)));
+    const UINT step = dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    const D3D12_CPU_DESCRIPTOR_HANDLE stored = store->GetCPUDescriptorHandleForHeapStart(), own = tables->GetCPUDescriptorHandleForHeapStart();
+    const D3D12_GPU_DESCRIPTOR_HANDLE seen = tables->GetGPUDescriptorHandleForHeapStart();
+    D3D12_SHADER_RESOURCE_VIEW_DESC none{};
+    none.Format = DXGI_FORMAT_R8G8B8A8_UNORM; none.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D; none.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; none.Texture2D.MipLevels = 1;
+    for (UINT i = 0; i < 64; ++i) dev->CreateShaderResourceView(nullptr, &none, {stored.ptr + SIZE_T(i) * step});
     Recorder rec[kThreads + 1];
     for (UINT t = 0; t <= kThreads; ++t) {
         for (auto& a : rec[t].alloc) HR(dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)));
@@ -106,10 +120,13 @@ int main(int argc, char** argv) {
     UINT64 value = 0;
 
     const auto record = [&](Recorder& r, UINT64 frame) {
+        const UINT first = (UINT(&r - rec) * 3 + UINT(frame % 3)) * kDraws * 4;
         HR(r.alloc[frame % 3]->Reset());
         const double from = now();
         ID3D12GraphicsCommandList* l = r.list.Get();
         HR(l->Reset(r.alloc[frame % 3].Get(), nullptr));
+        ID3D12DescriptorHeap* heaps[] = {tables.Get()};
+        l->SetDescriptorHeaps(1, heaps);
         l->SetGraphicsRootSignature(root.Get());
         l->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const D3D12_VIEWPORT v{0, 0, float(W), float(H), 0, 1};
@@ -126,6 +143,8 @@ int main(int argc, char** argv) {
             l->SetPipelineState(pipelines[(i * 7) % kPipelines].Get());
             const float c[4] = {float(i), 0, 0, 1};
             l->SetGraphicsRoot32BitConstants(0, 4, c, 0);
+            dev->CopyDescriptorsSimple(4, {own.ptr + SIZE_T(first + i * 4) * step}, {stored.ptr + SIZE_T(i % 60) * step}, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            l->SetGraphicsRootDescriptorTable(1, {seen.ptr + UINT64(first + i * 4) * step});
             l->DrawInstanced(300, 1, 0, 0);
         }
         HR(l->Close());

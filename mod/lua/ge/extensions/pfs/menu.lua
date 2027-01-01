@@ -430,7 +430,7 @@ local function tabWarp()
   if s.suite and s.suite.reflexOwner == 'streamline' then
     muted('Zip\'s DLSS 5 mod runs Reflex while it\'s installed, so the suite leaves it alone. It works while frame generation is on: set it under Frame generation on the DLSS tab.')
   elseif s.suite and s.suite.reflexAvailable then
-    local m = choice('reflex', { { 'off', 'Off' }, { 'on', 'On' }, { 'boost', 'On + Boost' } }, c.get('reflex', 'mode'))
+    local m = choice('reflex', { { 'auto', 'Automatic', 'On while Frame Warp runs, otherwise off, which gives the most frames' }, { 'off', 'Off' }, { 'on', 'On' }, { 'boost', 'On + Boost' } }, c.get('reflex', 'mode'))
     if m then c.set('reflex', 'mode', m) end
   else muted(s.suite and 'Reflex needs an NVIDIA card and Direct3D 12.' or 'The suite add-on isn\'t running. See the Help tab.') end
 

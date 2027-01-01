@@ -177,6 +177,18 @@ namespace PerfSuite.Setup
                     var o = Options.Find(id);
                     if (set.Shown(o) && set.Get(o) != null) startRows.Children.Add(OptionRow(o, open));
                 }
+                bool Runs(string id) { var o = Options.Find(id); return set.Shown(o) && (set.Get(o) ?? "true") != "false"; }
+                if (!open && new[] { "\"Quality\"", "\"Ultra\"" }.Contains(set.Get(Options.Find("suite:lod.preset"))) && (AddOns.Resting(game) || !Runs("ray:enabled") && !Runs("suite:warp.enabled")))
+                    startRows.Children.Add(Notice(Amber, "Detail is still set higher than the game's own, which costs a lot of speed also with everything else off.", "Use the game's", () => { set.Set(Options.Find("suite:lod.preset"), "\"Game\""); if (Flush(true)) ShowStart(); }));
+                if (!Program.Testing && Game.IsReShade(AddOns.File_(game)))
+                {
+                    var two = new StackPanel { Orientation = Orientation.Horizontal, IsEnabled = !open };
+                    var resting = AddOns.Resting(game);
+                    void Rest(bool rest) { try { AddOns.Rest(game, rest); ShowStart(); } catch (Exception e) { startText.Text = "That didn't work: " + e.Message; } }
+                    two.Children.Add(Chip("On", !resting, () => Rest(false)));
+                    two.Children.Add(Chip("Off", resting, () => Rest(true)));
+                    startRows.Children.Add(Line(null, "Add-ons", resting ? "Off: the game draws exactly as without the suite. No ray tracing, Frame Warp, Reflex or split screen frame generation" : "Off draws exactly as the base game, to compare the speed or when you use none of them", two));
+                }
                 startRows.Children.Add(Line(null, "Everything else", "Reflections, light, shadows, DLSS, Frame Warp, detail and the overlay", Side(Small("Settings", () => Show(options)))));
             }
             if (news.Count > 0) startRows.Children.Add(Head("News from BeamNG"));

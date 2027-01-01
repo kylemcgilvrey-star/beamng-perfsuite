@@ -13,13 +13,14 @@ local SCHEMA = {
     scale = { 1, min = 0.75, max = 1.75 },
     keyFallback = { true },
     greeted = { false },
+    reflexAuto = { false }, -- Reflex went from always on to automatic, once
     updates = { true }, -- setup looks for a newer version when the game starts and installs it after the game closes
   },
   dlss = {
     model = { 0, min = 0, max = 4 }, -- the upscaler's model while DLSS 5 is off. 0 what suits the card, else BeamRT's numbers: 1 DLSS 4.5, 2 M, 3 L, 4 DLSS 4
   },
   reflex = {
-    mode = { 'on', { 'off', 'on', 'boost' } },
+    mode = { 'auto', { 'auto', 'off', 'on', 'boost' } }, -- auto: only while Frame Warp runs. It trades frames for a shorter delay
   },
   warp = {
     enabled = { true },
@@ -118,6 +119,10 @@ function M.load()
       M.data[section][key] = clean(spec, type(raw[section]) == 'table' and raw[section][key] or nil)
       if type(spec[1]) == 'boolean' and type(raw[section]) == 'table' and raw[section][key] == false then M.data[section][key] = false end
     end
+  end
+  if not M.data.menu.reflexAuto then
+    M.data.menu.reflexAuto = true
+    if M.data.reflex.mode == 'on' then M.data.reflex.mode = 'auto' end
   end
 end
 

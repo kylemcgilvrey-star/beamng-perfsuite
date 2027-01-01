@@ -54,9 +54,16 @@ namespace PerfSuite.Setup
             G = game; Ui = ui; this.cancel = cancel;
             M = new Manifest(game.Bin64);
             Directory.CreateDirectory(temp);
+            rested = AddOns.Resting(game);   // everything here expects dxgi.dll in its place, so it is back for that long
+            if (rested) AddOns.Rest(game, false);
         }
+        readonly bool rested;
 
-        public void Dispose() { try { Directory.Delete(temp, true); } catch (Exception) { } }
+        public void Dispose()
+        {
+            try { Directory.Delete(temp, true); } catch (Exception) { }
+            if (rested && File.Exists(G.In(Manifest.Name)) && Game.IsReShade(G.In("dxgi.dll"))) try { AddOns.Rest(G, true); } catch (Exception e) { Ui.Log("The add-ons stay on: " + e.Message); }
+        }
 
         // ---------------------------------------------------------------- changes that can be taken back
 

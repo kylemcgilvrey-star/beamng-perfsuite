@@ -98,6 +98,16 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - With "Weaker while parked" off, the game keeps a strength of 100 below 5 km/h after a car is loaded, whatever the strength is. "Set the strength while parked" on the Feel page overrides that.
 - To check in the game: which way bumps pull, how strong the vibrations feel, and the fading after a change.
 
+## New in 1.22.0, tested automatically only
+
+- Found by reading the code after a report that the game runs at almost half its speed with every extra off. That PC wasn't measured, so how much of it these were isn't known.
+- `BNGFrameWarp` and `BeamRT` listened to every draw, pipeline bind and barrier all the time. Now only while they need it (`native/common/live_event.hpp`). ReShade skips an event nobody listens to. ReShade's own "Generic Depth" add-on (also per draw) is switched off in `ReShade.ini` unless effects are installed.
+- Frame Warp without `nvngx_latewarp.dll` copied every picture and started NGX again every 3 s. It rests after three refusals.
+- The F3 mod sends no camera and BeamRT's mod no scene while those are off. GPU use, memory and latency are only asked for while the overlay or the menu is open.
+- Reflex *Automatic*: only while Frame Warp runs. A saved *On* becomes *Automatic* once, because it was the default and can't be told from a choice.
+- The hub's *Add-ons* switch renames `dxgi.dll` to `dxgi.dll.off`. Updates keep it that way. The F3 mod still loads.
+- `tools/test_speed.ps1` runs in every build: a made-up game (`native/cost`) records 6,000 draws a frame through the real ReShade, and the suite with everything off may not cost more than ReShade alone. It times the recording on the processor only: not the graphics card, and not the game.
+
 ## New in 1.21.0, tested automatically only
 
 - Ray tracing and Frame Warp go off in split screen by themselves and come back a second after it ends. No setting is changed for it, so a crash can't leave them off. Frame Warp gets it twice: from the F3 mod's request and from the add-on seeing the views.

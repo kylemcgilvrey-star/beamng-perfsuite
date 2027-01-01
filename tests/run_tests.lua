@@ -92,7 +92,7 @@ pfs_core.set('warp', 'reduction', 0.5) pfs_core.set('warp', 'enabled', true) run
 check(files['/settings/perfsuite/suite.json'].warp.reduction == 0.5, 'settings are saved')
 check(files['/settings/perfsuite/framewarp_request.json'].enabled == true, 'Frame Warp gets its settings')
 check(files['/settings/perfsuite/framewarp_request.json'].mouseTurns == false, 'the mouse follows the game camera by default')
-check(files['/settings/perfsuite/suite_request.json'].reflex == 'on', 'the add-on gets the Reflex mode')
+check(files['/settings/perfsuite/suite_request.json'].reflex == 'off', 'Reflex is off by itself without Frame Warp')
 
 -- status: files left over from an earlier session don't count
 files['/settings/perfsuite/suite_status.json'] = { tick = 5, version = '1', api = 'd3d12', gpu = { name = 'RTX 5070', driver = '621.47', series = 50 }, pcLatencyMs = 27, gpuUsage = 98,
@@ -242,6 +242,22 @@ gpu.series = 20 check(pfs_remote.model45() == 4, 'DLSS 4 on RTX 20') gpu.series 
 gpu.series = 40 check(pfs_remote.model45() == 1, 'DLSS 4.5 on RTX 40') gpu.series = 50 check(pfs_remote.model45() == 1, 'and on RTX 50')
 gpu.series = 20 pfs_core.set('dlss', 'model', 2) check(pfs_remote.model45() == 2, 'the user\'s own choice counts')
 gpu.series = keepSeries pfs_core.set('dlss', 'model', 4)
+-- Reflex and the live numbers only while something uses them
+do
+  local req = '/settings/perfsuite/suite_request.json'
+  local open = pfs_menu.isOpen() if open then pfs_menu.toggle() end
+  local warp, ov = pfs_core.get('warp', 'enabled'), pfs_core.get('overlay', 'enabled')
+  local function beat(wants) for _ = 1, 3 do local f = files['/settings/perfsuite/framewarp_status.json'] f.tick, f.wants = f.tick + 1, wants run(1) end end
+  pfs_core.set('warp', 'enabled', true) pfs_core.set('overlay', 'enabled', true) beat(true)
+  check(files[req].reflex == 'on' and files[req].stats == true, 'Reflex goes with Frame Warp, the numbers with the overlay')
+  beat(false) check(files[req].reflex == 'off', 'a resting Frame Warp needs no Reflex')
+  pfs_core.set('warp', 'enabled', false) pfs_core.set('overlay', 'enabled', false) beat(false)
+  check(files[req].reflex == 'off' and files[req].stats == false, 'nothing switched on asks for nothing')
+  pfs_core.set('reflex', 'mode', 'on') run(1) check(files[req].reflex == 'on', 'switched on by hand it stays on')
+  pfs_core.load() check(pfs_core.get('reflex', 'mode') == 'on', 'also after a restart')
+  pfs_core.set('reflex', 'mode', 'auto') pfs_core.set('warp', 'enabled', warp) pfs_core.set('overlay', 'enabled', ov) if open then pfs_menu.toggle() end beat(nil)
+end
+
 -- updates
 pfs_core.set('menu', 'tab', 'help')
 files['/settings/perfsuite/update.json'] = { state = 'ready', version = '9.9.9', text = '' } run(11) draw()

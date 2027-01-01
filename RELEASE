@@ -1,7 +1,18 @@
-Split screen looks after itself, calmer ray tracing, a hub that updates when you open it, and two-strokes in Engine Lab. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Full speed again with everything switched off. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Speed with the extras off:** the suite went on watching every single draw of the game for Frame Warp and ray tracing, also when both were off, and ReShade searched the depth of every draw for effects nobody uses. Both are gone: what is off no longer listens
+- **Frame Warp** rests when NVIDIA's file for it is missing. Until now it copied every picture and tried again every three seconds
+- **Ray tracing off** really is off: the game's script stops collecting cars and lamps for it
+- **DLSS 4.5** uses the model NVIDIA picks for each mode. Until now Quality, Balanced and DLAA ran the slower one for Performance. You can still pick it in F3, DLSS
+- **Reflex** is *Automatic* now: on with Frame Warp, off without, because it gives up frames for a shorter delay. If you had it on, pick *On* again in F3, Frame Warp
+- **New switch, Add-ons, on the hub's Play page:** Off starts the game without any add-on, exactly as it draws without the suite. Good for comparing the speed
+- The hub says so when DLSS runs at full resolution, or when detail is still set higher than the game's own
+- Measured with a test program that records draws through the real ReShade, not in the real game yet
+
+**New in 1.21.0**
 
 - **Split screen, automatic:** ray tracing and Frame Warp go off when a split screen starts and come back when it ends. Your settings stay as they are, and a message and the F3 menu say so
 - **Split screen, upscaling:** every player's view follows your upscaler, quality and sharpness
