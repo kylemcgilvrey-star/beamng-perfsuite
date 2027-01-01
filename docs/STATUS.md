@@ -175,6 +175,13 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.13.0, tested automatically only
+
+- The owner: "also add the ls3 in as an option in the app". Two new ready-made engines, **Chevrolet LS3 6.2 (2008 Corvette)** and **the same with the NPP exhaust**, from the owner's data sheet. Simulated: 429 hp and 422 lb-ft with the standard exhaust (factory 430 and 424), 433 hp and 425 lb-ft with NPP (factory 436 and 428).
+- NPP is a chambered silencer with *Exhaust flap* wide open, which works since 1.11.1. Shut, it is the standard exhaust; open, it is about 6 to 12 dB louder to the ear at full throttle and hardly more in the bass.
+- Estimates, as the sheet doesn't say: port flow, runners, plenum, friction, manifold and silencer sizes. The 3D model is the general pushrod V8, without the LS3's own intake and covers.
+- On pushrod engines with a cast manifold and a coil for each cylinder, the plug wires went through the manifold. They now leave below the ports and pass over it.
+
 ## Engine Lab 1.12.1, tested automatically only
 
 - The owner: "when i make a custom engine and put it in my ducati it has almost no hp". The Ducati's script holds the engine's torque (`maxTorqueLimit`) at what the rear tyre can take, worked out for its own V4 with next to no friction and flywheel. In first gear that is about 75 Nm, and the supercharged 8.2 V8 lost more than that in itself. Its clutch also works by engine speeds that a V8 never reaches.

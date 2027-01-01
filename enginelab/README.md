@@ -15,7 +15,8 @@ Build an engine, tune it, hear it, and drive it in BeamNG.drive.
 - **An idle that chops:** a big cam lopes by itself, and *Chop at idle* tunes any engine to do it. The loops for the game are made of an engine
   that really idles, so the chop is in there too.
 - **Real engines by their data sheet:** bore and stroke to 0.01 mm, valve lift, the bank of cylinder 1, pushrods, batch-fire injection, US octane,
-  piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0) is ready-made and meets its factory figures.
+  piston clearance, and the longer way of one bank in a front-wheel-drive car. The GM 3.1 V6 (LH0), the Ford 5.2 Voodoo
+  and the Chevrolet LS3 of the 2008 Corvette (standard and NPP exhaust) are ready-made and meet their factory figures.
 - **Where you stand is what you hear:** valves and intake at the front, a very loud exhaust behind the tailpipe, muffled from the other end.
 - **A silencer only silences the exhaust.** Intake and engine stay as loud as they are.
 - **Heat, pressure and weather:** pipes of mild, aluminised, 409 or 304 steel, Inconel, titanium or iron, as thick as you like, bare, coated or wrapped.
