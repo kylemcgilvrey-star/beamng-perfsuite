@@ -1021,8 +1021,8 @@ int main(int argc, char** argv) {
             const auto mean = [&](int u, int v, int size) { double s = 0, m = 0; for (int b = std::max(v - size, 0); b <= std::min(v + size, x.h - 1); ++b) for (int a = std::max(u - size, 0); a <= std::min(u + size, x.w - 1); ++a) if (k_of(a, b) == k_of(u, v)) { s += f[size_t(b) * x.w + a]; m += 1; } return s / m; };
             for (int v = 0; v < x.h; ++v) for (int u = 0; u < x.w; ++u) f[size_t(v) * x.w + u] = double(x.at(u, v)[1]) / std::max(double(game_.at(u, v)[1]), 1e-4);
             for (int v = 0; v < x.h; v += 2) for (int u = 0; u < x.w; u += 2) if (k_of(u, v) && k_of(u, v) != 3) {   // the ceiling has the lamps' own pools of light
-                const double small = mean(u, v, 1), d = std::fabs(small - mean(u, v, 10));
-                c.off += d; c.all += 1; c.level += small; c.worst += d > 0.1 * small ? 1 : 0;
+                const double patch = mean(u, v, 1), d = std::fabs(patch - mean(u, v, 10));
+                c.off += d; c.all += 1; c.level += patch; c.worst += d > 0.1 * patch ? 1 : 0;
                 if (!before.empty()) c.jump += std::fabs(f[size_t(v) * x.w + u] - before[size_t(v) * x.w + u]);
             }
             return f;
