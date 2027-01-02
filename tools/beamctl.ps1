@@ -46,7 +46,11 @@ function Ask([string]$cmd, [string[]]$words, [double]$wait = 15) {
     $tmp = Join-Path $dir 'control_request.tmp'
     $json = ConvertTo-Json @{ seq = $seq; at = $at; cmd = $cmd; args = @($words) } -Compress
     [IO.File]::WriteAllText($tmp, $json)   # no byte order mark; moved into place whole
-    Move-Item $tmp (Join-Path $dir 'control_request.json') -Force
+    # The game may be reading the old request at this moment. Windows then refuses to replace it, for a few milliseconds.
+    for ($try = 1; ; $try++) {
+        try { Move-Item $tmp (Join-Path $dir 'control_request.json') -Force -ErrorAction Stop; break }
+        catch { if ($try -ge 40) { throw }; Start-Sleep -Milliseconds 25 }
+    }
     $until = [DateTime]::UtcNow.AddSeconds($wait)
     while ([DateTime]::UtcNow -lt $until) {
         Start-Sleep -Milliseconds 100
