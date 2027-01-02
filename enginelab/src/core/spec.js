@@ -2,6 +2,7 @@
 // The interface, Claude's tools and the file format are all made from PARAMS, so a new value only has to be added here.
 import { METALS } from './air.js';
 import { EXITS } from './route.js';
+import { DIESELS } from './diesels.js';
 import { isTwo, chambered, pipeFor } from './two.js';
 
 const n = (label, unit, min, max, step, def, help) => ({ label, unit, min, max, step, def, help });
@@ -34,10 +35,10 @@ export const PARAMS = {
   'block.firing': { label: 'Firing order', text: true, def: '', help: 'Like 1-8-4-3-6-5-7-2. Empty: the usual one for this layout. In a V, odd cylinders are in one bank and even ones in the other.' },
   'block.firstBank': pick('Cylinder 1 is in the', { auto: 'Bank that fits the order', left: 'Left bank', right: 'Right bank' }, 'auto', 'Seen from the front of the engine turning clockwise. Some firing orders only run on one of the two: 1-2-3-4-5-6 needs the right bank.'),
   'block.bore': n('Bore', 'mm', 40, 160, 0.01, 92.2, 'Cylinder diameter. Bore and stroke together are the displacement.'),
-  'block.stroke': n('Stroke', 'mm', 30, 170, 0.01, 92.7, 'How far the piston travels. Long strokes pull low down, short ones rev.'),
+  'block.stroke': n('Stroke', 'mm', 30, 180, 0.01, 92.7, 'How far the piston travels. Long strokes pull low down, short ones rev.'),
   'block.rod': n('Rod length', 'mm', 60, 300, 0.5, 150, 'Longer rods keep the piston at the top for longer.'),
   'block.compression': n('Compression ratio', ':1', 6, 22, 0.1, 11, 'More makes more power until the fuel knocks. In a two-stroke it counts from where the exhaust port shuts.'),
-  'block.inertia': n('Flywheel inertia', 'kg·m²', 0.001, 1.5, 0.001, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
+  'block.inertia': n('Flywheel inertia', 'kg·m²', 0.001, 6, 0.001, 0.14, 'Light ones rev up and fall faster, and idle less evenly.'),
   'block.friction': n('Friction', '×', 0.4, 2, 0.01, 1, 'Mechanical losses compared to a usual engine of this size.'),
   'block.clearance': n('Piston clearance', 'mm', 0.01, 0.3, 0.001, 0.04, 'Room between piston and bore. Worn or loose pistons slap against the wall.'),
   'block.spread': n('Cylinder differences', '%', 0, 15, 0.5, 3, 'No two cylinders of a real engine breathe and burn quite alike. Those differences are the tones between the firing notes: 0 sounds like a machine, 10 like a tired or race-worn engine.'),
@@ -81,7 +82,7 @@ export const PARAMS = {
   'intake.type': pick('Manifold', { plenum: 'Plenum', itb: 'Individual throttles', carb: 'Carburettor', slide: 'A carburettor for each cylinder' }, 'plenum', 'Individual throttles are open to the air: a hard bark from the intake.'),
   'intake.runnerLength': n('Runner length', 'mm', 40, 800, 5, 360, 'Long runners ram air in at low speed, short ones at high speed.'),
   'intake.runnerDia': n('Runner diameter', 'mm', 18, 90, 0.5, 47),
-  'intake.plenum': n('Plenum volume', 'L', 0.3, 20, 0.1, 6),
+  'intake.plenum': n('Plenum volume', 'L', 0.3, 40, 0.1, 6),
   'intake.throttle': n('Throttle diameter', 'mm', 20, 160, 1, 85, 'One throttle for the whole engine. With individual throttles: each one.'),
   'intake.openness': n('Air box openness', '', 0, 1, 0.01, 0.4, '0 is a quiet standard box, 1 an open filter.'),
 
@@ -109,7 +110,9 @@ export const PARAMS = {
   'fuel.fire': pick('Injectors fire', { seq: 'One by one', batch: 'All at once (batch)' }, 'seq', 'Port injection. Batch fire sprays once per turn whether the valve is open or not: wetter walls, less even cylinders.'),
   'fuel.injectorSize': n('Injector size', 'cc/min', 0, 6000, 10, 0, 'Per cylinder. 0 always fits the engine. Too small and it runs lean high up, loses power and knocks.'),
   'fuel.railPressure': n('Rail pressure', 'bar', 40, 400, 5, 200, 'Direct injection. More makes a finer spray that burns better at high speed, and a louder tick.'),
-  'fuel.dieselSystem': pick('Diesel injection', { rail: 'Common rail', unit: 'Unit injectors', pump: 'Mechanical pump' }, 'rail', 'Common rail is the quiet one. A mechanical pump knocks and clatters like an old truck.'),
+  'fuel.dieselSystem': pick('Diesel injection', { rail: 'Common rail', unit: 'Unit injectors', pump: 'Mechanical pump', chamber: 'Prechamber, mechanical pump' }, 'rail', 'Common rail is the quiet one. A prechamber, as in old Mercedes, burns softer and nails instead of knocks. A mechanical pump knocks and clatters like an old truck.'),
+  'fuel.maxTorque': n('Torque limit', 'Nm', 0, 6000, 10, 0, 'Diesels. The pump or the computer holds the torque at this, whatever the boost would allow. 0 is no limit.'),
+  'fuel.maxPower': n('Power limit', 'hp', 0, 2000, 5, 0, 'Diesels. Above the speed where it is reached, torque falls so that power stays the same. 0 is no limit.'),
   'fuel.pilot': n('Pilot injections', '', 0, 3, 1, 1, 'Common rail. Small shots before the main one, that take the clatter off.'),
 
   'ignition.mode': pick('Timing', { auto: 'Best torque', map: 'Own curve' }, 'auto', 'Best torque works out the ideal timing itself. With your own curve you set it.'),
@@ -125,6 +128,7 @@ export const PARAMS = {
   'ecu.cutTime': n('Limiter cut time', 'ms', 15, 400, 5, 70),
   'ecu.pops': n('Overrun fuel', '', 0, 1, 0.01, 0.08, 'Fuel left on when you lift off. It burns in the hot exhaust: pops and crackles.'),
   'ecu.launch': n('Launch control', 'rpm', 1500, 9000, 50, 4000, 'Speed held while the launch button is down.'),
+  'ecu.jake': flag('Engine brake', false, 'Diesels. Opens the exhaust valves at the top of the stroke when you lift off: the bark of a truck slowing down, known as a Jake brake.'),
   'ecu.antilag': flag('Anti-lag', false, 'Keeps the turbo spinning off the pedal by burning fuel in the manifold.'),
 
   'exhaust.header': pick('Header', { merge: 'All into one', pairs: 'Pairs, then one (4-2-1)', log: 'Log manifold', open: 'Open stacks', chamber: 'Expansion chamber' }, 'merge', 'Expansion chambers are for two-strokes. Open stacks give every cylinder its own pipe straight to the air.'),
@@ -142,7 +146,7 @@ export const PARAMS = {
   'exhaust.crossoverDia': n('Crossover diameter', 'mm', 15, 120, 1, 54, 'The tube of an H-pipe, or the opening where an X-pipe meets. Wider mixes the banks more.'),
   'exhaust.bankOffset': n('Longer way for one bank', 'mm', 0, 2000, 10, 0, 'Extra pipe behind the second bank. A V6 across the car leads the front bank around the engine to the rear one: the two arrive out of step, which is its growl.'),
   'exhaust.pipeLength': n('Pipe length', 'mm', 100, 5000, 50, 2200, 'From the collector to the silencer.'),
-  'exhaust.pipeDia': n('Pipe diameter', 'mm', 25, 140, 1, 63),
+  'exhaust.pipeDia': n('Pipe diameter', 'mm', 25, 160, 1, 63),
   'exhaust.metal': pick('Pipe material', metals, 's304', 'What the pipes behind the header and the silencer are made of. Titanium is light, so it moves more with every pulse: the tinny ring of a race exhaust.'),
   'exhaust.wall': n('Pipe wall', 'mm', 0.5, 6, 0.1, 1.5, 'Thinner walls let more sound out along the car and ring higher in the sound; thick ones only let it out at the tip. They also lose heat at another pace.'),
   'exhaust.bends': n('Bends', '× 90°', 0, 14, 1, 4, 'Every bend costs a little pressure.'),
@@ -152,7 +156,7 @@ export const PARAMS = {
   'exhaust.resonator': n('Resonator tuned to', 'Hz', 0, 500, 5, 0, 'A closed side pipe that takes out one frequency, to cure drone. 0 is off.'),
   'exhaust.muffler': pick('Silencer', { none: 'None', straight: 'Straight-through', chambered: 'Chambered', turbo: 'Folded (turbo style)', stock: 'Standard' }, 'chambered'),
   'exhaust.mufflerLength': n('Silencer length', 'mm', 100, 1200, 10, 450),
-  'exhaust.mufflerVolume': n('Silencer volume', 'L', 1, 40, 0.5, 11),
+  'exhaust.mufflerVolume': n('Silencer volume', 'L', 1, 80, 0.5, 11),
   'exhaust.mufflerShape': pick('Silencer shape', { round: 'Round', oval: 'Oval', box: 'Flat box' }, 'oval', 'Flat sides swing more easily than round ones, so they hum more.'),
   'exhaust.mufflerFlat': n('Silencer width', '× height', 1, 4, 0.05, 1.5, 'How much wider than tall it is. A flat one fits under a low floor.'),
   'exhaust.shell': n('Silencer shell', 'mm', 0.5, 5, 0.1, 1.2, 'The skin of the silencer. A thin one hums and lets the low notes through its sides.'),
@@ -160,7 +164,7 @@ export const PARAMS = {
   'exhaust.flap': n('Exhaust flap', '', 0, 1, 0.01, 0, 'A way around the silencer. 0 is closed, 1 is wide open.'),
   'exhaust.exit': pick('Comes out', EXITS, 'car', 'Where the exhaust leaves the car. The pipes go around what is in the way, and their length follows.'),
   'exhaust.tailLength': n('Tail pipe length', 'mm', 50, 3000, 10, 600),
-  'exhaust.tipDia': n('Tip diameter', 'mm', 25, 180, 1, 76),
+  'exhaust.tipDia': n('Tip diameter', 'mm', 25, 205, 1, 76),
 
   'chamber.auto': flag('Sized for this engine', true, 'Works the pipe out from the ports, the bore and the speed it is tuned to. Changing one of its sizes turns this off.'),
   'chamber.tuned': n('Tuned to', 'rpm', 2500, 17000, 50, 8400, 'The speed at which the wave from the baffle comes back just before the exhaust port shuts. A longer pipe is tuned lower.'),
@@ -206,7 +210,7 @@ PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud 
 PARAMS['sound.rasp'] = n('Shock waves', '×', 0.1, 3, 0.01, 1.4, 'Loud pulses steepen into shock waves on their way down the pipe. This is how much of that sharp edge is left once the stream has torn it up: the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
 PARAMS['sound.punch'] = n('Punch in the game', '', 0, 1, 0.01, 0.6, 'BeamNG only. How far the sound falls when you lift, and how hard it hits when you step on it. 0 keeps it even.');
-PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel', kick: 'Kick starter' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
+PARAMS['sound.starter'] = pick('Starter', { auto: 'The one that suits the engine', four_new: 'Small modern four', four_old: 'Old four', six: 'Straight six', v6: 'V6', v8_new: 'Sports car V8', v8_truck: 'Pushrod V8', v8_big: 'Hot rod big block', v8_old: 'Flathead V8', diesel: 'Cold diesel', truck: 'Big truck', kick: 'Kick starter' }, 'auto', 'Recordings of real engines being cranked. It goes into the game with the engine.');
 PARAMS['sound.starterLevel'] = n('Starter level', 'dB', -20, 12, 0.5, 0);
 PARAMS['sound.crank'] = n('Cranking when warm', 's', 0, 6, 0.1, 0, '0 picks a time that suits the engine: longer with a carburettor or a diesel. What the cold adds is under Cold start.');
 
@@ -236,7 +240,7 @@ export const INJECTION = {
 };
 export const injectionOf = (s) => INJECTION[['carb', 'slide'].includes(s.intake.type) && s.fuel.injection !== 'mech' ? 'carb' : s.fuel.injection === 'port' && s.fuel.fire === 'batch' ? 'batch' : s.fuel.injection];
 // premix: how much burns at once, which is the clatter. slow: how long the rest takes.
-export const DIESEL = { rail: { premix: 1, slow: 0.92, tick: 0.5, gears: 0.15 }, unit: { premix: 1.35, slow: 0.95, tick: 1.1, gears: 0.4 }, pump: { premix: 1.75, slow: 1.15, tick: 0.7, gears: 1 } };
+export const DIESEL = { rail: { quick: 0.75, premix: 1, slow: 0.92, tick: 0.5, gears: 0.15 }, unit: { quick: 0.8, premix: 1.25, slow: 0.95, tick: 1.1, gears: 0.4 }, pump: { quick: 0.9, premix: 1.45, slow: 1.15, tick: 0.7, gears: 1 }, chamber: { quick: 0.8, premix: 0.8, slow: 1.25, tick: 0.5, gears: 0.9 } };
 
 export const get = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 export function set(o, path, v) {
@@ -449,9 +453,10 @@ export const PRESETS = [
     'two.exhaustDuration': 193.5, 'two.exhaustWidth': 84, 'two.valveDuration': 166, 'two.valveOpens': 5500, 'two.valveFull': 7800, 'two.transferDuration': 126.5, 'two.transferWidth': 220, 'two.scavenging': 0.65, 'two.case': 1.35, 'ignition.mode': 'map', 'ignition.idle': 12, 'ignition.low': 18, 'ignition.mid': 24, 'ignition.high': 18, 'ignition.top': 12, 'two.reedArea': 24,
     'intake.type': 'slide', 'intake.runnerLength': 90, 'intake.runnerDia': 40, 'intake.throttle': 38, 'intake.openness': 0.6, 'fuel.type': 'p98', 'fuel.lambdaCruise': 0.85, 'ecu.idle': 1700, 'ecu.redline': 9800, 'ecu.limiter': 'spark', 'ecu.chop': 0, 'ecu.pops': 0, 'ecu.cutTime': 30, 'sound.starter': 'auto',
     'exhaust.header': 'chamber', 'exhaust.headerMetal': 'mild', 'exhaust.headerWall': 1, 'exhaust.metal': 's304', 'exhaust.wall': 1.2, 'exhaust.cat': 'none', 'exhaust.muffler': 'straight', 'exhaust.mufflerLength': 330, 'exhaust.mufflerVolume': 2, 'exhaust.mufflerShape': 'oval', 'exhaust.packing': 0.5, 'exhaust.tailLength': 50, 'exhaust.tipDia': 30, 'chamber.tuned': 8700, 'sound.exhaust.mid': 12, 'sound.exhaust.midHz': 230, 'sound.exhaust.high': 7, 'sound.depth': 9, 'sound.pipe.level': 8 }),
-  P('Turbo diesel six 3.0', 'Clatter, whistle and torque.', {
+  P('Turbo diesel six 3.0', 'A modern car diesel with common rail: 228 hp at 4000, 500 Nm from 1750.', {
+    'sound.boost.level': -8, 'boost.intercooler': 78, 'block.inertia': 0.25, 'block.spread': 4, 'fuel.maxTorque': 500, 'fuel.maxPower': 228, 'ecu.limiter': 'soft',
     'exhaust.headerMetal': 'iron', 'exhaust.headerWall': 6, 'exhaust.metal': 'aluminised',
-    'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 84, 'block.stroke': 90, 'block.rod': 138, 'block.compression': 16.5, 'block.inertia': 0.25, 'block.material': 'iron', 'head.intakeValve': 28, 'head.exhaustValve': 26, 'head.intakeLift': 8.5, 'head.exhaustLift': 8.5, 'head.intakeDuration': 226, 'head.exhaustDuration': 238, 'head.vvt': 0, 'head.lobeSeparation': 110, 'intake.runnerLength': 200, 'intake.runnerDia': 38, 'intake.plenum': 4, 'intake.throttle': 80,
+    'block.layout': 'I', 'block.cylinders': 6, 'block.bore': 84, 'block.stroke': 90, 'block.rod': 138, 'block.compression': 16.5, 'block.material': 'iron', 'head.intakeValve': 28, 'head.exhaustValve': 26, 'head.intakeLift': 8.5, 'head.exhaustLift': 8.5, 'head.intakeDuration': 226, 'head.exhaustDuration': 238, 'head.vvt': 0, 'head.lobeSeparation': 110, 'intake.runnerLength': 200, 'intake.runnerDia': 38, 'intake.plenum': 4, 'intake.throttle': 80,
     'boost.type': 'turbo', 'boost.psi': 22, 'boost.size': 50, 'boost.ar': 0.5, 'boost.valve': 'recirc', 'boost.whine': 0.8, 'fuel.type': 'diesel', 'fuel.lambda': 1.25, 'ecu.chop': 0.0, 'ecu.idle': 700, 'ecu.redline': 4900, 'ecu.pops': 0, 'exhaust.header': 'log', 'exhaust.primaryLength': 120, 'exhaust.primaryDia': 36, 'exhaust.collectorDia': 50, 'exhaust.pipeDia': 70, 'exhaust.muffler': 'turbo', 'exhaust.cat': 'stock' }),
   P('Cammed muscle V8 6.2', 'Pushrods, long headers, no catalysts and a race cam: chop, chop, chop.', {
     'exhaust.metal': 'aluminised', 'exhaust.headerWrap': 'coat',
@@ -464,4 +469,5 @@ export const PRESETS = [
   P('Supercharged V8 6.2 (twin-screw)', 'Whine from the first touch of the pedal. Cross-plane rumble under it.', {
     'block.bore': 103.9, 'block.stroke': 90.9, 'block.rod': 157, 'block.compression': 9.5, 'block.inertia': 0.22, 'block.material': 'iron', 'head.train': 'push', 'head.intakeValves': 1, 'head.exhaustValves': 1, 'head.intakeValve': 54.3, 'head.exhaustValve': 42, 'head.flow': 0.82, 'head.intakeLift': 14, 'head.exhaustLift': 13.6, 'head.intakeDuration': 276, 'head.exhaustDuration': 292, 'head.lobeSeparation': 115, 'head.vvt': 0, 'intake.runnerLength': 160, 'intake.runnerDia': 50, 'intake.plenum': 5, 'intake.throttle': 92, 'intake.openness': 0.7,
     'boost.type': 'screw', 'boost.psi': 11.5, 'boost.lobes': 4, 'boost.intercooler': 75, 'boost.whine': 0.85, 'ecu.chop': 0.09, 'ecu.idle': 750, 'ecu.redline': 6300, 'ecu.pops': 0.2, 'exhaust.primaryLength': 500, 'exhaust.primaryDia': 47, 'exhaust.collectorDia': 70, 'exhaust.pipeDia': 70, 'exhaust.crossover': 'x', 'exhaust.muffler': 'straight', 'exhaust.packing': 0.2, 'exhaust.tipDia': 100 }),
+  ...DIESELS.map((d) => P(...d)),
 ];

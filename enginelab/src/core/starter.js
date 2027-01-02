@@ -15,16 +15,17 @@ export const STARTERS = {
   // Two kicks, one after the other: every is the time from one to the next in seconds, stroke is how long the leg pushes.
   kick: { name: 'Kick starter', cylinders: 2, rpm: 550, from: 0, to: 101428, every: 1.15, stroke: 0.42 },
   diesel: { name: 'Cold diesel', cylinders: 4, rpm: 127.4, from: 3287, to: 34433 },
+  truck: { name: 'Big truck', cylinders: 6, rpm: 135.6, from: 21450, to: 66987 },
 };
 export const old = (s) => ['carb', 'slide'].includes(s.intake.type) || ['mech', 'shower', 'tbi'].includes(s.fuel.injection);
 
 export function starterOf(s) {
   if (STARTERS[s.sound.starter]) return s.sound.starter; const N = s.block.cylinders, L = displacement(s) * 1000;
-  if (s.fuel.type === 'diesel') return 'diesel'; if (isTwo(s) && N === 1) return 'kick'; if (N <= 5) return old(s) ? 'four_old' : 'four_new'; if (N === 6) return s.block.layout === 'I' ? 'six' : 'v6';
+  if (s.fuel.type === 'diesel') return L > 5 ? 'truck' : 'diesel'; if (isTwo(s) && N === 1) return 'kick'; if (N <= 5) return old(s) ? 'four_old' : 'four_new'; if (N === 6) return s.block.layout === 'I' ? 'six' : 'v6';
   return old(s) ? (L > 5.5 ? 'v8_big' : 'v8_old') : s.head.train === 'push' ? 'v8_truck' : 'v8_new';
 }
 // The licences ask for the names of the people who made the recordings, so they go with every mod.
-export const credit = (s) => { const id = starterOf(s); const [by, n, licence] = { four_new: ['sound_catcher99', 425158, 'CC0 1.0'], four_old: ['Mihacappy', 871321, 'CC0 1.0'], six: ['qopsinonstudios', 768642, 'CC BY 4.0'], v6: ['EvanBoyerman', 754778, 'CC BY 4.0'], v8_new: ['lmartins', 547057, 'CC BY 4.0'], v8_truck: ['XfiXy8, recorded by Peter Brucker', 467296, 'CC BY 4.0'], v8_big: ['lonemonk', 169041, 'CC BY 4.0'], v8_old: ['lonemonk', 62563, 'CC BY 4.0'], kick: ['martian', 148855, 'CC BY 4.0'], diesel: ['Mullumbimby', 622829, 'CC0 1.0'] }[id]; return `Starter recording by ${by}, https://freesound.org/s/${n}/ , ${licence}${licence.startsWith('CC BY') ? ' (https://creativecommons.org/licenses/by/4.0/)' : ''}. Cut, ${id === 'kick' ? 'cleaned of noise' : 'stretched'} and changed in volume for this engine.\n`; };
+export const credit = (s) => { const id = starterOf(s); const [by, n, licence] = { four_new: ['sound_catcher99', 425158, 'CC0 1.0'], four_old: ['Mihacappy', 871321, 'CC0 1.0'], six: ['qopsinonstudios', 768642, 'CC BY 4.0'], v6: ['EvanBoyerman', 754778, 'CC BY 4.0'], v8_new: ['lmartins', 547057, 'CC BY 4.0'], v8_truck: ['XfiXy8, recorded by Peter Brucker', 467296, 'CC BY 4.0'], v8_big: ['lonemonk', 169041, 'CC BY 4.0'], v8_old: ['lonemonk', 62563, 'CC BY 4.0'], kick: ['martian', 148855, 'CC BY 4.0'], diesel: ['Mullumbimby', 622829, 'CC0 1.0'], truck: ['moloch777', 678490, 'CC0 1.0'] }[id]; return `Starter recording by ${by}, https://freesound.org/s/${n}/ , ${licence}${licence.startsWith('CC BY') ? ' (https://creativecommons.org/licenses/by/4.0/)' : ''}. Cut, ${id === 'kick' ? 'cleaned of noise' : 'stretched'} and changed in volume for this engine.\n`; };
 
 // How long it turns before the engine fires, in seconds.
 export const crankTime = (s) => s.sound.crank || (s.fuel.type === 'diesel' ? 1.2 : old(s) ? 1.5 : 0.8);

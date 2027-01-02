@@ -83,3 +83,8 @@ test('a car whose electronics hold the torque gets the engine through a primary 
   assert.ok(Math.abs(p.inertia * x * x / q.inertia - 1) < 0.01); assert.ok(p.idleRPM > 2700);
   const rpms = (e) => JSON.parse(r.files[`${e.soundConfig.sampleFolder}${e.soundConfigExhaust.sampleName}.sfxBlend2D.json`]).samples[1].map(([w, n]) => [w, n]), slow = rpms(f); for (const [i, [w, n]] of rpms(a).entries()) { assert.equal(w, slow[i][0], 'the same recording'); assert.ok(Math.abs(n / slow[i][1] / x - 1) < 0.01); }
 });
+test('a diesel with an engine brake brings the brake and its sound along', async () => {
+  const g = await game.garage(bin), s = clone(PRESETS[0]); s.name = 'Jake'; const m = mod(s); m.brake = [[1000, -700], [1800, -1500]].map(([rpm, nm]) => ({ rpm, nm, exhaust: new Uint8Array([rpm & 255]) }));
+  const r = game.build(g, m, ['tcar']), files = unzipSync(r.zip || new Uint8Array()), names = Object.keys(files), json = names.find((f) => f.endsWith('_brake.sfxBlend2D.json')); assert.ok(json, names.slice(0, 5).join()); const list = JSON.parse(strFromU8(files[json])).samples[0]; assert.equal(list.length, 2); assert.ok(names.includes(list[1][0]));
+  const part = Object.values(JSON.parse(strFromU8(files[names.find((f) => f.endsWith('.jbeam'))]))).find((p) => p.mainEngine?.engineLabBrake).mainEngine; assert.ok(part.torqueCompressionBrake.at(-1)[1] > 1000); assert.ok(part.engineLabBrake.includes(json));
+});

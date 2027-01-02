@@ -47,4 +47,22 @@ x, e = look(0, -9, 1.5) assert(x.main_gain < -7 and e.eq_b_gain > 12, 'and in fr
 x, e = look(4, 0.3, 1.5) assert(x.main_gain < -2.5 and x.main_gain > -6, 'beside it one hears both ' .. x.main_gain)
 x, e = look(0, 7, 1.8) assert(x.main_gain == -2 and x.muffled == 0 and e.eq_a_gain == 8.5, 'and it all goes back')
 car:setExhaustSoundNodes(7, { { 1, 3 } }) assert(ends_[1][2] == 3, 'a real end is used as it is')
+
+-- The engine brake: by itself in a car, by its lever in a truck.
+local M3, volume, set = assert(loadstring(text))(), nil, {}
+local truck = engine('truck', 1)
+truck.engineNodeID, truck.outputAV1, truck.throttle, truck.requestedThrottle = 1, 190, 0, 0
+truck.soundConfiguration.exhaust.blendFile = 'e'
+truck.setCompressionBrakeCoef = function(d, c) set[#set + 1] = c d.compressionBrakeCoefActual = c end
+v.data.truck = { engineLabKey = 'Test', soundConfigExhaust = 'x', engineLabBrake = 'file=art/b.json;from=950' } lab, other = truck, engine('none', 1)
+powertrain.getEngineSoundID = function() return 31 end
+serialize = function() return '{}' end
+electrics = { values = { clutchRatio = 1 } }
+obj.setEngineSound = function(_, id, rpm, load, _, loud) assert(id == 31 and load == 1) volume = loud end
+local function drive(av, throttle, clutch) truck.outputAV1, truck.requestedThrottle, electrics.values.clutchRatio = av, throttle, clutch for _ = 1, 40 do M3.updateGFX(0.02) end return volume end
+assert(drive(190, 0, 1) > 0.9 and set[#set] == 1, 'it brakes when one lifts off')
+assert(drive(190, 0.5, 1) == 0 and set[#set] == 0, 'not on the gas')
+assert(drive(190, 0, 0) == 0, 'not with the clutch open') assert(drive(190, 0, 1) > 0.9) assert(drive(60, 0, 1) == 0, 'and not near idle')
+electrics.values.truck_compressionBrake_setting = 0 local calls = #set assert(drive(190, 0, 1) == 0 and #set == calls, 'a truck with a lever leaves it to the driver')
+truck.compressionBrakeCoefActual = 0.66 assert(drive(190, 0, 1) > 0.6, 'and is heard when the lever is on')
 print('Engine Lab script: fine')

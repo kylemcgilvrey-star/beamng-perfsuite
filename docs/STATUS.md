@@ -183,6 +183,27 @@ It shortens looking around. Steering and the car's own movement aren't sooner on
 - The release must stay a pre-release: the suite's own update and hubs up to 1.7.0 look for the newest normal release.
 - An installed kart with a lower number in its `mod_info` is updated by the updater that starts with the game, or when the hub opens. Unpacked karts, and zips without a number, are left alone until the user presses Update.
 
+## Engine Lab 1.15.0, tested automatically only
+
+The user, on diesels: "your first one, the 3-liter, sounds really bad. Go search up and use a ton of diesel engines, including semi-trucks, and make the
+engine lab reproduce them perfectly." Nobody has listened to this version yet, in the app or in the game.
+
+- **Cause:** 20 recordings of idling diesels (pickups, cars, buses, semis; Freesound, only measured, none of them ships except the starter) have their
+  strongest tones around 1100 Hz: 5 to 10 dB below the whole sound, 9 to 16 dB at 2 kHz. The old 3.0 had 25 dB at both. It had no knock, only a low hum and
+  a whistle.
+- **Combustion:** fuel now waits for its ignition delay (Watson's formula, from the pressure and heat in the cylinder). What has gone in by then burns at
+  once. So cold engines, old pumps and engines without pilot shots knock harder by themselves. 1100 Hz is now 5 to 10 dB below the whole sound, 2 kHz 9 to 17 dB.
+- **Torque and power limits** in the injection, as real pumps and computers have, and a governor at the top speed in place of a limiter.
+- **Engine brake** ("Jake brake"): the exhaust valves open at the top of the stroke. The simulated 3406E brakes with 379 hp at 1800 rpm. In BeamNG the
+  game's own compression brake does the work, with the measured torque: by the lever in trucks that have one, by itself in other cars. Its sound is a third
+  set of loops. Tested with a stand-in for the game's engine, not in the game.
+- **Eleven engines**, within 5% of the makers' power and 7% of their torque (test/diesel.test.mjs): Cummins 5.9 12-valve and 6.7 High Output, Power Stroke
+  7.3, Duramax LBZ, VW 1.9 TDI PD130, Mercedes OM606, Caterpillar 3406E, Cummins ISX15, Detroit Series 60 14.0, Volvo D13K, Scania V8 730 hp. Bore, stroke,
+  compression, firing order, valves and injection are from dieselhub.com, mymotorlist.com, dieselpro.com, Volvo's fact sheets and Wikipedia. Valve sizes,
+  cam timing, turbo sizes, pipes and boost are estimates.
+- **Starter:** a recorded Scania (CC0) for diesels above 5 litres.
+- No real recording of an engine brake, a 3406E or an OM606 alone was found, so those are judged by physics and by engines like them.
+
 ## Engine Lab 1.14.0, tested automatically only
 
 The user wants turbos and superchargers as in real recordings, and every sound in the game to come from where it does on a real car. Nobody has heard it in

@@ -142,10 +142,44 @@ local function spin(s, dt)
   obj:setEngineSound(s.id, math.max(rpm, 1), s.load, 500, loud)
 end
 
+-- The engine brake of a diesel. The game does the braking; the bark is a sound of its own, at the tips, on top of the exhaust. A truck of the game has a
+-- lever for it. In any other car it comes on by itself when the driver lifts off, and goes when the clutch opens or the engine falls near its idle speed.
+local barks = {}
+local function brakeOf(engine, data)
+  local c = engine.soundConfiguration and engine.soundConfiguration.exhaust
+  local file, from = string.match(data.engineLabBrake or '', 'file=([^;]+);from=([%d%.]+)')
+  if not file or not c or not c.params or not engine.setCompressionBrakeCoef or not powertrain.getEngineSoundID then return end
+  for _, b in ipairs(barks) do if b.engine == engine then return end end
+  local params = {}
+  for k, x in pairs(c.params) do params[k] = x end
+  params.base_muffled, params.muffled, params.eq_e_gain = 0, 0, 0
+  local b = { engine = engine, id = powertrain.getEngineSoundID(), gear = tonumber(string.match(data.engineLabBrake, 'gear=([%d%.]+)')) or 1, from = tonumber(from), loud = 0, own = c.blendFile, gain = params.main_gain or 0, told = 0, params = params }
+  local node = engine.engineNodeID
+  for _, place in ipairs(places) do if place.engine == engine and place.tips[1] then node, b.place = place.tips[1], place end end
+  obj:queueGameEngineLua(string.format('core_sounds.initEngineSound(%d,%d,%q,%s,1,1)', objectId, b.id, file, serialize({ node })))
+  send('setEngineSoundParameterList', b.id, params)
+  barks[#barks + 1] = b
+  log('I', 'engineLab', tostring(data[KEY]) .. ': the engine brake has its own sound')
+end
+local function bark(b, dt)
+  local engine, rpm = b.engine, math.max(b.engine.outputAV1 or 0, 0) * 9.549296596425384 / b.gear
+  local values = electrics and electrics.values or {}
+  if values[engine.name .. '_compressionBrake_setting'] == nil then
+    local clutch, off = values.clutchRatio, (engine.requestedThrottle or engine.throttle or 0) <= 0
+    local on = off and (not clutch or clutch >= 1) and rpm > b.from * (b.on and 0.9 or 1.05) and (engine.ignitionCoef or 1) > 0
+    if on ~= (b.on or false) then b.on = on engine:setCompressionBrakeCoef(on and 1 or 0) end
+  end
+  local want = engine.soundConfiguration.exhaust.blendFile == b.own and rpm > b.from * 0.8 and math.min(1, math.max(0, engine.compressionBrakeCoefActual or 0)) or 0
+  b.loud = b.loud + (want - b.loud) * (1 - math.exp(-(want > b.loud and 14 or 30) * dt))
+  local cut = b.place and b.place.cut or 0
+  if math.abs(cut - b.told) > 0.2 then b.told = cut send('setEngineSoundParameterList', b.id, { main_gain = b.gain + cut }) end
+  obj:setEngineSound(b.id, math.max(rpm, 1), 1, 500, b.loud < 0.01 and 0 or b.loud ^ 0.6)
+end
+
 local function start()
   for _, engine in ipairs(powertrain.getDevicesByType('combustionEngine')) do
     local data = v.data[engine.name]
-    if data and data[KEY] then open(engine, data) wind(engine, data) end
+    if data and data[KEY] then open(engine, data) wind(engine, data) brakeOf(engine, data) end
   end
 end
 
@@ -158,6 +192,10 @@ function M.updateGFX(dt)
   if #places > 0 then
     local ok, why = pcall(listen, dt or 0.02)
     if not ok then places = {} log('E', 'engineLab', tostring(why)) end
+  end
+  for i = #barks, 1, -1 do
+    local ok, why = pcall(bark, barks[i], dt or 0.02)
+    if not ok then table.remove(barks, i) log('E', 'engineLab', tostring(why)) end
   end
   for i = #spools, 1, -1 do
     local ok, why = pcall(spin, spools[i], dt or 0.02)
