@@ -76,16 +76,19 @@ float3 gathered(uint2 p, float dist, float3 n, uint mask, float3 around, float t
     return (sum + around * trust) / weight;
 }
 
-// The light of the surroundings from soften.hlsl, between the tiles as smooth as a spline.
-float3 surroundings(uint2 p, float dist, float3 n, out float known) {
+// The light of the surroundings from soften.hlsl, between the tiles as smooth as a spline. wide, 0 to 1: over some 30 pixels instead of 12.
+float3 surroundings(uint2 p, float dist, float3 n, float wide, out float known) {
     SRV2(uint4, BRT_T_SOFT_NEW);
     int2 tiles = int2((F.size.xy + 7) / 8), mid = int2(p / 8);
     float2 f = (float2(p) + 0.5) / 8 - mid - 0.5;   // -0.5 to 0.5
     float3 sum = 0; float weight = 0; known = 0;
-    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+    int far_ = wide > 0 ? 3 : 1;
+    for (int y = -far_; y <= far_; ++y) for (int x = -far_; x <= far_; ++x) {
+        if (far_ > 1 && ((x + y) & 1) && wide >= 1) continue;   // every other one will do
         int2 t = mid + int2(x, y);
         if (any(t < 0) || any(t >= tiles)) continue;
-        float2 d = abs(float2(x, y) - f), s = select(d < 0.5, 0.75 - d * d, 0.5 * (1.5 - d) * (1.5 - d));
+        float2 d = abs(float2(x, y) - f), s = select(d < 0.5, 0.75 - d * d, 0.5 * max(1.5 - d, 0) * max(1.5 - d, 0)), g = saturate(1 - d * d / 12.25);
+        s = lerp(s, 0.31 * g * g * g, wide);
         for (uint l = 0; l < 2; ++l) {
             Kept k = unpack_kept(t_BRT_T_SOFT_NEW.Load(int3(t + int2(l * tiles.x, 0), 0)));
             if (k.dist <= 0) continue;
@@ -95,6 +98,22 @@ float3 surroundings(uint2 p, float dist, float3 n, out float known) {
     }
     known = weight > 0 ? 1 : 0;
     return weight > 0 ? game_ambient(n) * sum / weight : 0;
+}
+
+// Whether the surface goes on evenly, each 0 to 1. x: for 10 pixels to all sides, y: for some 30. There the light changes slowly, and the
+// average of whole tiles has all of it. Right at the picture's rim normals from depth are wrong.
+float2 even_around(uint2 p, float dist, float3 n) {
+    SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(uint, BRT_T_MASK);
+    static const int reach[3] = {10, 18, 28};
+    float3 rel = view_ray(pixel_uv(p)) * dist; float ring[3] = {1, 1, 1};
+    for (uint r = 0; r < 3 && ring[0] > 0; ++r) for (uint i = 0; i < 4; ++i) {
+        float a = (i + 0.25 + r * 0.5) * 1.5707963;
+        int3 q = int3(clamp(int2(p) + int2(round(float2(cos(a), sin(a)) * reach[r])), 2, int2(F.size.xy) - 3), 0);
+        if (t_BRT_T_MASK.Load(q) != 0) { ring[r] = 0; break; }
+        float3 there = view_ray(pixel_uv(q.xy)) * t_BRT_T_LINEAR.Load(q) - rel;
+        ring[r] = min(ring[r], smoothstep(0.7, 0.9, dot(t_BRT_T_NORMAL.Load(q).xyz, n)) * saturate(2 - abs(dot(there, n)) / (0.04 * length(there) + 0.005 * dist)));
+    }
+    return float2(ring[0] * (0.3 + 0.35 * ring[1] + 0.35 * ring[2]), ring[0] * ring[1] * (0.5 + 0.5 * ring[2]));
 }
 
 [numthreads(8, 8, 1)]
@@ -114,12 +133,19 @@ void main(uint2 p : SV_DispatchThreadID) {
     float3 ambient = diff * game_ambient(n), gi = game_ambient(n); float hit = SKY_DISTANCE;
     float soft = softness(p, w, mask), steady = 0;   // steady: this light needs no cleaning up
     if (flag(BRT_F_GI)) {
-        float known = 0; float3 around = 0;
-        if (mask == 0 || mask == 254) around = surroundings(p, w, n, known);
+        float known = 0; float2 even = mask == 0 ? even_around(p, w, n) : 0; float3 around = 0;
+        if (mask == 0 || mask == 254) around = surroundings(p, w, n, even.y, known);
         if (known == 0) soft = 0;
         float calm = saturate(room(view_ray(pixel_uv(p)) * w, mask) / 8);   // next to a moving car every place has its own light
         float samples = 0;
-        float3 near_ = soft < 1 ? gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed, samples) : around;
+        SRV2(uint4, BRT_T_LIGHT_NEW);
+        // An open, even surface: no small detail in its light, so what looks like some is noise. Under a car there is some.
+        float plain = known * calm * calm * even.x * smoothstep(0.4, 1.8, unpack_kept(t_BRT_T_LIGHT_NEW.Load(int3(p, 0))).open);
+        if (!flag(BRT_F_SUN) && !flag(BRT_F_ROOF)) plain *= 1 - smoothstep(1.2, 2, luminance(around) / max(luminance(game_ambient(n)), 1e-6));   // near a lamp at night the light is strong and changes fast
+        float3 near_ = around;
+        if (max(soft, plain) < 1) near_ = lerp(gathered(p, w, n, mask, around, known * (2 * calm * calm + 40 * soft), seed, samples), around, plain); else samples = 40;
+        // Light has holes in it where things stand close, but no small bright places: those are single rays that found a lamp.
+        if (known > 0 && (flag(BRT_F_SUN) || flag(BRT_F_ROOF))) near_ *= min(1, (1.5 * luminance(around) + 0.05 * luminance(game_ambient(n))) / max(luminance(near_), 1e-6));
         if (mask == 0) steady = calm * smoothstep(10, 40, samples);
         gi = lerp(game_ambient(n), lerp(near_, around, soft), traced_share(w));
         // Leaves let light through and throw it on to each other, which rays against solid discs don't find. Without it a wood in the sun went nearly black.

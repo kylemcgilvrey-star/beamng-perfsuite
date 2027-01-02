@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1
+
+- Tunnels: the game script looks upwards with nine rays, one a frame, and tells the add-on when the map is above on all sides (flag 16). There the sun has no rays, and only half of the game's flat light is replaced. Without that word, a traced sun shadow needs sunshine next to it.
+- By day and in tunnels a path can't bring more than 2.5 times what the surroundings gathered, or 1.2 times the game's ambient light. At night lamps shine as before.
+- On open, even surfaces the indirect light is the average of whole tiles over some 30 pixels. Detail stays where things are close.
+- Around a moving car the gathered light goes along with the car. It was kept for one to two frames there, in a box of several metres.
+- Lamps out of the picture, known as coarse discs only, no longer glare in mirror images by day.
+- Self-test part 23: a tunnel with small lamps, slow, at 60 km/h and standing.
+- Tested automatically only.
+
 ## 0.8.0
 
 - A clean-up of its own (`clean.hlsl`) in place of Ray Reconstruction. Automatic uses it on RTX 20 and 30 cards, where NVIDIA's guide gives 4.8 ms at 1920x1080 on an RTX 2080 Ti, and wherever Ray Reconstruction can't run. It gathers how the new light differs from the game's, over time and over the surface around, so textures stay untouched. On RTX 40 and 50 Ray Reconstruction stays. How long it takes on a real card isn't measured yet: the log says so every minute.

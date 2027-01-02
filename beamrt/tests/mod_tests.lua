@@ -147,6 +147,17 @@ files['/settings/settings.json'] = { GraphicSSRQuality = 'Off' }
 core_modmanager = nil
 check(m.advice() == '', 'nothing to say when both are off')
 check(files['/settings/settings.json'].GraphicSSRQuality == 'Off', 'settings are never written')
+do   -- a tunnel
+  local function flag() local t = {} for w in sent[#sent]:gmatch('%S+') do t[#t + 1] = w end return math.floor(tonumber(t[21]) / 16) % 2 end
+  files['/settings/beamrt/status.json'] = { tick = 90, port = 4001 } run(1)
+  check(flag() == 0, 'no roof without the game saying so')
+  local hit = 5
+  vec3 = v3 castRayStatic = function(_, d, far) return type(hit) == 'function' and hit(d, far) or hit end
+  files['/settings/beamrt/status.json'] = { tick = 91, port = 4001 } run(1) check(flag() == 1, 'in a tunnel the sun is off')
+  hit = function(d, far) return d.z == 1 and 5 or far end run(1) check(flag() == 0, 'under a bridge it is on')
+  hit = function(_, far) return far end run(1) check(flag() == 0, 'and in the open')
+  castRayStatic, vec3 = nil, nil
+end
 local count = #sent
 files['/settings/beamrt/status.json'] = nil
 run(4)

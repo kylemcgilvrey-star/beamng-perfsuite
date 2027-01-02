@@ -32,6 +32,7 @@ struct FrameInputs {
     int roughness_channel = 0, metal_channel = 0;
     NormalCode judge = NormalCode::none;    // not none: `normal` is only a candidate and must not be used for shading
     int debug_view = 0;
+    float roofed = 0;   // 0 to 1: in a tunnel, where the game's own lamps light everything and its flat ambient light is a small part
     bool own_clean = false;                 // clean the light up here instead of calling `denoise`
 };
 

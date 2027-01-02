@@ -107,6 +107,7 @@ private:
     double late_from_ = 0, drawn_at_ = -1e9, restart_said_ = -1e9;
     int restarts_ = 0, warm_ = 0;
     float3 sun_was_{};
+    float roofed_ = 0;   // slowly, or the light would jump at a tunnel's mouth
     struct Minute { double at = 0, sum = 0, worst = 0, rays = 0, worst_rays = 0, rr = 0, scene = 0, direct = 0, light = 0; int n = 0, hitches = 0; } minute_;
     void note_times(double now, double since, const Renderer::Times& t);
     bool camera_packet(unsigned use, unsigned& newest, ScenePacket& out);

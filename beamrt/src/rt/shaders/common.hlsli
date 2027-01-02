@@ -207,6 +207,23 @@ bool in_cabin(float3 rel) { return flag(BRT_F_INSIDE) && all(abs(to_vehicle(0, r
 float3 veh_dir_in(uint i, float3 v) { return float3(dot(v, F.veh_x[i].xyz), dot(v, F.veh_y[i].xyz), dot(v, veh_z(i))); }
 float3 veh_dir_out(uint i, float3 v) { return F.veh_x[i].xyz * v.x + F.veh_y[i].xyz * v.y + veh_z(i) * v.z; }
 
+// The scenery close to a moving car: its shade goes along with the car, and so does what was gathered there. At speed hardly a sample could be
+// kept otherwise, and the car drove in a cloud of noise. Gives how far that is since the last frame, 0 elsewhere.
+float3 carried(float3 rel, uint mask) {
+    if (mask == 0) for (uint i = 0; i < F.counts.x; ++i) {
+        float moved = F.veh_pos[i].w;
+        if (F.veh_half[i].w == 0 || moved < 0.03 || moved > 3) continue;
+        if (all(abs(to_vehicle(i, rel)) < F.veh_half[i].xyz + 1.5 + moved)) return F.veh_move[i].xyz;
+    }
+    return 0;
+}
+// Where a pixel's light was in the last frame, in pixels, and how far away.
+float2 was_at(uint2 p, float3 rel, uint mask, float2 mv, out float then) {
+    float3 move = carried(rel, mask), q = to_prev_screen(rel - move);
+    then = mask == 0 ? q.z : dot(rel, F.cam_fwd.xyz);
+    return any(move != 0) ? float2(p) + (q.xy - pixel_uv(p)) * F.size.xy : float2(p) + mv;
+}
+
 // How many samples a pixel may hold. Few where the light changes: on the road, a passing car takes its shade along. Below 2 the whole
 // cell takes this frame's light, or a pixel would show for three more frames that the car was there.
 float room(float3 rel, uint mask) {
@@ -217,7 +234,10 @@ float room(float3 rel, uint mask) {
         float moved = max(F.veh_pos[i].w * turns, 1e-3);
         if (mask == i + 1) { most = min(most, max(4 / moved, 6)); continue; }
         float3 q = abs(to_vehicle(i, rel)) - F.veh_half[i].xyz;
-        if (all(q < 1.5 + 2 * moved)) most = min(most, max(1 / moved, 1));
+        // Carried along, or right behind where that ends: a few. With the light from farther off it is the surroundings that go by.
+        float step_ = F.veh_pos[i].w;
+        if (step_ > 3) { if (all(q < 1.5 + 2 * moved)) most = min(most, max(1 / moved, 1)); }
+        else if (step_ >= 0.03 && all(q < 1.5 + 2 * step_)) most = min(most, max(4 / step_, 8));
     }
     return most;
 }

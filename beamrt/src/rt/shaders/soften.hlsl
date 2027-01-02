@@ -39,9 +39,10 @@ void main(uint2 tile : SV_DispatchThreadID) {
         if (n[s] > 0) {
             bool fresh = weight[s] > 0;
             k.light = fresh ? sum[s] / weight[s] : 1; k.dist = exp2(deep[s] / n[s]);
-            float hold = max(room(view_ray((tile * 8 + 4.0) / float2(F.size.xy)) * k.dist, 0) * 2, 1);   // the road behind a car that drives off doesn't keep its shade
+            float hold = max(room(view_ray((tile * 8 + 4.0) / float2(F.size.xy)) * k.dist, 0) * 4, 1);   // the road behind a car that drives off doesn't keep its shade
             if (hold < 4) hold = 1;
-            float2 q = (float2(tile * 8) + 4 + moved[s] / n[s]) / 8 - 0.5;
+            float then; float3 rel = view_ray((tile * 8 + 4.0) / float2(F.size.xy)) * k.dist;
+            float2 q = (was_at(min(tile * 8 + 4, F.size.xy - 1), rel, 0, moved[s] / n[s], then)) / 8 - 0.5;
             float3 old = 0; float have = 0, most = 0;
             if (F.rays.z && all(q > -0.5) && all(q < float2(tiles) - 0.5)) for (uint c = 0; c < 4; ++c) {
                 int2 o = int2(floor(q)) + int2(c & 1, c >> 1);
@@ -56,7 +57,7 @@ void main(uint2 tile : SV_DispatchThreadID) {
             // Few samples now count for little, and a tile seen for a while changes slowly.
             k.count = fresh ? 1 : 0;
             if (have > 0.01 && most > 0) {
-                float before = min(most / have * saturate(have * 2), min(hold, 30) - 1 + (fresh ? 0 : 1));
+                float before = min(most / have * saturate(have * 2), min(hold, 32) - 1 + (fresh ? 0 : 1));
                 k.light = fresh ? lerp(old / have, k.light, 1 / (before + 1)) : old / have;
                 k.count += before;
             }

@@ -400,7 +400,9 @@ ID3D12Resource* Frame::upscale(const ngx::Call& c) {
     const float near_z = scene.near_z, far_z = scene.far_z > near_z ? scene.far_z : 0;
     in.depth_map = DepthMap::from(near_z, far_z, inverted);
     in.sky_distance = far_z > 0 ? far_z * 0.98f : 20000;
-    if (sun_ >= 0 && scene.sun_known && scene.sun_elevation > 0.02f) { in.sun_dir = SunSolver::direction(scene.sun_azimuth, scene.sun_elevation, sun_); in.sun_ok = true; }
+    if (sun_ >= 0 && scene.sun_known && scene.sun_elevation > 0.02f && !scene.roofed()) { in.sun_dir = SunSolver::direction(scene.sun_azimuth, scene.sun_elevation, sun_); in.sun_ok = true; }
+    roofed_ = std::clamp(roofed_ + float(std::min(since, 0.1)) * (scene.roofed() ? 1.f : -1.f), 0.f, 1.f);
+    in.roofed = roofed_;
     const float sun = std::clamp(std::sin(scene.sun_elevation) * 5, 0.f, 1.f) * 3;
     in.sun_color = {sun, sun, sun};
     if (const float d = length(in.cam.pos - in.prev.pos); d > 20 + 150 * float(std::min(since, 2.0))) { in.reset = true; in.prev = in.cam; why = "the camera jumped"; }   // not a drive
@@ -488,8 +490,8 @@ void Frame::note_times(double now, double since, const Renderer::Times& t) {
     m.scene += t.scene; m.direct += t.direct; m.light += t.light;
     if (m.at <= 0) m.at = now;
     if (now - m.at < 60 || !m.n) return;
-    info("the last minute: %.0f fps, longest picture %.0f ms, %d stutter(s); rays %.1f ms (longest %.1f): shapes %.1f, shadows and reflections %.1f, indirect light %.1f; clean-up %.1f ms, savings step %d, %ux%u",
-         m.n / m.sum, m.worst * 1000, m.hitches, m.rays / m.n, m.worst_rays, m.scene / m.n, m.direct / m.n, m.light / m.n, m.rr / m.n, speed_.step, refused_w_, status().height);
+    info("the last minute: %.0f fps, longest picture %.0f ms, %d stutter(s); rays %.1f ms (longest %.1f): shapes %.1f, shadows and reflections %.1f, indirect light %.1f; clean-up %.1f ms, savings step %d, %ux%u%s",
+         m.n / m.sum, m.worst * 1000, m.hitches, m.rays / m.n, m.worst_rays, m.scene / m.n, m.direct / m.n, m.light / m.n, m.rr / m.n, speed_.step, status().width, status().height, roofed_ > 0 ? ", under a roof" : "");
     m = {}; m.at = now;
 }
 

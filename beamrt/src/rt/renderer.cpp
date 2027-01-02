@@ -394,6 +394,7 @@ uint32_t Renderer::assign_vehicles(const FrameInputs& in, FrameConstants& c) {
         const f4 was = before_[s];
         const bool followed = veh_seen_[s] == frame_ && frame_ > 0;
         c.veh_pos[s] = v4(v.centre, followed ? length(v.centre - float3{was.x, was.y, was.z}) : 0.f);
+        c.veh_move[s] = followed ? v4(v.centre - float3{was.x, was.y, was.z}) : v4(float3{});
         c.veh_x[s] = v4(v.x);
         c.veh_y[s] = v4(v.y);
         c.veh_half[s] = v4(v.half, 1);
@@ -500,7 +501,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     const bool normals = in.normal && !judging && in.normal_code != NormalCode::none;
     c.size = {in.width, in.height, uint32_t(frame_),
               (in.hdr ? BRT_F_HDR : 0) | (p.reflections ? BRT_F_REFLECT : 0) | (p.gi ? BRT_F_GI : 0) | (p.sun_shadows && in.sun_ok ? BRT_F_SUN : 0) |
-                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.own_clean ? BRT_F_OWN : 0) | (in.forget || first_ ? BRT_F_RESET : 0)};
+                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.own_clean ? BRT_F_OWN : 0) | (in.roofed > 0.5f ? BRT_F_ROOF : 0) | (in.forget || first_ ? BRT_F_RESET : 0)};
     c.bases = {in.color_x, in.color_y, in.depth_x, in.depth_y};
     c.mv_info = {in.mv_x, in.mv_y, in.mv_width ? in.mv_width : in.width, in.mv_height ? in.mv_height : in.height};
     c.jitter = {in.jitter_x, in.jitter_y, in.mv_scale_x, in.mv_scale_y};
@@ -516,7 +517,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
               uint32_t(p.sun_shadow_reach * 1000)};
     light_known_ = p.gi;
     c.ranges = {p.reflection_range, p.gi_range, p.second_bounce_range, p.sun_shadow_range};
-    c.strength = {p.reflection_strength, p.gi_strength, p.max_roughness, p.cache_range};
+    c.strength = {p.reflection_strength, p.gi_strength * (1 - 0.5f * in.roofed), p.max_roughness, p.cache_range};
     c.material = {p.paint_roughness, p.world_roughness, p.wetness, in.normal ? 1.f : 0.f};
     c.buffers = {normals ? uint32_t(in.normal_code) : 0, in.albedo ? 1u : 0u, in.material ? uint32_t(in.roughness_channel) : 0, in.material ? uint32_t(in.metal_channel) : 0};
     const uint32_t clear = assign_vehicles(in, c);

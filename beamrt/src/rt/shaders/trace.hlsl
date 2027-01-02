@@ -1,7 +1,7 @@
 // The ray tracing. DXR 1.1 ray queries: every ray below walks an acceleration structure on the RT cores.
 #include "common.hlsli"
 
-struct Hit { bool ok, car, plate; float t; float3 radiance, normal, albedo, incoming; };   // incoming: indirect light arriving there, negative when unknown
+struct Hit { bool ok, car, plate, recalled; float t; float3 radiance, normal, albedo, incoming; };   // incoming: indirect light arriving there, negative when unknown
 
 // Whether the current ray starts on scenery. On a car, the discs of one panel stick out past its edge and would shade the next.
 static bool FromScenery = false;
@@ -119,7 +119,7 @@ Hit closest(float3 o, float3 d, float tmax) {
     } else {
         UBUF(Geom, BRT_B_GEOM); UBUF(Lit, BRT_B_LIGHT);
         uint slot = q.CommittedInstanceID() + q.CommittedPrimitiveIndex();
-        Lit l = b_BRT_B_LIGHT[slot];
+        Lit l = b_BRT_B_LIGHT[slot]; h.recalled = true;
         h.radiance = unpack_rgbr(l.rgb_radius).rgb; h.albedo = unpack_rgb8(l.albedo); h.normal = unpack_oct(b_BRT_B_GEOM[slot].normal);
         inside = slot >= BRT_WORLD_SLOTS;
         float4 in_ = unpack_rgbr(l.incoming);
@@ -226,6 +226,16 @@ void shadows(uint2 p : SV_DispatchThreadID) {
             // In the shade of a wood nothing around is brighter, so the picture alone took it for a sunny place, and the bike got a shadow
             // of its own there. A look towards the sun past what is close by tells: something large in the way, and there is no sunlight to take.
             if (v < 1 && !visible(o + dir * len, dir, 300, BRT_MASK_SCREEN | BRT_MASK_WORLD, 1)) v = 1;
+            // That one starts above a roof close by. And a shadow of something small has sunshine next to it, a tunnel has none anywhere.
+            if (v < 1) {
+                float3 a, b; basis(s.normal, a, b);
+                float turn = rnd(seed) * 6.2831853, far_ = 1.5 * len, sunny = 0;
+                for (uint k = 0; k < 3; ++k) {
+                    float3 q = s.rel + (a * cos(turn + k * 2.0943951) + b * sin(turn + k * 2.0943951)) * far_ + s.normal * (0.05 + 0.03 * far_);
+                    if (visible(q, dir, 300, BRT_MASK_SCREEN | BRT_MASK_WORLD, 1)) ++sunny;
+                }
+                if (sunny < 2) v = 1;
+            }
         }
         else if (!visible(o, dir, reach, mask, chance)) { v = 0; open = false; }
     }
@@ -267,15 +277,31 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
         DiscScale = lerp(0.9, 1.5, rnd(seed));   // or a mirror image of things out of view is made of patches with sharp edges
         // A wide lobe blurs far things away anyway, so its rays are shorter.
         Hit r = closest(o, d, lerp(F.ranges.x, min(F.ranges.x, 60), saturate(rough / max(F.strength.z, 0.05))));
+        // Out of the picture only coarse discs are known. A lamp among them is a ragged patch of glare on the paint, not a lamp.
+        if (r.recalled && (flag(BRT_F_SUN) || flag(BRT_F_ROOF))) r.radiance *= min(1, 2.5 * luminance(game_ambient(float3(0, 0, 1))) / max(luminance(r.radiance), 1e-6));
         got += radiance_or_sky(r, d) * weight;
         if (i == 0) dist = r.t;
     }
     u_BRT_T_REFLECT[cell] = float4(got, dist);
 }
 
+// The most a path may bring, as a share of the game's ambient light: not much more than what the whole surroundings gathered. A lamp in a tunnel or a sunlit
+// stone that one ray in hundreds hits is a bright blotch on the wall, and the game lights the wall with that lamp by itself already.
+float most_light(uint2 p, float along) {
+    float most = flag(BRT_F_SUN) ? 6 : 1000;
+    if (!F.rays.z || !(flag(BRT_F_SUN) || flag(BRT_F_ROOF))) return most;   // at night a brake light is to shine on the road
+    SRV2(uint4, BRT_T_SOFT_OLD); SRV2(float2, BRT_T_MV);
+    uint2 tiles = (F.size.xy + 7) / 8;
+    int2 t = int2(floor((float2(p) + 0.5 + t_BRT_T_MV.Load(int3(p, 0))) / 8));
+    if (any(t < 0) || any(t >= int2(tiles))) return most;
+    Kept a = unpack_kept(t_BRT_T_SOFT_OLD.Load(int3(t, 0))), b = unpack_kept(t_BRT_T_SOFT_OLD.Load(int3(t + int2(tiles.x, 0), 0)));
+    if (a.dist <= 0 || (b.dist > 0 && abs(log2(b.dist / along)) < abs(log2(a.dist / along)))) a = b;
+    return a.dist > 0 && a.count >= 4 ? min(most, max(2.5 * luminance(a.light), 1.2)) : most;
+}
+
 // The last bounce isn't traced: the light arriving there is remembered from earlier frames, on the screen or with the
 // disc. That light holds all its own bounces, costs no ray, and being an average it adds no noise.
-float3 gi_path(float3 o, float3 n, float2 start, inout uint seed, out float first) {
+float3 gi_path(float3 o, float3 n, float2 start, float limit, inout uint seed, out float first) {
     float3 light = 0, carry = 1; first = SKY_DISTANCE;
     uint traced = max(F.trace.z, 2) - 1;
     for (uint b = 0; b < traced; ++b) {
@@ -303,7 +329,7 @@ float3 gi_path(float3 o, float3 n, float2 start, inout uint seed, out float firs
     }
     // By day no single path may shine: a glaring gap or a sunlit stone that one ray in hundreds hits is a white dot in the picture.
     light = max(light, 0);
-    float most = flag(BRT_F_SUN) ? 6 * luminance(game_ambient(float3(0, 0, 1))) : 1000;
+    float most = limit * luminance(game_ambient(float3(0, 0, 1)));
     return light * min(1, most / max(luminance(light), 1e-5));
 }
 
@@ -349,10 +375,10 @@ bool had_before(uint2 p, float3 rel, float dist, float3 n, uint mask, inout uint
     k = (Kept)0;
     if (!F.rays.z) return false;
     SRV2(uint4, BRT_T_LIGHT_OLD); SRV2(float2, BRT_T_MV);
-    float2 q = float2(p) + rnd2(seed) * 0.998 + 0.001 + t_BRT_T_MV.Load(int3(p, 0));
+    float then; float2 q = was_at(p, rel, mask, t_BRT_T_MV.Load(int3(p, 0)), then) + rnd2(seed) * 0.998 + 0.001;
     if (any(q < 0) || any(q >= float2(F.size.xy))) return false;
     k = unpack_kept(t_BRT_T_LIGHT_OLD.Load(int3(q, 0)));
-    float then = mask == 0 ? to_prev_screen(rel).z : dist, pixel = 2 * dist * F.cam_up.w / F.size.y;
+    float pixel = 2 * dist * F.cam_up.w / F.size.y;
     return k.dist > 0 && abs(k.dist - then) < 0.015 * dist + 0.01 + 3 * pixel / max(abs(dot(n, normalize(rel))), 0.05);
 }
 
@@ -389,11 +415,11 @@ void diffuse(uint2 cell : SV_DispatchThreadID) {
         // of a cabin or the gap beside a sill. Each pixel starts somewhere else, so there is nothing in it to see from pixel to pixel.
         uint h = turn.x + turn.y * 16381u; pcg(h); h ^= turn.y * 0xC2B2AE35u; pcg(h);
         float2 start = frac(rnd2(h) + float(F.size.z / (scale * scale) & 1023) * rays * float2(0.7548776662, 0.5698402910));
-        float3 o = lift(s), sum = 0; float close = 0;
+        float3 o = lift(s), sum = 0; float close = 0, limit = most_light(turn, along);
         for (uint r = 0; r < rays; ++r) {
             float t;
             FromScenery = s.mask == 0;
-            sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), seed, t);
+            sum += gi_path(o, s.normal, frac(start + r * float2(0.7548776662, 0.5698402910)), limit, seed, t);
             close += 1 / (t + 0.02);
         }
         float n = known ? min(mine.count + 1, hold) : 1;

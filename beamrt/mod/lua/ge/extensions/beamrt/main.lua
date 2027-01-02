@@ -319,6 +319,22 @@ function M.packet(n, pos, r, u, f, fov, flags, cars, lights)
   return s .. ' ' .. #w .. (#w > 0 and ' ' .. table.concat(w, ' ') or '')
 end
 
+-- Whether the camera is in a tunnel: something of the map in every direction upwards. The sun's rays stop there, because the add-on only knows
+-- the parts of a roof it has seen, and drew shadows and bright spots through the gaps. One ray a frame; no answer counts as open sky.
+local ROOF, UP = 60, { { 0, 0, 1 } }
+for i = 0, 7 do local a = i * math.pi / 4 UP[#UP + 1] = { math.cos(a) * 0.82, math.sin(a) * 0.82, 0.57 } end
+local roof, roofAt, under = {}, 0, false
+function M.underRoof(pos)
+  roofAt = roofAt % #UP + 1
+  local d = UP[roofAt]
+  local far = castRayStatic and vec3 and castRayStatic(vec3(pos.x, pos.y, pos.z), vec3(d[1], d[2], d[3]), ROOF)
+  roof[roofAt] = type(far) == 'number' and far > 0 and far < ROOF - 0.5
+  local n = 0
+  for i = 1, #UP do if roof[i] then n = n + 1 end end
+  if n == #UP then under = true elseif n < #UP - 2 then under = false end
+  return under
+end
+
 local static, around = {}, {}
 local askIn, clipIn, nearIn, lampsAgain = 0, 0, 0, 20
 function M.onPreRender()
@@ -330,7 +346,7 @@ function M.onPreRender()
   around = cars
   local lights = try('car lamps', carLamps, cars) or {}
   for i = 1, math.min(#static, LIGHTS - #lights) do lights[#lights + 1] = static[i] end
-  local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0) + (M.split() and 8 or 0)
+  local flags = (M.hold() and 1 or 0) + (core_camera.isCameraInside and try('inside', core_camera.isCameraInside, 0, pos) == 1 and 2 or 0) + (M.multiplayer() and 4 or 0) + (M.split() and 8 or 0) + (try('roof', M.underRoof, pos) and 16 or 0)
   if udp:send(M.packet(frame, pos, r, u, f, core_camera.getFovRad(), flags, cars, lights)) then M.sent = M.sent + 1 end
 end
 
@@ -401,7 +417,7 @@ M.onVehicleSpawned, M.onVehicleResetted = again, function(id) asked[id] = nil en
 function M.onVehicleDestroyed(id) again(id) lamps[id], wheels[id] = nil, nil end
 function M.onSettingsChanged() adviceIn = math.min(adviceIn, 2) end
 M.onModActivated, M.onModDeactivated = M.onSettingsChanged, M.onSettingsChanged
-function M.onClientStartMission() adviceIn, lampIn, lampsAgain, clipIn, search, mapLamps, static = 2, 0, 20, 0, nil, {}, {}; clip = { near = 0.1, far = 0 } end
+function M.onClientStartMission() roof, under = {}, false adviceIn, lampIn, lampsAgain, clipIn, search, mapLamps, static = 2, 0, 20, 0, nil, {}, {}; clip = { near = 0.1, far = 0 } end
 function M.onClientEndMission() search, mapLamps, static, around, asked = nil, {}, {}, {}, {} end
 function M.onExtensionLoaded() log('I', 'BeamRT', 'Loaded') end
 

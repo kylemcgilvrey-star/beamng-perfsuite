@@ -985,6 +985,82 @@ int main(int argc, char** argv) {
         n.release();
         g.sun = noon; g.day();
     }
+    // --- 23. A road tunnel. Its lamps are small and glaring: one ray in hundreds finds one, and what it brought lay as bright blotches on road and walls.
+    if (part(23)) for (const bool sky_first : {false, true}) {
+        Renderer n;
+        if (!n.init(dev, error)) return 2;
+        Preset q = quality();
+        if (const std::ifstream file("presets/Balanced.json"); file) { std::stringstream t; t << file.rdbuf(); q.load(t.str()); }
+        const char* kind = sky_first ? "came in from outside" : "started inside";
+        const auto shot = [&](Image* plain) {
+            g.draw();
+            FrameInputs in = g.inputs();
+            in.own_clean = true; in.sun_ok = sky_first; in.roofed = sky_first ? 0.f : 1.f;   // the game script says when there is a roof; without its word the picture has to do
+            std::string e;
+            if (!n.record(list, in, q, 0, nullptr, false, e)) { std::printf("record: %s\n", e.c_str()); std::exit(2); }
+            if (!plain) { submit(); g.next(); return Image{}; }
+            const Image x = read(n.texture(BRT_T_OUTPUT));
+            *plain = read(g.colour);
+            g.next();
+            return x;
+        };
+        float at = 0;
+        const auto place = [&](float speed) {
+            at += speed;
+            g.boxes = {{{1.6f, at, 0.8f, 0.3f}, {0.95f, 2.2f, 0.5f, 1}, {0.05f, 0.1f, 0.4f, 1}, {0, speed, 0, 0}}};
+            g.look(0, {1.4f, at - 6.5f, 2.2f}, -0.12f);
+        };
+        if (sky_first) { place(0); g.prev = g.cam; for (int k = 0; k < 12; ++k) shot(nullptr); }
+        g.tunnel = true;
+        place(0); if (!sky_first) g.prev = g.cam;
+        // How far the factor on the game's light strays from its surroundings, over blotches from 3 to some 20 pixels.
+        struct Calm { double off = 0, all = 0, level = 0, worst = 0, jump = 0; };
+        const auto look = [&](const Image& x, const Image& game_, const std::vector<double>& before, Calm& c) {
+            std::vector<double> f(size_t(x.w) * x.h);
+            const auto k_of = [&](int u, int v) { return int(std::lround(game_.at(u, v)[3] * 10)); };
+            const auto mean = [&](int u, int v, int size) { double s = 0, m = 0; for (int b = std::max(v - size, 0); b <= std::min(v + size, x.h - 1); ++b) for (int a = std::max(u - size, 0); a <= std::min(u + size, x.w - 1); ++a) if (k_of(a, b) == k_of(u, v)) { s += f[size_t(b) * x.w + a]; m += 1; } return s / m; };
+            for (int v = 0; v < x.h; ++v) for (int u = 0; u < x.w; ++u) f[size_t(v) * x.w + u] = double(x.at(u, v)[1]) / std::max(double(game_.at(u, v)[1]), 1e-4);
+            for (int v = 0; v < x.h; v += 2) for (int u = 0; u < x.w; u += 2) if (k_of(u, v) && k_of(u, v) != 3) {   // the ceiling has the lamps' own pools of light
+                const double small = mean(u, v, 1), d = std::fabs(small - mean(u, v, 10));
+                c.off += d; c.all += 1; c.level += small; c.worst += d > 0.1 * small ? 1 : 0;
+                if (!before.empty()) c.jump += std::fabs(f[size_t(v) * x.w + u] - before[size_t(v) * x.w + u]);
+            }
+            return f;
+        };
+        Calm drive, stand; Image plain; std::vector<double> none;
+        // The road beside and behind a car at 60 km/h, whose shade goes along with it: this was hardly more than one frame's rays.
+        double rough = 0, all = 0, change = 0, pairs = 0; Image was, was_plain;
+        for (int k = 0; k < 44; ++k) {
+            place(0.55f);
+            if (k < 38) { shot(nullptr); continue; }
+            const Image x = shot(&plain);
+            const auto f = [](const Image& i, const Image& game_, int u, int v) { return double(i.at(u, v)[1]) / std::max(double(game_.at(u, v)[1]), 1e-4); };
+            const auto road = [](const Image& game_, int u, int v) { return std::lround(game_.at(u, v)[3] * 10) == 4; };
+            for (int v = x.h / 2; v + 3 < x.h; ++v) for (int u = x.w / 4; u < x.w - 3; ++u) {
+                if (!road(plain, u, v)) continue;
+                double s = 0; int n_ = 0;
+                for (int d = -3; d <= 3; d += 2) for (int e = -3; e <= 3; e += 2) if (road(plain, u + d, v + e)) { s += f(x, plain, u + d, v + e); ++n_; }
+                if (n_ > 12) { rough += std::fabs(f(x, plain, u, v) - s / n_); all += f(x, plain, u, v); }
+                if (k > 38 && road(was_plain, u, v)) { change += std::fabs(f(x, plain, u, v) - f(was, was_plain, u, v)); pairs += f(x, plain, u, v); }
+            }
+            was = x; was_plain = plain;
+            if (k == 43) { save(x, out + "/S_tunnel_fast.bmp", 0.6f); save(plain, out + "/S_tunnel_game.bmp", 0.6f); }
+        }
+        std::printf("      tunnel, %s, at speed: road by the car rough by %.4f, changes by %.4f a frame\n", kind, rough / all, change / pairs);
+        check(rough / all < 0.013 && change / pairs < 0.018, "the road beside a fast car has no grain", rough / all, 0.013);
+        for (int k = 0; k < 40; ++k) { place(0.12f); if (k < 34) shot(nullptr); else { const Image x = shot(&plain); look(x, plain, none, drive); if (k == 39) { save(x, out + "/S_tunnel_drive.bmp", 0.6f); } } }
+        for (int k = 0; k < 30; ++k) { place(0); shot(nullptr); }
+        std::vector<double> before;
+        for (int k = 0; k < 6; ++k) { place(0); const Image x = shot(&plain); before = look(x, plain, before, stand); if (k == 5) save(x, out + "/S_tunnel_stand.bmp", 0.6f); }
+        std::printf("      tunnel, %s: blotches %.4f driving, %.4f standing; share of bad places %.3f, %.3f; light %.3f, %.3f of the game's; from frame to frame %.4f\n", kind, drive.off / drive.level, stand.off / stand.level,
+            drive.worst / drive.all, stand.worst / stand.all, drive.level / drive.all, stand.level / stand.all, stand.jump / stand.level * 6 / 5);
+        check(drive.off / drive.level < 0.02 && drive.worst / drive.all < 0.05, "no blotches in a tunnel while driving", drive.off / drive.level, 0.02);
+        check(stand.off / stand.level < 0.02 && stand.worst / stand.all < 0.05, "nor standing", stand.off / stand.level, 0.02);
+        check(stand.jump / stand.level < 0.015, "and no flicker", stand.jump / stand.level, 0.015);
+        if (!sky_first) check(stand.level / stand.all > 0.7 && stand.level / stand.all < 1.35, "about as bright as the game lights it", stand.level / stand.all, 1);
+        n.release();
+        g.tunnel = false; g.day();
+    }
     UINT64 hz = 0;
     queue->GetTimestampFrequency(&hz);
     const auto t = r.times(hz);

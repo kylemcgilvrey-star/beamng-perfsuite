@@ -48,10 +48,10 @@ void gather(uint2 p : SV_DispatchThreadID) {
     }
     float3 mean = sum / n, spread = sqrt(max(square / n - mean * mean, 0));
     float3 rel = view_ray(pixel_uv(p)) * c.dist;
-    float2 from = float2(p) + t_BRT_T_MV.Load(int3(p, 0));
+    float then; float2 from = was_at(p, rel, mask, t_BRT_T_MV.Load(int3(p, 0)), then);
     float3 old = 0; float have = 0, count = 0;
     if (P.b) {
-        float then = mask == 0 ? to_prev_screen(rel).z : c.dist, pixel = 2 * c.dist * F.cam_up.w / F.size.y;
+        float pixel = 2 * c.dist * F.cam_up.w / F.size.y;
         float slack = 0.03 * c.dist + 0.01 + 3 * pixel / max(abs(dot(nr.xyz, normalize(rel))), 0.05);
         for (uint k = 0; k < 4; ++k) {
             int2 q = int2(floor(from)) + int2(k & 1, k >> 1);

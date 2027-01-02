@@ -43,7 +43,7 @@ struct FrameConstants {
     BRT_U4 buffers;         // normal code, albedo present, roughness channel (0 none, 1 to 4), metallic channel
     BRT_U4 counts;          // vehicles, lights, shadow scope, debug view
     BRT_F4 veh_pos[BRT_VEHICLES];   // w: metres moved since the last frame
-    BRT_F4 veh_x[BRT_VEHICLES], veh_y[BRT_VEHICLES], veh_half[BRT_VEHICLES];
+    BRT_F4 veh_x[BRT_VEHICLES], veh_y[BRT_VEHICLES], veh_half[BRT_VEHICLES], veh_move[BRT_VEHICLES];   // move: where to since the last frame
     BRT_F4 wheel_pos[BRT_WHEELS];    // centre in the vehicle's space, radius
     BRT_F4 wheel_axis[BRT_WHEELS];   // axle divided by half the width, vehicle
     BRT_F4 light_pos[BRT_LIGHTS];   // w: range
@@ -67,6 +67,7 @@ struct FrameConstants {
 #define BRT_F_DENOISED 128u
 #define BRT_F_INSIDE 256u    // the camera is in the first vehicle, the player's
 #define BRT_F_OWN 512u       // the built-in clean-up runs, not Ray Reconstruction
+#define BRT_F_ROOF 1024u    // in a tunnel
 
 // Descriptor slots in the frame's part of the heap.
 #define BRT_D_COLOR 0

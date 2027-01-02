@@ -55,6 +55,12 @@ bool big_leaf(float2 q, uint card) {
     uint h = mix_(uint(c.x * 73856093) ^ uint(c.y * 19349663) ^ (card * 83492791));
     return h % 3 == 0 && length((frac(g) - 0.5) * float2(1, 1.3)) < 0.5;
 }
+// mode.w 9: a road tunnel 10 m wide, with a row of small glaring lamps under the ceiling. The game lights road and walls with them by itself.
+float tunnel_light(float3 at, float3 n) {
+    float sum = 0;
+    for (int k = -3; k <= 3; ++k) { float3 l = float3(0, (floor(at.y / 8) + k) * 8 + 1.25, 5.3) - at; float d2 = max(dot(l, l), 0.3); sum += 14 * saturate(dot(n, l) / sqrt(d2)) / d2; }
+    return sum;
+}
 float forest_y(uint k) { return 9 * pow(1.207, k); }
 
 [numthreads(8, 8, 1)]
@@ -100,6 +106,15 @@ void main(uint2 p : SV_DispatchThreadID) {
             if (at_ > 0.3 && at_ < t && q.y < 45 && (k == 4 || big_leaf(q.yz, k + 7 * (side + 1)))) { t = at_; n = normalize(float3(-side * 0.8, 0, 0.6)); alb = float3(0.08, 0.16, 0.05); moved = 0; gloss = 0; kind = k == 4 ? 0.3 : 0.1; }
         }
     }
+    if (mode.w == 9) {
+        for (int side = -1; side <= 1; side += 2) { float at_ = (side * 5 - pos.x) / d.x; if (at_ > 0.05 && at_ < t) { t = at_; n = float3(-side, 0, 0); alb = float3(0.32, 0.3, 0.25); moved = 0; gloss = 0; kind = side < 0 ? 0.1 : 0.2; } }
+        float up_ = (5.5 - pos.z) / d.z, end_ = ((d.y > 0 ? 260 : -60) - pos.y) / d.y;
+        if (up_ > 0.05 && up_ < t) { t = up_; n = float3(0, 0, -1); alb = float3(0.32, 0.3, 0.25); moved = 0; gloss = 0; kind = 0.3; }
+        if (end_ > 0.05 && end_ < t) { t = end_; n = float3(0, -sign(d.y), 0); alb = 0.2; moved = 0; gloss = 0; }
+        if (kind == 0 && d.z < 0 && abs(pos.z + d.z * t) < 1e-3) { alb = 0.12; kind = 0.4; }
+        float3 q = pos.xyz + d * t;
+        if (kind == 0.3 && abs(q.x) < 0.12 && frac(q.y / 8) < 0.31) { kind = 0; alb = -60; }
+    }
     if (mode.w == 1 || mode.w == 7) {
         float a = 2, b = 2;
         for (uint k = 0; k < 400 && b < 1500; ++k) { float3 q = pos.xyz + d * b; if (q.z < ground(q.xy)) break; a = b; b += max(0.15, 0.4 * (q.z - ground(q.xy))) + b * 0.001; }
@@ -123,7 +138,7 @@ void main(uint2 p : SV_DispatchThreadID) {
     float2 q = float2(0.5 + 0.5 * dot(e, pright.xyz) / w / pright.w, 0.5 - 0.5 * dot(e, pup.xyz) / w / pup.w);
     float lit = 1;   // the mountain's own shadow, as the game would draw it
     if ((mode.w == 1 || mode.w == 7) && at.y > 60) for (float s = 0.6; s < 120 && lit > 0; s *= 1.12) { float3 q = at + n * 0.3 + sun.xyz * s; if (q.z < ground(q.xy)) lit = 0; }
-    if (mode.w == 8 && at.y < 45) lit = 0;
+    if ((mode.w == 8 && at.y < 45) || mode.w == 9) lit = 0;
     if ((mode.w == 3 || (mode.w == 5 || mode.w == 6)) && shaded(at, n)) lit = 0;
     if (mode.w == 6 && gloss == 0) {   // cloth and grained plastic: a pattern a few pixels wide
         float3 k = 420 * at;
@@ -131,9 +146,11 @@ void main(uint2 p : SV_DispatchThreadID) {
     }
     float3 light = sky(float3(0, 0, 0.5)) * lerp(0.35, 1, 0.5 + 0.5 * n.z) * (mode.w == 3 ? 1.7 : mode.w >= 4 && mode.w < 7 ? 1.82 : 1);   // no game's ambient light is exactly what BeamRT takes it for
     if (mode.z == 0) light += 3 * lit * saturate(dot(n, sun.xyz));
+    if (mode.w == 9) light = 0.05 + tunnel_light(at, n);
     float3 c = alb * light;
     if (gloss > 0) { float3 v = normalize(d), m = reflect(v, n); c += (0.04 + 0.96 * pow(1 - saturate(-dot(v, n)), 5)) * (m.z > 0 ? sky(m) : 0.2 * sky(float3(0, 0, 0.5))); }
     if (mode.z > 0 && alb.r > 5) c = alb;   // a lamp
+    if (alb.r < 0) c = -alb * float3(1, 0.9, 0.7);
     colour[p] = float4(c, kind);   // w: sky, for the test
     depth[p] = (size.z / t - size.z / size.w) / (1 - size.z / size.w);   // reversed: 1 near, 0 far
     motion[p] = (q - uv) * size.xy * mode.y;

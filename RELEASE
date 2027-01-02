@@ -1,7 +1,15 @@
-Ray tracing made lighter for RTX 20 and 30 cards, and a test that shows what costs frames. For BeamNG.drive 0.41 and NVIDIA RTX cards.
+Ray tracing without blotches in tunnels and without grain around a moving car. For BeamNG.drive 0.41 and NVIDIA RTX cards.
 
 **Already on 1.6.0 or newer?** It updates by itself after you close the game.
 **New, or on an older version?** Close BeamNG, run `BeamNG-Performance-Suite-Setup.exe` and press the button.
+
+- **Tunnels:** no more bright blotches and ragged dark patches on road and walls. Ray tracing drew sun shadows in there, with holes, and single rays that hit a lamp lit up whole patches
+- **Driving fast:** the dark, grainy box that went along with the car is gone. Light near a moving car is now kept instead of thrown away nearly every frame
+- **Open road and walls** are much calmer everywhere by day
+- **The log** says how large the picture is again. It showed a width of 0
+- Tested automatically in a tunnel like the one in the screenshots, not confirmed in the real game yet
+
+**New in 1.23.0**
 
 - **RTX 20 and 30, ray tracing:** BeamRT cleans up the light itself instead of using NVIDIA's Ray Reconstruction, which NVIDIA lists at 4.8 ms per picture at 1080p on an RTX 2080 Ti, against 1.5 ms on an RTX 5070. F3, Ray tracing, Advanced has the choice
 - **The right preset:** a PC that still had the untouched *Quality* preset from an older version gets the one for its card, once
