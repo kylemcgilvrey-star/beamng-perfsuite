@@ -208,6 +208,28 @@ engine lab reproduce them perfectly." Nobody has listened to this version yet, i
 - **Starter:** a recorded Scania (CC0) for diesels above 5 litres.
 - No real recording of an engine brake, a 3406E or an OM606 alone was found, so those are judged by physics and by engines like them.
 
+The user, on 1.14.0: "there is some sort of adaptive volume or something where the engine gets louder when idling and quieter after a pop, please get rid of all of
+that. Also the turbos still sound really weak and wrong, go find a bunch of real turbo whistle and get Engine Lab to sound real, especially once it's in the game,
+also the engines sound choppy and they kinda cut out once I'm revving them out, inside BeamNG." Causes were found in the user's own last install (the straight six
+with 60 psi) and with the game's own engine code; the result was only measured, nobody has heard it yet.
+
+- **No automatic volume:** the app had two. One followed the loudness of the engine: after a rev the idle crept up 9 dB over five seconds, and full throttle was
+  turned down by 10. The other turned everything down after a pop and brought it back over two seconds. Both are gone. An engine has one volume, worked out when
+  it is loaded (`Loudness` in `core/dsp.js`). Low revs are played up to about 10 dB louder than they really are against full throttle, always by the same amount at the same
+  speed; "Loudness range" at 100 takes that out too. Peaks over full scale are rounded off one by one. Near the tail pipe the whole is turned down by where
+  the camera is, and by nothing else (`knob` in `core/hear.js`). An imported recording keeps its own ups and downs.
+- **Cutting out at the rev limit in the game:** the game's limiter took the fuel away for 70 ms, the free engine shot 500 rpm over and fell for up to half a second,
+  and during all of that the game played the off-throttle recording, 13 dB quieter. In the game's own code the load was near 0 for nearly the whole time at the limit. Now the
+  engine bounces off the limit 12 times a second within about 100 rpm, and the sound stays at full load with short dips (`limiter` in `game/start.js`).
+- **Choppy:** (1) recordings of a turbo engine at low revs were made while boost was still building: up to 9 dB louder at the end than at the beginning, so they pulsed
+  each time they came round. They are made once the wheel has arrived now. (2) The tearing of the exhaust note wandered by 1 to 1.9 dB over tenths of a second on a held engine;
+  recordings of real ones have 0.4 to 1.1. Now 0.4 to 1.2.
+- **Turbo:** measured again on the Supra (496171), and newly on a 1,598 hp big block on the dyno (144322), a Leopard 2 tank (161890), a locomotive (784910) and the
+  spool and blow-off of 659544. Our whistle was one clean note at 10 to 15 kHz, which hardly anybody hears. On the Supra at full boost the octave around the note has -5 dB of the whole, and
+  1.4 to 2.8 kHz -9 dB: rushing air, which after a lift is half of all there is. The app had nothing there. Now the straight six gives -7.5 and -11 dB. The wheel also runs
+  down for seconds after a lift, in the game too, where it stopped at once.
+- A hard setting (60 psi in two stages) could make the exhaust calculation fail for a moment; fixed.
+
 ## Engine Lab 1.14.0, tested automatically only
 
 The user wants turbos and superchargers as in real recordings, and every sound in the game to come from where it does on a real car. Nobody has heard it in

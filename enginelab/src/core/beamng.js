@@ -143,7 +143,7 @@ function intakePart(s, list, standard, type, charge, made) {
     // What the valve or the flutter of this engine sounds like, as the app made it. The game sets its volume by the boost there was.
     if (made.spun?.lift) { c[c.bovEnabled ? 'bovSoundFileName' : 'flutterSoundFileName'] = made.spun.lift.file; c.turboSizeCoef = Math.round(clamp(made.spun.lift.loud, 0.5, 1.5) * 100) / 100; }
     part.turbocharger = c; m.turbocharger = 'turbocharger'; part.variables = variables(range(charge.name, 'psi', charge.psi, Math.max(1, Math.round(charge.psi * 0.4)), charge.most, 0.5, 'Boost Pressure', 'More boost is more power, and more load on the block'), ...(made.spun ? [range('$labTurbo', 'dB', 0, -24, 9, 0.5, 'Turbo Volume', 'At 0 it is as loud next to the engine as in Engine Lab')] : []));
-    if (made.spun) Object.assign(m, { engineLabTurbo: oneLine({ file: made.spun.file, per: made.spun.full / speedAt(charge) }), engineLabTurboGain: '$labTurbo' });
+    if (made.spun) Object.assign(m, { engineLabTurbo: oneLine({ file: made.spun.file, per: made.spun.full / speedAt(charge), fall: s.fuel.type === 'diesel' ? 1.5 : 3.2 }), engineLabTurboGain: '$labTurbo' });
     if (s.ecu.antilag) { part.controller = [...(part.controller || [['fileName']]), ['powertrainControl/antiLag', { name: 'antiLag' }]]; part.antiLag = { turboTargetRPM: 125000, minActiveEngineRPM: 2500, minActiveWheelSpeed: 1, maxActiveThrottleInput: 0.2, minActiveBrakeInput: 0.2 }; c.maxAntilagPower = 9000; }
   }
   part.mainEngine = m; return part;

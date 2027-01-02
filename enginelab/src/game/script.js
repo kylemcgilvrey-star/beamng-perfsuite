@@ -123,14 +123,16 @@ local function wind(engine, data)
   local id = powertrain.getEngineSoundID()
   obj:queueGameEngineLua(string.format('core_sounds.initEngineSound(%d,%d,%q,%s,1,1)', objectId, id, file, serialize({ engine.engineNodeID })))
   send('setEngineSoundParameterList', id, params)
-  spools[#spools + 1] = { engine = engine, turbo = t, id = id, per = tonumber(per) * 9.549296596425384, load = 0, own = c.blendFile, a = params.eq_a_gain, b = params.eq_b_gain, lift = 0, quiet = function() end }
+  spools[#spools + 1] = { engine = engine, turbo = t, id = id, per = tonumber(per) * 9.549296596425384, fall = tonumber(string.match(data.engineLabTurbo, 'fall=([%d%.]+)')) or 0.5, shown = 0, load = 0, own = c.blendFile, a = params.eq_a_gain, b = params.eq_b_gain, lift = 0, quiet = function() end }
   log('I', 'engineLab', tostring(data[KEY]) .. ': the turbo has its own sound')
 end
 local function spin(s, dt)
   local engine, t = s.engine, s.turbo
   local mine = engine.soundConfiguration.engine.blendFile == s.own   -- not when the hub plays another sound
   if mine and t.updateSounds ~= s.quiet then s.before, t.updateSounds = t.updateSounds, s.quiet elseif not mine and t.updateSounds == s.quiet then t.updateSounds = s.before end
-  local rpm, load = math.max(t.turboAV or 0, 0) * s.per, math.max(0, math.min(1, engine.instantEngineLoad or 0))
+  -- A wheel runs down for seconds after a lift. The game's stops in a blink, and the best part of a turbo would never be heard.
+  s.shown = math.max(math.max(t.turboAV or 0, 0) * s.per, s.shown * math.exp(-dt / s.fall))
+  local rpm, load = s.shown, math.max(0, math.min(1, engine.instantEngineLoad or 0))
   for _, place in ipairs(places) do
     if place.engine == engine and math.abs(place.lift * 1.2 - s.lift) > 0.01 then
       s.lift = place.lift * 1.2

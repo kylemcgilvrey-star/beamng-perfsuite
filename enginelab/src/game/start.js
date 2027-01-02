@@ -278,9 +278,11 @@ end
 
 -- ---------------------------------------------------------------- the rev limiter
 
--- A limiter that cuts the spark sounds right on the stand and at the start line, and it stays there. On the road an automatic waits before it shifts, and
--- while it does, every cut is a kick in the back and the power is gone for the blink that the shift needs. So in gear the engine is held at its limit.
-local HOLD = 60 / RPM
+-- The game's own limiter takes the fuel away for a fixed time. An engine that turns freely overshoots it by 500 revs and more and then falls for half a second
+-- before it fires again, and all that time the game plays its sound off the throttle: it cuts out. On the road every such cut is a kick in the back on top, and
+-- the power is gone for the blink that a shift needs. So here the engine is held at its limit. Standing, it bounces off it some twelve times a second as a
+-- real one does, by a hundred revs. And it is heard hitting it: full load with short dips, not silence, as long as the foot is down. A soft limiter has no dips.
+local HOLD, BEAT = 60 / RPM, 12
 local function moving()
   local e = electrics and electrics.values
   return e ~= nil and math.abs(number(e.wheelspeed, 0)) > 4 and number(e.clutchRatio, 1) > 0.5 and number(e.gearIndex, 0) ~= 0
@@ -288,12 +290,29 @@ end
 local function limiter(car)
   local engine, was = car.engine, car.engine.applyRevLimiter
   if type(was) ~= 'function' or not engine.revLimiterAV then return end
+  local soft, last, rise, beat, near = engine.revLimiterType == 'soft', engine.outputAV1, 0, 0, 0
   engine.applyRevLimiter = function(device, av, throttle, dt)
     -- A lower limit for the start, or one of a damaged engine, is somebody else's business.
-    if car.gone or number(device.tempRevLimiterAV, math.huge) < device.revLimiterAV or not moving() then return was(device, av, throttle, dt) end
+    if car.gone or number(device.tempRevLimiterAV, math.huge) < device.revLimiterAV then near = 0 return was(device, av, throttle, dt) end
     device.revLimiterActive = false
-    return throttle * clamp(1 - (av - device.revLimiterAV) / HOLD, 0, 1)
+    if dt > 0 then rise, last = rise + ((av - last) / dt - rise) * math.min(1, dt * 200), av end
+    local top = device.revLimiterAV
+    if not moving() then
+      -- The throttle takes a moment to shut, so an engine that shoots up is caught before it gets there.
+      av = av + math.max(rise, 0) * 0.03
+      if not soft then top = top - 100 / RPM * (beat % 1) end
+    end
+    near = math.max(near - dt, 0)
+    if throttle > 0.3 and av > top - HOLD * 0.5 then near = 0.12 end
+    beat = near > 0 and beat + dt * BEAT or 0
+    return throttle * clamp(1 - (av - top) / HOLD, 0, 1)
   end
+  local smooth = engine.soundLoadSmoother
+  if type(smooth) ~= 'table' or type(smooth.get) ~= 'function' then return end
+  engine.soundLoadSmoother = setmetatable({ get = function(_, load, dt)
+    if near > 0 and not car.gone then load = math.max(load, (soft or beat % 1 < 0.6) and 1 or 0.2) end
+    return smooth:get(load, dt)
+  end }, { __index = function(_, k) local x = smooth[k] if type(x) == 'function' then return function(_, ...) return x(smooth, ...) end end return x end })
 end
 
 -- ---------------------------------------------------------------- electronics that hold the torque

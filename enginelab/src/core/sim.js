@@ -477,7 +477,7 @@ export class Engine {
       const past = s.boost.gate === 'air' && m > 0 ? m * 2.4 * n.gate / (1 + 2.4 * n.gate) : 0; this.scream += past;
       const pu = P0 + 2 * a.outF - a.ZF * m, pd = P0 + 2 * b.outB + b.ZB * (m - past); n.pu = clamp(pu, 0.5 * P0, 14 * P0); n.pd = clamp(pd, 0.5 * P0, 14 * P0);
       // What the wheel takes out, the gas behind it no longer has.
-      let work = 0; if (m > 0 && pu > pd) { work = n.eff / (1 + 2.4 * n.gate) * a.hF * (1 - Math.pow(pd / pu, 0.25)); this.power[n.stage] += work * m; }
+      let work = 0; if (m > 0 && pu > pd) { work = n.eff / (1 + 2.4 * n.gate) * a.hF * (1 - Math.pow(Math.max(0.02, pd / pu), 0.25)); this.power[n.stage] += work * m; }
       gas.far(a, m, pu - P0, b.hB); gas.near(b, m - past, pd - P0, a.hF - work);
     }
     this.fires(dt);

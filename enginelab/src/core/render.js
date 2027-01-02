@@ -29,6 +29,11 @@ export function dyno(spec, { points = 16, from, to, gas = 1, step } = {}) {
   return res;
 }
 
+// How loud it idles, warm.
+function still(spec, fs) {
+  const e = new Engine(spec, fs), rpm = spec.ecu.idle; e.mode = 'hold'; e.target = e.rpm = rpm; e.pedal = 0; e.egt = e.metal = 700; for (let i = 0; i < fs * 0.15; i++) e.step();
+  let sum = 0; const n = Math.round(240 / rpm * fs); for (let i = 0; i < n; i++) { const o = e.step(); sum += o[0] ** 2 + o[1] ** 2 + o[2] ** 2 + o[3] ** 2 + o[5] ** 2; } return Math.sqrt(sum / n);
+}
 // How loud an engine gets at most: what the volume is set by. Short, as it also runs in the sound card's own time.
 export function loudest(spec, fs = 48000) {
   const e = new Engine(spec, fs), rpm = spec.ecu.redline * 0.75; e.mode = 'hold'; e.target = e.rpm = rpm; e.pedal = e.throttle = 1; e.egt = 1150; e.metal = 1100;
@@ -36,7 +41,7 @@ export function loudest(spec, fs = 48000) {
   for (let i = 0; i < fs * 0.22; i++) e.step();
   let heard = 0, bare = 0, tips = 0; const n = Math.round(Math.max(0.12, 480 / rpm) * fs);
   for (let i = 0; i < n; i++) { const o = e.step(); tips += o[0] ** 2 + o[1] ** 2; heard += o[0] ** 2 + o[1] ** 2 + o[2] ** 2 + o[3] ** 2 + o[5] ** 2; bare += e.bare ** 2; }
-  return { heard: Math.sqrt(heard / n), bare: Math.sqrt(bare / n), tips: Math.sqrt(tips / n) };
+  return { heard: Math.sqrt(heard / n), bare: Math.sqrt(bare / n), tips: Math.sqrt(tips / n), still: still(spec, fs) };
 }
 
 // Finds the pedal that gives this torque: low down a little of it is nearly full load, so the pedal alone says little about how hard an engine works.
@@ -56,6 +61,12 @@ export function steady(spec, rpm, gas, { fs = 48000, seconds = 1, cycles, settle
   if (e.turbo) e.charger.prime(spun ?? Math.min(0.75, 0.12 + 0.7 * gas * rpm / spec.ecu.redline), spec.boost.psi * gas * Math.min(0.9, rpm / spec.ecu.redline * 1.5));
   e.egt = 700 + 500 * gas; e.metal = e.egt;
   const wait = (settle ?? (e.turbo && gas > 0.2 ? 1.1 : 0.55)) * fs; for (let i = 0; i < wait; i++) e.step();
+  // Low down a turbo takes seconds to get where it will stay. A loop made on the way there gets louder from its beginning to its end and jumps back, which is heard
+  // as a pulse every time it comes round. So the wheels are made light until they have arrived.
+  if (e.turbo && gas > 0) {
+    const w = e.charger.stages, J = w.map((x) => x.J), part = Math.round(Math.max(0.15, 360 / rpm) * fs), mean = () => { let s = 0; for (let i = 0; i < part; i++) { e.step(); s += e.charger.hp.w; } return s / part; }; w.forEach((x) => { x.J /= 6; });
+    for (let k = 0, was = mean(); k < 12; k++) { const now = mean(), still = Math.abs(now / was - 1) < 0.004; was = now; if (still) break; } w.forEach((x, i) => { x.J = J[i]; }); for (let i = 0; i < part; i++) e.step();
+  }
   if (torque !== undefined) reach(e, torque, rpm);
   const cycle = 120 / rpm * fs, count = cycles ?? Math.max(6, Math.round(seconds * fs / cycle)), extra = Math.min(2, count), n = Math.round(count * cycle), all = n + Math.round(extra * cycle);
   // Starts where cylinder 1 fires, in every loop.
@@ -162,11 +173,10 @@ const SPOTS = { exhaust: [0, 0.3, -3], pipe: [0, 0.3, -1.5], intake: [0, 1.25, 0
 const BEHIND = hear(SPOTS, [0.4, 0.8, -3.9]), FRONT = hear(SPOTS, [0.5, 1.5, 1.8]), BUS = 2.8;
 export function finishLoops(spec, all, fs = 44100, record = null) {
   const raw = all.filter((r) => r.load !== BRAKE), braking = all.filter((r) => r.load === BRAKE);
-  const S = spec.sound, blend = record ? S.blend / 100 : 0, loud = new Loudness(), blower = hasBlower(spec); loud.tune(loudest(spec, fs));
-  const gainOf = (r) => { loud.fast = r.bare; return loud.update(r.bare, 1, 1 - (1 - S.range / 100) * evened(S)); };
+  const S = spec.sound, blend = record ? S.blend / 100 : 0, loud = new Loudness(), blower = hasBlower(spec); loud.tune(loudest(spec, fs), spec.ecu);
+  const gainOf = (r) => loud.at(r.rpm, 1 - (1 - S.range / 100) * evened(S));
   const made = raw.map((r) => {
-    // The app follows a drop in loudness slowly: when one lifts off, the volume is still on its way from what it was.
-    const full = raw.filter((f) => f.load === 1).reduce((a, f) => (!a || Math.abs(f.rpm - r.rpm) < Math.abs(a.rpm - r.rpm) ? f : a), null), g = r.load === 1 || r.rpm < spec.ecu.idle * 1.7 || !full ? gainOf(r) : Math.sqrt(gainOf(r) * gainOf(full));
+    const g = gainOf(r);
     const n = r.loops.exhaust.length, tame = loud.tame;
     const rec = blend > 0 ? record(r.rpm, r.on, n) : null, rg = rec ? Math.sqrt(energy(r.loops.exhaust)) / (Math.sqrt(energy(rec)) + 1e-9) : 0;
     // The ground lifts the low tones only right at the tips, and the game's camera is further away: half of that.
@@ -188,7 +198,7 @@ export function finishLoops(spec, all, fs = 44100, record = null) {
   if (pulls.length) for (const l of made) if (l.load === 0 && l.rpm > spec.ecu.idle * 1.7) { const over = db(l.exhaust) + 6 + 5 * (S.punch ?? 0.6) - pulls.reduce((a, b) => (Math.abs(b.rpm - l.rpm) < Math.abs(a.rpm - l.rpm) ? b : a)).db; if (over > 0) { const by = 10 ** (-over * 0.85 / 20); l.exhaust = l.exhaust.map((v) => v * by); } }
   // A big engine pulls hard from low down and is heard to: flat out it is never much more than 7 dB below its loudest.
   // In the game the wind, the tires and the road are there too: what would get lost under them comes most of the way back up.
-  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - (l.load ? 7 : l.rpm > spec.ecu.idle * 1.7 ? 14 : 7.5) - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * 0.65 / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
+  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - (l.load ? 7 : l.rpm > spec.ecu.idle * 1.7 ? 14 : 7.5) - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * (l.rpm > spec.ecu.idle * 1.7 ? 0.65 : 0.85) / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
   // Full throttle from speed to speed, then off the throttle with the one above it.
   for (const k of PLACES) {
     let above = [], last = null; for (const load of [...new Set(made.map((l) => l.load))].sort((a, b) => b - a)) {

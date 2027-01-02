@@ -206,7 +206,7 @@ for (const [c, label] of Object.entries(CHANNELS)) {
 PARAMS['sound.blend'] = n('Recording instead of physics', '%', 0, 100, 1, 0, 'How much of the exhaust comes from an imported recording.');
 PARAMS['sound.depth'] = n('Depth of the exhaust', 'dB', 0, 15, 0.5, 6, 'The weight below 150 Hz. 6 is what the ground next to the tail pipe adds in real life.');
 PARAMS['sound.throat'] = n('Throat', '%', 0, 100, 1, 55, 'How hard the growl rides on each pulse. In recordings of real engines at full throttle it tears and flutters with the beat. 0 is the smooth sound of the pipes alone.');
-PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud as it really is: idle is far quieter than full throttle. Less evens it out.');
+PARAMS['sound.range'] = n('Loudness range', '%', 0, 100, 1, 34, '100 is as loud as it really is: idle is far quieter than full throttle. Less plays low revs louder, always by the same amount at the same speed. Nothing else ever changes the volume.');
 PARAMS['sound.rasp'] = n('Shock waves', '×', 0.1, 3, 0.01, 1.4, 'Loud pulses steepen into shock waves on their way down the pipe. This is how much of that sharp edge is left once the stream has torn it up: the rasp at full throttle.');
 PARAMS['sound.air'] = n('Rush of gas', '×', 0, 3, 0.01, 1, 'Noise of the gas in the valves and at the tip.');
 PARAMS['sound.punch'] = n('Punch in the game', '', 0, 1, 0.01, 0.6, 'BeamNG only. How far the sound falls when you lift, and how hard it hits when you step on it. 0 keeps it even.');
