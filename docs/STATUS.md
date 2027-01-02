@@ -228,6 +228,8 @@ with 60 psi) and with the game's own engine code; the result was only measured, 
   spool and blow-off of 659544. Our whistle was one clean note at 10 to 15 kHz, which hardly anybody hears. On the Supra at full boost the octave around the note has -5 dB of the whole, and
   1.4 to 2.8 kHz -9 dB: rushing air, which after a lift is half of all there is. The app had nothing there. Now the straight six gives -7.5 and -11 dB. The wheel also runs
   down for seconds after a lift, in the game too, where it stopped at once.
+- **Old against new**, the user's engine driven by the game's own code, mixed from the recordings as we assume the game does: at the limit -26.0 dB before, -14.7 now; on a full pull the worst dip
+  within a few tenths of a second 4 dB before, 2.5 now.
 - A hard setting (60 psi in two stages) could make the exhaust calculation fail for a moment; fixed.
 
 ## Engine Lab 1.14.0, tested automatically only

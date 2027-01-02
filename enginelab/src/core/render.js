@@ -198,7 +198,7 @@ export function finishLoops(spec, all, fs = 44100, record = null) {
   if (pulls.length) for (const l of made) if (l.load === 0 && l.rpm > spec.ecu.idle * 1.7) { const over = db(l.exhaust) + 6 + 5 * (S.punch ?? 0.6) - pulls.reduce((a, b) => (Math.abs(b.rpm - l.rpm) < Math.abs(a.rpm - l.rpm) ? b : a)).db; if (over > 0) { const by = 10 ** (-over * 0.85 / 20); l.exhaust = l.exhaust.map((v) => v * by); } }
   // A big engine pulls hard from low down and is heard to: flat out it is never much more than 7 dB below its loudest.
   // In the game the wind, the tires and the road are there too: what would get lost under them comes most of the way back up.
-  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - (l.load ? 7 : l.rpm > spec.ecu.idle * 1.7 ? 14 : 7.5) - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * (l.rpm > spec.ecu.idle * 1.7 ? 0.65 : 0.85) / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
+  const high = Math.max(...made.map((l) => db(l.exhaust))); for (const l of made) { const lost = high - (l.load ? 7 : l.rpm > spec.ecu.idle * 1.7 ? 14 : 6.5) - db(l.exhaust); if (lost > 0) { const g = 10 ** (Math.min(lost, 30) * (l.rpm > spec.ecu.idle * 1.7 ? 0.65 : 0.85) / 20); l.exhaust = l.exhaust.map((v) => v * g); } }
   // Full throttle from speed to speed, then off the throttle with the one above it.
   for (const k of PLACES) {
     let above = [], last = null; for (const load of [...new Set(made.map((l) => l.load))].sort((a, b) => b - a)) {
