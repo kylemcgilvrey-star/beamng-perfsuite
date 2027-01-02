@@ -26,6 +26,7 @@ constexpr Format kFormats[BRT_T_COUNT] = {
     {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT sky"}, {DXGI_FORMAT_R16G16B16A16_FLOAT, L"BeamRT output"},
     {kKept, L"BeamRT gathered light"}, {kKept, L"BeamRT gathered light"}, {DXGI_FORMAT_R8G8_UNORM, L"BeamRT foliage"},
     {kKept, L"BeamRT light of the surroundings"}, {kKept, L"BeamRT light of the surroundings"},
+    {kKept, L"BeamRT clean-up"}, {kKept, L"BeamRT clean-up"},
 };
 constexpr UINT kStride[BRT_B_COUNT - BRT_T_COUNT] = {12, 4, 4, 16, 24, 4, kProbeStride};
 
@@ -151,8 +152,8 @@ bool Renderer::init(ID3D12Device* device, std::string& error) {
     cb_ = buffer(UINT64(kCbSize) * kRing, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, L"BeamRT constants");
     inst_ = buffer(UINT64(kInstances) * sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * kRing, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ, L"BeamRT instances");
     readback_ = buffer(UINT64(BRT_PROBES) * kProbeStride * kRing, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"BeamRT probe readback");
-    ts_read_ = buffer(8 * 4 * kRing, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"BeamRT timestamps");
-    D3D12_QUERY_HEAP_DESC qd{D3D12_QUERY_HEAP_TYPE_TIMESTAMP, 4 * kRing, 0};
+    ts_read_ = buffer(8 * kStamps * kRing, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"BeamRT timestamps");
+    D3D12_QUERY_HEAP_DESC qd{D3D12_QUERY_HEAP_TYPE_TIMESTAMP, kStamps * kRing, 0};
     dev_->CreateQueryHeap(&qd, IID_PPV_ARGS(&ts_));
     if (!cb_ || !inst_ || !readback_ || !ts_read_ || !ts_) return fail("Out of memory");
     const D3D12_RANGE none{0, 0};
@@ -176,7 +177,7 @@ void Renderer::free_targets() {
     memory_ = 0;
     world_built_ = false;
     first_ = true;
-    light_known_ = false;
+    light_known_ = clean_known_ = false;
     std::fill(std::begin(veh_built_), std::end(veh_built_), false);
 }
 
@@ -202,7 +203,7 @@ void Renderer::release() {
     idle_ = 0;
     world_built_ = false;
     first_ = true;
-    light_known_ = false;
+    light_known_ = clean_known_ = false;
     std::fill(std::begin(veh_built_), std::end(veh_built_), false);
     pending_.clear();
 }
@@ -211,7 +212,8 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
     const auto cd = desc_of(in.color);
     const uint32_t ow = uint32_t(cd.Width), oh = cd.Height, step = uint32_t(mesh_step);
     const bool size = in.width != w_ || in.height != h_, out = ow != out_w_ || oh != out_h_, grid = size || step != step_;
-    if (!size && !out && !grid) return true;
+    const bool own = in.own_clean && !tex_[BRT_T_CLEAN_NEW].res;
+    if (!size && !out && !grid && !own) return true;
     const auto texture = [&](Tex& t, uint32_t w, uint32_t h, DXGI_FORMAT f, const wchar_t* name) {
         retire(t.res);
         t.res = nullptr;
@@ -247,13 +249,15 @@ bool Renderer::make_targets(const FrameInputs& in, int mesh_step, std::string& e
     };
     bool ok = true;
     w_ = h_ = 0;   // until everything is there
-    if (size) for (int i = 0; ok && i < BRT_T_COUNT; ++i) {
+    if (size || own) for (int i = size ? 0 : BRT_T_CLEAN_NEW; ok && i < BRT_T_COUNT; ++i) {
+        if (i >= BRT_T_CLEAN_NEW && !in.own_clean) { retire(tex_[i].res); tex_[i].res = nullptr; continue; }
         if (i == BRT_T_OUTPUT || i == BRT_T_REMOVED || (i == BRT_T_SKY && tex_[i].res)) continue;
         const bool soft = i == BRT_T_SOFT_NEW || i == BRT_T_SOFT_OLD;
         const UINT part = i == BRT_T_FRAY || soft ? 8 : 1;
         ok = i == BRT_T_SKY ? texture(tex_[i], BRT_SKY, BRT_SKY + 1, kFormats[i].format, kFormats[i].name) : texture(tex_[i], (in.width + part - 1) / part * (soft ? 2 : 1), (in.height + part - 1) / part, kFormats[i].format, kFormats[i].name);
     }
     if (size) light_known_ = false;
+    if (size || own) clean_known_ = false;
     if (out || !tex_[BRT_T_OUTPUT].res) ok = ok && texture(tex_[BRT_T_OUTPUT], ow, oh, kFormats[BRT_T_OUTPUT].format, kFormats[BRT_T_OUTPUT].name);
     const bool cache = !tex_[BRT_B_KEYS].res;
     if (cache) {
@@ -321,7 +325,7 @@ void Renderer::run(ID3D12GraphicsCommandList* l, int pso, uint32_t x, uint32_t y
     l->SetComputeRoot32BitConstants(1, 4, c, 0);
     l->Dispatch(x, y, 1);
 }
-void Renderer::stamp(ID3D12GraphicsCommandList* l, int which) { l->EndQuery(ts_, D3D12_QUERY_TYPE_TIMESTAMP, UINT(frame_ % kRing * 4 + uint64_t(which))); }
+void Renderer::stamp(ID3D12GraphicsCommandList* l, int which) { l->EndQuery(ts_, D3D12_QUERY_TYPE_TIMESTAMP, UINT(frame_ % kRing * kStamps + uint64_t(which))); }
 
 void Renderer::write_descriptors(const FrameInputs& in) {
     const auto at = [&](uint32_t slot) { auto h = cpu_start(heap_); h.ptr += SIZE_T(base_ + slot) * heap_step_; return h; };
@@ -338,6 +342,7 @@ void Renderer::write_descriptors(const FrameInputs& in) {
     for (uint32_t i = 0; i < BRT_T_COUNT; ++i) {
         ID3D12Resource* const res = tex_[i == BRT_T_REMOVED ? BRT_T_LIGHT_OLD : i].res;
         const DXGI_FORMAT format = kFormats[i].format == kKept ? DXGI_FORMAT_R16G16B16A16_UINT : i == BRT_T_REMOVED ? kFormats[i].format : tex_[i].format;
+        if (!res) continue;   // the clean-up's, while Ray Reconstruction does its work
         srv(BRT_D_SRV + i, res, format);
         D3D12_UNORDERED_ACCESS_VIEW_DESC u{};
         u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
@@ -482,7 +487,8 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     base_ = uint32_t(frame_ % kRing) * BRT_DESCRIPTORS;
     std::swap(tex_[BRT_T_LIGHT_NEW], tex_[BRT_T_LIGHT_OLD]);
     std::swap(tex_[BRT_T_SOFT_NEW], tex_[BRT_T_SOFT_OLD]);
-    if (in.reset || in.forget || first_) light_known_ = false;
+    std::swap(tex_[BRT_T_CLEAN_NEW], tex_[BRT_T_CLEAN_OLD]);
+    if (in.reset || in.forget || first_) light_known_ = clean_known_ = false;
 
     FrameConstants& c = constants_;
     c = {};
@@ -494,7 +500,7 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     const bool normals = in.normal && !judging && in.normal_code != NormalCode::none;
     c.size = {in.width, in.height, uint32_t(frame_),
               (in.hdr ? BRT_F_HDR : 0) | (p.reflections ? BRT_F_REFLECT : 0) | (p.gi ? BRT_F_GI : 0) | (p.sun_shadows && in.sun_ok ? BRT_F_SUN : 0) |
-                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.forget || first_ ? BRT_F_RESET : 0)};
+                  (p.local_shadows && p.shadow_scope > 0 ? BRT_F_LOCAL : 0) | (p.both_lobes ? BRT_F_BOTH_LOBES : 0) | (in.own_clean ? BRT_F_OWN : 0) | (in.forget || first_ ? BRT_F_RESET : 0)};
     c.bases = {in.color_x, in.color_y, in.depth_x, in.depth_y};
     c.mv_info = {in.mv_x, in.mv_y, in.mv_width ? in.mv_width : in.width, in.mv_height ? in.mv_height : in.height};
     c.jitter = {in.jitter_x, in.jitter_y, in.mv_scale_x, in.mv_scale_y};
@@ -566,15 +572,15 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     }
     build(l, world, clear);
     world_built_ = true;
+    stamp(l, 1);
 
     srv({BRT_T_SKY}); uav({BRT_B_GEOM, BRT_B_LIGHT, BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_LIGHT_NEW});
     run(l, kTraceShadows, gx, gy);
     const auto part = [](uint32_t n, uint32_t s) { return ((n + s - 1) / s + 7) / 8; };
     srv({BRT_T_SHADOW});
     if (p.reflections) run(l, kTraceReflections, part(in.width, c.trace.x), part(in.height, c.trace.x));
-    if (p.gi) {
-        run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
-    }
+    stamp(l, 2);
+    if (p.gi) run(l, kTraceDiffuse, part(in.width, gi_scale), part(in.height, gi_scale));
     srv({BRT_T_LIGHT_NEW, BRT_T_SOFT_OLD}); uav({BRT_T_SOFT_NEW});
     if (p.gi) run(l, kSoftenMain, (gx + 7) / 8, (gy + 7) / 8);
     srv({BRT_T_SHADOW, BRT_T_REFLECT, BRT_T_SOFT_NEW}); uav({BRT_T_NOISY, BRT_T_LIGHT_OLD, BRT_T_HITDIST});   // LIGHT_OLD: REMOVED from here on
@@ -583,14 +589,21 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     const bool clean_up = in.debug_view != 8;   // that view shows the reflections, and the clean light would take their place
     if (clean_up) to(tex_[BRT_T_REFLECT], kUav);
     flush(l);
-    stamp(l, 1);
+    stamp(l, 3);
 
     const DenoiseInputs d{tex_[BRT_T_NOISY].res, tex_[BRT_T_LINEAR].res, tex_[BRT_T_NORMAL].res, tex_[BRT_T_DIFFUSE].res, tex_[BRT_T_SPECULAR].res, tex_[BRT_T_MV].res, tex_[BRT_T_HITDIST].res, tex_[BRT_T_REFLECT].res, in.width, in.height};
-    const bool clean = clean_up && denoise && denoise(l, d);
-    stamp(l, 2);
+    bool clean = clean_up && in.own_clean;
+    if (clean) {
+        srv({BRT_T_CLEAN_OLD}); uav({BRT_T_CLEAN_NEW});
+        run(l, kCleanGather, gx, gy, 0, clean_known_ ? 1 : 0);
+        srv({BRT_T_CLEAN_NEW});
+        run(l, kCleanSpread, gx, gy);
+    } else clean = clean_up && denoise && denoise(l, d);
+    clean_known_ = clean && in.own_clean;
+    stamp(l, 4);
     if (clean) { c.size.w |= BRT_F_DENOISED; upload(); }   // nothing has run yet, the list is only being recorded
     if (clean || noisy_ok || in.debug_view) {
-        bind();   // Ray Reconstruction uses its own heap and root signature
+        if (!clean_known_) bind();   // Ray Reconstruction uses its own heap and root signature
         srv({BRT_T_REFLECT}); uav({BRT_T_OUTPUT});
         run(l, kCompositeMain, (out_w_ + 7) / 8, (out_h_ + 7) / 8);
         srv({BRT_T_OUTPUT});
@@ -598,8 +611,8 @@ ID3D12Resource* Renderer::record(ID3D12GraphicsCommandList* base, const FrameInp
     to(tex_[BRT_B_PROBE], D3D12_RESOURCE_STATE_COPY_SOURCE);
     flush(l);
     l->CopyBufferRegion(readback_, frame_ % kRing * uint64_t(BRT_PROBES) * kProbeStride, tex_[BRT_B_PROBE].res, 0, uint64_t(BRT_PROBES) * kProbeStride);
-    stamp(l, 3);
-    l->ResolveQueryData(ts_, D3D12_QUERY_TYPE_TIMESTAMP, UINT(frame_ % kRing * 4), 4, ts_read_, frame_ % kRing * 32);
+    stamp(l, 5);
+    l->ResolveQueryData(ts_, D3D12_QUERY_TYPE_TIMESTAMP, UINT(frame_ % kRing * kStamps), kStamps, ts_read_, frame_ % kRing * 8 * kStamps);
     stamped_ = frame_ + 1;
     first_ = false;
     ++frame_;
@@ -637,15 +650,16 @@ Renderer::Times Renderer::times(uint64_t hz) {
     Times t;
     if (!ts_read_ || stamped_ < kRing || !hz) return t;
     const uint64_t f = stamped_ - (kRing - 2);
-    const SIZE_T at = SIZE_T(f % kRing * 32);
-    const D3D12_RANGE r{at, at + 32}, none{0, 0};
+    const SIZE_T at = SIZE_T(f % kRing * 8 * kStamps);
+    const D3D12_RANGE r{at, at + 8 * kStamps}, none{0, 0};
     uint8_t* map = nullptr;
     if (FAILED(ts_read_->Map(0, &r, reinterpret_cast<void**>(&map)))) return t;
-    uint64_t q[4];
+    uint64_t q[kStamps];
     std::memcpy(q, map + at, sizeof(q));
     ts_read_->Unmap(0, &none);
     const auto ms = [&](int a, int b) { return q[b] > q[a] ? double(q[b] - q[a]) * 1000 / double(hz) : 0; };
-    t.rt = ms(0, 1); t.denoise = ms(1, 2); t.total = ms(0, 3);
+    t.scene = ms(0, 1); t.direct = ms(1, 2); t.light = ms(2, 3);
+    t.rt = ms(0, 3); t.denoise = ms(3, 4); t.total = ms(0, 5);
     return t;
 }
 

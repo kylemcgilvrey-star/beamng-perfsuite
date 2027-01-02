@@ -112,9 +112,9 @@ int main(int argc, char** argv) {
     }
     {   // Presets: round trip, limits, nonsense.
         Preset p, q;
-        p.gi_scale = 4; p.wetness = 0.25f; p.rr = false; p.name = "Mine";
+        p.gi_scale = 4; p.wetness = 0.25f; p.denoiser = 2; p.name = "Mine";
         CHECK(q.load(p.json()));
-        CHECK(q.gi_scale == 4 && q.wetness == 0.25f && !q.rr && q.name == "Mine");
+        CHECK(q.gi_scale == 4 && q.wetness == 0.25f && q.denoiser == 2 && q.name == "Mine");
         CHECK(q.load("{\"giScale\": 99, \"giRange\": -5, \"reflections\": 3}") && q.gi_scale == 8 && q.gi_range == 5 && q.reflections);
         CHECK(!q.load("not json") && !q.load("[1]"));
         const std::string dir = argc > 1 ? argv[1] : "presets";
@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
             t << in.rdbuf();
             got[i].max_roughness = -1;
             CHECK(got[i].load(t.str()) && got[i].name == names[i] && got[i].max_roughness > 0);
-            CHECK(got[i].reflections && got[i].gi && got[i].sun_shadows && got[i].rr);  // no preset hides an off switch
+            CHECK(got[i].reflections && got[i].gi && got[i].sun_shadows && got[i].denoiser == 0);  // no preset hides an off switch
         }
         CHECK(got[0].gi_dark_rays > got[1].gi_dark_rays && got[3].gi_bounces == 2 && got[0].gi_bounces == 3 && got[1].reflection_scale == 1 && got[1].gi_scale == 2 && got[1].gi_dark_rays == 2 && got[1].gi_bounces == 2);
     }
@@ -207,8 +207,8 @@ int main(int argc, char** argv) {
     }
     {   // Far over the limit it goes down at once, and under 60 pictures a second the limit is lower.
         SpeedGovernor g;
-        for (int i = 0; i < 260; ++i) g.tick(20, 7, 0.016, 12);
-        CHECK(g.step == 4);
+        for (int i = 0; i < 400; ++i) g.tick(20, 7, 0.016, 12);
+        CHECK(g.step == SpeedGovernor::kSteps);
         SpeedGovernor fast, slow;
         for (int i = 0; i < 300; ++i) { fast.tick(6, 7, 0.016, 12); slow.tick(6, 7, 0.022, 22); }
         CHECK(fast.step == 0 && slow.step > 0);
@@ -220,7 +220,16 @@ int main(int argc, char** argv) {
         SpeedGovernor g;
         Preset p;
         g.step = 4; g.ease(p);
-        CHECK(p.reflections && p.reflection_scale == 2);
+        CHECK(p.reflections && p.reflection_scale == 2 && p.mesh_step == 3);
+        g.step = 5; g.ease(p);
+        CHECK(p.mesh_step == 5 && p.cache_refresh == 6);
+        g.step = 6; g.ease(p);
+        CHECK(p.reflections && p.reflection_scale == 2 && p.mesh_step == 6 && p.gi_scale == 8 && p.cache_refresh == 8);
+        CHECK(slow_reconstruction("NVIDIA GeForce RTX 2080 Ti") && slow_reconstruction("NVIDIA GeForce RTX 3060") && slow_reconstruction("NVIDIA TITAN RTX"));
+        CHECK(!slow_reconstruction("NVIDIA GeForce RTX 4060") && !slow_reconstruction("NVIDIA GeForce RTX 5070") && !slow_reconstruction("NVIDIA RTX 6000 Ada Generation"));
+        CHECK(preset_tier("Quality") > card_tier("NVIDIA GeForce RTX 2080 Ti", 11264) && preset_tier("Cinematic") > preset_tier("Quality"));
+        Preset off, on;   // Ray Reconstruction used to be a switch
+        CHECK(off.load("{\"version\":7,\"rayReconstruction\":false}") && off.denoiser == 2 && on.load("{\"version\":7,\"rayReconstruction\":true}") && on.denoiser == 0);
         const auto first = [](const char* n, double mb) { return std::string(first_preset(n, mb)); };
         CHECK(first("NVIDIA GeForce RTX 5070", 12227) == "Quality" && first("NVIDIA GeForce RTX 4090", 24564) == "Quality" && first("NVIDIA GeForce RTX 3080", 10240) == "Quality");
         CHECK(first("NVIDIA GeForce RTX 5060 Ti", 16384) == "Balanced" && first("NVIDIA GeForce RTX 3060 Ti", 8192) == "Balanced" && first("NVIDIA GeForce RTX 2080 Ti", 11264) == "Balanced");

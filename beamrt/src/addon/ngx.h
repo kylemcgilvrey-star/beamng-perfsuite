@@ -52,6 +52,7 @@ public:
     void release();
     void retry() { failed_w_ = failed_h_ = 0; }
     bool working() const { return handle_ != nullptr; }
+    bool gave_up(uint32_t w, uint32_t h) const { return w == failed_w_ && h == failed_h_; }
     std::string status = "Not started";
 
 private:

@@ -66,6 +66,7 @@ struct FrameConstants {
 #define BRT_F_RESET 64u
 #define BRT_F_DENOISED 128u
 #define BRT_F_INSIDE 256u    // the camera is in the first vehicle, the player's
+#define BRT_F_OWN 512u       // the built-in clean-up runs, not Ray Reconstruction
 
 // Descriptor slots in the frame's part of the heap.
 #define BRT_D_COLOR 0
@@ -98,15 +99,17 @@ struct FrameConstants {
 #define BRT_T_FRAY 15        // per 8 x 8 pixels: 1 where leaves, grass or wire break the picture up, 0 on solid things
 #define BRT_T_SOFT_NEW 16    // per 8 x 8 pixels, two side by side: the indirect light on the nearer and on the farther things there, against the game's. See soften.hlsl
 #define BRT_T_SOFT_OLD 17    // the same from the last frame
-#define BRT_T_COUNT 18
-#define BRT_B_VERTEX 18
-#define BRT_B_INDEX 19
-#define BRT_B_KEYS 20
-#define BRT_B_GEOM 21
-#define BRT_B_LIGHT 22
-#define BRT_B_AABB 23
-#define BRT_B_PROBE 24
-#define BRT_B_COUNT 25
+#define BRT_T_CLEAN_NEW 18   // what the built-in clean-up has gathered, see clean.hlsl. These two are only there while it is used
+#define BRT_T_CLEAN_OLD 19   // the same from the last frame
+#define BRT_T_COUNT 20
+#define BRT_B_VERTEX 20
+#define BRT_B_INDEX 21
+#define BRT_B_KEYS 22
+#define BRT_B_GEOM 23
+#define BRT_B_LIGHT 24
+#define BRT_B_AABB 25
+#define BRT_B_PROBE 26
+#define BRT_B_COUNT 27
 
 #ifdef __cplusplus
 static_assert(sizeof(FrameConstants) % 16 == 0);

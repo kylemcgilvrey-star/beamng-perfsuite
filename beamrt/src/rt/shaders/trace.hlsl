@@ -41,7 +41,7 @@ bool underbody(float3 o, float3 d, float tmax, out float t, out uint car) {
     t = tmax; car = 0;
     for (uint i = 0; i < F.counts.x; ++i) {
         float3 h = F.veh_half[i].xyz;
-        if (F.veh_half[i].w == 0 || h.x < 0.55) continue;   // a motorbike has no floor
+        if (F.veh_half[i].w == 0 || h.x < 0.55 || (h.x < 0.75 && h.x < 0.9 * h.z)) continue;   // a motorbike has no floor, and its handlebars or a rider's elbows don't make it a car
         float dz = veh_dir_in(i, d).z, oz = to_vehicle(i, o).z, plate = clamp(0.26 * h.z, 0.12, 0.5) - h.z;
         if (dz <= 1e-4 || oz >= plate) continue;
         float at = (plate - oz) / dz;
@@ -177,7 +177,7 @@ void shadows(uint2 p : SV_DispatchThreadID) {
     float total = 0, reach = 0; float3 dir = 0; bool sun = false;
     if (flag(BRT_F_SUN) && F.sun_color.w > 0 && s.dist < F.ranges.w) {
         float w = luminance(F.sun_color.rgb) * saturate(dot(s.normal, F.sun.xyz));
-        if (w > 0) { total = w; sun = true; dir = cone_dir(F.sun.xyz, F.sun.w, rnd2(seed)); reach = 500; }
+        if (w > 0) { total = w; sun = true; dir = flag(BRT_F_OWN) ? F.sun.xyz : cone_dir(F.sun.xyz, F.sun.w, rnd2(seed)); reach = 500; }
     }
     bool local = flag(BRT_F_LOCAL) && (F.counts.z == 2 || (F.counts.z == 1 && s.mask == 1));
     for (uint i = 0; local && i < F.counts.y; ++i) {
@@ -261,8 +261,10 @@ void reflections(uint2 cell : SV_DispatchThreadID) {
     for (uint i = 0; i < (both ? 2u : 1u); ++i) {
         bool is_top = i == 0;
         float rough = is_top ? s.rough : base_rough, weight = both ? (is_top ? top : 1 - top) : 1;
-        float3 h = ggx_half(s.normal, s.view, rough * rough, rnd2(seed)), d = reflect(-s.view, h);
+        // The built-in clean-up can't tell a mirror image from noise as well as Ray Reconstruction does, so what is nearly a mirror is taken for one.
+        float3 h = flag(BRT_F_OWN) && rough < 0.2 ? s.normal : ggx_half(s.normal, s.view, rough * rough * (flag(BRT_F_OWN) ? 0.6 : 1), rnd2(seed)), d = reflect(-s.view, h);
         if (dot(d, s.normal) <= 0.01) d = normalize(d - s.normal * (dot(d, s.normal) - 0.02));
+        DiscScale = lerp(0.9, 1.5, rnd(seed));   // or a mirror image of things out of view is made of patches with sharp edges
         // A wide lobe blurs far things away anyway, so its rays are shorter.
         Hit r = closest(o, d, lerp(F.ranges.x, min(F.ranges.x, 60), saturate(rough / max(F.strength.z, 0.05))));
         got += radiance_or_sky(r, d) * weight;

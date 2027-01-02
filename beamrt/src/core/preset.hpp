@@ -9,10 +9,11 @@
 namespace brt {
 
 struct Preset {
-    static constexpr int kVersion = 7;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. 6: lighter. 7: light gathered over time and from neighbours. Older saved settings take the sampling from their preset file
+    static constexpr int kVersion = 8;   // 2: GI rays per pixel. 3: world cache rebuilt every second frame in Quality. 4: remembered light, ray time limit. 5: looks the same farther away. 6: lighter. 7: light gathered over time and from neighbours. 8: a choice of clean-up. Older saved settings take the sampling from their preset file
     int version = kVersion;
     std::string name = "Quality";
-    bool enabled = true, rr = true;
+    bool enabled = true;
+    int denoiser = 0;              // 0 what suits the card, 1 Ray Reconstruction, 2 the built-in clean-up
     // Reflections. Scale: 1 traces every pixel, 2 every second in both directions, 4 every fourth.
     bool reflections = true;
     int reflection_scale = 1;
@@ -38,7 +39,7 @@ struct Preset {
     float ray_budget_ms = 5;       // GPU time for the rays; over it GI gets fewer rays for a while. 0: no limit
 
     template <class F> static void fields(F&& f) {
-        f("enabled", &Preset::enabled, 0, 1); f("rayReconstruction", &Preset::rr, 0, 1);
+        f("enabled", &Preset::enabled, 0, 1); f("denoiser", &Preset::denoiser, 0, 2);
         f("reflections", &Preset::reflections, 0, 1); f("reflectionScale", &Preset::reflection_scale, 1, 4);
         f("reflectionRange", &Preset::reflection_range, 10, 2000); f("reflectionStrength", &Preset::reflection_strength, 0, 2);
         f("maxRoughness", &Preset::max_roughness, 0.05f, 1); f("bothLobes", &Preset::both_lobes, 0, 1);
@@ -70,6 +71,7 @@ struct Preset {
         name = v["name"].as_string(name);
         version = int(v["version"].as_number(1));
         apply(v);
+        if (version < 8 && !v["rayReconstruction"].as_bool(true)) denoiser = 2;   // it was switched off
         return true;
     }
     // Takes over the values that are there, within their limits. Everything else stays.

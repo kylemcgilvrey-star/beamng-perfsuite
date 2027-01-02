@@ -17,7 +17,6 @@ struct Settings {   // BeamRT\settings.json
     int overlay_key = 0x2D;                 // Insert
     int safe_key = 0x75; bool safe_shift = true;   // Shift+F6
     int dlss_model = 0;                     // ngx::DlssModel; the F3 menu keeps it to either DLSS 5 or DLSS 4.5
-    bool show_noisy = false;                // without Ray Reconstruction, show the undenoised light instead of the game's picture
 };
 
 struct Status {
@@ -81,7 +80,9 @@ private:
     void refuse(double now);
     IDXGIAdapter3* adapter_ = nullptr;   // for the video memory
     double card_mb_ = 0;
-    std::atomic<bool> first_start_{false};   // no settings yet: the card picks the preset
+    std::atomic<bool> first_start_{false}, recheck_{false};   // recheck: an untouched preset from before the card was asked
+    bool slow_rr_ = false;       // a card on which Ray Reconstruction costs too much
+      // no settings yet: the card picks the preset
     void find_card(ID3D12Device* dev);
     std::atomic<uint64_t> presents_{0};
     std::atomic<ID3D12CommandQueue*> queue_{nullptr};
@@ -106,7 +107,7 @@ private:
     double late_from_ = 0, drawn_at_ = -1e9, restart_said_ = -1e9;
     int restarts_ = 0, warm_ = 0;
     float3 sun_was_{};
-    struct Minute { double at = 0, sum = 0, worst = 0, rays = 0, worst_rays = 0, rr = 0; int n = 0, hitches = 0; } minute_;
+    struct Minute { double at = 0, sum = 0, worst = 0, rays = 0, worst_rays = 0, rr = 0, scene = 0, direct = 0, light = 0; int n = 0, hitches = 0; } minute_;
     void note_times(double now, double since, const Renderer::Times& t);
     bool camera_packet(unsigned use, unsigned& newest, ScenePacket& out);
     Camera prev_;

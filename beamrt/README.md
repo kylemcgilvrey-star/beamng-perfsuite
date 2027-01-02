@@ -1,6 +1,6 @@
 # BeamRT
 
-Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
+Hardware ray tracing for BeamNG.drive on DirectX 12: reflections, two-bounce global illumination and shadows, denoised with DLSS Ray Reconstruction, or with its own faster clean-up on RTX 20 and 30 cards. Made for an RTX 5070, next to an installed DLSS 5 mod and FrameWarp.
 
 **Status: 0.7.0.** Versions up to 0.6.0 run in the game on the PC it was made for. The changes of 0.7.0 are tested automatically, not in the game yet: see [TEST_REPORT.md](TEST_REPORT.md).
 
@@ -78,7 +78,7 @@ One switch on the DLSS tab of the F3 menu:
 | No upscaler running | BeamRT waits: it draws on the upscaler's call |
 | ReShade without add-on support, or older than 6.9.1 | Setup stops and says so |
 | `dxgi.dll` and `d3d12.dll` both used by other mods | Setup stops, nothing changes |
-| Another FrameWarp build that loads before BeamRT | Ray Reconstruction stays off, because FrameWarp would take it for the game's camera |
+| Another FrameWarp build that loads before BeamRT | Ray Reconstruction stays off, because FrameWarp would take it for the game's camera. The built-in clean-up does its work |
 | Renamed `BeamRT.addon64` | ReShade loads by file name; it has to come before `BNGFrameWarp.addon64` |
 | ReShade RTGI, NiceGuy Lighting | Not blocked, but light is counted twice. Turn them off |
 

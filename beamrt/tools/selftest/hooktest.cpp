@@ -196,21 +196,23 @@ int main(int argc, char** argv) {
     check(difference() == 0 && f.status().state == "Off" && f.status().error.find("Split screen") == 0, "split screen: ray tracing rests and says why");
     flags = 0;
     Preset p = f.preset();
-    p.rr = false;
+    p.denoiser = 2;
     f.set_preset(p);
-    frame();
-    check(difference() == 0, "Ray Reconstruction off: the game's own picture, no noise");
-    p.rr = true;
+    const int rr_before = count.rr;
+    for (int i = 0; i < 3; ++i) frame();
+    check(count.rr == rr_before && f.status().drawing && difference() > 0.05 && f.status().rr == "Built-in clean-up", "the built-in clean-up draws without Ray Reconstruction", difference(), 0.05);
+    p.denoiser = 1;
     f.set_preset(p);
     for (int i = 0; i < 2; ++i) frame();
+    check(count.rr > rr_before && f.status().drawing, "and back to Ray Reconstruction");
 
     // A driver without Ray Reconstruction
     f.device_lost_or_gone(true);
     count.refuse_rr = true;
-    for (int i = 0; i < 3; ++i) frame();
-    check(difference() == 0, "Ray Reconstruction missing: the game's own picture");
+    for (int i = 0; i < 6; ++i) frame();
     s = f.status();
-    check(s.state == "Off" && s.error.find("driver") != std::string::npos, "and the overlay names the driver");
+    check(s.drawing && difference() > 0.05, "Ray Reconstruction missing: the built-in clean-up takes over", difference(), 0.05);
+    check(s.rr.find("Built-in") == 0 && s.rr.find("driver") != std::string::npos, "and the overlay names the driver");
     check(pfs::write_time(dir + L"BeamRT\\calibration.json") != 0 && pfs::write_time(dir + L"beamrt.log") != 0, "calibration and log are on disk");
     f.device_lost_or_gone(true);
     check(count.released >= 1, "NGX features are released");

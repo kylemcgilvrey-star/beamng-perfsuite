@@ -117,6 +117,14 @@ struct Nvml {
     void* dev = nullptr;
     int (*util)(void*, unsigned*) = nullptr;
     int (*memory)(void*, unsigned long long*) = nullptr;
+    int (*clock)(void*, int, unsigned*) = nullptr;
+    int (*max_clock)(void*, int, unsigned*) = nullptr;
+    int (*temperature)(void*, int, unsigned*) = nullptr;
+    int (*power)(void*, unsigned*) = nullptr;
+    int (*power_limit)(void*, unsigned*) = nullptr;
+    int (*reasons)(void*, unsigned long long*) = nullptr;
+    int (*link_gen)(void*, unsigned*) = nullptr;
+    int (*link_width)(void*, unsigned*) = nullptr;
 
     void init(const std::string& name) {
         const HMODULE dll = LoadLibraryExW(L"nvml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -136,6 +144,33 @@ struct Nvml {
         }
         util = reinterpret_cast<int (*)(void*, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetUtilizationRates"));
         memory = reinterpret_cast<int (*)(void*, unsigned long long*)>(GetProcAddress(dll, "nvmlDeviceGetMemoryInfo"));
+        clock = reinterpret_cast<int (*)(void*, int, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetClockInfo"));
+        max_clock = reinterpret_cast<int (*)(void*, int, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetMaxClockInfo"));
+        temperature = reinterpret_cast<int (*)(void*, int, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetTemperature"));
+        power = reinterpret_cast<int (*)(void*, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetPowerUsage"));
+        power_limit = reinterpret_cast<int (*)(void*, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetEnforcedPowerLimit"));
+        reasons = reinterpret_cast<int (*)(void*, unsigned long long*)>(GetProcAddress(dll, "nvmlDeviceGetCurrentClocksThrottleReasons"));
+        link_gen = reinterpret_cast<int (*)(void*, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetCurrPcieLinkGeneration"));
+        link_width = reinterpret_cast<int (*)(void*, unsigned*)>(GetProcAddress(dll, "nvmlDeviceGetCurrPcieLinkWidth"));
+    }
+    // What the card does and what holds it back. Empty when the driver says nothing.
+    std::string card() const {
+        if (!dev || !clock) return "null";
+        unsigned mhz = 0, most = 0, temp = 0, mw = 0, limit = 0, gen = 0, width = 0;
+        unsigned long long why = 0;
+        if (clock(dev, 0, &mhz) != 0) return "null";   // 0: the graphics clock, and for the temperature the chip's own sensor
+        if (max_clock) max_clock(dev, 0, &most);
+        if (temperature) temperature(dev, 0, &temp);
+        if (power) power(dev, &mw);
+        if (power_limit) power_limit(dev, &limit);
+        if (reasons) reasons(dev, &why);
+        if (link_gen) link_gen(dev, &gen);
+        if (link_width) link_width(dev, &width);
+        // From nvml.h: 0x20 and 0x40 are heat, 0x80 the power supply, 0x04 the card's own power limit, which is normal under full load.
+        const char* held = why & 0x60 ? "heat" : why & 0x80 ? "supply" : why & 0x04 ? "power" : "";
+        char b[256];
+        std::snprintf(b, sizeof(b), "{\"mhz\":%u,\"maxMhz\":%u,\"temp\":%u,\"watts\":%u,\"limitWatts\":%u,\"pcieGen\":%u,\"pcieWidth\":%u,\"heldBy\":\"%s\"}", mhz, most, temp, mw / 1000, limit / 1000, gen, width, held);
+        return b;
     }
     double usage() const {
         unsigned u[2] = {};
@@ -295,15 +330,15 @@ std::string status(const Nvml& nvml, uint64_t tick) {
     if (stats) nvml.vram(used, total);
     const bool sl = streamline();
     const auto yes = [](bool b) { return b ? "true" : "false"; };
-    char b[1536];
+    char b[1900];
     std::snprintf(b, sizeof(b),
         "{\"tick\":%llu,\"version\":\"" PFS_VERSION "\",\"api\":\"%s\",\"gpu\":{\"name\":%s,\"driver\":%s,\"series\":%d,\"nvidia\":%s},"
         "\"reflexOwner\":\"%s\",\"reflexAvailable\":%s,\"reflexOn\":%s,\"pcLatencyMs\":%.2f,\"presentedFps\":%.1f,\"presents\":%llu,"
-        "\"gpuUsage\":%.0f,\"vramUsedMB\":%.0f,\"vramTotalMB\":%.0f,\"width\":%u,\"height\":%u,"
+        "\"card\":%s,\"gpuUsage\":%.0f,\"vramUsedMB\":%.0f,\"vramTotalMB\":%.0f,\"width\":%u,\"height\":%u,"
         "\"dlls\":{\"dlss\":%s,\"dlss5\":%s,\"dlssg\":%s,\"streamline\":%s,\"latewarp\":%s,\"frameWarp\":%s}}",
         static_cast<unsigned long long>(tick), d3d12 ? "d3d12" : g_seen_other_api ? "other" : "none", json_lite::quote(g.name).c_str(),
         json_lite::quote(g.driver).c_str(), g.series, yes(g.nvidia), sl ? "streamline" : g_reflex_on ? "suite" : "none", yes(d3d12 && g_nvapi && !sl),
-        yes(g_reflex_on), g_latency.load(), g_fps.load(), static_cast<unsigned long long>(g_presents.load()), stats ? nvml.usage() : -1.0, used, total,
+        yes(g_reflex_on), g_latency.load(), g_fps.load(), static_cast<unsigned long long>(g_presents.load()), stats ? nvml.card().c_str() : "null", stats ? nvml.usage() : -1.0, used, total,
         g_width.load(), g_height.load(), yes(loaded(L"nvngx_dlss.dll")), yes(loaded(L"nvngx_dlssnr.dll")), yes(loaded(L"sl.dlss_g.dll")), yes(sl),
         yes(loaded(L"nvngx_latewarp.dll")), yes(loaded(L"BNGFrameWarp.addon64")));
     return b;

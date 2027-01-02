@@ -2,7 +2,7 @@
   "name": "Ducati Desmosedici GP25",
   "about": "2025 MotoGP prototype: 1000 cc desmodromic V4, 157 kg, seamless gearbox, aero wings, rider with working countersteering, traction control and anti-wheelie.",
   "author": "Custom BeamNG Cars",
-  "version": "1.0",
-  "notes": "- First version in the hub",
+  "version": "12.0",
+  "notes": "- New rider: blue KSB suit, helmet, gloves and boots\n- The rider hangs off further, sits up on the brakes and dangles the inside leg into corners\n- Crash damage: nose, sides, belly, wings and tail come off; fork, bars, frame and wheels bend; a hard crash throws the rider off (reset the bike to get them back)\n- Corners harder, brakes stronger, easier on slippery roads\n- The rear wheel spins and slides on full gas; burnouts with brake and gas\n- The head stays on over bumps and jumps\n- Calmer helmet view; left stick back or forward moves the rider's body",
   "vehicle": "motogp_desmo"
 }

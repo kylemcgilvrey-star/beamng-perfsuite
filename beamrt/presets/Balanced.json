@@ -1,8 +1,8 @@
 {
-  "version": 7,
+  "version": 8,
   "name": "Balanced",
   "enabled": true,
-  "rayReconstruction": true,
+  "denoiser": 0,
   "reflections": true,
   "reflectionScale": 2,
   "reflectionRange": 800,

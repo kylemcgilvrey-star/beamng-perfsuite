@@ -1,13 +1,14 @@
 #include "common.hlsli"
 
-// The light on a car's plain parts, trim, seats and dashboard, as a factor on what the game drew there. Ray Reconstruction has only
-// the estimated materials to tell a texture from noise, and wiped grain, stitching and print off everything in the cabin. The game's
+// The light on scenery and on a car's plain parts, trim, seats and dashboard, as a factor on what the game drew there. Ray Reconstruction has only
+// the estimated materials to tell a texture from noise, and wiped grain, stitching and print off everything in the cabin, and the stones out of a road in shade. The game's
 // pixels have all of that, sharp: so the clean light says how bright a place is, over a few pixels of the same surface, and they say the rest.
 bool relight(int2 p, float3 out_, out float3 light) {
     GAME(float4, BRT_D_DENOISED); SRV2(float4, BRT_T_REMOVED); SRV2(float, BRT_T_LINEAR); SRV2(float4, BRT_T_NORMAL); SRV2(float4, BRT_T_DIFFUSE); SRV2(uint, BRT_T_MASK);
     light = 0;
     uint m = t_BRT_T_MASK.Load(int3(p, 0));
-    if (m < 1 || m > BRT_VEHICLES || t_BRT_T_DIFFUSE.Load(int3(p, 0)).a > 0.5) return false;   // a mirror image isn't a factor on the paint
+    bool glossy = t_BRT_T_DIFFUSE.Load(int3(p, 0)).a > 0.5 || (m == 0 && t_BRT_T_NORMAL.Load(int3(p, 0)).w <= F.strength.z);
+    if (m > BRT_VEHICLES || glossy) return false;   // a mirror image isn't a factor on the paint
     float w = t_BRT_T_LINEAR.Load(int3(p, 0)); float3 n = t_BRT_T_NORMAL.Load(int3(p, 0)).xyz;
     float3 at = view_ray(pixel_uv(p)) * w, now = 0, was = 0;
     for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {
@@ -39,8 +40,10 @@ void main(uint2 t : SV_DispatchThreadID) {
         // Ray Reconstruction gives back a picture without jitter. The game's pixels still have theirs, and the upscaler
         // after us relies on it, so the clean light is read where this jittered pixel really looks.
         GAME(float4, BRT_D_DENOISED);
-        float3 same;
-        light = relight(p, t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, same) ? same : max(g_BRT_D_DENOISED.SampleLevel(Linear, pixel_uv(p), 0).rgb, 0);
+        bool own = flag(BRT_F_OWN);   // the built-in clean-up keeps the jitter and the texture
+        float3 same = 0, smooth_ = own ? g_BRT_D_DENOISED.Load(int3(p, 0)).rgb : g_BRT_D_DENOISED.SampleLevel(Linear, pixel_uv(p), 0).rgb;
+        bool factor = !own && relight(p, t_BRT_T_REMOVED.Load(int3(p, 0)).rgb, same);
+        light = factor ? same : max(smooth_, 0);
     }
     // Scenery that has gathered enough light has no noise to clean up. Taken as it is, every leaf and stone stays as sharp and as still as
     // the game drew it. What is left for Ray Reconstruction: cars, mirror images, edges of traced shadows and places just come into view. Ray Reconstruction can't follow leaves in the wind: the game's motion vectors don't have it.
