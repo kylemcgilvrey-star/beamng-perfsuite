@@ -141,7 +141,7 @@ export function buildAir(E) {
     if (rails.length === 2) K.as('fuel rail', () => { const [a, b] = rails, z = Math.min(a.z0, b.z0) - 0.01, y = Math.max(a.at.y, b.at.y), R2 = room(), way = R2.way(V(a.at.x, a.at.y, a.z0 - 0.01), V(0, 0, -1), V(b.at.x, b.at.y, b.z0 - 0.01), V(0, 0, 1), 0.006, { gap: 0.005, lead: 0.022, bend: 0.022 }); void z; void y; add('fuel', tube(way, 0.0058, 50, 14), M.braid); });
   }
   function dieselParts() {
-    const unit = s.fuel.dieselSystem === 'unit', pump = s.fuel.dieselSystem === 'pump';
+    const unit = s.fuel.dieselSystem === 'unit', pump = ['pump', 'chamber'].includes(s.fuel.dieselSystem);
     for (const bk of banks) K.as('diesel injection', () => {
       const y0 = bk.cy + 0.0095, tops = bk.mine.map((c) => ({ c, z: E.zOf(c.row, E.inline ? 0 : c.bank) })), q = -bk.side, on = (x, y, z) => out(bk, x, y, z); for (const { z } of tops) { const o = new THREE.Group(); o.position.copy(on(0, bk.y0 + s.block.bore * mm * 0.2, z)); o.rotation.z = -bk.t; g.add(o); const l = y0 - bk.y0 - s.block.bore * mm * 0.2; add('fuel', disc(0.0045, 0.03, 0.0006, 16), M.steel, o, V(0, 0.005, 0)); add('fuel', disc(0.0095, l - 0.014, 0.001, 24), M.machined, o, V(0, (l + 0.018) / 2, 0)); add('fuel', disc(0.012, 0.03, 0.0018, 24), M.machined, o, V(0, l + 0.014, 0)); add('fuel', box(0.015, 0.018, 0.022, 0.003), unit ? M.dark : M.plastic, o, V(0, l + 0.037, 0)); if (unit) { add('fuel', box(0.027, 0.03, 0.03, 0.004), M.dark, o, V(0, l + 0.018, 0)); } else { add('fuel', box(0.012, 0.004, 0.044, 0.001), M.steel, o, V(0, l + 0.006, 0)); } }
       if (unit) return; const side = q * (h2 + 0.034), ry = bk.cy + 0.022, top = bk.cy + bk.top + 0.02;

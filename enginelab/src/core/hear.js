@@ -26,3 +26,7 @@ export function hear(places, ear, shut = 0) {
   }
   return out;
 }
+
+// The volume of the whole, by where one stands and nothing else, as with a knob that is set once for a spot. Right at the tips it is still louder than anywhere
+// else, but not by the 20 dB it would really be: no loudspeaker has those. now: what hear() gave.
+export function knob(now) { const loud = Math.max(now.exhaustL.gain, now.exhaustR.gain, now.intake.gain * 0.6, now.mech.gain * 0.5); return loud > 1.2 ? (1.2 / loud) ** 0.72 : 1; }

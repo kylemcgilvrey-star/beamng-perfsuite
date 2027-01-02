@@ -24,6 +24,7 @@ local function newEngine(o)
   local at = o.at or air
   e.thermals = { engineBlockTemperature = at, cylinderWallTemperature = at, coolantTemperature = at, oilTemperature = at, exhaustTemperature = at, additionalCoolantEnergyPerStep = 0 }
   e.applyRevLimiter, e.revLimiterAV, e.tempRevLimiterAV = o.limiter, o.limiter and 733, 7330
+  e.soundLoadSmoother = { at = 0, get = function(s, x, dt) s.at = s.at + (x - s.at) * math.min(1, 20 * dt) return s.at end }
   function e:cutIgnition(t) self.cut, self.cuts = t, self.cuts + 1 end
   function e:updateFixedStep() local want = math.max(self.idleAV, self.idleAVOverwrite) - self.outputAV1 self.idleThrottle = math.max(0, math.min(want * 0.02, math.max(self.maxIdleThrottle, self.maxIdleThrottleOverwrite))) end
   function e:updateSounds() self.heard = self.engineVolumeCoef end
@@ -139,8 +140,19 @@ do -- nobody loses the spark with the pedal down, and in gear the limiter holds 
   local g = newCar({ limiter = function(e) hits = hits + 1 return 0 end }) g.run(0.1) local e = g.e
   electrics = { values = { gearIndex = 3, wheelspeed = 30, clutchRatio = 1 } }
   check(e:applyRevLimiter(700, 1, 0.01) == 1 and e:applyRevLimiter(733 + 3, 1, 0.01) > 0.3 and e:applyRevLimiter(733 + 3, 1, 0.01) < 0.7 and hits == 0, 'in gear it holds')
-  electrics.values.gearIndex = 0 check(e:applyRevLimiter(740, 1, 0.01) == 0 and hits == 1, 'in neutral it cuts')
-  electrics.values.gearIndex, e.tempRevLimiterAV = 1, 400 check(e:applyRevLimiter(500, 1, 0.01) == 0 and hits == 2, 'and so does a limiter for the start')
+  electrics.values.gearIndex, e.tempRevLimiterAV = 1, 400 check(e:applyRevLimiter(500, 1, 0.01) == 0 and hits == 1, 'a limiter for the start is the game\'s own')
+  -- Out of gear: an engine that shoots up bounces off the limit, often and by little, and is heard doing it.
+  electrics.values.gearIndex, e.tempRevLimiterAV = 0, 7330
+  local av, gas, heard, n, swings, low, high, quiet, was = 600, 1, 0, 0, 0, 1e9, 0, 0, true
+  for i = 1, 4000 do
+    gas = gas + (e:applyRevLimiter(av, 1, 0.0005) - gas) * 0.0005 / 0.02   -- the throttle takes its time
+    av = av + (gas * 440 - 55) / 0.16 * 0.0005
+    if i % 33 == 0 then heard = e.soundLoadSmoother:get(gas < 0.3 and 0 or gas, 0.0165) if i > 800 then n = n + 1 if heard < 0.3 then quiet = quiet + 1 end if (heard > 0.6) ~= was then was = not was swings = swings + 1 end end end
+    if i > 800 then low, high = math.min(low, av), math.max(high, av) end
+  end
+  check(high < 733 + 15 and low > 733 - 30, string.format('it bounces by a little: %.0f to %.0f rpm', low * RPM, high * RPM))
+  check(quiet == 0 and swings > 14 and swings < 60, string.format('it is never silent, %d swings, quiet %d of %d', swings, quiet, n))
+  for _ = 1, 400 do e:applyRevLimiter(500, 0, 0.0005) end for _ = 1, 30 do heard = e.soundLoadSmoother:get(0, 0.0165) end check(heard < 0.05, 'and off the pedal it is off the pedal')
   electrics = nil
 end
 c = newCar({ dies = true }) c.run(0.1) c.start() c.run(4) check(c.e.outputAV1 < 1 and #errors == 0, 'it can fire and die') local again = c.start() c.run(4) check(again < 3 and c.e.outputAV1 > c.e.idleAV, 'the second try takes less and holds: ' .. again)

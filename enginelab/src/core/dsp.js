@@ -22,7 +22,7 @@ const STEEP = 1.1;
 // a loud wave run faster than its troughs and catch up with them, so it leaves the pipe steep and raspy, tears at the mouth and loses strength there.
 // steep: 0 to 1, how bare the note is, from the shape of the wave (a sine is flat on top, pulses are not).
 export class Throat {
-  constructor(fs) { this.fs = fs; this.steep = 0; this.four = 1e-9; this.turn = 0; this.last = 0; this.late = Math.ceil(fs * 0.004); this.line = new Float32Array(1024); this.w = 0; this.much = 0; this.loop = 0; this.at = 0; this.a = this.b = this.c = 0; this.size = this.two = 1e-5; this.gust = this.gust1 = 0; this.seed = 48271; const k = (hz) => 1 - Math.exp(-2 * Math.PI * hz / fs); this.kl = k(230); this.kp = k(420); this.ks = k(5); this.kg = k(45); this.wide = 1 / Math.sqrt(this.kg / 2) * 0.8; }
+  constructor(fs) { this.fs = fs; this.steep = 0; this.four = 1e-9; this.turn = 0; this.last = 0; this.late = Math.ceil(fs * 0.004); this.line = new Float32Array(1024); this.w = 0; this.much = 0; this.loop = 0; this.at = 0; this.a = this.b = this.c = 0; this.size = this.two = 1e-5; this.gust = this.gust1 = 0; this.seed = 48271; const k = (hz) => 1 - Math.exp(-2 * Math.PI * hz / fs); this.kl = k(230); this.kp = k(420); this.ks = k(5); this.kg = k(60); this.kw = k(18); this.calm = 0; this.wide = 1 / Math.sqrt(this.kg / 2) * 0.8; }
   run(x) {
     if (!this.much) return x;
     const d = x - this.last, x2 = x * x, w = this.w = (this.w + 1) & 1023; this.last = x; this.line[w] = x;
@@ -34,28 +34,16 @@ export class Throat {
     this.a += this.kl * (x - this.a); this.b += this.kl * (this.a - this.b); const low = this.b, rest = x - low; // the body of the note, and what growls on top of it
     this.c += this.kp * (x - this.c); const p = this.c; this.size += this.ks * (p * p - this.size);
     let r; if (this.loop) { const h = Math.sin(this.at * 12.9898 + 4.1) * 43758.5453; r = (h - Math.floor(h)) * 2 - 1; if (++this.at === this.loop) this.at = 0; } else { this.seed = (this.seed * 16807) % 2147483647; r = this.seed / 1073741823.5 - 1; } this.gust1 += this.kg * (r - this.gust1); this.gust += this.kg * (this.gust1 - this.gust);
-    const at = p / Math.sqrt(this.size + 1e-9), m = this.much; let g = 1 + m * (0.95 * at + this.gust * this.wide * (2.4 + 2 * s)); g = g < 0.12 ? 0.12 : g > 3.2 ? 3.2 : g;
+    this.calm += this.kw * (this.gust - this.calm); // no pulse is torn like the last, but a held engine is as loud now as half a second ago: what is slower than that would be heard as choppy
+    const at = p / Math.sqrt(this.size + 1e-9), m = this.much; let g = 1 + m * (0.95 * at + (this.gust - this.calm) * this.wide * (2.4 + 2 * s)); g = g < 0.12 ? 0.12 : g > 3.2 ? 3.2 : g;
     return low * (1 + 0.25 * m) + rest * g * (1 + 0.35 * m);
   }
 }
 
-// The last thing before the loudspeaker: it keeps the sound below full scale without pressing the beats flat. A limiter that lets go between two beats
-// turns every one of them down and the engine sounds squashed. This one does what a person at a recording desk does: it turns the whole take down at
-// once when it gets too loud, and brings it back over seconds. Every beat keeps its height against the others. Peaks a little over the top are rounded off.
-export class Desk {
-  constructor(fs) { this.fs = fs; this.n = Math.round(fs * 0.004); this.l = new Float32Array(this.n); this.r = new Float32Array(this.n); this.i = 0; this.gain = 1; this.goal = 1; this.held = 0; this.mean = 0; this.slow = 1 - Math.exp(-1 / (fs * 0.25)); this.down = 1 - Math.exp(-1 / (fs * 0.0011)); this.up = 1 - Math.exp(-1 / (fs * 2.2)); }
-  // Writes both sides into this.a and this.b.
-  run(l, r) {
-    const p = Math.max(Math.abs(l), Math.abs(r)), most = 1.35; // so much is rounded off: 3 dB
-    if (p * this.goal > most) { this.goal = most / p; this.held = this.fs * 0.35; } else if (this.held > 0) this.held--; else this.goal += (1 - this.goal) * this.up;
-    // An even roar without high peaks would be squared off all the time. It is turned down as a whole instead, over a quarter of a second, and keeps its shape.
-    this.mean += ((l * l + r * r) / 2 - this.mean) * this.slow; const calm = this.mean > 0.07 ? Math.sqrt(0.07 / this.mean) : 1, goal = calm < this.goal ? calm : this.goal;
-    this.gain += (goal - this.gain) * (goal < this.gain ? this.down : 0.002);
-    const i = this.i, a = this.l[i] * this.gain, b = this.r[i] * this.gain; this.l[i] = l; this.r[i] = r; this.i = i + 1 === this.n ? 0 : i + 1; this.a = round(a); this.b = round(b);
-  }
-}
+// The last thing before the loudspeaker. Nothing here ever turns the volume: a loud bang only has its own peak rounded off, and what comes after it is as loud
+// as before. (Up to 1.14 a limiter turned everything down after a pop and brought it back over seconds.)
 // Straight up to 0.7, then bends over, and never goes above 0.98.
-const round = (x) => { const a = x < 0 ? -x : x; if (a <= 0.7) return x; const y = 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28); return x < 0 ? -y : y; };
+export const round = (x) => { const a = x < 0 ? -x : x; if (a <= 0.7) return x; const y = 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28); return x < 0 ? -y : y; };
 
 // The channel of the mixer: low, mid, high, drive and level of one part of the engine.
 export class Strip {
@@ -87,29 +75,22 @@ export class Sides {
   run(l, r) { this.left = this.late; this.late = this.chain(0, l); this.right = this.chain(1, r); }
 }
 
-// From pascals to something a loudspeaker can play. range 1 keeps the real difference between idle and full throttle, 0 most of it away.
-// Sets the volume, so that idle can be heard and full throttle doesn't hurt.
-// It goes by how loud the bare engine is, without its exhaust. So a silencer takes away from the exhaust and nothing else changes.
+// From pascals to something a loudspeaker can play. Each engine has one volume, worked out once when it is loaded, and it never goes by what is being heard: pops,
+// a lift or a long idle change nothing. (Up to 1.14 the volume followed the sound, crept up for seconds while idling and went down under power.)
+// The bare engine, without its exhaust, counts for part of it, so an engine with a silencer stays quieter than an open one.
 export class Loudness {
-  constructor() { this.fast = 0; this.top = 1; this.gain = 0; this.tame = 1; }
-  // heard and bare: the loudest this engine gets, in pascals, as it is and without an exhaust.
-  tune({ heard, bare, tips = 0 }) {
-    this.top = Math.max(bare, 0.1);
+  constructor() { this.level = 0; this.tame = 1; this.idle = 800; this.full = 5000; this.span = 0; }
+  // heard: how loud the engine gets at full throttle, in pascals, tips: the exhaust's share of that, still: how loud it idles. idle, redline: rpm.
+  tune({ heard, tips = 0, still = heard }, { idle, redline }) {
     // An engine that is quiet as it is stays quieter than an open one, though not by as much as it really is.
     this.level = 0.2 / Math.max(heard, 0.1) * Math.max(0.35, Math.min(1, (heard / 25) ** 0.4));
-    // An open exhaust fitted to a quiet engine would drown everything. So the exhaust is held back by half of what it is too loud, always by the same: if that
-    // came and went with the pedal, full throttle would hardly be louder than cruising.
+    // An open exhaust fitted to a quiet engine would drown everything. So the exhaust is held back by half of what it is too loud, always by the same.
     const over = tips * this.level / 0.26; this.tame = over > 1 ? over ** -0.5 : 1;
+    this.span = Math.max(0, Math.min(30, 20 * Math.log10(heard / Math.max(still, 1e-3)))); this.idle = idle * 1.3; this.full = Math.max(redline * 0.7, this.idle * 1.2);
   }
-  // It follows a rise at once and a fall slowly: the beats of a chopping idle and the drop when one lifts off are meant to be heard.
-  // energy: mean square of the bare engine now. seconds: how long this block is. range: 1 is as it really is.
-  update(energy, seconds, range) {
-    this.fast += (energy - this.fast) * (1 - Math.exp(-seconds / (energy > this.fast ? 0.06 : 1.5)));
-    // Even at 0 a quarter of the real difference stays, or idling would be as loud as full throttle.
-    // Only what is very quiet even so comes up further, up to 7 dB, or nobody hears the lope of a silenced idle.
-    const x = Math.max(Math.sqrt(this.fast) / this.top, 1e-3), low = x < 0.12 && range < 0.95 ? Math.min(2.2, (0.12 / x) ** 0.6) : 1;
-    return this.gain = this.level * low * x ** ((range - 1) * 0.72);
-  }
+  // The volume at this speed. range 1: as it really is, the same at every speed. Less: low revs are played a little louder, always by the same amount at the same
+  // speed, or nobody would hear an idle that is really 25 dB quieter than full throttle.
+  at(rpm, range) { const low = 1 - Math.max(0, Math.min(1, Math.log(Math.max(rpm, 1) / this.idle) / Math.log(this.full / this.idle))); return this.level * 10 ** (this.span * low * (1 - range) * 0.6 / 20); }
 }
 
 export function fft(re, im) {

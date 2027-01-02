@@ -26,12 +26,12 @@ export class Pipe {
 }
 
 // The numbers of a cylinder of a four-stroke, which lie in the solver's memory in this order (gas.c), and the gas that gathers unburnt behind it.
-const FIELDS = 'own force late fire bank m T burnt fuel p V phi xb dur start heat on spark inject pr Tr knocked pitch back flowOut lastP ring gone rang retard hc ready t I pre burnFuel lambda newAir newFuel backX backF outX outF mb me grab rate half guess slow slow0 kT kp stir rho0 airWas pot'.split(' ');
+const FIELDS = 'own force late fire bank m T burnt fuel p V phi xb dur start heat on spark inject pr Tr knocked pitch back flowOut lastP ring gone rang retard hc ready t I pre burnFuel lambda newAir newFuel backX backF outX outF mb me grab rate half guess slow slow0 kT kp stir rho0 airWas pot quick gap early'.split(' ');
 export class Cylinder { constructor(rows, i, values) { this.rows = rows; this.i = i * 64; for (const k of FIELDS) this[k] = 0; Object.assign(this, values); } }
 FIELDS.forEach((k, n) => Object.defineProperty(Cylinder.prototype, k, { get() { return this.rows[this.i + n]; }, set(v) { this.rows[this.i + n] = v; } }));
 export class Pocket { constructor(rows, i, pipe) { this.rows = rows; this.i = i * 2; this.left = 0; this.pipe = pipe; this.fuel = this.air = 0; this.age = this.rise = this.fall = this.peak = 0; } get fuel() { return this.rows[this.i]; } set fuel(v) { this.rows[this.i] = v; } get air() { return this.rows[this.i + 1]; } set air(v) { this.rows[this.i + 1] = v; } }
 // Places of the numbers in plan and dial, as in gas.c.
-export const DIAL = Object.fromEntries('ANGLE TURN DT SHIFT CAM COOLED INSIDE AIR SPEED WALL COLD RPM HIT GONE TORQUE SLAM TICK RINGING AFTER FRONT PEAK KNOCK EGT EGTM BACK HISS INTO HEAT'.split(' ').map((k, i) => [k, i]));
+export const DIAL = Object.fromEntries('ANGLE TURN DT SHIFT CAM COOLED INSIDE AIR SPEED WALL COLD RPM HIT GONE TORQUE SLAM TICK RINGING AFTER FRONT PEAK KNOCK EGT EGTM BACK HISS INTO HEAT BLOW_A BLOW_B BLOW_C BRAKE'.split(' ').map((k, i) => [k, i]));
 
 export class Gas {
   constructor(fs, fine = 1) {

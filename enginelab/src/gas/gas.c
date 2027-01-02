@@ -241,7 +241,7 @@ OUT void nodes(double dt, double T0) {
 #define MATHS(name) __attribute__((import_module("m"), import_name(#name)))
 double pow(double, double) MATHS(pow); double exp(double) MATHS(exp); double log(double) MATHS(log);
 // One row of numbers per cylinder, in the order that gas.js knows.
-enum { own, force, late, fire, bank, m_, T_, burnt, fuel, p_, V_, phi, xb, dur, start, heat, on, spark, inject, pr, Tr, knocked, pitch, back, flowOut, lastP, ring, gone, rang, retard, hc, ready, t_, I_, pre, burnFuel, lambda, newAir, newFuel, backX, backF, outX, outF, mb, me, grab, rate, half_, guess, slow, slow0, kT, kp, stir_, rho0, airWas, pot, FIELDS };
+enum { own, force, late, fire, bank, m_, T_, burnt, fuel, p_, V_, phi, xb, dur, start, heat, on, spark, inject, pr, Tr, knocked, pitch, back, flowOut, lastP, ring, gone, rang, retard, hc, ready, t_, I_, pre, burnFuel, lambda, newAir, newFuel, backX, backF, outX, outF, mb, me, grab, rate, half_, guess, slow, slow0, kT, kp, stir_, rho0, airWas, pot, quick, gap, early, FIELDS };
 #define CYLS 16
 OUT double cyls[CYLS * 64]; OUT int cylPipes[CYLS * 2]; OUT double pots[CYLS * 2]; // pots: unburnt fuel and air that gather in the exhaust
 // Areas of the valves for each half degree: intake and exhaust, small and big cam.
@@ -250,7 +250,7 @@ OUT double lifts[4 * 1444];
 OUT double reach[CYLS]; // about half of what a primary holds, for each cylinder
 OUT double plan[24], dial[40]; OUT unsigned seed; OUT int event[CYLS];
 enum { N_, A_, CRANK, ROD, VC, HB, BORE, RINGS, LASH, SLAP, DIESEL, AFR, RON, DRY, CONTROL, IN_CYL, IN_OPEN, EX_SHUT, IN_SHUT, IN_OPEN2, EX_SHUT2, IN_SHUT2 };
-enum { ANGLE, TURN, DT, SHIFT, CAM, COOLED, INSIDE, AIR, SPEED_, WALL, COLD, RPM, HIT, GONE, TORQUE, SLAM, TICK, RINGING, AFTER, FRONT, PEAK, KNOCK, EGT, EGTM, BACK, HISS, INTO, HEAT };
+enum { ANGLE, TURN, DT, SHIFT, CAM, COOLED, INSIDE, AIR, SPEED_, WALL, COLD, RPM, HIT, GONE, TORQUE, SLAM, TICK, RINGING, AFTER, FRONT, PEAK, KNOCK, EGT, EGTM, BACK, HISS, INTO, HEAT, BLOW_A, BLOW_B, BLOW_C, BRAKE };
 #define PI 3.14159265358979323846
 #define RA 287.
 static double rnd(void) { unsigned x = seed; x ^= x << 13; x ^= x >> 17; x ^= x << 5; seed = x; return x / 4294967296.; }
@@ -287,7 +287,7 @@ static void flame(double *c, double v, double dt) {
 
 OUT void cylinders(int w) {
   double *d = dial; const double *Y = plan, dt = d[DT], turn = d[TURN], pistonA = Y[A_], rk = Y[CRANK], rod = Y[ROD], pa = P0, kc0 = 1.33 * RA * dt, cooled = d[COOLED], inside = d[INSIDE]; double bias = d[HISS]; const int n = (int)Y[N_], diesel = Y[DIESEL] > 0, cam = d[CAM] > 0; const double *in = lifts + cam * 2888, *ex = in + 1444;
-  double openAt = wrap(Y[cam ? IN_OPEN2 : IN_OPEN] + d[SHIFT]), shutAt = wrap(Y[cam ? IN_SHUT2 : IN_SHUT] + d[SHIFT]), exShut = Y[cam ? EX_SHUT2 : EX_SHUT], gone_ = 0, torque = 0, slam = 0, tick = 0, ringing = 0;
+  double openAt = wrap(Y[cam ? IN_OPEN2 : IN_OPEN] + d[SHIFT]), shutAt = wrap(Y[cam ? IN_SHUT2 : IN_SHUT] + d[SHIFT]), exShut = Y[cam ? EX_SHUT2 : EX_SHUT], gone_ = 0, torque = 0, slam = 0, tick = 0, ringing = 0, blowA = 0, blowB = 0, blowC = 0;
   for (int i = 0; i < n; i++) {
     double *c = cyls + i * 64, old = c[phi], x = d[ANGLE] - c[fire], sn, cs; if (x < 0) x += 720; while (x >= 720) x -= 720; c[phi] = x; circle(x * (PI / 180), &sn, &cs);
     double q_ = __builtin_sqrt(rod * rod - rk * rk * sn * sn), v = Y[VC] + pistonA * (rk + rod - rk * cs - q_);
@@ -299,7 +299,9 @@ OUT void cylinders(int w) {
     double before = 720 - c[start]; if (c[on] == 0 && c[ready] > 0 && (c[start] >= 0 ? x >= before || x < 90 : x >= -c[start] && x < 90)) { c[on] = c[spark] > 0; c[ready] = 0; c[xb] = 0; c[t_] = 0; c[I_] = 0; c[mb] = c[me] = 0.002; c[half_] = 0; }
     if (c[on] > 0) {
       c[t_] += turn; double z = c[t_] / c[dur], b;
-      if (diesel) { double f = c[pre]; b = 1 - (1 - f) * exp(-4.5 * pow(z, 1.35)) - f * exp(-6 * pow(top(0, z * 7 - 0.6), 2.2)); }
+      if (diesel) { // a small first shot, if there is one; then what had time to mix before it caught fire, all at once; then the rest as fast as it finds air
+        double late = c[t_] - c[gap], f = c[pre], g = c[early], u = top(0, late) / c[quick], e = low(1, c[t_] / (c[quick] * 0.8)); z = late / c[dur];
+        b = g * (1 - exp(-5 * e * e * __builtin_sqrt(e))) + (late > 0 ? f * (1 - exp(-5 * u * u * __builtin_sqrt(u))) + (1 - f - g) * (1 - exp(-4.5 * pow(z, 1.35))) : 0); }
       else { if ((w & 1) == 0 || c[t_] <= turn) flame(c, v, 2 * dt); c[mb] = low(1, c[mb] + c[rate] * dt); c[me] = low(1, c[me] + c[grab] * dt); b = c[mb]; if (c[half_] == 0 && b > 0.5) c[half_] = c[t_]; }
       if (c[knocked] > 0) b = low(1, top(b, c[xb] + (1 - c[xb]) * 0.22));
       double dx = top(0, b - c[xb]), f = dx * c[burnFuel]; c[xb] = b; T += dx * c[heat] / (c[m_] * cv); c[fuel] -= f; c[burnt] += f * (1 + Y[AFR]);
@@ -318,6 +320,8 @@ OUT void cylinders(int w) {
 
     // Exhaust valve.
     int a = cylPipes[i * 2] * 2, b = cylPipes[i * 2 + 1] * 2 + 1; double j = x * 2; int ji = (int)j; double jx = j - ji, area = (ex[ji] * (1 - jx) + ex[ji + 1] * jx) * c[own]; // castings are never all alike
+    // An engine brake cracks the exhaust valves open when the air is squeezed most, so none of that work comes back.
+    if (d[BRAKE] > 0 && (x > 675 || x < 50)) { double u = (x > 360 ? x - 675 : x + 45) / 95, s, o; circle(u * PI, &s, &o); area += 0.022 * d[BRAKE] * pistonA * s * s * c[own]; }
     double wave = 2 * J(a), zp = Z(a), after, front, m = 0, *pot_ = pots + (int)c[pot] * 2;
     if (area > 1e-9) {
       m = valveFlow(pp, T, pa + wave, ends[ROW * 3 + a], zp, area, kc0 * T / v, 0.5 / (RHO(a) * geo[a] * geo[a]));
@@ -349,6 +353,7 @@ OUT void cylinders(int w) {
     torque += (pp - pa) * pistonA * rk * sn * (1 + rk * cs / q_);
     // What the metal hears of it: how fast the pressure rises, the valves landing, the piston changing sides.
     double dp = pp - c[lastP]; c[lastP] = pp; slam += dp > 0 ? dp : dp * 0.3;
+    if (diesel) { double a1 = i * 137 % 360 * (PI / 180), s1, c1; circle(a1, &s1, &c1); blowA += dp * (1 + 0.5 * s1); blowB += dp * (1 + 0.6 * c1); blowC += dp * (1 - 0.35 * s1 - 0.5 * c1); } // each cylinder shakes another end of the block
     if (passed(old, x, exShut) || ev & 2) tick += (1 + 0.6 * d[COLD]) * (0.5 + 0.5 * rnd()) * (0.12 + Y[LASH]) * pow(d[RPM] / 3000, 1.1);
     // Pushed hard by the fire, the piston crosses over to the other wall.
     if (passed(old, x, 8)) slam += top(0, pp - pa) * 0.1 * Y[SLAP] * (1 + 1.6 * d[COLD]);
@@ -356,7 +361,7 @@ OUT void cylinders(int w) {
     if (passed(old, x, 0)) c[flowOut] = 0;
     if (i == 0) { d[BACK] += after; d[AFTER] = after; d[FRONT] = front; }
   }
-  d[GONE] = gone_; d[TORQUE] = torque; d[SLAM] = slam; d[TICK] = tick; d[RINGING] = ringing; d[HISS] = bias;
+  d[GONE] = gone_; d[TORQUE] = torque; d[SLAM] = slam; d[TICK] = tick; d[RINGING] = ringing; d[HISS] = bias; d[BLOW_A] = blowA; d[BLOW_B] = blowB; d[BLOW_C] = blowC;
 }
 
 // ---- into the runners

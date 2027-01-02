@@ -1,5 +1,5 @@
 import { ROOMS, response } from '../core/rooms.js';
-import { hear } from '../core/hear.js';
+import { hear, knob } from '../core/hear.js';
 export { ROOMS };
 // From the engine to the ears: every part of it sounds from where it is in the room, and the room answers.
 const LEVEL = 2.0; // full throttle beside the engine just fills the speakers, with room for its peaks
@@ -40,7 +40,7 @@ export class Sound {
     if (this.mic === 'tail') { p = [m[0] + 0.4, m[1] + 0.5, m[2] - 0.9]; f = [-0.3, -0.35, 1]; } else if (this.mic === 'bay') { p = [0, 1.9, 0.2]; f = [0, -0.6, -1]; } else if (this.mic === 'cabin') { p = [0.35, 1.2, -1.5]; f = [0, 0, 1]; } else if (this.mic === 'pass') { p = [15, 1.5, m[2]]; f = [-1, 0, 0]; }
     const set = (a, v) => (a.setTargetAtTime ? a.setTargetAtTime(v, this.ctx.currentTime, 0.03) : (a.value = v));
     // Far away one turns the recording level up.
-    const up = this.mic === 'pass' ? 4 : 1, now = hear(this.places, p, this.shut); for (const q of this.pan) { const h = now[q.name]; set(q.near.gain, h.gain * up); set(q.shade.frequency, h.cut); set(q.send.gain, h.send * up); }
+    const up = this.mic === 'pass' ? 4 : 1, now = hear(this.places, p, this.shut); set(this.bus.gain, LEVEL * (up > 1 ? 1 : knob(now))); for (const q of this.pan) { const h = now[q.name]; set(q.near.gain, h.gain * up); set(q.shade.frequency, h.cut); set(q.send.gain, h.send * up); }
     if (L.positionX) { set(L.positionX, p[0]); set(L.positionY, p[1]); set(L.positionZ, p[2]); set(L.forwardX, f[0]); set(L.forwardY, f[1]); set(L.forwardZ, f[2]); }
   }
 }

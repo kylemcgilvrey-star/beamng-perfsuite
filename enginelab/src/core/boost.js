@@ -38,29 +38,33 @@ export class Wheel {
     const drag = 0.6 * this.m * Math.abs(this.m) / (2 * 1.2 * this.A * this.A);
     this.m += this.A / 0.5 * ((P0 + pin) * this.ratio - (P0 + pout) - drag) * dt; if (!back && this.m < 0) this.m = 0;
     this.m = clamp(this.m, -0.6 * this.choke, 1.5 * this.choke * (P0 + pin) / P0);
-    this.heat = 0.7 * U * U / CP; this.power = (Math.abs(this.m) * (this.x < this.peak * 0.75 ? 0.6 : 1) + 0.03 * this.choke * this.w / this.top) * 0.7 * U * U; // stalled blades drag the same air round and take less
+    this.heat = 0.7 * U * U / CP; this.power = (Math.abs(this.m) * (this.x < this.peak * 0.75 ? 0.6 : 1) + 0.006 * this.choke * this.w / this.top) * 0.7 * U * U; // stalled blades drag the same air round and take less. With the throttle shut next to nothing brakes the wheel: a Supra's runs down for ten seconds
   }
 }
 
-// What one hears of a wheel. Measured on recordings of a Supra on a dyno, a WRX, an F350 and a Vortech: under boost nearly all of it is one note, the full blades
-// passing, 20 dB and more above everything at other multiples of the shaft's speed. With little load the short blades between them count as much, and the note an
-// octave up takes over when the throttle shuts and the wheel runs down. The note is never quite still, and a narrow skirt of noise goes with it.
+// What one hears of a wheel. Measured on recordings of a Supra and a turbo big block on the dyno, a WRX, an F350, a Leopard tank, a locomotive and a Vortech. Under
+// boost the clearest part is the note of the full blades passing, but it sits high up (10 kHz and more on a car) and is never a clean tone: it smears over some
+// hundred hertz. With it goes the rush of the air, as strong as the note, in two broad humps at about a quarter and a half of it: that is the whistle one hears
+// across a street. The shaft's own speed and its double are in there too. When the throttle shuts, the note gives way to its octave, and the lower rush takes over
+// and sinks for seconds: on the Supra it is half of all there is to hear. (1.14 had the bare note and hardly anything else, a thin beep.)
 export class Whistle {
-  constructor(fs, blades, count) { this.fs = fs; this.blades = blades; this.count = count; this.at = 0; this.at2 = 0.3; this.rush = new Band(fs); this.wander = 0; this.fray = 0; this.calm = 0; this.saw = Array.from({ length: 5 }, (_, i) => SPREAD[(i * 3 + blades) % SPREAD.length]); this.k = { fray: 1 - Math.exp(-TAU * 70 / fs), calm: 1 - Math.exp(-TAU * 9 / fs) }; }
+  constructor(fs, blades, count) { this.fs = fs; this.blades = blades; this.count = count; this.at = 0; this.at2 = 0.3; this.rush = new Band(fs); this.deep = new Band(fs); this.deep2 = new Band(fs); this.wander = 0; this.fray = 0; this.calm = 0; this.saw = Array.from({ length: 5 }, (_, i) => SPREAD[(i * 3 + blades) % SPREAD.length]); this.k = { fray: 1 - Math.exp(-TAU * 110 / fs), calm: 1 - Math.exp(-TAU * 9 / fs) }; }
   run(wheel, noise, level, dt) {
     const f = wheel.w / TAU, u = clamp(wheel.w / wheel.top, 0, 1.2), B = this.blades; this.calm += this.k.calm * (clamp(wheel.x, 0, 1) - this.calm); const load = 0.75 * this.calm + 0.25 * clamp(wheel.x, 0, 1), pull = clamp((load - 0.22) * 2.8, 0, 1);
-    this.wander += 0.0006 * (noise - this.wander); this.fray += this.k.fray * (noise - this.fray); const turn = f * dt * (1 + 0.16 * this.wander + 0.012 * this.fray);
+    this.wander += 0.0006 * (noise - this.wander); this.fray += this.k.fray * (noise - this.fray); const turn = f * dt * (1 + 0.2 * this.wander + 0.06 * this.fray);
     this.at = (this.at + turn) % 4096; this.at2 = (this.at2 + turn * 78 / 77) % 4096;
     if (u < 0.04) return 0;
     const hz = f * B, top = this.fs * 0.44, air = (k) => (hz * k < top ? 1 / (1 + (hz * k / 15000) ** 2) : 0), full = (0.2 + 0.8 * pull) * air(1), half = (0.42 - 0.34 * pull) * air(2), three = 0.09 * (1 - 0.7 * pull) * air(3), four = 0.06 * (1 - 0.8 * pull) * air(4);
     // Near the speed of sound every blade drags a shock along, each a little different: a trace of the wheel's own speed and its multiples.
-    const shock = clamp((u - 0.6) * 2.5, 0, 1), rag = 1 + 1.5 * this.fray, near = hz * 1.3 < top ? 0.035 : 0;
-    const tone = (at) => { let y = rag * (full * sine(B * at) + (half ? half * sine(2 * B * at + 0.1) : 0) + (three ? three * sine(3 * B * at) : 0) + (four ? four * sine(4 * B * at) : 0)) + 0.045 * sine(at) + shock * 0.035 * (this.saw[0] * sine(2 * at) + this.saw[1] * sine(3 * at)); if (near) y += near * (this.saw[2] * sine((B - 1) * at) + this.saw[3] * sine((B + 1) * at)); return y; };
-    const loud = level * 34 * u ** 2 * (0.5 + 0.5 * load), pair = this.count > 1 ? 0.62 : 0;
-    const hiss = this.rush.run(noise, clamp(900 + 0.55 * hz, 900, 9000), 0.7) * (0.3 + level) * 13 * u ** 2 * load;
-    return loud * (pair ? pair * (tone(this.at) + tone(this.at2)) : tone(this.at)) + hiss;
+    const shock = clamp((u - 0.6) * 2.5, 0, 1), rag = 1 + 2 * this.fray, near = hz * 1.3 < top ? 0.05 : 0;
+    const tone = (at) => { let y = rag * (full * sine(B * at) + (half ? half * sine(2 * B * at + 0.1) : 0) + (three ? three * sine(3 * B * at) : 0) + (four ? four * sine(4 * B * at) : 0)) + 0.15 * sine(at) + 0.13 * rag * sine(2 * at + 0.2) + shock * 0.05 * (this.saw[0] * sine(2 * at) + this.saw[1] * sine(3 * at)); if (near) y += near * (this.saw[2] * sine((B - 1) * at) + this.saw[3] * sine((B + 1) * at)); return y; };
+    const loud = level * 52 * u ** 2 * (0.5 + 0.5 * load), pair = this.count > 1 ? 0.62 : 0;
+    // The air: through two filters in a row it whistles, through one it hisses.
+    const low = clamp(0.25 * hz, 350, 4200), deep = this.deep2.run(this.deep.run(noise, low, 2.2), low * 1.06, 1.6) * Math.sqrt(3000 / low), hiss = this.rush.run(noise, clamp(900 + 0.5 * hz, 900, 7500), 0.8);
+    return loud * (pair ? pair * (tone(this.at) + tone(this.at2)) : tone(this.at)) + (0.15 + level) * u ** 1.7 * (deep * DEEP * (1.25 - 0.5 * load) + hiss * HISS * (0.25 + 0.75 * load));
   }
 }
+const DEEP = 30, HISS = 5;
 
 export class Charger {
   constructor(s, fs, total, old) {
@@ -69,7 +73,7 @@ export class Charger {
     this.V = (this.turbo || this.kind === 'centrifugal' ? 0.0075 : 0.003) + 0.0006 * B.intercooler / 10; this.p1 = old?.p1 || 0; this.T1 = T0; this.stages = [];
     if (this.turbo) {
       const two = B.stages === 'compound', n = B.count;
-      const stage = (size, count, i) => { const w = new Wheel(size, count); w.J = 26e-6 * (size / 50) ** 4.6 * count; w.fric = (B.bearing === 'ball' ? 0.35 : 1) * 420 * (size / 58) ** 2 * count; w.w = Math.min(w.top, old?.stages[i]?.w || w.top * 0.06); w.voice = new Whistle(fs, B.blades, count); w.gain = 0; return w; };
+      const stage = (size, count, i) => { const w = new Wheel(size, count); w.J = 30e-6 * (size / 50) ** 4.6 * count; w.fric = (B.bearing === 'ball' ? 0.35 : 1) * 420 * (size / 58) ** 2 * count; w.w = Math.min(w.top, old?.stages[i]?.w || w.top * 0.06); w.voice = new Whistle(fs, B.blades, count); w.gain = 0; return w; };
       this.stages.push(stage(B.size, n, 0)); if (two) this.stages.push(stage(B.size * 1.5, n > 2 ? 2 : 1, 1));
     }
     if (this.blower) this.fit(s, total);
@@ -114,7 +118,8 @@ export class Charger {
         this.p1 = clamp(this.p1 + 1.4 * R * this.T1 / 0.004 * (lp.m - hp.m - by) * dt, -0.7 * P0, 8 * P0);
       }
       hp.step(pin, tin, this.pb, dt, !this.twin && !lp); into += hp.m + by; const g = Math.abs(hp.m) + 1e-6; heat += g * (tin - T0 + hp.heat) + by * (tin - T0); moved += g + by;
-      this.stages.forEach((w, i) => { w.w = clamp(w.w + ((power[i] || 0) - w.power - w.fric * (w.w / w.top) ** 2) / (w.J * Math.max(w.w, w.top * 0.05)) * dt, w.top * 0.01, w.top * 1.08); sound += w.voice.run(w, noise, level * (i ? 0.8 : 1), dt); });
+      const rolls = diesel ? 1 : 0.2 + 0.8 * Math.max(clamp(throttle * 6, 0, 1), clamp(this.pb / 90000, 0, 1)); // once the boost is gone the same air goes round and round and hardly brakes the wheel
+      this.stages.forEach((w, i) => { w.w = clamp(w.w + ((power[i] || 0) - w.power * rolls - w.fric * (w.w / w.top) ** 2) / (w.J * Math.max(w.w, w.top * 0.05)) * dt, w.top * 0.01, w.top * 1.08); sound += w.voice.run(w, noise, level * (i ? 0.8 : 1), dt); });
     }
     // ---- on the crank
     this.loss = 0; const omega = rpm * PI / 30;

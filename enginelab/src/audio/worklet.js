@@ -1,6 +1,6 @@
 // Runs the engine on the sound card's own clock. Everything heard and shown comes from here.
 import { Engine } from '../core/sim.js';
-import { Strip, Loudness, Sides, Desk, soften } from '../core/dsp.js';
+import { Strip, Loudness, Sides, round, soften } from '../core/dsp.js';
 import { tempo } from '../core/cold.js';
 import { loudest } from '../core/render.js';
 import { Sampler } from '../core/recording.js';
@@ -12,7 +12,7 @@ class EngineNode extends AudioWorkletProcessor {
   constructor() {
     super();
     this.engine = null; this.strips = null; this.loud = new Loudness(); this.heard = 0; this.gain = 0; this.speed = 1; this.frac = 0; this.wish = 0; this.ease = 1; this.a = new Float64Array(REC + 1); this.b = new Float64Array(REC + 1);
-    this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.exE = 1e-6; this.reE = 1e-6; this.least = 0.35; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
+    this.sides = new Sides(); this.sampler = null; this.recGain = 1; this.least = 0.35; this.sent = 0; this.busy = 0; this.since = 0; this.sweep = null; this.pull = null;
     this.port.onmessage = ({ data }) => this.take(data);
   }
   take(d) {
@@ -22,7 +22,7 @@ class EngineNode extends AudioWorkletProcessor {
       else if (d.physics) this.engine.build(d.spec);
       else this.engine.s.sound = d.spec.sound;
       NAMES.forEach((n, i) => this.strips[i].set(n === 'exhaust' ? { ...d.spec.sound[n], depth: d.spec.sound.depth, throat: d.spec.sound.throat } : d.spec.sound[n])); this.strips[REC].set(d.spec.sound.record);
-      if (d.fresh) this.loud.tune(loudest(d.spec, sampleRate));
+      if (d.fresh) { const l = loudest(d.spec, sampleRate); this.loud.tune(l, d.spec.ecu); this.recGain = l.tips * this.loud.tame / 0.283; } // a recording is as loud as the exhaust it stands in for, and keeps its own ups and downs
     }
     const e = this.engine; if (!e) return;
     if (d.control) for (const [k, v] of Object.entries(d.control)) {
@@ -68,28 +68,27 @@ class EngineNode extends AudioWorkletProcessor {
     // The sound has the right of way over everything else. An engine that is too much for this computer would never let go, and the window would stand
     // still. So it gets nine tenths of the time at most: what it owes beyond a tenth of a second is made up for by leaving out blocks.
     if (this.owed > 0.1) { this.owed -= dt * 0.9; this.since += dt; this.gain = 0; this.left = (this.left || 0) + 1; if (this.since > 0.4) this.settle(); return true; }
-    this.lived = (this.lived || 0) + dt; let sum = 0, bare = 0, exE = 0, reE = 0;
+    this.lived = (this.lived || 0) + dt; let sum = 0;
     if (this.pull) { // a full-throttle run on the dyno
       const p = this.pull; e.mode = 'hold'; e.pedal = 1; p.rpm += p.rate * dt * this.speed; e.target = p.rpm; if (p.rpm >= e.s.ecu.redline) { this.pull = null; e.pedal = 0; e.mode = 'free'; this.port.postMessage({ pulled: true }); }
     }
     for (let i = 0; i < n; i++) {
       this.frac += this.speed; let k = 0;
       while (this.frac >= 1 && k++ < 2) { this.frac -= 1; const t = this.a; this.a = this.b; this.b = t; this.tick(this.b); }
-      bare += e.bare * e.bare;
       const w = this.speed === 1 ? 1 : Math.min(1, this.frac), g = g0 + (g1 - g0) * i / n, a = this.a, b = this.b;
       for (let c = 0; c < REC; c++) {
-        let x = a[c] * (1 - w) + b[c] * w; sum += c === 4 ? 0 : x * x; if (c < 2) exE += x * x;
+        let x = a[c] * (1 - w) + b[c] * w; sum += c === 4 ? 0 : x * x;
         x = this.strips[c].run(x * (c < 2 ? g * this.loud.tame : g)) * (c < 2 ? cosb : 1);
-        if (c < 2 && blend > 0) { const rec = a[REC] * (1 - w) + b[REC] * w; if (!c) reE += rec * rec; x += (c ? this.lastRec : (this.lastRec = this.strips[REC].run(rec * this.recGain * g))) * sinb; }
+        if (c < 2 && blend > 0) { const rec = a[REC] * (1 - w) + b[REC] * w; x += (c ? this.lastRec : (this.lastRec = this.strips[REC].run(rec * this.recGain * g))) * sinb; }
         outputs[c][0][i] = x * 0.9;
       }
     }
     this.crank(outputs[3][0], n);
-    if (blend > 0) { this.exE += (exE / n / 2 - this.exE) * 0.01; this.reE += (reE / n - this.reE) * 0.01; this.recGain = Math.sqrt(this.exE / (this.reE + 1e-9)); }
-    this.gain = g1; this.goal = this.loud.update(bare / n, dt, e.s.sound.range / 100);
+    // The speed, without the jerk of every single beat.
+    this.turns = (this.turns || e.rpm) + (e.rpm - (this.turns || e.rpm)) * Math.min(1, dt / 0.08); this.gain = g1; this.goal = this.loud.at(this.turns, e.s.sound.range / 100);
     this.heard += (sum / n - this.heard) * Math.min(1, dt / 0.12);
     const took = Date.now() - t0; this.busy += took; this.owed = Math.max(0, (this.owed || 0) + took / 1000 - dt * 0.9); this.since += dt; this.sent += dt;
-    if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate, 1, e.gas.fine); this.loud.fast = 0; this.goal = 0; this.port.postMessage({ reset: true }); return true; }
+    if (!Number.isFinite(sum) || !Number.isFinite(e.rpm)) { const s = e.s; this.engine = new Engine(s, sampleRate, 1, e.gas.fine); this.goal = 0; this.turns = 0; this.port.postMessage({ reset: true }); return true; }
     if (this.sent > 1 / 40) {
       this.sent = 0; const st = e.stats, spl = 20 * Math.log10(Math.sqrt(this.heard) / 2e-5 + 1e-9);
       this.port.postMessage({ t: currentTime, lived: this.lived, rpm: e.rpm, crank: e.crank, throttle: e.throttle, ...st, spl, mode: e.mode, gear: e.car.gear, v: e.car.v, shifting: e.car.shift > 0, launch: e.launch, cut: e.cut > 0, cam: e.cam, bangs: e.bangs || 0, ignition: e.ignition, block: e.coolant - 273, idle: e.idleAir,
@@ -103,7 +102,6 @@ registerProcessor('engine', EngineNode);
 
 // The whole mix with its room on its way to the loudspeakers.
 class DeskNode extends AudioWorkletProcessor {
-  constructor() { super(); this.desk = new Desk(sampleRate); }
-  process([[l, r = l]], [[a, b]]) { if (l) for (let i = 0; i < l.length; i++) { this.desk.run(l[i], r[i]); a[i] = this.desk.a; if (b) b[i] = this.desk.b; } return true; }
+  process([[l, r = l]], [[a, b]]) { if (l) for (let i = 0; i < l.length; i++) { a[i] = round(l[i]); if (b) b[i] = round(r[i]); } return true; }
 }
 registerProcessor('desk', DeskNode);
